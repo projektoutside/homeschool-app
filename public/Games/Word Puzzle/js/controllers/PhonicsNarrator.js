@@ -10,6 +10,8 @@ class PhonicsNarrator {
         this.writtenWord = document.getElementById('phonicsWrittenWord');
         this.wordButton = document.getElementById('hearPhonicsWord');
         this.soundsButton = document.getElementById('hearPhonicsSounds');
+        this.blendButton = document.getElementById('hearFamilyBlend');
+        this.lesson = document.getElementById('phonicsLesson');
         this.word = null;
         this.sequence = null;
         this.resumeAfterTap = null;
@@ -18,6 +20,7 @@ class PhonicsNarrator {
 
         this.wordButton.addEventListener('click', () => this.replay('word'));
         this.soundsButton.addEventListener('click', () => this.replay('sounds'));
+        this.blendButton?.addEventListener('click', () => this.replay('blend'));
         window.addEventListener('wordPuzzleSoundChanged', () => this.updateVolume());
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) this.stop();
@@ -25,17 +28,19 @@ class PhonicsNarrator {
         window.addEventListener('pagehide', () => this.stop());
     }
 
-    startSession() {
+    startSession({ family = false } = {}) {
         this.stop();
-        this.welcomePending = true;
+        this.welcomePending = !family;
     }
 
-    startRound(word, { retry = false } = {}) {
+    startRound(word, { retry = false, ending = null } = {}) {
         this.word = word;
+        this.ending = ending;
         this.failed = false;
         this.controls.hidden = false;
         this.instructions.hidden = false;
-        const guide = retry ? 'try-again' : this.welcomePending ? 'welcome' : null;
+        const guide = ending ? (retry ? 'family/retry' : 'family/spell')
+            : retry ? 'guides/try-again' : this.welcomePending ? 'guides/welcome' : null;
         this.welcomePending = false;
         this.read('round', guide);
     }
@@ -78,23 +83,34 @@ class PhonicsNarrator {
         const sequence = new AbortController();
         this.sequence = sequence;
         const { signal } = sequence;
-        const wordClip = `words/${word.toLowerCase()}`;
+        const wordClip = this.ending ? getFamilyWordClip(word) : 'words/' + word.toLowerCase();
         const steps = [];
-        if (guide) steps.push({ clip: `guides/${guide}`, gap: 400 });
-        if (part !== 'sounds') steps.push({ clip: wordClip, cue: 'Listen to the word.', gap: 950 });
-        if (part === 'round') steps.push({ clip: 'guides/sounds', cue: 'Listen to each sound.', gap: 500 });
+        if (guide) steps.push({ clip: guide, gap: this.ending ? 120 : 400 });
+        if (part === 'blend' && this.ending) {
+            const onset = word.slice(0, -this.ending.length);
+            if (onset) steps.push({
+                clip: onset === 'ST' ? 'family/endings/st' : 'sounds/' + PHONICS_SOUND_BY_LETTER[onset],
+                part: 'onset', cue: 'Hear the beginning.', gap: 380
+            });
+            steps.push({ clip: 'family/endings/' + this.ending.toLowerCase(), part: 'ending', cue: 'Hear the ending.', gap: 480 });
+        }
+        if (part !== 'sounds') steps.push({ clip: wordClip, cue: 'Listen to the word.', part: 'word', gap: 950 });
+        if (part === 'round' && !this.ending) steps.push({ clip: 'guides/sounds', cue: 'Listen to each sound.', gap: 500 });
 
         this.music?.setClueDucking(true);
         for (const step of steps) {
             if (signal.aborted) break;
             if (step.cue) this.prompt.textContent = step.cue;
+            if (this.ending && step.part && this.lesson?.dataset) this.lesson.dataset.part = step.part;
             if (!await this.playClip(step.clip, signal)) {
+                if (this.ending && step.clip === guide) continue;
                 if (!signal.aborted) this.failed = true;
                 break;
             }
             await this.waitBetweenSounds(step.gap, signal);
         }
 
+        if (this.lesson?.dataset) delete this.lesson.dataset.part;
         if (!this.failed && !signal.aborted) {
             await this.guideLetterPlacement(word, signal);
         }
@@ -103,6 +119,21 @@ class PhonicsNarrator {
             this.stop();
             this.updateVolume();
         }
+    }
+
+    async playFamilySequence(clips) {
+        this.stop();
+        this.updateVolume();
+        if (!this.getVolume() || document.hidden) return;
+        const sequence = new AbortController();
+        this.sequence = sequence;
+        this.music?.resumeAudio();
+        this.music?.setClueDucking(true);
+        for (const clip of clips) {
+            if (sequence.signal.aborted || !await this.playClip(clip, sequence.signal)) break;
+            await this.waitBetweenSounds(100, sequence.signal);
+        }
+        if (this.sequence === sequence) this.stop();
     }
 
     async guideLetterPlacement(word, signal) {
@@ -155,7 +186,7 @@ class PhonicsNarrator {
             this.audio.src = `Voice/Phonics/${clip}.mp3`;
             this.audio.play().catch(failed);
         });
-        if (clip.startsWith('sounds/') || clip.startsWith('words/')) this.playingSound = playback;
+        if (/^(?:sounds|words|family\/(?:endings|words))\//.test(clip)) this.playingSound = playback;
 
         const played = await playback;
         if (this.playingSound === playback) this.playingSound = null;
@@ -190,6 +221,7 @@ class PhonicsNarrator {
         this.audio.pause();
         this.music?.setClueDucking(false);
         this.highlightSlot(-1);
+        if (this.lesson?.dataset) delete this.lesson.dataset.part;
         this.prompt.textContent = 'Tap the letters in order.';
     }
 
@@ -212,6 +244,7 @@ class PhonicsNarrator {
         if (!volume) this.stop();
         this.wordButton.disabled = !this.word || !volume;
         this.soundsButton.disabled = !this.word || !volume;
+        if (this.blendButton) this.blendButton.disabled = !this.word || !volume || !this.ending;
         this.writtenWord.hidden = !this.word || (volume > 0 && !this.failed);
         this.writtenWord.textContent = this.writtenWord.hidden ? '' : this.word;
     }

@@ -41,6 +41,8 @@ interface PointsContextValue {
   loading: boolean;
   awardPoints: (input: PointsAwardInput) => Promise<PointsAwardResult>;
   spendPoints: (input: PointsAwardInput) => Promise<PointsAwardResult>;
+  listPointPurchases: (gameId: string, sessionId: string) => Promise<string[]>;
+  purchasePointItem: (input: PointsAwardInput) => Promise<PointsAwardResult>;
 }
 
 const PointsContext = createContext<PointsContextValue | undefined>(undefined);
@@ -105,19 +107,15 @@ const buildPointsSyncDisabledKey = (userId: string): string => {
 
 const isGuestUserId = (userId: string): boolean => userId === GUEST_USER_ID;
 
-const readCachedPointsState = (userId: string): CachedPointsState => {
-  if (typeof window === 'undefined') {
-    return { version: POINTS_CACHE_VERSION, serverTotalPoints: 0, pendingEvents: [] };
-  }
+const readCachedPointsState = (userId: string, fallback: CachedPointsState = { version: POINTS_CACHE_VERSION, serverTotalPoints: 0, pendingEvents: [] }): CachedPointsState => {
+  if (typeof window === 'undefined') return fallback;
 
   try {
     const storageKey = buildPointsCacheKey(userId);
     const raw = isGuestUserId(userId)
       ? readGuestStorageItem(storageKey)
       : window.localStorage.getItem(storageKey);
-    if (!raw) {
-      return { version: POINTS_CACHE_VERSION, serverTotalPoints: 0, pendingEvents: [] };
-    }
+    if (!raw) return fallback;
 
     const parsed = JSON.parse(raw) as Partial<CachedPointsState>;
     const pendingEvents = Array.isArray(parsed.pendingEvents)
@@ -130,19 +128,27 @@ const readCachedPointsState = (userId: string): CachedPointsState => {
       pendingEvents,
     };
   } catch {
-    return { version: POINTS_CACHE_VERSION, serverTotalPoints: 0, pendingEvents: [] };
+    return fallback;
   }
 };
 
-const writeCachedPointsState = (userId: string, state: CachedPointsState): void => {
-  if (typeof window === 'undefined') return;
+const writeCachedPointsState = (userId: string, state: CachedPointsState): boolean => {
+  if (typeof window === 'undefined') return false;
 
   try {
     window.localStorage.setItem(buildPointsCacheKey(userId), JSON.stringify(state));
+    return true;
   } catch {
-    // Ignore local cache failures and continue with in-memory state.
+    return false;
   }
 };
+
+async function withPointLedger<T>(userId: string, transaction: () => T | Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return await navigator.locks.request(buildPointsCacheKey(userId), transaction);
+  }
+  return Promise.resolve().then(transaction);
+}
 
 const readPointsSyncDisabled = (userId: string): boolean => {
   if (typeof window === 'undefined') {
@@ -281,24 +287,30 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const flushInProgressRef = useRef(false);
   const seenEventKeysRef = useRef<Set<string>>(new Set());
   const pointsSyncUnavailableRef = useRef(false);
+  const activeUserId = useRef(user?.id);
+  useEffect(() => { activeUserId.current = user?.id; }, [user?.id]);
+
+  const canSyncPoints = useCallback(() => Boolean(
+    REMOTE_POINTS_SYNC_ENABLED && !isGuest && supabase && isSupabaseConfigured && !pointsSyncUnavailableRef.current
+  ), [isGuest]);
 
   const getCurrentTotalPoints = useCallback(() => {
     return normalizeStoredPointTotal(serverTotalRef.current + getPendingPointsTotal(pendingEventsRef.current));
   }, []);
 
-  const commitState = useCallback((nextServerTotalPoints: number, nextPendingEvents: PendingPointEvent[]) => {
+  const commitState = useCallback((nextServerTotalPoints: number, nextPendingEvents: PendingPointEvent[], requireSave = false) => {
+    const saved = user?.id && writeCachedPointsState(user.id, {
+      version: POINTS_CACHE_VERSION,
+      serverTotalPoints: nextServerTotalPoints,
+      pendingEvents: nextPendingEvents,
+    });
+    if (requireSave && !saved) return false;
     serverTotalRef.current = nextServerTotalPoints;
     pendingEventsRef.current = nextPendingEvents;
     setServerTotalPoints(nextServerTotalPoints);
     setPendingEvents(nextPendingEvents);
 
-    if (user?.id) {
-      writeCachedPointsState(user.id, {
-        version: POINTS_CACHE_VERSION,
-        serverTotalPoints: nextServerTotalPoints,
-        pendingEvents: nextPendingEvents,
-      });
-    }
+    return true;
   }, [user?.id]);
 
   const disablePointsSync = useCallback((reason: string, error: unknown) => {
@@ -466,7 +478,7 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [flushPendingEvents, isGuest, user?.id]);
 
-    const awardPoints = useCallback(async (input: PointsAwardInput): Promise<PointsAwardResult> => {
+  const commitPointDelta = useCallback(async (input: PointsAwardInput, spending: boolean): Promise<PointsAwardResult> => {
     const gameId = typeof input.gameId === 'string' ? input.gameId.trim() : '';
     const sessionId = typeof input.sessionId === 'string' ? input.sessionId.trim() : '';
     const eventId = typeof input.eventId === 'string' ? input.eventId.trim() : '';
@@ -476,70 +488,116 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return buildPointsResult(false, getCurrentTotalPoints(), user?.id ? 'invalid' : 'not_authenticated');
     }
 
-    const pointEventKey = getPointEventKey(gameId, sessionId, eventId);
-    if (seenEventKeysRef.current.has(pointEventKey)) {
-      return buildPointsResult(false, getCurrentTotalPoints(), 'duplicate');
-    }
+    return withPointLedger(user.id, () => {
+      if (activeUserId.current !== user.id) return buildPointsResult(false, 0, 'not_authenticated');
+      const inMemory = {
+        version: POINTS_CACHE_VERSION, serverTotalPoints: serverTotalRef.current, pendingEvents: pendingEventsRef.current,
+      };
+      const cache = canSyncPoints() ? inMemory : readCachedPointsState(user.id, inMemory);
+      const { serverTotalPoints: total, pendingEvents: events } = cache;
+      const balance = normalizeStoredPointTotal(total + getPendingPointsTotal(events));
+      const pointEventKey = getPointEventKey(gameId, sessionId, eventId);
+      if (seenEventKeysRef.current.has(pointEventKey)
+        || events.some((event) => getPointEventKey(event.gameId, event.sessionId, event.eventId) === pointEventKey)) {
+        return buildPointsResult(false, balance, 'duplicate');
+      }
+      if (spending && balance < points) return buildPointsResult(false, balance, 'insufficient_points');
 
-    seenEventKeysRef.current.add(pointEventKey);
+      seenEventKeysRef.current.add(pointEventKey);
+      const nextEvent: PendingPointEvent = {
+        gameId, sessionId, eventId,
+        points: spending ? -points : points,
+        occurredAt: sanitizeOccurredAt(input.occurredAt),
+        label: typeof input.label === 'string' && input.label.trim() ? input.label.trim() : null,
+        meta: sanitizeMeta(input.meta),
+      };
+      commitState(total, [...events, nextEvent]);
+      void flushPendingEvents();
+      return buildPointsResult(true, getCurrentTotalPoints());
+    });
+  }, [canSyncPoints, commitState, flushPendingEvents, getCurrentTotalPoints, user?.id]);
 
-    const nextEvent: PendingPointEvent = {
-      gameId,
-      sessionId,
-      eventId,
-      points,
-      occurredAt: sanitizeOccurredAt(input.occurredAt),
-      label: typeof input.label === 'string' && input.label.trim() ? input.label.trim() : null,
-      meta: sanitizeMeta(input.meta),
+  const awardPoints = useCallback((input: PointsAwardInput) => commitPointDelta(input, false), [commitPointDelta]);
+  const spendPoints = useCallback((input: PointsAwardInput) => commitPointDelta(input, true), [commitPointDelta]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const userId = user.id;
+    const syncLocalWallet = (event: StorageEvent) => {
+      if (event.key !== buildPointsCacheKey(userId) || canSyncPoints()) return;
+      const cache = readCachedPointsState(userId);
+      serverTotalRef.current = cache.serverTotalPoints;
+      pendingEventsRef.current = cache.pendingEvents;
+      setServerTotalPoints(cache.serverTotalPoints);
+      setPendingEvents(cache.pendingEvents);
     };
+    window.addEventListener('storage', syncLocalWallet);
+    return () => window.removeEventListener('storage', syncLocalWallet);
+  }, [canSyncPoints, user?.id]);
 
-    const nextPendingEvents = [...pendingEventsRef.current, nextEvent];
-    commitState(serverTotalRef.current, nextPendingEvents);
-
-    void flushPendingEvents();
-
-    const nextPendingTotal = getPendingPointsTotal(nextPendingEvents);
-    return buildPointsResult(true, serverTotalRef.current + nextPendingTotal);
-  }, [commitState, flushPendingEvents, getCurrentTotalPoints, user?.id]);
-
-  const spendPoints = useCallback(async (input: PointsAwardInput): Promise<PointsAwardResult> => {
-    const gameId = typeof input.gameId === 'string' ? input.gameId.trim() : '';
-    const sessionId = typeof input.sessionId === 'string' ? input.sessionId.trim() : '';
-    const eventId = typeof input.eventId === 'string' ? input.eventId.trim() : '';
-    const points = sanitizePointValue(input.points);
-
-    if (!user?.id || !gameId || !sessionId || !eventId || points <= 0) {
-      return buildPointsResult(false, getCurrentTotalPoints(), user?.id ? 'invalid' : 'not_authenticated');
+  const listPointPurchases = useCallback(async (gameId: string, sessionId: string): Promise<string[]> => {
+    if (!user?.id) return [];
+    if (!canSyncPoints() || !supabase) {
+      return readCachedPointsState(user.id).pendingEvents
+        .filter((event) => event.gameId === gameId && event.sessionId === sessionId && event.points < 0)
+        .map((event) => event.eventId);
     }
 
-    const pointEventKey = getPointEventKey(gameId, sessionId, eventId);
-    if (seenEventKeysRef.current.has(pointEventKey)) {
-      return buildPointsResult(false, getCurrentTotalPoints(), 'duplicate');
+    const { data, error } = await supabase.from('user_points_events')
+      .select('event_id').eq('user_id', user.id).eq('game_id', gameId).eq('session_id', sessionId).lt('points', 0);
+    if (error) throw error;
+    return (data ?? []).map((entry) => String(entry.event_id));
+  }, [canSyncPoints, user?.id]);
+
+  const purchasePointItem = useCallback(async (input: PointsAwardInput): Promise<PointsAwardResult> => {
+    const { gameId, sessionId, eventId } = input;
+    const price = sanitizePointValue(input.points);
+    if (!user?.id || !gameId || !sessionId || !eventId || !price) {
+      return buildPointsResult(false, getCurrentTotalPoints(), 'invalid');
     }
 
-    if (getCurrentTotalPoints() < points) {
-      return buildPointsResult(false, getCurrentTotalPoints(), 'insufficient_points');
-    }
+    return withPointLedger(user.id, async () => {
+      if (activeUserId.current !== user.id) return buildPointsResult(false, 0, 'not_authenticated');
+      if (!canSyncPoints() || !supabase) {
+        const cache = readCachedPointsState(user.id);
+        const balance = normalizeStoredPointTotal(cache.serverTotalPoints + getPendingPointsTotal(cache.pendingEvents));
+        if (cache.pendingEvents.some((event) => event.gameId === gameId && event.sessionId === sessionId
+          && event.eventId === eventId && event.points < 0)) {
+          return buildPointsResult(true, balance, 'already_owned');
+        }
+        if (balance < price) return buildPointsResult(false, balance, 'insufficient_points');
+        const purchase: PendingPointEvent = {
+          gameId, sessionId, eventId, points: -price, label: input.label ?? null,
+          occurredAt: new Date().toISOString(), meta: {},
+        };
+        const pending = [...cache.pendingEvents, purchase];
+        const saved = commitState(cache.serverTotalPoints, pending, true);
+        return buildPointsResult(saved, saved ? balance - price : balance, saved ? null : 'storage_unavailable');
+      }
 
-    seenEventKeysRef.current.add(pointEventKey);
-    const nextEvent: PendingPointEvent = {
-      gameId,
-      sessionId,
-      eventId,
-      points: -points,
-      occurredAt: sanitizeOccurredAt(input.occurredAt),
-      label: typeof input.label === 'string' && input.label.trim() ? input.label.trim() : null,
-      meta: sanitizeMeta(input.meta),
-    };
-
-    const nextPendingEvents = [...pendingEventsRef.current, nextEvent];
-    commitState(serverTotalRef.current, nextPendingEvents);
-
-    void flushPendingEvents();
-
-    const nextPendingTotal = getPendingPointsTotal(nextPendingEvents);
-    return buildPointsResult(true, serverTotalRef.current + nextPendingTotal);
-  }, [commitState, flushPendingEvents, getCurrentTotalPoints, user?.id]);
+      await flushPendingEvents();
+      if (flushInProgressRef.current || pendingEventsRef.current.length || activeUserId.current !== user.id) {
+        return buildPointsResult(false, getCurrentTotalPoints(), 'wallet_sync');
+      }
+      flushInProgressRef.current = true;
+      try {
+        const { data, error } = await supabase.rpc(APPLY_GAME_POINTS_RPC, {
+          p_game_id: gameId, p_session_id: sessionId, p_event_id: eventId, p_points: -price,
+          p_metadata: { kind: 'cosmetic' }, p_occurred_at: new Date().toISOString(),
+        });
+        if (error || activeUserId.current !== user.id) {
+          return buildPointsResult(false, getCurrentTotalPoints(), 'wallet_sync');
+        }
+        const reason = parseRpcReason(data);
+        const owned = reason === 'duplicate' && (await listPointPurchases(gameId, sessionId)).includes(eventId);
+        if (activeUserId.current !== user.id) return buildPointsResult(false, 0, 'not_authenticated');
+        commitState(parseRpcTotal(data), pendingEventsRef.current);
+        return buildPointsResult(parseRpcAccepted(data) || owned, getCurrentTotalPoints(), owned ? 'already_owned' : reason);
+      } finally {
+        flushInProgressRef.current = false;
+      }
+    });
+  }, [canSyncPoints, commitState, flushPendingEvents, getCurrentTotalPoints, listPointPurchases, user?.id]);
 
   const totalPoints = useMemo(() => {
     return normalizeStoredPointTotal(serverTotalPoints + getPendingPointsTotal(pendingEvents));
@@ -551,7 +609,9 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     loading,
     awardPoints,
     spendPoints,
-  }), [awardPoints, loading, spendPoints, totalPoints]);
+    listPointPurchases,
+    purchasePointItem,
+  }), [awardPoints, listPointPurchases, loading, purchasePointItem, spendPoints, totalPoints]);
 
   return <PointsContext.Provider value={value}>{children}</PointsContext.Provider>;
 };

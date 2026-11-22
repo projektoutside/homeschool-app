@@ -10,6 +10,7 @@ import { useZoomLock } from '../hooks/useZoomLock';
 import { useManagerConfig } from '../hooks/useManagerConfig';
 import { supabase } from '../lib/supabase';
 import { getGameHostPolicy } from '../utils/gameHostPolicy';
+import { loadWordShopPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
 import { teardownIframeElement, teardownIframeElementWhenDisconnected } from '../utils/iframeLifecycle';
 import { GAME_STAMINA_COST, getSecondsUntilNextRecharge } from '../utils/stamina';
 import { resumeIframeRuntime, syncIframeSoundSettings } from '../utils/iframeRuntime';
@@ -91,7 +92,7 @@ const GamePlayer: React.FC = () => {
     const [staminaCountdownNowMs, setStaminaCountdownNowMs] = useState(() => Date.now());
     const { isGuest, user } = useAuth();
     const { resolvedItems } = useManagerConfig();
-    const { totalPoints, stars, awardPoints } = usePoints();
+    const { totalPoints, stars, awardPoints, listPointPurchases, purchasePointItem } = usePoints();
     const { currentStamina, nextRechargeAtMs, consumeStamina } = useStamina();
     const { settings: soundSettings } = useSoundSettings();
     const processedPointEventsRef = useRef<Set<string>>(new Set());
@@ -369,6 +370,7 @@ const GamePlayer: React.FC = () => {
                 action?: unknown;
                 orientation?: unknown;
                 requestId?: unknown;
+                itemId?: unknown;
             } | null;
 
             if (
@@ -445,6 +447,46 @@ const GamePlayer: React.FC = () => {
                 Boolean(message.request)
             ) {
                 syncGamePointsContext();
+                return;
+            }
+
+            if (isWordPuzzleGame && message?.type === WORD_SHOP_REQUEST
+                && message.gameId === WORD_PUZZLE_GAME_ID && event.origin === window.location.origin
+                && typeof message.requestId === 'string' && message.requestId.length <= 80
+                && message.sessionId === pointsSessionId
+                && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string'))) {
+                const frame = iframeRef.current;
+                const source = frame?.contentWindow;
+                const requestId = message.requestId;
+                const requestUserId = user?.id;
+                const itemId = typeof message.itemId === 'string' ? message.itemId : '';
+                const reply = (result: object) => {
+                    if (frame?.isConnected && source !== null && source === iframeRef.current?.contentWindow) {
+                        source?.postMessage({ type: WORD_SHOP_RESULT, requestId, userId: requestUserId, ...result }, event.origin);
+                    }
+                };
+                void (async () => {
+                    if (!frame || !requestUserId) {
+                        reply({ accepted: false, reason: 'wallet_sync' });
+                        return;
+                    }
+                    const prices = await loadWordShopPrices(frame.src);
+                    if (message.action === 'list') {
+                        const owned = await listPointPurchases(WORD_PUZZLE_GAME_ID, WORD_SHOP_SESSION);
+                        reply({ accepted: true, owned: owned.filter((id) => prices.has(id)) });
+                        return;
+                    }
+                    const price = prices.get(itemId);
+                    if (!price) {
+                        reply({ accepted: false, reason: 'invalid' });
+                        return;
+                    }
+                    const result = await purchasePointItem({
+                        gameId: WORD_PUZZLE_GAME_ID, sessionId: WORD_SHOP_SESSION, eventId: itemId,
+                        points: price, label: 'Word Shop purchase',
+                    });
+                    reply({ ...result, itemId });
+                })().catch(() => reply({ accepted: false, reason: 'wallet_sync' }));
                 return;
             }
 
@@ -604,7 +646,7 @@ const GamePlayer: React.FC = () => {
 
         window.addEventListener('message', handleGameMessage);
         return () => window.removeEventListener('message', handleGameMessage);
-    }, [awardPoints, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, navigate, pointsSessionId, postMessageToGame, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
+    }, [awardPoints, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, listPointPurchases, navigate, pointsSessionId, postMessageToGame, purchasePointItem, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
 
     useEffect(() => {
         if (!item || !isImmersiveType || !launchPath) {

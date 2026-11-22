@@ -14,7 +14,9 @@ class WordGameController {
         this.phonicsNarrator = callbacks.phonicsNarrator;
         this.isPhonics = gameState.level === PHONICS_LEVEL;
         this.phonicsRounds = 0;
-        this.gameMode = this.isPhonics ? 'phonics' : null;
+        this.isWordFamily = Boolean(callbacks.getFamilyEquation);
+        this.gameMode = this.isWordFamily ? 'word-family' : this.isPhonics ? 'phonics' : null;
+        this.familyMisses = 0;
         this.currentEquation = null;
         this.currentRoundScorePlan = null;
         this.score = 0;
@@ -402,9 +404,11 @@ class WordGameController {
         }
 
         this.generateEquation();
+        this.familyMisses = 0;
         this.createAnswerBlocks();
+        this.callbacks.onFamilyRound?.(this.currentEquation);
         this.clueNarrator?.startRound(this.currentEquation.word);
-        this.phonicsNarrator?.startRound(this.currentEquation.word);
+        this.phonicsNarrator?.startRound(this.currentEquation.word, { ending: this.currentEquation.familyEnding });
         setTimeout(() => this.optimizeEquationLayout(), 100);
 
         if (!this.isPhonics && this.timeRemaining > 0 && !this.gameTimer) {
@@ -458,6 +462,10 @@ class WordGameController {
     }
 
     generateEquation() {
+        if (this.isWordFamily) {
+            this.currentEquation = this.callbacks.getFamilyEquation();
+            return;
+        }
         const preferredLength = this.isPhonics ? (this.phonicsRounds++ < 2 ? 2 : 3) : null;
         this.currentEquation = this.wordGenerator.generate(this.gameState.level, preferredLength);
     }
@@ -671,6 +679,7 @@ class WordGameController {
             const slot = document.createElement('div');
             slot.className = 'equation-slot';
             slot.dataset.position = String(index);
+            if (this.isWordFamily) slot.dataset.familyPart = index < this.currentEquation.onset.length ? 'onset' : 'ending';
             display.appendChild(slot);
         });
 
@@ -686,7 +695,14 @@ class WordGameController {
         if (this.roundInputLocked()) return;
         const slot = document.querySelector('#equationDisplay .equation-slot:not(.filled)');
         if (!slot) return;
+        if (this.isWordFamily && this.familyMisses >= 2 && block.dataset.value !== this.currentEquation.word[Number(slot.dataset.position)]) {
+            this.showFamilyHint();
+            return;
+        }
+        slot.querySelector('.hint-overlay')?.remove();
+        block.classList.remove('phonics-hinted-letter');
         this.placeBlockInSlot(block, slot);
+        if (this.isWordFamily && this.familyMisses >= 2 && !this.roundInputLocked()) this.showFamilyHint();
         this.phonicsNarrator?.letterPlaced();
         if (event.detail === 0 && !this.roundInputLocked()) {
             document.querySelector('#answerBlocks .answer-block')?.focus();
@@ -1150,6 +1166,9 @@ class WordGameController {
         const isGoldBonus = Boolean(this.currentRoundScorePlan?.isGoldBonus);
 
         this.score = newScore;
+        this.callbacks.onPhonicsPoints?.(pointsEarned);
+        this.callbacks.onPhonicsCelebrate?.();
+        const familyAdvance = this.callbacks.onWordSolved?.(this.currentEquation.word);
         window.LAHSPointsBridge?.awardPoints(pointsEarned, {
             label: isGoldBonus ? 'Gold Rush Bonus' : 'Correct Answer',
             meta: {
@@ -1173,7 +1192,16 @@ class WordGameController {
             }
         });
 
-        this.scheduleNextQuestion(this.isPhonics || this.gameState.level === 1 ? 1500 : 800);
+        if (this.isWordFamily) {
+            const wordClip = getFamilyWordClip(this.currentEquation.word);
+            this.waitingForPhonicsAudio = true;
+            this.phonicsNarrator.playFamilySequence(['family/correct', wordClip]).finally(() => {
+                this.waitingForPhonicsAudio = false;
+                if (!this.gameEnded) this.scheduleNextQuestion(450, familyAdvance || undefined);
+            });
+        } else {
+            this.scheduleNextQuestion(this.isPhonics || this.gameState.level === 1 ? 1500 : 800);
+        }
     }
 
     scheduleNextQuestion(delayMs = 0, advance = () => this.nextQuestion()) {
@@ -1192,6 +1220,10 @@ class WordGameController {
     }
 
     handleIncorrect() {
+        if (this.isWordFamily) {
+            this.retryFamilyWord();
+            return;
+        }
         this.clueNarrator?.endRound();
         this.phonicsNarrator?.endRound();
         window.musicController?.playAnswerFeedback('incorrect');
@@ -1213,8 +1245,33 @@ class WordGameController {
         }
     }
 
+    retryFamilyWord() {
+        this.phonicsNarrator.endRound();
+        this.familyMisses++;
+        const word = this.currentEquation.word;
+        window.musicController?.playAnswerFeedback('incorrect');
+        this.showFeedback(false, 'Good try!', '💛', {
+            incorrectAnswerFx: { word, durationMs: 1800, title: 'Let’s try again' }
+        });
+        this.scheduleNextQuestion(1900, () => {
+            this.clearAllSlots();
+            this.phonicsNarrator.startRound(word, { ending: this.currentEquation.familyEnding, retry: true });
+            if (this.familyMisses >= 2) this.showFamilyHint();
+        });
+    }
+
+    showFamilyHint() {
+        const slot = document.querySelector('#equationDisplay .equation-slot:not(.filled)');
+        if (!slot) return;
+        const answer = this.currentEquation.word[Number(slot.dataset.position)];
+        document.querySelectorAll('#answerBlocks .answer-block').forEach((block) => {
+            block.classList.toggle('phonics-hinted-letter', block.dataset.value === answer);
+        });
+        this.flashHintInSlot(slot, answer);
+    }
+
     roundInputLocked() {
-        return this.gameEnded || this.waitingForPhonicsAudio || this.nextQuestionTimeout !== null;
+        return this.gameEnded || this.waitingForPhonicsAudio || this.nextQuestionTimeout !== null || Boolean(this.callbacks.isSuspended?.());
     }
 
     showFeedback(success, msg, icon, options = null) {
@@ -1227,7 +1284,7 @@ class WordGameController {
         this.clearSelectedBlock();
         const slots = document.querySelectorAll('.filled');
         slots.forEach(slot => {
-            const block = slot.firstElementChild;
+            const block = slot.querySelector('.answer-block, .operation-triangle');
             if (block) this.returnBlock(block);
             slot.classList.remove('filled');
         });
@@ -1334,6 +1391,10 @@ class WordGameController {
 
     skipQuestion() {
         if (this.roundInputLocked()) return;
+        if (this.isWordFamily) {
+            this.showFamilyHint();
+            return;
+        }
         if (this.isPhonics) {
             this.afterPhonicsSound(() => this.nextQuestion());
             return;
@@ -1357,7 +1418,7 @@ class WordGameController {
     updateLimitVisuals() {
         const skipButton = document.getElementById('skipQuestion');
         if (skipButton) {
-            skipButton.textContent = this.isPhonics ? 'New Word' : 'Skip';
+            skipButton.textContent = this.isWordFamily ? 'Help' : this.isPhonics ? 'New Word' : 'Skip';
             skipButton.disabled = this.isPhonics ? false : this.skipsUsed >= this.maxSkips;
         }
         if (this.isPhonics) return;

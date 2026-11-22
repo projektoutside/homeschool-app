@@ -1,0 +1,422 @@
+/* Phonics shares the puzzle’s Fredoka lettering, greenery, and warm gold controls. */
+.phonics-landing, .phonics-shop {
+    --story-ink: #172e2b;
+    --story-green: #163c38;
+    --story-paper: #fff8e7;
+    --story-gold: #ffd487;
+    color: var(--story-ink);
+    font-family: Nunito, system-ui, sans-serif;
+}
+.phonics-landing [hidden], .phonics-shop [hidden], .phonics-lesson[hidden], .phonics-game-shop[hidden] { display: none; }
+.phonics-landing {
+    grid-template-rows: auto minmax(0, 1fr);
+    width: min(100%, 1030px);
+    inset-inline: 0;
+    height: 100%;
+    padding: max(.75rem, env(safe-area-inset-top)) clamp(.8rem, 3vw, 2rem) max(.75rem, env(safe-area-inset-bottom));
+    margin: 0 auto;
+}
+.phonics-landing-bar, .phonics-shop-header, .phonics-page-actions {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    flex-wrap: wrap;
+}
+.phonics-landing-bar { justify-content: space-between; }
+.phonics-landing-content {
+    display: grid;
+    position: relative;
+    align-content: safe center;
+    min-height: 0;
+    overflow-y: auto;
+    padding-block: .75rem;
+}
+.phonics-mode-heading { color: #fff8e7; text-align: center; margin-bottom: clamp(.6rem, 3vh, 1.35rem); }
+.phonics-landing h2, .phonics-shop h2, .phonics-shop h3 { font-family: 'Fredoka One', Nunito, sans-serif; line-height: 1.03; margin: 0; }
+.phonics-mode-heading h2 { font-size: clamp(2.5rem, 9vw, 5.2rem); text-shadow: 0 3px #163c38; }
+.phonics-mode-heading p { margin: .35rem 0 0; font-weight: 800; font-size: 1.1rem; }
+.phonics-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.65rem, 3vw, 1.5rem); width: min(100%, 760px); justify-self: center; }
+.phonics-mode-card {
+    min-width: 0;
+    appearance: none;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    color: #29243a;
+    border: 2px solid #fff7dc;
+    border-radius: 1.65rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(.85rem, 3vw, 1.6rem) clamp(.55rem, 3vw, 1.2rem);
+    box-shadow: 0 7px 0 rgba(17, 45, 36, .45), 0 15px 32px #123a3148;
+    min-height: 14rem;
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+.phonics-mode-card:hover { transform: translateY(-4px); }
+.phonics-mode-card:active { transform: translateY(3px); box-shadow: 0 2px 0 #14372b90; }
+.phonics-mode-card strong { font: 400 clamp(1.14rem, 3.2vw, 1.85rem)/1.1 'Fredoka One', Nunito, sans-serif; margin-top: auto; }
+.phonics-mode-card small { font: 800 clamp(.84rem, 2.6vw, 1.05rem)/1.2 Nunito, sans-serif; margin-top: .45rem; }
+.phonics-mode-normal { background: radial-gradient(circle at 30% 21%, #f7ebff 0 18%, transparent 38%), linear-gradient(145deg, #e4d1fa, #bfb7fa); }
+.phonics-mode-family { background: radial-gradient(circle at 23% 44%, #fff8d2 0 13%, transparent 45%), linear-gradient(140deg, #ffe8a6, #faa988); }
+.phonics-mode-art { font: 400 clamp(1.5rem, 6vw, 3.1rem)/1 'Fredoka One', Nunito, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 5rem; margin: .35rem 0 .7rem; padding: 0 .55em; border-radius: 1.15rem; color: #473878; background: #fff9e9; box-shadow: 0 6px #8b71c673; transform: rotate(-8deg); }
+.phonics-mode-art span { border-radius: .45rem; padding: .2em; color: #fff7ff; background: #735ca9; margin-left: .14em; transform: rotate(10deg); text-shadow: 0 1px 0 #332a52; }
+.phonics-mode-family .phonics-mode-art { color: #802a47; transform: rotate(6deg); box-shadow: 0 6px #d67d5c9c; }
+.phonics-mode-family .phonics-mode-art span { margin: 0 .16em 0 -.2em; background: #8c3855; transform: rotate(-11deg); }
+.phonics-soft, .phonics-cta {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: .85rem;
+    cursor: pointer;
+    min-height: 45px;
+    padding: .45rem .75rem;
+    font: 900 .92rem/1.15 Nunito, sans-serif;
+    transition: transform .16s ease, background .16s ease;
+}
+.phonics-soft { background: #fff8e7; color: #24433a; box-shadow: 0 3px 0 #163c3833; border-color: #e3cca6; }
+.phonics-cta { background: #215f4e; color: #fffdf4; border-color: #143f35; box-shadow: 0 4px #143f35; min-width: 7rem; }
+.phonics-soft:active:not(:disabled), .phonics-cta:active:not(:disabled) { transform: translateY(2px); }
+.phonics-cta:disabled, .phonics-soft:disabled { cursor: default; opacity: .78; }
+:is(.phonics-landing, .phonics-shop) button:focus-visible, .phonics-game-shop:focus-visible, #hearFamilyBlend:focus-visible { outline: 3px solid #9e2b63; outline-offset: 3px; }
+.phonics-shop-launch { display: inline-flex; align-items: center; justify-content: center; gap: .32rem; }
+.phonics-shop-launch [data-shop-balance] { background: #ffe7a5; color: #533b10; border-radius: 1rem; padding: .11rem .45rem; }
+.phonics-story { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.32fr); width: min(100%, 850px); margin: 0 auto; background: var(--story-paper); border: 2px solid #fff; border-radius: 1.7rem; overflow: hidden; box-shadow: 0 12px 34px #173e3a6b; }
+.phonics-story-copy { padding: clamp(1rem, 3vw, 2rem); }
+.phonics-story h2 { font-size: clamp(2rem, 5.2vw, 3.65rem); }
+.phonics-story h2 em { color: #a03559; font-style: normal; }
+.phonics-story-copy > p { margin: .44rem 0; font-weight: 800; }
+.phonics-step { color: #64532f; font-size: .9rem; font-weight: 900; }
+.phonics-story-copy .phonics-name-note { font-size: .83rem; color: #52462f; margin-bottom: .8rem; }
+.phonics-illustration {
+    display: grid; place-items: center; min-height: 8rem;
+    position: relative;
+    isolation: isolate;
+    background: radial-gradient(circle at 50% 50%, #fff4d7 0 24%, transparent 24.5%),
+      radial-gradient(circle at 22% 23%, #fffaedbc 0 6%, transparent 6.5%), radial-gradient(circle at 78% 72%, #fef4d9ac 0 8%, transparent 8.5%), #f5c1d2;
+}
+[data-story-color='gold'] .phonics-illustration { background-color: #f8cd8c; }
+[data-story-color='aqua'] .phonics-illustration { background-color: #98d8cf; }
+[data-story-color='lavender'] .phonics-illustration { background-color: #d8c3f3; }
+.phonics-illustration::before, .phonics-illustration::after {
+    content: '✦'; position: absolute; color: #fff8e9; left: 17%; bottom: 23%; font-size: clamp(1.4rem, 4vw, 3.4rem); animation: phonics-bob 3.6s ease-in-out infinite alternate;
+}
+.phonics-illustration::after { left: auto; right: 16%; top: 22%; bottom: auto; animation-delay: .6s; }
+.phonics-illustration > span { font-size: clamp(3.6rem, 13vw, 8.4rem); line-height: 1; filter: drop-shadow(0 .13em 0 #38203835); }
+@keyframes phonics-bob { to { transform: translateY(-7px) rotate(12deg); } }
+.phonics-word-preview {
+    padding: 0; margin: .7rem 0 1rem; list-style: none;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .36rem;
+}
+.phonics-word-preview li {
+    display: flex; align-items: center; justify-content: center; gap: .02em; min-height: 2.22rem; padding: .19rem;
+    font: 400 clamp(.82rem, 3.6vw, 1.3rem)/1.1 'Fredoka One', Nunito, sans-serif;
+    color: #453466; border: 1px solid #e2d6ba; border-radius: .55rem; background: #fffcf4;
+}
+.phonics-word-preview b { color: #94334e; font-weight: inherit; }
+.phonics-finale { max-width: 39rem; width: 100%; justify-self: center; text-align: center; padding: clamp(1rem, 4vw, 2.6rem); background: #fff8e7; border: 2px solid #fff; border-radius: 1.7rem; box-shadow: 0 12px 34px #173e3a6b; }
+.phonics-finale h2 { font-size: clamp(2rem, 7.5vw, 4rem); }
+.phonics-finale p { margin: .5rem 0 .8rem; font-weight: 800; }
+.phonics-finale .phonics-page-actions { justify-content: center; }
+.phonics-final-icon { display: block; font-size: clamp(2.2rem, 8vw, 4.4rem); line-height: 1; margin-bottom: .5rem; }
+.phonics-practice { margin-top: .85rem; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+.phonics-practice button { min-width: 5rem; }
+.gameplay-page[data-mode='phonics'] .game-header {
+    display: grid;
+    grid-template-areas: 'actions info shop';
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    gap: .45rem;
+}
+.gameplay-page[data-mode='phonics'] .game-info { grid-area: info; position: static; transform: none; min-width: 0; justify-content: center; }
+.gameplay-page[data-mode='phonics'] .gameplay-top-actions { grid-area: actions; }
+.phonics-lesson[data-has-onset='false'] :is(.phonics-lesson-equals, #phonicsLessonWord) { display: none; }
+.phonics-game-shop { grid-area: shop; font-size: .84rem; white-space: nowrap; align-self: center; justify-self: end; }
+.gameplay-page[data-mode='phonics'] .phonics-lesson:not([hidden]) {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem .65rem;
+    padding: .35rem; border-radius: .65rem; background: #173d36; color: #fff5de;
+}
+.phonics-lesson p { margin: 0; font-size: .81rem; font-weight: 900; }
+.phonics-lesson-sounds { display: flex; gap: .19em; align-items: center; font: 400 1.1rem/1 'Fredoka One', Nunito, sans-serif; }
+.phonics-lesson-sounds strong { padding: .23em .28em; border-radius: .3rem; }
+#phonicsOnset { color: #3d2959; background: #dcc8ff; }
+#phonicsRime { color: #702845; background: #ffd7db; }
+#phonicsLessonWord { color: #ffe29a; }
+.phonics-lesson[data-part='onset'] #phonicsOnset, .phonics-lesson[data-part='ending'] #phonicsRime, .phonics-lesson[data-part='word'] #phonicsLessonWord { outline: 2px solid #fff3b7; outline-offset: 2px; }
+#hearFamilyBlend { min-height: 44px; }
+.gameplay-page[data-family='true'] .equation-slot[data-family-part='onset'] { outline: 2px solid #d7bdff; outline-offset: 2px; }
+.gameplay-page[data-family='true'] .equation-slot[data-family-part='ending'] { outline: 2px solid #ffccd9; outline-offset: 2px; }
+.gameplay-page[data-mode='phonics'] .equation-slot.phonics-sound-slot { outline: 3px solid #ffe28a; outline-offset: 4px; }
+.gameplay-page[data-mode='phonics'] .answer-block.phonics-hinted-letter { outline: 3px dashed #fff1a0; outline-offset: 4px; }
+.gameplay-page[data-family='true'] .answer-block.placed { animation: phonics-snap .2s ease-out; }
+@keyframes phonics-snap { from { transform: scale(.94); } to { transform: scale(1); } }
+.phonics-shop {
+    width: min(60rem, calc(100% - 1.1rem)); max-width: none;
+    max-height: min(44rem, calc(100dvh - max(1rem, env(safe-area-inset-top) + env(safe-area-inset-bottom))));
+    margin: auto; padding: 0; overflow: hidden; border: 2px solid #ffefc9; border-radius: 1.4rem;
+    box-shadow: 0 12px 60px #092922bb; background: var(--story-paper);
+}
+.phonics-shop[open] {
+    display: grid; grid-template-rows: auto auto minmax(0, 1fr);
+    animation: phonics-open .19s ease-out;
+}
+.phonics-shop::backdrop { background: #0a2625b5; }
+@keyframes phonics-open { from { opacity: .6; transform: translateY(5px) scale(.985); } to { opacity: 1; transform: none; } }
+.phonics-shop-header {
+    justify-content: space-between; position: relative;
+    background: #1b4841; color: #ffefd1; padding: .64rem clamp(.65rem, 3vw, 1.2rem);
+}
+.phonics-shop-header > div { display: flex; align-items: center; gap: .45rem; }
+.phonics-shop-header h2 { font-size: clamp(1.25rem, 3.8vw, 2.05rem); }
+.phonics-shop-sign { font-size: 1.45rem; }
+.phonics-wallet { margin: 0 0 0 auto; padding: .35rem .5rem; border-radius: .5rem; background: #ffe4a5; color: #523811; font-weight: 900; }
+.phonics-shop-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #dbc6a1; gap: .32rem; padding: .4rem .65rem; background: #f6ecd5; }
+.phonics-shop-tabs button { min-height: 44px; padding: .3rem .2rem; border: 1px solid transparent; border-radius: .6rem; font: 900 .87rem/1 Nunito, sans-serif; color: #28443b; background: transparent; cursor: pointer; }
+.phonics-shop-tabs button[aria-pressed='true'] { background: #fffaf0; border-color: #dec7a2; color: #623451; box-shadow: 0 2px #d9bf94; }
+.phonics-shop-body { display: grid; grid-template-columns: minmax(12rem, 29%) minmax(0, 1fr); min-height: 0; }
+.phonics-shop-counter {
+    position: relative; display: grid; align-content: start; justify-items: center; gap: .45rem; text-align: center;
+    min-width: 0; min-height: 0; padding: .75rem; border-right: 1px solid #e4d2ae; overflow-y: auto; background: #fff7e5;
+}
+.phonics-shop-stage { position: relative; isolation: isolate; display: grid; place-items: center; width: 100%; min-height: 8.4rem; overflow: hidden; background: radial-gradient(ellipse at 50% bottom, #bc9dc96e, transparent 66%), #244740; border-radius: .8rem; }
+.phonics-shop-stage::before { content: ''; position: absolute; background: #ffe8b42b; width: 75%; height: 16%; bottom: 13%; border-radius: 50%; }
+.phonics-shop-counter h3 { font-size: clamp(1rem, 2.3vw, 1.45rem); }
+.phonics-shop-counter p { margin: 0; font-size: .87rem; font-weight: 800; }
+.phonics-shop-counter #phonicsShopStatus { min-height: 1.1em; color: #2b604c; }
+.phonics-shop-scroll { overflow: auto; min-width: 0; min-height: 0; overscroll-behavior: contain; padding: .7rem; background: #f3e8cd; }
+.phonics-shop-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.35rem), 1fr)); gap: .5rem; }
+.phonics-shop-card { appearance: none; text-align: left; border: 1px solid #dcc7a4; background: #fffaef; color: #223d33; border-radius: .8rem; min-width: 0; padding: .45rem; display: grid; gap: .23rem; font: 900 .85rem/1.15 Nunito, sans-serif; cursor: pointer; }
+.phonics-shop-card[aria-pressed='true'] { border-color: #a83f73; box-shadow: 0 0 0 1px #a83f73 inset; }
+.phonics-item-state { color: #645338; font-size: .73rem; }
+.phonics-sample { display: grid; place-items: center; position: relative; isolation: isolate; width: 3.15rem; height: 3.15rem; justify-self: center; border-radius: .6rem; font: 400 1.55rem/1 'Fredoka One', Nunito, sans-serif; }
+.phonics-shop-stage .phonics-sample { width: 4.6rem; height: 4.6rem; font-size: 2.35rem; transform: rotate(-5deg); }
+.letter-sample { background: #f5db94; color: #3e2d20; box-shadow: 0 4px 0 #a27641; }
+.border-sample { background: #274841; color: #ffe5a6; }
+.effect-sample { color: var(--effect-accent); background: radial-gradient(circle at center, color-mix(in srgb, var(--effect-accent), transparent 77%), transparent 77%), #26463e; }
+.phonics-equipment { background: #fff7e5; border: 1px solid #e5d1ae; border-radius: .8rem; padding: .3rem .55rem; margin-bottom: .65rem; }
+.phonics-equipment > div { display: flex; gap: .5rem; align-items: center; justify-content: space-between; padding: .2rem 0; }
+.phonics-equipment small { display: block; color: #5a513c; }
+.phonics-effect-layer { position: absolute; inset: 0; pointer-events: none; overflow: clip; z-index: 9; }
+.phonics-effect-layer > span { position: absolute; left: 50%; top: 49%; line-height: 1; text-shadow: 0 1px 3px #1b2c39; font-family: system-ui, sans-serif; will-change: transform, opacity; }
+@media (orientation: portrait) {
+    .gameplay-page[data-mode='phonics'] .game-header { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'info shop' 'actions actions'; }
+}
+@media (max-width: 570px) and (orientation: portrait) {
+    .phonics-story { grid-template-columns: minmax(0, 1fr); }
+    .phonics-illustration { min-height: clamp(5rem, 16vh, 8.5rem); }
+    .phonics-illustration > span { font-size: clamp(2.5rem, 11vh, 4.9rem); }
+    .phonics-shop-header {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .phonics-wallet { font-size: .8rem; white-space: nowrap; }
+    .phonics-shop-header > div { gap: .25rem; }
+    .phonics-shop-header h2 { font-size: 1.2rem; }
+    .phonics-shop-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .phonics-shop-counter { grid-template-columns: minmax(4.5rem, 30%) minmax(0, 1fr); grid-auto-rows: auto; align-items: center; padding: .45rem .6rem; gap: .3rem .6rem; border-right: 0; border-bottom: 1px solid #e1d1ad; }
+    .phonics-shop-stage { grid-column: 1; grid-row: 1 / span 5; min-height: 5.8rem; }
+    .phonics-shop-stage .phonics-sample { width: 3.15rem; height: 3.15rem; font-size: 1.7rem; }
+    .phonics-shop-counter :is(h3, p, button) { grid-column: 2; }
+    .phonics-shop-counter .phonics-soft, .phonics-shop-counter .phonics-cta { width: 100%; }
+    .phonics-shop-tabs button { font-size: .8rem; }
+    .phonics-shop-tabs button span { display: block; margin-bottom: .13rem; }
+    .phonics-shop-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+    .phonics-mode-card { border-radius: 1rem; min-height: 11.5rem; }
+    .phonics-mode-art { min-height: 3.5rem; }
+    .phonics-shop-sign { display: none; }
+    .phonics-shop-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+    .phonics-landing-content { padding-block: .35rem; }
+    .phonics-mode-heading { margin-bottom: .55rem; }
+    .phonics-mode-heading h2 { font-size: 2.25rem; }
+    .phonics-mode-card { min-height: 8.5rem; }
+    .phonics-mode-art { min-height: 3.25rem; font-size: 1.65rem; }
+    .phonics-story h2, .phonics-finale h2 { font-size: 1.9rem; }
+    .phonics-story-copy { padding: .6rem .9rem; }
+    .phonics-word-preview { margin: .35rem 0 .5rem; }
+    .phonics-word-preview li { min-height: 1.9rem; }
+    .gameplay-page[data-family='true']:not([style*='display: none']) {
+        display: grid !important;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-rows: auto minmax(min-content, 1fr) minmax(min-content, 1fr) auto;
+        grid-template-areas: 'header header header header header header'
+            'equation equation equation panel panel panel'
+            'letters letters letters panel panel panel'
+            'undo undo clear clear skip skip';
+    }
+    .gameplay-page[data-family='true'] .game-header { grid-area: header; }
+    .gameplay-page[data-family='true'] .equation-container { grid-area: equation; align-self: center; }
+    .gameplay-page[data-family='true'] .answer-blocks-container { grid-area: letters; align-self: center; }
+    .gameplay-page[data-family='true'] .game-controls { display: contents; }
+    .gameplay-page[data-family='true'] .control-display-panel {
+        grid-area: panel; align-self: center; width: auto; padding: .45rem; grid-template-columns: minmax(0, 1fr);
+    }
+    .gameplay-page[data-family='true'] #undoMove { grid-area: undo; }
+    .gameplay-page[data-family='true'] #clearEquation { grid-area: clear; }
+    .gameplay-page[data-family='true'] .skip-control-wrapper { grid-area: skip; }
+    .gameplay-page[data-family='true'] :is(#clearEquation, #undoMove, #skipQuestion) { width: 100%; min-width: 0; }
+    .phonics-shop-stage { min-height: 5.25rem; }
+    .phonics-shop-stage .phonics-sample { width: 3.6rem; height: 3.6rem; font-size: 1.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(.phonics-landing, .phonics-shop, .phonics-lesson) *, .phonics-shop[open], .gameplay-page[data-family='true'] .answer-block.placed {
+        animation: none; transition: none;
+    }
+    .phonics-illustration::before, .phonics-illustration::after { animation: none; }
+}
+
+/* Shared artwork for catalog samples and live tiles. Each design defines a material and silhouette. */
+:is(.gameplay-page[data-mode='phonics'][data-block-design] .answer-block, .letter-sample[data-block-design]) {
+    background: var(--tile-art);
+    border: var(--tile-rim, 2px solid #ffefd3);
+    border-radius: var(--tile-shape, .65rem);
+    color: var(--tile-ink, #332835);
+    text-shadow: var(--tile-shadow, 0 1px 0 #ffffff9a);
+    box-shadow: var(--tile-depth, 0 4px 0 #3e35288c), inset 0 0 0 1px #ffffff6e;
+    opacity: 1;
+}
+[data-block-design='wood'] {
+    --tile-art: repeating-linear-gradient(7deg, #e7aa68 0 4px, #f2c78b 4px 7px, #eab778 7px 12px);
+    --tile-rim: 3px solid #9b5b2d; --tile-depth: 0 5px #794526; --tile-shape: .46rem; --tile-ink: #42291e;
+}
+[data-block-design='rainbow'] {
+    --tile-art: radial-gradient(ellipse at center, #fffdf0 0 40%, transparent 43%), conic-gradient(#fb929e, #ffc87f, #86e2c0, #b6bcff, #f4a8e3, #fb929e);
+    --tile-rim: 2px solid #fff4db; --tile-shape: 24% 31% 24% 30%; --tile-depth: 0 4px #8a5897; --tile-ink: #462c68;
+}
+[data-block-design='crystal'] {
+    --tile-art: linear-gradient(143deg, transparent 23%, #ffffffac 24% 29%, transparent 30%), conic-gradient(at 70% 29%, #c0a5ee, #bfefff, #a686d2, #f0e7ff, #c0a5ee);
+    --tile-rim: 3px ridge #ddd2ff; --tile-shape: 20% 6% 22% 6%; --tile-depth: 0 4px #664c91; --tile-ink: #36254a;
+}
+[data-block-design='candy'] {
+    --tile-art: radial-gradient(ellipse at 50% 20%, #fff2f786 0 25%, transparent 75%), repeating-linear-gradient(-40deg, #ffd8e7 0 10px, #ffa9cb 10px 20px);
+    --tile-rim: 3px double #a93667; --tile-shape: 36%; --tile-depth: 0 4px #a93667; --tile-ink: #702044;
+}
+[data-block-design='galaxy'] {
+    --tile-art: radial-gradient(circle at 12% 23%, #eee6ff 0 2%, transparent 4%), radial-gradient(circle at 82% 18%, #fff6d9 0 1%, transparent 3%), radial-gradient(circle at 84% 68%, #eddaff 0 2%, transparent 4%), radial-gradient(ellipse at 25% 80%, #7952ac, transparent 59%), #23234e;
+    --tile-rim: 2px solid #aea0f2; --tile-shape: .65rem .17rem .65rem .17rem; --tile-depth: 0 4px #191936; --tile-ink: #fff8fd; --tile-shadow: 0 2px #251640;
+}
+[data-block-design='ice'] {
+    --tile-art: linear-gradient(45deg, transparent 31%, #eefcffcc 31% 33%, transparent 33%), linear-gradient(145deg,#e5fbff 16%, #a4d9f3 20% 48%, #d8faff 50%, #8fcce5);
+    --tile-rim: 3px double #e6f9ff; --tile-shape: .4rem .65rem .19rem .6rem; --tile-depth: 0 4px #447f9f; --tile-ink: #16445a;
+}
+[data-block-design='fire'] {
+    --tile-art: radial-gradient(ellipse at bottom, #e96830 0 22%, transparent 58%), linear-gradient(135deg, #76283a, #9e3e33 55%, #481f32);
+    --tile-rim: 2px solid #e6a461; --tile-shape: .29rem .79rem .25rem .73rem; --tile-depth: 0 4px #682329; --tile-ink: #fff5d1; --tile-shadow: 0 2px #5b2730;
+}
+[data-block-design='bubble'] {
+    --tile-art: radial-gradient(ellipse at 31% 23%, #ffffff 0 9%, transparent 14%), radial-gradient(circle at 39% 31%, #f2ffff, #bdedec 54%, #8fa4f4);
+    --tile-rim: 2px solid #e5fcff; --tile-shape: 50%; --tile-depth: 0 4px #536894; --tile-ink: #293a67;
+}
+[data-block-design='gold'] {
+    --tile-art: linear-gradient(130deg, #d8942e 0 10%, #fff4ab 18%, #efbd54 33% 59%, #fde797 70%, #bc7420);
+    --tile-rim: 4px ridge #fbda72; --tile-shape: .3rem; --tile-depth: 0 4px #896021; --tile-ink: #573516;
+}
+[data-block-design='dino'] {
+    --tile-art: radial-gradient(circle at 18% 75%, #50734380 0 5%, transparent 7%), radial-gradient(circle at 81% 20%, #63884f90 0 7%, transparent 9%), repeating-linear-gradient(42deg, #d0e5a3 0 8px, #bed793 8px 15px);
+    --tile-rim: 3px solid #718b54; --tile-shape: 33% 20% 24% 27%; --tile-depth: 0 4px #556b43; --tile-ink: #344424;
+}
+[data-block-design='ocean'] {
+    --tile-art: radial-gradient(ellipse at 22% -38%, #bef7ee 0 28%, transparent 31%), radial-gradient(ellipse at 60% -40%, #8ae5e0 0 37%, transparent 38%), linear-gradient(#65c4d8, #17658a);
+    --tile-rim: 2px solid #aff0e5; --tile-shape: 32% 18% 23% 18%; --tile-depth: 0 4px #124964; --tile-ink: #fffef7; --tile-shadow: 0 2px #144b66;
+}
+[data-block-design='magic'] {
+    --tile-art: radial-gradient(circle at 18% 80%, #f8cffe 0 2%, transparent 4%), radial-gradient(circle at 82% 23%, #ffdd8e 0 4%, transparent 6%), conic-gradient(from 28deg, #473772, #753f83, #254164, #473772);
+    --tile-rim: 3px double #e7c68f; --tile-shape: 29% 7% 29% 7%; --tile-depth: 0 4px #392a59; --tile-ink: #ffecca; --tile-shadow: 0 2px #392750;
+}
+:is(.gameplay-page[data-mode='phonics'][data-border-design] .equation-slot, .border-sample[data-border-design]) {
+    border: var(--frame-rim, 4px solid transparent);
+    border-radius: var(--frame-shape, .65rem);
+    background: var(--frame-surface, #23453f);
+    box-shadow: var(--frame-light, inset 0 0 0 1px #fffcde87);
+}
+[data-border-design='rainbow'] {
+    --frame-surface: linear-gradient(#244641,#244641) padding-box, conic-gradient(#ffadbb,#ffd994,#81e3c9,#a8b7ff,#dfb3f9,#ffadbb) border-box;
+    --frame-shape: 24%; --frame-light: 0 0 0 1px #fff0d3;
+}
+[data-border-design='neon'] {
+    --frame-rim: 3px solid #afff83; --frame-shape: .38rem;
+    --frame-light: 0 0 .35rem #a8ff83a8, inset 0 0 .41rem #a8ff8380;
+}
+[data-border-design='royal'] {
+    --frame-rim: 5px ridge #f5cb63; --frame-shape: .24rem;
+    --frame-surface: #493255; --frame-light: 0 2px #6c491d, inset 0 0 0 1px #e2ab4a;
+}
+[data-border-design='diamond'] {
+    --frame-surface: linear-gradient(#273755,#273755) padding-box, conic-gradient(#d2f6fc, #a68ce2 18%, #ffefff 25%, #a68ce2 43%, #d2f6fc 50%, #a68ce2 70%, #ffefff 76%, #a68ce2 91%, #d2f6fc) border-box;
+    --frame-shape: 24% 7% 24% 7%;
+}
+[data-border-design='cane'] {
+    --frame-rim: 5px solid transparent; --frame-shape: 19%;
+    --frame-surface: linear-gradient(#51384b,#51384b) padding-box, repeating-linear-gradient(45deg,#ffe9e3 0 6px,#d95468 6px 12px) border-box;
+}
+[data-border-design='vine'] {
+    --frame-rim: 4px dotted #a1d778; --frame-shape: 8% 29% 8% 29%;
+    --frame-surface: #264c40; --frame-light: 0 0 0 2px #456b43, inset 0 0 0 2px #5d884d;
+}
+[data-border-design='frozen'] {
+    --frame-rim: 5px solid transparent; --frame-shape: 8% 18% 5% 22%;
+    --frame-surface: linear-gradient(#234454,#234454) padding-box, repeating-linear-gradient(136deg,#b4e0fc 0 7px,#ebfcff 7px 10px,#6ba5d9 10px 15px) border-box;
+}
+[data-border-design='galaxy'] {
+    --frame-rim: 4px dotted #dcc5ff; --frame-shape: 25% 14%;
+    --frame-surface: radial-gradient(ellipse at 72% 15%, #73559d, #292e56 68%);
+    --frame-light: 0 0 0 2px #4f4c81, inset 0 0 0 2px #9d8ed6;
+}
+[data-border-design='electric'] {
+    --frame-rim: 4px solid transparent; --frame-shape: .17rem .85rem .17rem .85rem;
+    --frame-surface: linear-gradient(#343956,#343956) padding-box, repeating-linear-gradient(25deg,#e2e9ff 0 6px,#9380ff 6px 12px,#b9f9ff 12px 18px) border-box;
+    --frame-light: 0 0 .4rem #d7d7ff86;
+}
+[data-border-design='flower'] {
+    --frame-rim: 5px dotted #ffb5c5; --frame-shape: 42% 22% 38% 22%;
+    --frame-surface: #2b5545; --frame-light: 0 0 0 2px #b8d184, inset 0 0 0 2px #e2b0a4;
+}
+[data-border-design='treasure'] {
+    --frame-rim: 4px double #ffd087; --frame-shape: .75rem .75rem .17rem .17rem;
+    --frame-surface: linear-gradient(90deg,#674328 0 14%,#986034 14% 20%,#5a3826 20% 80%,#986034 80% 86%,#674328 86%);
+    --frame-light: inset 0 3px #e39758, 0 2px #4b3227;
+}
+[data-border-design='fairy'] {
+    --frame-rim: 4px dotted #fff5bc; --frame-shape: 32% 12% 30% 12%;
+    --frame-surface: radial-gradient(ellipse at 23% 27%,#566c61,#494165);
+    --frame-light: 0 0 0 2px #c4a1cc, inset 0 0 .35rem #f3b8ee;
+}
+@media (prefers-reduced-motion: no-preference) {
+    :is(.gameplay-page[data-mode='phonics'][data-border-design='electric']:not([data-low-effects='true']) .equation-slot, .border-sample[data-border-design='electric']) { animation: phonics-electric 2.4s ease-in-out infinite alternate; }
+}
+@keyframes phonics-electric { to { box-shadow: 0 0 .65rem #d7d7ffbd, inset 0 0 .35rem #9ed6e45e; } }
+
+
+[data-block-design='royaloak'] {
+    --tile-art: #7a4027; --premium-face: url('../Art/PhonicsBlocks/royaloak-2.webp');
+    --tile-ink: #fff2d6;
+}
+[data-block-design='prism'] {
+    --tile-art: #2e768d; --premium-face: url('../Art/PhonicsBlocks/prism-2.webp');
+    --tile-ink: #f5f6ff;
+}
+[data-block-design='meteorite'] {
+    --tile-art: #353c49; --premium-face: url('../Art/PhonicsBlocks/meteorite-2.webp');
+    --tile-ink: #fff5db;
+}
+:is(.gameplay-page[data-mode='phonics'][data-block-design$='royaloak'] .answer-block,
+    .gameplay-page[data-mode='phonics'][data-block-design$='prism'] .answer-block,
+    .gameplay-page[data-mode='phonics'][data-block-design$='meteorite'] .answer-block,
+    .letter-sample[data-block-design='royaloak'], .letter-sample[data-block-design='prism'],
+    .letter-sample[data-block-design='meteorite']) {
+    background: var(--premium-angle, var(--premium-face)) center / 122% no-repeat;
+    border: none; border-radius: 10%; box-shadow: none;
+    color: var(--tile-ink);
+    text-shadow: 0 1px 1px #080d19, 0 2px 0 #141318, 0 0 5px #15162b;
+    padding-bottom: 7%;
+}
+.phonics-shop-stage:has(.letter-sample:is([data-block-design='royaloak'],
+    [data-block-design='prism'], [data-block-design='meteorite'])) .phonics-sample {
+    width: min(90%, 7.4rem);
+    height: auto; aspect-ratio: 1; transform: none; background-size: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .gameplay-page[data-mode='phonics']:is([data-block-design='royaloak'], [data-block-design='prism'], [data-block-design='meteorite']) .answer-block:not(.placed):active {
+        transform: perspective(240px) rotateX(8deg) translateY(2px);
+    }
+}

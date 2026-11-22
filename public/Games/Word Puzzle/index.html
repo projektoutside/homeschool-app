@@ -15,6 +15,7 @@
         href="https://fonts.googleapis.com/css2?family=Fredoka+One:wght@400&family=Nunito:wght@400;600;700;800&family=Comic+Neue:wght@400;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/phonics-expansion.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
     <script src="../shared/lahsPointsBridge.js"></script>
@@ -54,6 +55,14 @@
             </button>
         </div>
     </div>
+
+    <section class="page phonics-landing" id="phonicsLanding" style="display: none;" aria-label="Phonics">
+        <header class="phonics-landing-bar">
+            <button class="phonics-soft" id="phonicsLandingBack" type="button">← Back</button>
+            <button class="phonics-soft phonics-shop-launch" id="phonicsLandingShop" type="button"><span aria-hidden="true">🛍️</span> Word Shop <span data-shop-balance>0</span></button>
+        </header>
+        <div class="phonics-landing-content" id="phonicsLandingContent"></div>
+    </section>
 
     <!-- Difficulty Selection Page -->
     <div class="page difficulty-page" id="difficultyPage" style="display: none;">
@@ -238,6 +247,7 @@
                     <span class="timer-unit">s</span>
                 </div>
             </div>
+            <button class="phonics-soft phonics-shop-launch phonics-game-shop" id="phonicsShopButton" type="button" hidden><span aria-hidden="true">🛍️</span> Word Shop <span data-shop-balance>0</span></button>
             <div class="header-problem-points">
                 <span>This puzzle: <span id="currentProblemPoints">0</span> pts</span>
                 <span class="point-mode-badge" id="pointModeBadge" hidden></span>
@@ -290,6 +300,14 @@
                         Voice <span aria-hidden="true">On</span>
                     </button>
                     <button type="button" class="clue-audio-button" id="hearClue">Hear Clue</button>
+                </div>
+                <div class="phonics-lesson" id="phonicsLesson" hidden>
+                    <p id="phonicsFamilyCounter"></p>
+                    <div class="phonics-lesson-sounds" aria-label="Beginning sound and rhyming ending">
+                        <strong id="phonicsOnset"></strong><span id="phonicsJoin" aria-hidden="true">+</span><strong id="phonicsRime"></strong>
+                        <span class="phonics-lesson-equals" aria-hidden="true">=</span><strong id="phonicsLessonWord"></strong>
+                    </div>
+                    <button class="clue-audio-button" id="hearFamilyBlend" type="button">🔊 Blend</button>
                 </div>
                 <div class="phonics-instructions" id="phonicsInstructions" hidden>
                     <p id="phonicsPrompt">Tap the letters in order.</p>
@@ -354,6 +372,34 @@
 
 
     </div>
+
+    <dialog id="phonicsWordShop" class="phonics-shop" aria-labelledby="phonicsShopTitle">
+        <header class="phonics-shop-header">
+            <div><span class="phonics-shop-sign" aria-hidden="true">🛍️</span><h2 id="phonicsShopTitle">Word Shop</h2></div>
+            <p class="phonics-wallet"><span aria-hidden="true">✦</span> <strong data-shop-balance>0</strong> points</p>
+            <button class="phonics-soft" id="phonicsShopClose" type="button" autofocus>Close</button>
+        </header>
+        <nav class="phonics-shop-tabs" aria-label="Shop categories">
+            <button type="button" data-shop-category="block" aria-pressed="true"><span aria-hidden="true">▣</span> Blocks</button>
+            <button type="button" data-shop-category="border" aria-pressed="false"><span aria-hidden="true">▧</span> Borders</button>
+            <button type="button" data-shop-category="effect" aria-pressed="false"><span aria-hidden="true">✦</span> Effects</button>
+            <button type="button" data-shop-category="collection" aria-pressed="false"><span aria-hidden="true">♥</span> My Collection</button>
+        </nav>
+        <div class="phonics-shop-body">
+            <section class="phonics-shop-counter" aria-label="Item preview">
+                <div class="phonics-shop-stage" id="phonicsShopStage"></div>
+                <h3 id="phonicsShopItemTitle">Try a design</h3>
+                <p id="phonicsShopItemInfo"></p>
+                <button class="phonics-soft" id="phonicsShopDemo" type="button" hidden>Play effect</button>
+                <button class="phonics-cta" id="phonicsShopAction" type="button" hidden>Buy</button>
+                <p id="phonicsShopStatus" role="status"></p>
+            </section>
+            <div class="phonics-shop-scroll" role="region" aria-label="Shop items" tabindex="0">
+                <div class="phonics-equipment" id="phonicsEquipment" hidden></div>
+                <div class="phonics-shop-cards" id="phonicsShopCards"></div>
+            </div>
+        </div>
+    </dialog>
 
     <!-- Custom Confirmation Modal -->
     <div class="feedback-overlay" id="confirmOverlay" style="display: none;">
@@ -433,6 +479,7 @@
     <script src="js/utils/MediumWordClues.js"></script>
     <script src="js/utils/AdvancedWordClues.js"></script>
     <script src="js/utils/PhonicsWords.js"></script>
+    <script src="js/utils/PhonicsFamilies.js"></script>
     <script src="js/utils/WordLibraryIndex.js"></script>
     <script src="js/utils/WordGenerator.js"></script>
     <script src="js/effects/ThreeJsBackground.js"></script>
@@ -440,6 +487,8 @@
     <script src="js/controllers/WordGameController.js"></script>
     <script src="js/controllers/ClueNarrator.js"></script>
     <script src="js/controllers/PhonicsNarrator.js"></script>
+    <script src="js/controllers/PhonicsShop.js"></script>
+    <script src="js/controllers/PhonicsExpansion.js"></script>
     <script src="js/controllers/GameController.js"></script>
     <script src="js/controllers/MusicController.js"></script>
     <script src="js/main.js"></script>

@@ -58,6 +58,22 @@ test('points RPC owns writes, is idempotent, and isolates users', async () => {
     });
     assert.equal((await db.query('select count(*)::int as count from public.user_points_events')).rows[0].count, 1);
 
+    const buy = (item, price) => db.query(
+      'select * from public.apply_game_points_event($1, $2, $3, $4)',
+      ['word-puzzle-game', 'word-shop-v1', item, -price],
+    );
+    assert.deepEqual((await buy('block-wood', 9)).rows[0], {
+      accepted: true, total_points: 1, reason: null,
+    });
+    assert.deepEqual((await buy('block-wood', 9)).rows[0], {
+      accepted: false, total_points: 1, reason: 'duplicate',
+    });
+    assert.equal((await buy('border-rainbow', 2)).rows[0].reason, 'insufficient_points');
+    const inventory = await db.query(
+      "select event_id, points from public.user_points_events where session_id = 'word-shop-v1' and points < 0",
+    );
+    assert.deepEqual(inventory.rows, [{ event_id: 'block-wood', points: -9 }]);
+
     await db.query(`select set_config('request.jwt.claim.sub', '${USER_B}', false)`);
     assert.equal((await db.query('select count(*)::int as count from public.user_points_events')).rows[0].count, 0);
     assert.equal((await apply('first', 7)).rows[0].total_points, 7);

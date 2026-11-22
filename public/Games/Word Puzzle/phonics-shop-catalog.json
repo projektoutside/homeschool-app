@@ -1,0 +1,341 @@
+[
+  {
+    "id": "block-wood",
+    "slot": "block",
+    "label": "Wooden Blocks",
+    "price": 65,
+    "rarity": "Common",
+    "icon": "🪵"
+  },
+  {
+    "id": "block-rainbow",
+    "slot": "block",
+    "label": "Rainbow Blocks",
+    "price": 170,
+    "rarity": "Uncommon",
+    "icon": "🌈"
+  },
+  {
+    "id": "block-crystal",
+    "slot": "block",
+    "label": "Crystal Blocks",
+    "price": 365,
+    "rarity": "Rare",
+    "icon": "💎"
+  },
+  {
+    "id": "block-candy",
+    "slot": "block",
+    "label": "Candy Blocks",
+    "price": 125,
+    "rarity": "Common",
+    "icon": "🍬"
+  },
+  {
+    "id": "block-galaxy",
+    "slot": "block",
+    "label": "Galaxy Blocks",
+    "price": 495,
+    "rarity": "Epic",
+    "icon": "🌌"
+  },
+  {
+    "id": "block-ice",
+    "slot": "block",
+    "label": "Ice Blocks",
+    "price": 240,
+    "rarity": "Rare",
+    "icon": "❄"
+  },
+  {
+    "id": "block-fire",
+    "slot": "block",
+    "label": "Ember Blocks",
+    "price": 320,
+    "rarity": "Rare",
+    "icon": "🔥"
+  },
+  {
+    "id": "block-bubble",
+    "slot": "block",
+    "label": "Bubble Blocks",
+    "price": 95,
+    "rarity": "Common",
+    "icon": "🫧"
+  },
+  {
+    "id": "block-gold",
+    "slot": "block",
+    "label": "Golden Blocks",
+    "price": 440,
+    "rarity": "Epic",
+    "icon": "✦"
+  },
+  {
+    "id": "block-dino",
+    "slot": "block",
+    "label": "Dinosaur Blocks",
+    "price": 190,
+    "rarity": "Uncommon",
+    "icon": "🦕"
+  },
+  {
+    "id": "block-ocean",
+    "slot": "block",
+    "label": "Ocean Blocks",
+    "price": 215,
+    "rarity": "Uncommon",
+    "icon": "🌊"
+  },
+  {
+    "id": "block-magic",
+    "slot": "block",
+    "label": "Enchanted Blocks",
+    "price": 650,
+    "rarity": "Legendary",
+    "icon": "✧"
+  },
+  {
+    "id": "block-royaloak",
+    "slot": "block",
+    "label": "Royal Oak 3D",
+    "price": 950,
+    "rarity": "Legendary",
+    "icon": "🪵",
+    "premium": true
+  },
+  {
+    "id": "block-prism",
+    "slot": "block",
+    "label": "Aurora Prism 3D",
+    "price": 1225,
+    "rarity": "Legendary",
+    "icon": "💎",
+    "premium": true
+  },
+  {
+    "id": "block-meteorite",
+    "slot": "block",
+    "label": "Meteorite Alloy 3D",
+    "price": 1500,
+    "rarity": "Legendary",
+    "icon": "☄",
+    "premium": true
+  },
+  {
+    "id": "border-rainbow",
+    "slot": "border",
+    "label": "Soft Rainbow",
+    "price": 85,
+    "rarity": "Common",
+    "icon": "🌈"
+  },
+  {
+    "id": "border-neon",
+    "slot": "border",
+    "label": "Neon Glow",
+    "price": 185,
+    "rarity": "Uncommon",
+    "icon": "⚡"
+  },
+  {
+    "id": "border-royal",
+    "slot": "border",
+    "label": "Royal Frame",
+    "price": 355,
+    "rarity": "Rare",
+    "icon": "♛"
+  },
+  {
+    "id": "border-diamond",
+    "slot": "border",
+    "label": "Diamond Corners",
+    "price": 385,
+    "rarity": "Rare",
+    "icon": "◇"
+  },
+  {
+    "id": "border-cane",
+    "slot": "border",
+    "label": "Candy Cane",
+    "price": 115,
+    "rarity": "Common",
+    "icon": "🍬"
+  },
+  {
+    "id": "border-vine",
+    "slot": "border",
+    "label": "Garden Vines",
+    "price": 150,
+    "rarity": "Uncommon",
+    "icon": "🌿"
+  },
+  {
+    "id": "border-frozen",
+    "slot": "border",
+    "label": "Frozen Crystal",
+    "price": 275,
+    "rarity": "Rare",
+    "icon": "❄"
+  },
+  {
+    "id": "border-galaxy",
+    "slot": "border",
+    "label": "Starry Galaxy",
+    "price": 480,
+    "rarity": "Epic",
+    "icon": "✦"
+  },
+  {
+    "id": "border-electric",
+    "slot": "border",
+    "label": "Electric Arc",
+    "price": 420,
+    "rarity": "Epic",
+    "icon": "ϟ"
+  },
+  {
+    "id": "border-flower",
+    "slot": "border",
+    "label": "Flower Garden",
+    "price": 165,
+    "rarity": "Uncommon",
+    "icon": "✿"
+  },
+  {
+    "id": "border-treasure",
+    "slot": "border",
+    "label": "Treasure Chest",
+    "price": 245,
+    "rarity": "Rare",
+    "icon": "🔑"
+  },
+  {
+    "id": "border-fairy",
+    "slot": "border",
+    "label": "Fairy Lights",
+    "price": 585,
+    "rarity": "Legendary",
+    "icon": "✧"
+  },
+  {
+    "id": "effect-sparkle",
+    "slot": "effect",
+    "label": "Sparkle Burst",
+    "price": 50,
+    "rarity": "Common",
+    "icon": "✦"
+  },
+  {
+    "id": "effect-rainbow",
+    "slot": "effect",
+    "label": "Rainbow Ribbons",
+    "price": 200,
+    "rarity": "Uncommon",
+    "icon": "🌈"
+  },
+  {
+    "id": "effect-hearts",
+    "slot": "effect",
+    "label": "Floating Hearts",
+    "price": 95,
+    "rarity": "Common",
+    "icon": "♥"
+  },
+  {
+    "id": "effect-stars",
+    "slot": "effect",
+    "label": "Golden Star Shower",
+    "price": 180,
+    "rarity": "Uncommon",
+    "icon": "★"
+  },
+  {
+    "id": "effect-confetti",
+    "slot": "effect",
+    "label": "Magic Confetti",
+    "price": 125,
+    "rarity": "Common",
+    "icon": "▰"
+  },
+  {
+    "id": "effect-bubbles",
+    "slot": "effect",
+    "label": "Bubble Pop",
+    "price": 150,
+    "rarity": "Uncommon",
+    "icon": "○"
+  },
+  {
+    "id": "effect-lightning",
+    "slot": "effect",
+    "label": "Lightning Arc",
+    "price": 265,
+    "rarity": "Rare",
+    "icon": "ϟ"
+  },
+  {
+    "id": "effect-snow",
+    "slot": "effect",
+    "label": "Snowflake Burst",
+    "price": 215,
+    "rarity": "Uncommon",
+    "icon": "❄"
+  },
+  {
+    "id": "effect-butterflies",
+    "slot": "effect",
+    "label": "Butterfly Swirl",
+    "price": 315,
+    "rarity": "Rare",
+    "icon": "🦋"
+  },
+  {
+    "id": "effect-fireworks",
+    "slot": "effect",
+    "label": "Firework Bouquet",
+    "price": 500,
+    "rarity": "Epic",
+    "icon": "✺"
+  },
+  {
+    "id": "effect-sprinkles",
+    "slot": "effect",
+    "label": "Candy Sprinkles",
+    "price": 115,
+    "rarity": "Common",
+    "icon": "▬"
+  },
+  {
+    "id": "effect-shimmer",
+    "slot": "effect",
+    "label": "Crystal Shimmer",
+    "price": 355,
+    "rarity": "Rare",
+    "icon": "◇"
+  },
+  {
+    "id": "effect-portal",
+    "slot": "effect",
+    "label": "Galaxy Portal",
+    "price": 530,
+    "rarity": "Epic",
+    "icon": "◎"
+  },
+  {
+    "id": "effect-dragon",
+    "slot": "effect",
+    "label": "Dragon Flame",
+    "price": 550,
+    "rarity": "Epic",
+    "icon": "♨"
+  },
+  {
+    "id": "effect-meteors",
+    "slot": "effect",
+    "label": "Rainbow Meteors",
+    "price": 780,
+    "rarity": "Legendary",
+    "icon": "☄"
+  }
+]

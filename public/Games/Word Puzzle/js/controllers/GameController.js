@@ -25,6 +25,7 @@ class GameController {
             }
         };
         this.loadSettings();
+        this.phonicsExpansion = new PhonicsExpansion(this);
         this.setupEventListeners();
         window.addEventListener('wordPuzzleUserContextChanged', this.userContextChangeHandler);
     }
@@ -45,12 +46,7 @@ class GameController {
             this.showDifficultyPage();
         });
 
-        document.getElementById('startPhonics')?.addEventListener('click', () => {
-            this.selectedDifficulty = 'phonics';
-            this.gameState.level = PHONICS_LEVEL;
-            this.gameState.timeLimit = 0;
-            this.startGame();
-        });
+        document.getElementById('startPhonics')?.addEventListener('click', () => this.phonicsExpansion.enter());
 
         document.getElementById('settings')?.addEventListener('click', () => {
             this.showSettings();
@@ -123,6 +119,7 @@ class GameController {
     }
 
     showMainMenu() {
+        this.phonicsExpansion.leave();
         if (this.countdownTimer) {
             clearTimeout(this.countdownTimer);
             this.countdownTimer = null;
@@ -801,6 +798,7 @@ class GameController {
                 overlay.style.display = 'none';
             }
 
+            document.getElementById('incorrectAnswerText').textContent = incorrectAnswerFx.title || 'The word was';
             incorrectAnswerWordEl.textContent = incorrectAnswerFx.word;
             incorrectAnswerFxEl.style.display = 'flex';
 
@@ -1087,7 +1085,7 @@ class GameController {
             music?.prepareAnswerSounds();
             music?.prepareNarratedGameplayMusic();
             this.phonicsNarrator ??= new PhonicsNarrator(music);
-            this.phonicsNarrator.startSession();
+            this.phonicsNarrator.startSession({ family: Boolean(this.phonicsExpansion.activeFamily) });
         } else if (!this.gameState.timeLimit || this.gameState.timeLimit <= 0) {
             this.setGameParameters(this.selectedDifficulty);
         }
@@ -1104,6 +1102,7 @@ class GameController {
         window.wordGameController = new WordGameController(this.gameState, {
             clueNarrator: this.gameState.level === 1 ? this.clueNarrator : null,
             phonicsNarrator: isPhonics ? this.phonicsNarrator : null,
+            ...(isPhonics ? this.phonicsExpansion.gameplayCallbacks() : {}),
             onGameEnd: (finalScore) => this.handleGameEnd(finalScore),
             showFeedback: (title, msg, icon, options) => this.showFeedback(title, msg, icon, options)
         });
