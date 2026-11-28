@@ -370,11 +370,18 @@
     overflow: hidden;
 }
 .ck-plane {
+    pointer-events: none;
     position: absolute;
     left: 0;
     right: 0;
     background-repeat: repeat-x;
     background-size: auto 100%;
+}
+.ck-finish-line {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-conic-gradient(#f6efdd 0 25%, #172334 0 50%) 0 0 / 10px 10px;
 }
 .ck-distance {
     top: 0;

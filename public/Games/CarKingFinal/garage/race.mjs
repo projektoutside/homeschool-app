@@ -47,6 +47,31 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
         wall = scene.querySelector('.ck-wall'),
         road = scene.querySelector('.ck-road');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const finishLine = document.createElement('div');
+    finishLine.className = 'ck-finish-line';
+    finishLine.hidden = true;
+    scene.insertBefore(finishLine, lights);
+    let layout;
+    function measure() {
+        const laneLayout = (node, lane) => {
+            const width = node.offsetWidth;
+            const rig = rigs[lane.car];
+            const nose = lane.build.bumper ? Math.max(rig.nose, rig.splitter[0] + rig.splitter[2]) : rig.nose;
+            return {
+                scale: width / 26,
+                nose: (width * nose) / 1200,
+                ground: node.offsetTop + (width * 495) / 1200,
+            };
+        };
+        layout = {
+            startX: scene.clientWidth * 0.72,
+            near: laneLayout(near, r.player),
+            far: laneLayout(far, r.rival),
+        };
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(scene);
+    measure();
     const wheels = [...scene.querySelectorAll('.ck-rim')];
     let frame,
         timer,
@@ -81,10 +106,23 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
             lights.querySelector('.ck-lamp').src = './garage/art/tree-' + (phase || 'staged') + '.webp';
         }
         if (!reduced.matches) {
-            const approach = Math.min(1, p.feet / 100);
-            near.style.transform = 'translateX(' + approach * 20 + '%)';
+            const camera = Math.max(0, p.feet - 3 * (1 - Math.exp(-p.feet / 18)));
+            const project = (feet, lane) => layout.startX + (feet - camera) * lane.scale;
+            const rollout = (lane) =>
+                ((Math.max(0, clock - lane.rt - lane.et) / 1000) * lane.trap * 5280) / 3600;
+            near.style.left = far.style.left = '0';
+            near.style.transform =
+                'translateX(' + (project(p.feet + rollout(r.player), layout.near) - layout.near.nose) + 'px)';
             far.style.transform =
-                'translateX(' + Math.max(-85, Math.min(95, (q.feet - p.feet) * 0.45 + approach * 18)) + '%)';
+                'translateX(' + (project(q.feet + rollout(r.rival), layout.far) - layout.far.nose) + 'px)';
+            if (camera > 1270) {
+                const x1 = project(1320, layout.far),
+                    x2 = project(1320, layout.near);
+                const y1 = layout.far.ground,
+                    y2 = layout.near.ground;
+                finishLine.style.clipPath = `polygon(${x1}px ${y1 - 7}px,${x1 + 9}px ${y1 - 7}px,${x2 + 12}px ${y2 + 8}px,${x2}px ${y2 + 8}px)`;
+                finishLine.hidden = false;
+            } else finishLine.hidden = true;
             sky.style.backgroundPositionX = -(p.feet * 0.07) + 'px';
             wall.style.backgroundPositionX = -(p.feet * 1.4) + 'px';
             road.style.backgroundPositionX = -(p.feet * 4.8) + 'px';
@@ -120,6 +158,7 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
     tick();
     return () => {
         closed = true;
+        observer.disconnect();
         cancelAnimationFrame(frame);
         clearTimeout(timer);
         document.removeEventListener('visibilitychange', resume);

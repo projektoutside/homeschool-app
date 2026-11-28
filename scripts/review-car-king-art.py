@@ -27,6 +27,8 @@ def verify_car(car):
         assert im.getchannel('A').getextrema() == (0, 255), key
     assert not ImageChops.subtract(mask.getchannel('A'), body.getchannel('A')).getbbox(), key
     wheels = rigs[key]['wheels']
+    nose = body.getchannel('A').point(lambda value: 255 if value > 180 else 0).getbbox()[2]
+    assert nose == rigs[key]['nose'], (key, 'Race nose differs from the visible front bumper')
     assert len(wheels) == 2 and wheels[0][0] < wheels[1][0], key
     for index, (x, y, radius, rim) in enumerate(wheels):
         assert 0 < rim < radius and y + radius == 495 and radius < x < 1200-radius, key
