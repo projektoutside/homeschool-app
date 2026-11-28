@@ -103,7 +103,8 @@ const buildPointsCacheKey = (userId: string): string => {
 };
 
 const buildPointsSyncDisabledKey = (userId: string): string => {
-  return `lahs.user-points-sync-disabled.v${POINTS_CACHE_VERSION}:${userId}`;
+  // Recheck the provisioned wallet in tabs that previously saw a missing schema.
+  return `lahs.user-points-sync-disabled.garage-v1:${userId}`;
 };
 
 const isGuestUserId = (userId: string): boolean => userId === GUEST_USER_ID;
