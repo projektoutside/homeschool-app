@@ -49,6 +49,7 @@
                 <button id="gameModeBtn" class="menu-btn secondary" style="margin-bottom: 0.5rem;">Mode: Challenger
                     🏆</button>
                 <button id="startBtn" class="menu-btn primary">Start Game</button>
+                <button id="garageBtn" class="menu-btn secondary" type="button">My Garage</button>
                 <button id="settingsBtn" class="menu-btn secondary" title="Settings">Settings</button>
             </div>
         </div>
@@ -245,6 +246,7 @@
 
             <div class="game-over-actions">
                 <button id="playAgainBtn" class="menu-btn primary">Play Again</button>
+                <button id="garageResultsBtn" class="menu-btn secondary" type="button">My Garage</button>
                 <button id="mainMenuBtn" class="menu-btn secondary">Main Menu</button>
             </div>
         </div>
@@ -265,6 +267,9 @@
     <script src="js/car-data.js"></script>
     <script src="../shared/lahsPointsBridge.js"></script>
     <script src="js/game.js"></script>
+    <dialog id="ck-garage" aria-label="My Garage"></dialog>
+    <link rel="stylesheet" href="garage/garage.css">
+    <script type="module" src="garage/garage.mjs"></script>
 </body>
 
 </html>

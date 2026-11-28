@@ -3365,6 +3365,10 @@ class CarGuessingGame {
         this.stopListening();
 
         this.score += CAR_KING_CORRECT_POINTS;
+        if (window === window.parent) {
+            import('../garage/wallet.mjs').then(({garageAction}) => garageAction('quiz'))
+                .catch(() => this.showFeedback('Device wallet could not save these points.', 'incorrect'));
+        }
         this.streak += 1;
         window.LAHSPointsBridge?.awardPoints(CAR_KING_CORRECT_POINTS, {
             label: 'Correct Guess',

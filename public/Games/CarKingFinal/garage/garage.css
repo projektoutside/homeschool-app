@@ -1,0 +1,616 @@
+@font-face {
+    font-family: Bay Display;
+    src: url('./art/display.ttf') format('truetype');
+    font-display: swap;
+}
+@font-face {
+    font-family: Bay Text;
+    src: url('./art/text.ttf') format('truetype');
+    font-display: swap;
+}
+#ck-garage {
+    --ink: #182334;
+    --paper: #f7f1e3;
+    --coral: #ff7455;
+    --mint: #b9dac9;
+    --line: #bbc4bf;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font:
+        17px/1.35 'Bay Text',
+        system-ui,
+        sans-serif;
+    z-index: 20000;
+    text-align: left;
+}
+#ck-garage::backdrop {
+    background: #152337;
+}
+#ck-garage * {
+    box-sizing: border-box;
+    letter-spacing: normal;
+    text-transform: none;
+    text-shadow: none;
+}
+#ck-garage button,
+#ck-garage select {
+    font: inherit;
+    cursor: pointer;
+    color: var(--ink);
+    min-height: 44px;
+}
+#ck-garage button:focus-visible,
+#ck-garage select:focus-visible {
+    outline: 3px solid #1081a1;
+    outline-offset: -4px;
+}
+#ck-garage button:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+.ck-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+}
+.ck-header {
+    background: #152337;
+    color: #fffaf0;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: calc(7px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 7px
+        max(14px, env(safe-area-inset-left));
+    min-height: 58px;
+    flex: none;
+}
+.ck-header strong {
+    font:
+        700 clamp(21px, 3.6vw, 32px)/1 'Bay Display',
+        sans-serif;
+}
+.ck-header strong:before {
+    content: '///';
+    color: var(--coral);
+    margin-right: 8px;
+}
+.ck-header span {
+    color: var(--mint);
+    border-left: 1px solid #647779;
+    padding-left: 16px;
+}
+.ck-header b {
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#ck-garage .ck-back {
+    min-width: 44px;
+    border: 1px solid #627081;
+    background: transparent;
+    color: var(--paper);
+    font-size: 30px;
+    line-height: 1;
+}
+.ck-layout {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
+}
+.ck-panel,
+.ck-offline,
+.ck-confirm section {
+    padding: clamp(20px, 3vw, 46px);
+    background: var(--paper);
+}
+.ck-panel {
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+}
+#ck-garage h2 {
+    font:
+        700 clamp(34px, 4.8vw, 78px)/0.94 'Bay Display',
+        sans-serif;
+    margin: 0;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+#ck-garage p {
+    margin: 0;
+    max-width: 44em;
+}
+#ck-garage small {
+    display: block;
+    color: #4c5964;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.045em;
+}
+.ck-panel > small {
+    margin-bottom: -5px;
+}
+.ck-key,
+.ck-forecourt,
+.ck-bay {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    background: #607675 url('./art/workshop.webp') center 60% / cover no-repeat;
+    isolation: isolate;
+}
+.ck-key {
+    background-image: url('./art/approved-reference.webp');
+    background-position: 45% 55%;
+}
+.ck-forecourt {
+    background-image: url('./art/forecourt.webp');
+}
+.ck-strip-bay {
+    background-image: url('./art/track.webp');
+}
+.ck-stage-title,
+.ck-key > div {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: clamp(18px, 3vw, 48px);
+    padding-bottom: 55px;
+    background: linear-gradient(#14222fe3, transparent);
+    color: white;
+}
+#ck-garage .ck-stage-title small,
+#ck-garage .ck-key small {
+    color: #e5f3e7;
+    margin-bottom: 5px;
+}
+.ck-display {
+    position: absolute;
+    width: 98%;
+    left: 1%;
+    bottom: 9%;
+}
+.ck-car {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1200/540;
+    isolation: isolate;
+    pointer-events: none;
+}
+.ck-car img,
+.ck-body,
+.ck-shadow {
+    position: absolute;
+    display: block;
+    max-width: none;
+    max-height: none;
+}
+.ck-body,
+.ck-paint {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.ck-shadow {
+    left: 4%;
+    top: 84%;
+    width: 92%;
+    height: 10%;
+    background: radial-gradient(ellipse, #111a21b8 12%, #17202a66 52%, transparent 72%);
+}
+.ck-track-tire {
+    filter: brightness(0.76);
+}
+.ck-rim {
+    border-radius: 50%;
+}
+.ck-buttons,
+.ck-modes {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.ck-buttons button {
+    flex: 1;
+    white-space: nowrap;
+}
+.ck-primary,
+.ck-button {
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    padding: 10px 16px;
+    font-weight: bold !important;
+    text-align: center;
+}
+.ck-primary {
+    background: var(--coral);
+}
+.ck-button {
+    background: #e4e6dc;
+}
+.ck-primary:hover,
+.ck-button:hover {
+    box-shadow: inset 0 -3px 0 #18233450;
+}
+.ck-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-weight: bold;
+}
+.ck-field select {
+    border: 1px solid var(--ink);
+    background: #fffaf0;
+    padding: 7px 15px;
+    max-width: 65%;
+}
+.ck-list {
+    flex: 1 1 170px;
+    min-height: 100px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-block: 2px solid var(--ink);
+}
+.ck-list button,
+.ck-choices button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 9px;
+    text-align: left;
+}
+.ck-list button[aria-pressed='true'],
+.ck-choices button[aria-pressed='true'] {
+    background: #dce7dc;
+    box-shadow: inset 4px 0 var(--ink);
+}
+.ck-list button img {
+    width: clamp(52px, 7vw, 105px);
+    height: 44px;
+    object-fit: contain;
+}
+.ck-list button span {
+    min-width: 0;
+}
+.ck-list button b,
+.ck-choices button b {
+    font-size: 13px;
+    margin-left: auto;
+    white-space: nowrap;
+}
+.ck-list strong {
+    font-family: 'Bay Display', sans-serif;
+    font-size: 21px;
+}
+.ck-buyline {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+.ck-spec {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 3px 0;
+}
+.ck-spec div {
+    border-top: 1px solid var(--line);
+    padding-top: 7px;
+}
+.ck-spec dt {
+    color: #4c5964;
+    font-size: 14px;
+}
+.ck-spec dd {
+    margin: 0;
+    font:
+        600 clamp(20px, 2.5vw, 32px)/1.15 'Bay Display',
+        sans-serif;
+}
+.ck-starter {
+    display: block;
+    min-height: 0;
+    width: 100%;
+    max-height: 170px;
+    object-fit: contain;
+}
+.ck-choices {
+    border-block: 2px solid var(--ink);
+}
+.ck-choices button {
+    min-height: 48px;
+}
+.ck-slip table {
+    border-collapse: collapse;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+}
+.ck-slip td,
+.ck-slip th {
+    border-bottom: 1px solid var(--line);
+    padding: 10px 2px;
+    text-align: right;
+}
+.ck-slip th:first-child,
+.ck-slip td:first-child {
+    text-align: left;
+}
+.ck-track {
+    position: relative;
+    isolation: isolate;
+    flex: 1;
+    min-height: 0;
+    background: #1e2d42;
+    color: white;
+    overflow: hidden;
+}
+.ck-plane {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background-repeat: repeat-x;
+    background-size: auto 100%;
+}
+.ck-distance {
+    top: 0;
+    height: 57%;
+    background-image: url('./art/distance.webp');
+}
+.ck-wall {
+    top: 57%;
+    height: 6%;
+    background-image: url('./art/wall.webp');
+}
+.ck-road {
+    top: 63%;
+    bottom: 0;
+    background-image: url('./art/road.webp');
+}
+.ck-race-top,
+.ck-race-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: clamp(15px, 3vw, 40px);
+    z-index: 4;
+}
+.ck-race-top {
+    top: 0;
+    background: linear-gradient(#152337ed, transparent);
+    align-items: flex-start;
+}
+.ck-race-bottom {
+    bottom: 0;
+    background: linear-gradient(transparent, #101b2af5);
+    align-items: flex-end;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+.ck-race-bottom strong,
+.ck-race-bottom b,
+.ck-race-top strong {
+    display: block;
+}
+.ck-race-bottom div:last-child {
+    text-align: right;
+}
+#ck-garage .ck-track small {
+    color: #d9e9e2;
+}
+.ck-race-top progress {
+    display: block;
+    width: min(20vw, 210px);
+    accent-color: #ff7455;
+}
+.ck-far,
+.ck-near {
+    position: absolute;
+}
+.ck-far {
+    width: min(42%, 65vh);
+    bottom: 28%;
+    left: 30%;
+}
+.ck-near {
+    width: min(53%, 78vh);
+    bottom: 14%;
+    left: 17%;
+}
+.ck-lights {
+    position: absolute;
+    bottom: 31%;
+    left: 78%;
+    height: 40%;
+    aspect-ratio: 0.42;
+}
+.ck-lights img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.ck-confirm {
+    position: absolute;
+    inset: 0;
+    background: #152337c9;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+}
+.ck-confirm section {
+    width: min(440px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    border-top: 5px solid var(--coral);
+    display: grid;
+    gap: 19px;
+}
+.ck-error {
+    padding: 9px 15px;
+    color: #75242a;
+    background: #ffe8d4;
+}
+.ck-offline {
+    display: grid;
+    gap: 15px;
+    max-width: 480px;
+    margin: auto;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+    .ck-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(125px, 34%) minmax(0, 1fr);
+    }
+    .ck-header {
+        gap: 8px;
+    }
+    .ck-header span {
+        padding-left: 9px;
+        font-size: 14px;
+    }
+    .ck-panel {
+        padding: 16px 18px max(16px, env(safe-area-inset-bottom));
+        gap: 9px;
+    }
+    .ck-stage-title,
+    .ck-key > div {
+        padding: 12px 17px 30px;
+    }
+    #ck-garage .ck-stage-title h2,
+    #ck-garage .ck-key h2 {
+        font-size: 32px;
+    }
+    .ck-display {
+        width: min(85%, 68vh);
+        max-height: 85%;
+        left: 8%;
+        bottom: 0;
+    }
+    .ck-display > .ck-car {
+        max-height: 100%;
+    }
+    .ck-bay {
+        background-position: center 65%;
+    }
+    .ck-list {
+        min-height: 95px;
+    }
+    .ck-near {
+        width: 78%;
+        left: 0;
+    }
+    .ck-far {
+        width: 64%;
+        left: 12%;
+    }
+    .ck-race-bottom {
+        font-size: 14px;
+    }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+    .ck-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(290px, 0.85fr);
+    }
+    .ck-panel {
+        padding: 12px 18px;
+        gap: 7px;
+    }
+    .ck-list {
+        flex: none;
+        max-height: 180px;
+    }
+    .ck-header {
+        min-height: 44px;
+        padding-block: 1px;
+    }
+    .ck-slip td,
+    .ck-slip th {
+        padding: 3px;
+    }
+    .ck-race-top,
+    .ck-race-bottom {
+        padding: 9px;
+    }
+    .ck-stage-title {
+        padding: 10px 16px 25px;
+    }
+    .ck-display {
+        bottom: 0;
+    }
+    .ck-race-top h2 {
+        font-size: 28px !important;
+    }
+}
+@media (max-width: 400px) {
+    .ck-header span {
+        display: none;
+    }
+    .ck-header b {
+        font-size: 15px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #ck-garage progress { transition: none; }
+    .ck-car * {
+        animation: none !important;
+    }
+}
+
+@media (max-width: 520px) {
+    .game-over-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .game-over-actions .menu-btn { min-width: 0; min-height: 44px; padding-inline: 6px; letter-spacing: .04em; }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+    .ck-lights {
+        left: auto;
+        right: 5%;
+        height: 28%;
+        bottom: 36%;
+    }
+}
+.ck-panel:has(#ck-slot) .ck-modes:has([data-do='custom']) {
+    min-height: 72px;
+    align-items: flex-end;
+    padding: 8px;
+    background: #263340 url('./art/transmission.webp') center 45% / cover;
+}
+.ck-panel .ck-list:has(button:only-child) {
+    flex-grow: 0;
+}
+@media (max-height: 650px) {
+    #startScreen .menu-panel {
+        gap: 5px;
+        padding: 10px 15px;
+    }
+    #startScreen .menu-panel .menu-btn {
+        min-height: 40px;
+        padding: 7px 12px;
+    }
+}

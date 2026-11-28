@@ -92,7 +92,7 @@ const GamePlayer: React.FC = () => {
     const [staminaCountdownNowMs, setStaminaCountdownNowMs] = useState(() => Date.now());
     const { isGuest, user } = useAuth();
     const { resolvedItems } = useManagerConfig();
-    const { totalPoints, stars, awardPoints, listPointPurchases, purchasePointItem } = usePoints();
+    const { totalPoints, stars, awardPoints, garageCommand, listPointPurchases, purchasePointItem } = usePoints();
     const { currentStamina, nextRechargeAtMs, consumeStamina } = useStamina();
     const { settings: soundSettings } = useSoundSettings();
     const processedPointEventsRef = useRef<Set<string>>(new Set());
@@ -371,6 +371,8 @@ const GamePlayer: React.FC = () => {
                 orientation?: unknown;
                 requestId?: unknown;
                 itemId?: unknown;
+                command?: Record<string, unknown>;
+                userId?: unknown;
             } | null;
 
             if (
@@ -447,6 +449,28 @@ const GamePlayer: React.FC = () => {
                 Boolean(message.request)
             ) {
                 syncGamePointsContext();
+                return;
+            }
+
+            if (isCarKingGame && message?.type === 'CAR_KING_GARAGE' && event.origin === window.location.origin
+                && message.gameId === currentGameId && message.sessionId === pointsSessionId && user?.id && message.userId === user.id
+                && typeof message.requestId === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(message.requestId)) {
+                const frame = iframeRef.current;
+                const source = frame.contentWindow;
+                const command = message.command;
+                const requestId = message.requestId;
+                const reply = (payload: object) => {
+                    if (frame.isConnected && source === iframeRef.current?.contentWindow) {
+                        source?.postMessage({type:'CAR_KING_GARAGE_RESULT', requestId, userId: user.id, sessionId: pointsSessionId, ...payload}, event.origin);
+                    }
+                };
+                if (!command || !['state','buy','select','equip','race','finish'].includes(String(command.action))
+                    || Object.values(command).some(value => typeof value !== 'string' || value.length > 80)
+                    || typeof command.id !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(command.id)) {
+                    reply({error:'Invalid garage request'});
+                    return;
+                }
+                void garageCommand(command, frame.src).then(result => reply({result})).catch(error => reply({error: String(error.message)}));
                 return;
             }
 
@@ -646,7 +670,7 @@ const GamePlayer: React.FC = () => {
 
         window.addEventListener('message', handleGameMessage);
         return () => window.removeEventListener('message', handleGameMessage);
-    }, [awardPoints, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, listPointPurchases, navigate, pointsSessionId, postMessageToGame, purchasePointItem, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
+    }, [awardPoints, garageCommand, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, listPointPurchases, navigate, pointsSessionId, postMessageToGame, purchasePointItem, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
 
     useEffect(() => {
         if (!item || !isImmersiveType || !launchPath) {
