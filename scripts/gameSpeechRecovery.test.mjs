@@ -9,6 +9,24 @@ const carSource = await readFile(new URL('../public/Games/CarKingFinal/js/game.j
 const carContext = { window: { addEventListener() {} }, console };
 vm.runInNewContext(`${carSource}\nglobalThis.CarController = CarGuessingGame;`, carContext);
 const car = Object.create(carContext.CarController.prototype);
+const catalogSource = await readFile(new URL('../public/Games/CarKingFinal/js/car-data.js', import.meta.url), 'utf8');
+vm.runInNewContext(catalogSource, carContext);
+
+test('an exact car name cannot score a different car, even when the names sound alike', () => {
+  const game = Object.create(carContext.CarController.prototype);
+  game.carDatabase = carContext.window.CAR_DATABASE;
+  game.exactAnswerCars = game.indexExactAnswers();
+  for (const target of game.carDatabase) {
+    game.currentCar = target;
+    for (const guess of game.carDatabase) {
+      assert.equal(game.isGuessCorrect(guess.name), guess === target, `${guess.name} for ${target.name}`);
+    }
+    for (const alias of [...(target.actualWords || []), ...(target.speechAliases || [])]) {
+      assert.ok(game.isGuessCorrect(alias), `${alias} for ${target.name}`);
+    }
+  }
+});
+
 const hostSource = await readFile(new URL('../src/features/speech/nativeSpeechController.ts', import.meta.url), 'utf8');
 const webEngineSource = hostSource.slice(hostSource.indexOf('class WebSpeechEngine'), hostSource.indexOf('class ExperimentalMoonshineEngine'));
 

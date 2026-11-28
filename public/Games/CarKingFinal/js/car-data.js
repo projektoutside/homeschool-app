@@ -327,5 +327,203 @@ window.CAR_DATABASE = [
         contextualPhrases: ["Toyota Celica", "Celica", "Toyota sports car"],
         keywords: ["celica", "toyota", "to-yo-ta", "ce-li-ca"],
         funFact: "The Toyota Celica was a champion inside rally racing!"
+    },
+    {
+        name: "Toyota Prius",
+        modelYear: 2023,
+        category: "everyday",
+        images: ["assets/cars/ToyotaPrius/2023-ToyotaPrius.webp"],
+        voice: "assets/cars/ToyotaPrius/2023-ToyotaPrius.mp3",
+        actualWords: ["Prius"],
+        speechAliases: ["pree us"],
+        funFact: "The Prius can use its electric motor and gasoline engine together."
+    },
+    {
+        name: "Honda Odyssey",
+        modelYear: 2021,
+        category: "everyday",
+        images: ["assets/cars/HondaOdyssey/2021-HondaOdyssey.webp"],
+        voice: "assets/cars/HondaOdyssey/2021-HondaOdyssey.mp3",
+        actualWords: ["Odyssey"],
+        speechAliases: ["odd is see"],
+        funFact: "The Odyssey has sliding doors so passengers can climb into its back rows."
+    },
+    {
+        name: "Nissan Cube",
+        modelYear: 2010,
+        category: "everyday",
+        images: ["assets/cars/NissanCube/2010-NissanCube.webp"],
+        voice: "assets/cars/NissanCube/2010-NissanCube.mp3",
+        actualWords: ["Cube"],
+        funFact: "The rear window wraps around one corner of the Cube."
+    },
+    {
+        name: "Fiat 500",
+        modelYear: 2013,
+        category: "everyday",
+        images: ["assets/cars/Fiat500/2013-Fiat500.webp"],
+        voice: "assets/cars/Fiat500/2013-Fiat500.mp3",
+        actualWords: ["500"],
+        speechAliases: ["five hundred", "fiat five hundred"],
+        funFact: "The 500 is a small hatchback with two side doors and a rear hatch."
+    },
+    {
+        name: "Volvo XC40",
+        modelYear: 2019,
+        category: "everyday",
+        images: ["assets/cars/VolvoXC40/2019-VolvoXC40.webp"],
+        voice: "assets/cars/VolvoXC40/2019-VolvoXC40.mp3",
+        actualWords: ["XC40"],
+        speechAliases: ["x c forty", "ex see forty", "xc forty"],
+        funFact: "The XC40's T-shaped headlights are nicknamed Thor's Hammer."
+    },
+    {
+        name: "Ford Flex",
+        modelYear: 2014,
+        category: "everyday",
+        images: ["assets/cars/FordFlex/2014-FordFlex.webp"],
+        voice: "assets/cars/FordFlex/2014-FordFlex.mp3",
+        actualWords: ["Flex"],
+        funFact: "The Flex has three rows of seats under its long, flat roof."
+    },
+    {
+        name: "Mazda CX-5",
+        modelYear: 2017,
+        category: "everyday",
+        images: ["assets/cars/MazdaCX5/2017-MazdaCX5.webp"],
+        voice: "assets/cars/MazdaCX5/2017-MazdaCX5.mp3",
+        actualWords: ["CX-5"],
+        speechAliases: ["c x five", "see ex five", "cx five"],
+        funFact: "The CX-5 has a rear hatch that opens upward to reach the cargo area."
+    },
+    {
+        name: "Citroën C4 Cactus",
+        modelYear: 2015,
+        category: "everyday",
+        images: ["assets/cars/CitroenC4Cactus/2015-CitroenC4Cactus.webp"],
+        voice: "assets/cars/CitroenC4Cactus/2015-CitroenC4Cactus.mp3",
+        actualWords: ["C4 Cactus", "Cactus"],
+        speechAliases: ["citroen c4 cactus", "c four cactus", "see four cactus"],
+        funFact: "The rubbery Airbump panels on its doors help protect them from little bumps."
+    },
+    {
+        name: "Peugeot e-208",
+        modelYear: 2020,
+        category: "everyday",
+        images: ["assets/cars/Peugeote208/2020-Peugeote208.webp"],
+        voice: "assets/cars/Peugeote208/2020-Peugeote208.mp3",
+        actualWords: ["e-208", "208"],
+        speechAliases: ["e two oh eight", "two oh eight", "e two zero eight"],
+        funFact: "The e-208 runs on electricity stored in a battery."
+    },
+    {
+        name: "Renault Zoe",
+        modelYear: 2020,
+        category: "everyday",
+        images: ["assets/cars/RenaultZoe/2020-RenaultZoe.webp"],
+        voice: "assets/cars/RenaultZoe/2020-RenaultZoe.mp3",
+        actualWords: ["Zoe"],
+        speechAliases: ["zoey", "reno zoe"],
+        funFact: "The Zoe's charging socket hides behind the big Renault badge on its nose."
+    },
+    {
+        name: "McLaren P1",
+        modelYear: 2015,
+        category: "supercar",
+        images: ["assets/cars/McLarenP1/2015-McLarenP1.webp"],
+        voice: "assets/cars/McLarenP1/2015-McLarenP1.mp3",
+        actualWords: ["P1"],
+        speechAliases: ["p one", "pee one"],
+        funFact: "The P1 has a rear wing that can change position while the car is moving."
+    },
+    {
+        name: "Lexus LFA",
+        modelYear: 2012,
+        category: "supercar",
+        images: ["assets/cars/LexusLFA/2012-LexusLFA.webp"],
+        voice: "assets/cars/LexusLFA/2012-LexusLFA.mp3",
+        actualWords: ["LFA"],
+        speechAliases: ["l f a", "el eff ay"],
+        funFact: "The LFA's engine has ten cylinders arranged in a V shape."
+    },
+    {
+        name: "Acura NSX",
+        modelYear: 2017,
+        category: "supercar",
+        images: ["assets/cars/AcuraNSX/2017-AcuraNSX.webp"],
+        voice: "assets/cars/AcuraNSX/2017-AcuraNSX.mp3",
+        actualWords: ["NSX"],
+        speechAliases: ["n s x", "en ess ex"],
+        funFact: "This NSX pairs a gasoline engine with three electric motors."
+    },
+    {
+        name: "Ford GT",
+        modelYear: 2018,
+        category: "supercar",
+        images: ["assets/cars/FordGT/2018-FordGT.webp"],
+        voice: "assets/cars/FordGT/2018-FordGT.mp3",
+        actualWords: ["GT"],
+        speechAliases: ["g t", "gee tee"],
+        funFact: "Air can flow through the open spaces between the GT's cabin and rear fenders."
+    },
+    {
+        name: "Pininfarina Battista",
+        modelYear: 2022,
+        category: "supercar",
+        images: ["assets/cars/PininfarinaBattista/2022-PininfarinaBattista.webp"],
+        voice: "assets/cars/PininfarinaBattista/2022-PininfarinaBattista.mp3",
+        actualWords: ["Battista"],
+        speechAliases: ["batista", "automobili pininfarina battista"],
+        funFact: "The Battista has four electric motors, one for each wheel."
+    },
+    {
+        name: "Pagani Huayra",
+        modelYear: 2014,
+        category: "supercar",
+        images: ["assets/cars/PaganiHuayra/2014-PaganiHuayra.webp"],
+        voice: "assets/cars/PaganiHuayra/2014-PaganiHuayra.mp3",
+        actualWords: ["Huayra"],
+        speechAliases: ["why ra", "wai ra", "huaira"],
+        funFact: "The Huayra has four movable flaps that help guide air over its body."
+    },
+    {
+        name: "Koenigsegg Regera",
+        modelYear: 2020,
+        category: "supercar",
+        images: ["assets/cars/KoenigseggRegera/2020-KoenigseggRegera.webp"],
+        voice: "assets/cars/KoenigseggRegera/2020-KoenigseggRegera.mp3",
+        actualWords: ["Regera"],
+        speechAliases: ["re gear ah"],
+        funFact: "The Regera uses a direct drive system in place of a traditional gearbox."
+    },
+    {
+        name: "W Motors Lykan HyperSport",
+        modelYear: 2015,
+        category: "supercar",
+        images: ["assets/cars/WMotorsLykanHyperSport/2015-WMotorsLykanHyperSport.webp"],
+        voice: "assets/cars/WMotorsLykanHyperSport/2015-WMotorsLykanHyperSport.mp3",
+        actualWords: ["Lykan HyperSport", "Lykan"],
+        speechAliases: ["lycan hypersport", "lycan", "lykan hyper sport"],
+        funFact: "The Lykan HyperSport can have diamonds in its headlights."
+    },
+    {
+        name: "Zenvo TSR-S",
+        modelYear: 2019,
+        category: "supercar",
+        images: ["assets/cars/ZenvoTSRS/2019-ZenvoTSRS.webp"],
+        voice: "assets/cars/ZenvoTSRS/2019-ZenvoTSRS.mp3",
+        actualWords: ["TSR-S"],
+        speechAliases: ["t s r s", "tee ess ar ess"],
+        funFact: "The TSR-S's rear wing can tilt sideways when the car takes a corner."
+    },
+    {
+        name: "Rimac Nevera",
+        modelYear: 2022,
+        category: "supercar",
+        images: ["assets/cars/RimacNevera/2022-RimacNevera.webp"],
+        voice: "assets/cars/RimacNevera/2022-RimacNevera.mp3",
+        actualWords: ["Nevera"],
+        speechAliases: ["nee veh rah"],
+        funFact: "The Nevera is named after a sudden storm on Croatia's coast."
     }
 ];

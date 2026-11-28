@@ -111,6 +111,7 @@ class CarGuessingGame {
         // Fully populated with all available cars in CarFiles
         // Now supports multiple random images per car
         this.carDatabase = window.CAR_DATABASE || [];
+        this.exactAnswerCars = this.indexExactAnswers();
 
         // Perfect No-Repeat System
         // We act like a deck of cards: shuffle all cars, pick until empty, then reshuffle.
@@ -3196,6 +3197,19 @@ class CarGuessingGame {
         return this.getLevenshteinDistance(value, target) <= maxEdits;
     }
 
+    indexExactAnswers() {
+        const index = new Map();
+        for (const car of this.carDatabase) {
+            for (const answer of [car.name, ...(car.actualWords || []), ...(car.speechAliases || [])]) {
+                const key = this.normalizeSpeechText(answer).compact;
+                if (!key) continue;
+                if (!index.has(key)) index.set(key, new Set());
+                index.get(key).add(car);
+            }
+        }
+        return index;
+    }
+
     buildCurrentCarSpeechProfile() {
         const car = this.currentCar;
         if (!car) return null;
@@ -3275,6 +3289,15 @@ class CarGuessingGame {
         for (const candidate of uniqueCandidates) {
             const normalized = this.normalizeSpeechText(candidate);
             if (!normalized.text) continue;
+
+            // An explicitly named model takes precedence over a similar-sounding car.
+            const exactCars = this.exactAnswerCars.get(normalized.compact);
+            if (exactCars) {
+                if (exactCars.has(this.currentCar)) {
+                    return { matched: true, guess: normalized.text, target: this.currentCar.name };
+                }
+                continue;
+            }
 
             const brandMatched = normalized.tokens.some(token => this.isFuzzySpeechMatch(token, profile.brand.compact, true))
                 || this.isFuzzySpeechMatch(normalized.compact, profile.brand.compact, true);
