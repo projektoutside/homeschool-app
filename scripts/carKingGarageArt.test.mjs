@@ -13,7 +13,20 @@ test('all dated quiz models use reviewed artwork, wheel anchors and the approved
     );
     const ctx = { window: {} };
     runInNewContext(await load('js/car-data.js', 'utf8'), ctx);
-    const quiz = ctx.window.CAR_DATABASE.filter((c) => c.modelYear);
+    const quiz = [];
+    for (const entry of ctx.window.CAR_DATABASE) {
+        if (entry.modelYear) quiz.push(entry);
+        if (entry.garageVariant) {
+            const variant = entry.garageVariant;
+            const car = cars.find((c) => c.year === variant.modelYear && c.name === variant.name);
+            assert.ok(car, variant.name);
+            assert.equal(variant.image, 'garage/quiz/' + car.id + '.webp');
+            assert.ok(entry.images.includes(variant.image));
+            assert.equal(digest(await load(variant.image)), lock.cars[car.id].quiz);
+            assert.ok((await load(entry.voice)).length > 0, entry.name);
+            quiz.push(variant);
+        }
+    }
     const key = (c) => c.year + ' ' + c.name;
     assert.deepEqual(
         cars.map(key).sort(),

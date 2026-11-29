@@ -464,7 +464,7 @@ const GamePlayer: React.FC = () => {
                         source?.postMessage({type:'CAR_KING_GARAGE_RESULT', requestId, userId: user.id, sessionId: pointsSessionId, ...payload}, event.origin);
                     }
                 };
-                if (!command || !['state','buy','select','equip','race','finish'].includes(String(command.action))
+                if (!command || !['state','buy','select','equip','race','finish','goal'].includes(String(command.action))
                     || Object.values(command).some(value => typeof value !== 'string' || value.length > 80)
                     || typeof command.id !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(command.id)) {
                     reply({error:'Invalid garage request'});

@@ -5,7 +5,7 @@ export function position(lane, car, now, start) {
     const duration = lane.et / 1000,
         t = Math.min(duration, Math.max(0, (now - start - lane.rt) / 1000));
     if (t === duration) return { feet: 1320, speed: Math.round(lane.trap), time: duration };
-    const sixty = (car.sixty * duration) / car.et,
+    const sixty = (car.sixty * duration * (lane.launchFactor ?? 1)) / car.et,
         launchSpeed = 60 * 0.44704,
         launchDistance = 0.5 * launchSpeed * sixty;
     if (t <= sixty)
@@ -28,6 +28,31 @@ export function position(lane, car, now, start) {
         time: t,
     };
 }
+// Beam times use the same distance curve as the animation, measured from rollout.
+export function splitTimes(lane, car) {
+    return [
+        [60, '60 ft'],
+        [330, '330 ft'],
+        [660, '⅛ mile'],
+        [1000, '1,000 ft'],
+    ].map(([feet, label]) => {
+        let lo = 0,
+            hi = lane.et;
+        for (let i = 0; i < 18; i++) {
+            const mid = (lo + hi) / 2;
+            if (position(lane, car, mid + lane.rt, 0).feet < feet) lo = mid;
+            else hi = mid;
+        }
+        return { feet, label, ms: Math.round(hi) };
+    });
+}
+
+function gearLabel(car, speed) {
+    if (car.id === 'prius') return 'e-CVT';
+    if (car.engine === 'Electric' || car.id === 'regera') return 'Direct drive';
+    return 'Gear ' + Math.min(7, 1 + Math.floor(speed / 23));
+}
+
 export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
     const scene = screen.querySelector('.ck-track');
     const near = scene.querySelector('.ck-near'),
@@ -41,12 +66,20 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
     }
     const lights = scene.querySelector('.ck-lights'),
         status = scene.querySelector('[data-cue]'),
-        stats = scene.querySelector('[data-live]'),
-        progress = scene.querySelector('progress'),
         sky = scene.querySelector('.ck-distance'),
         wall = scene.querySelector('.ck-wall'),
         road = scene.querySelector('.ck-road');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const hud = (attr) => scene.querySelector('[data-' + attr + ']');
+    const clockText = hud('clock'),
+        feetText = hud('feet'),
+        gapText = hud('gap'),
+        splitText = hud('split');
+    const channels = ['near', 'far'].map((key) => ({
+        speed: hud('speed="' + key + '"'),
+        gear: hud('gear="' + key + '"'),
+        distance: hud('lane="' + key + '"'),
+    }));
     const finishLine = document.createElement('div');
     finishLine.className = 'ck-finish-line';
     finishLine.hidden = true;
@@ -58,13 +91,14 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
             const rig = rigs[lane.car];
             const nose = lane.build.bumper ? Math.max(rig.nose, rig.splitter[0] + rig.splitter[2]) : rig.nose;
             return {
+                width,
                 scale: width / 26,
                 nose: (width * nose) / 1200,
                 ground: node.offsetTop + (width * 495) / 1200,
             };
         };
         layout = {
-            startX: scene.clientWidth * 0.72,
+            width: scene.clientWidth,
             near: laneLayout(near, r.player),
             far: laneLayout(far, r.rival),
         };
@@ -76,12 +110,21 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
     let frame,
         timer,
         closed = false,
+        finished = false,
         lastLabel = '',
         lastHud = 0;
     const car = catalog.cars.find((c) => c.id === r.player.car),
         rival = catalog.cars.find((c) => c.id === r.rival.car);
+    const splits = splitTimes(r.player, car);
+    const driver = catalog.drivers.find((d) => d.id === r.driver);
+    const rivalName = r.ghost ? 'Your ghost' : driver?.name || 'Rival';
+    const sign = document.createElement('div');
+    sign.className = 'ck-beam-sign';
+    sign.setAttribute('aria-hidden', 'true');
+    scene.insertBefore(sign, far);
+    const markers = [...splits, { feet: 1320, label: 'Finish' }];
     function tick() {
-        if (closed || document.hidden) return;
+        if (closed || finished || document.hidden) return;
         const now = Date.now() + clockOffset,
             clock = now - r.start;
         const p = position(r.player, car, now, r.start),
@@ -97,25 +140,56 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
                       ? '1'
                       : clock < 750
                         ? 'GO'
-                        : 'Quarter mile';
+                        : now >= finishAt(r)
+                          ? 'Finish'
+                          : 'Racing';
         if (cue !== lastLabel) {
             lastLabel = cue;
             status.textContent = cue;
-            const phase = { 3: 'amber-1', 2: 'amber-2', 1: 'amber-3', GO: 'go', 'Quarter mile': 'go' }[cue];
+            const phase = { 3: 'amber-1', 2: 'amber-2', 1: 'amber-3', GO: 'go', Racing: 'go', Finish: 'go' }[
+                cue
+            ];
             lights.dataset.phase = phase || 'staged';
             lights.querySelector('.ck-lamp').src = './garage/art/tree-' + (phase || 'staged') + '.webp';
         }
         if (!reduced.matches) {
-            const camera = Math.max(0, p.feet - 3 * (1 - Math.exp(-p.feet / 18)));
-            const project = (feet, lane) => layout.startX + (feet - camera) * lane.scale;
             const rollout = (lane) =>
                 ((Math.max(0, clock - lane.rt - lane.et) / 1000) * lane.trap * 5280) / 3600;
+            const playerFeet = p.feet + rollout(r.player),
+                rivalFeet = q.feet + rollout(r.rival);
+            const camera = (playerFeet + rivalFeet) / 2;
+            const nearOffset = (playerFeet - camera) * layout.near.scale - layout.near.nose;
+            const farOffset = (rivalFeet - camera) * layout.far.scale - layout.far.nose;
+            const left = Math.min(nearOffset, farOffset);
+            const right = Math.max(nearOffset + layout.near.width, farOffset + layout.far.width);
+            const margin = layout.width * 0.035;
+            const zoom = Math.min(1, (layout.width - 2 * margin) / (right - left));
+            const center = Math.max(
+                margin - left * zoom,
+                Math.min(layout.width * 0.69, layout.width - margin - right * zoom),
+            );
+            const project = (feet, lane) => center + (feet - camera) * lane.scale * zoom;
+            const marker = markers.find((m) => m.feet >= camera - 55);
+            const signX = marker ? project(marker.feet, layout.far) : -150;
+            sign.hidden = !marker || signX < -130 || signX > layout.width;
+            if (!sign.hidden) {
+                if (sign.textContent !== marker.label) sign.textContent = marker.label;
+                sign.style.transform = 'translateX(' + signX + 'px)';
+            }
             near.style.left = far.style.left = '0';
             near.style.transform =
-                'translateX(' + (project(p.feet + rollout(r.player), layout.near) - layout.near.nose) + 'px)';
+                'translateX(' +
+                (project(playerFeet, layout.near) - layout.near.nose * zoom) +
+                'px) scale(' +
+                zoom +
+                ')';
             far.style.transform =
-                'translateX(' + (project(q.feet + rollout(r.rival), layout.far) - layout.far.nose) + 'px)';
-            if (camera > 1270) {
+                'translateX(' +
+                (project(rivalFeet, layout.far) - layout.far.nose * zoom) +
+                'px) scale(' +
+                zoom +
+                ')';
+            if (Math.max(playerFeet, rivalFeet) > 1230) {
                 const x1 = project(1320, layout.far),
                     x2 = project(1320, layout.near);
                 const y1 = layout.far.ground,
@@ -123,26 +197,43 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
                 finishLine.style.clipPath = `polygon(${x1}px ${y1 - 7}px,${x1 + 9}px ${y1 - 7}px,${x2 + 12}px ${y2 + 8}px,${x2}px ${y2 + 8}px)`;
                 finishLine.hidden = false;
             } else finishLine.hidden = true;
-            sky.style.backgroundPositionX = -(p.feet * 0.07) + 'px';
-            wall.style.backgroundPositionX = -(p.feet * 1.4) + 'px';
-            road.style.backgroundPositionX = -(p.feet * 4.8) + 'px';
-            lights.style.transform = 'translateX(' + -p.feet * 4.8 + 'px)';
+            const roadTravel = camera * layout.near.scale * zoom;
+            sky.style.backgroundPositionX = -roadTravel * 0.012 + 'px';
+            wall.style.backgroundPositionX = -roadTravel * 0.22 + 'px';
+            road.style.backgroundPositionX = -roadTravel * 0.8 + 'px';
+            const startLineTravel = project(0, layout.far) - layout.width * 0.69;
+            lights.style.transform = 'translateX(' + startLineTravel + 'px)';
             for (let i = 0; i < wheels.length; i++)
                 wheels[i].style.transform = 'rotate(' + (((i < 2 ? q.feet : p.feet) * 48) % 360) + 'deg)';
         }
         if (now - lastHud > 65) {
-            const gear =
-                car.id === 'prius'
-                    ? 'e-CVT'
-                    : car.engine === 'Electric' || car.id === 'regera'
-                      ? 'Direct drive'
-                      : 'Gear ' + Math.min(7, 1 + Math.floor(p.speed / 23));
-            stats.textContent = p.time.toFixed(2) + ' s   ·   ' + p.speed + ' mph   ·   ' + gear;
-            progress.value = p.feet;
-            scene.querySelector('[data-feet]').textContent = Math.round(p.feet) + ' / 1,320 ft';
+            const beam = splits.filter((s) => p.feet >= s.feet).at(-1);
+            const lead = p.feet - q.feet;
+            const nearName = r.exhibitionDriver || 'You';
+            const crossing = clock >= Math.min(r.player.rt + r.player.et, r.rival.rt + r.rival.et);
+            gapText.textContent = crossing
+                ? 'Finish line'
+                : clock < 0
+                  ? 'On the line'
+                  : Math.abs(lead) < 1
+                    ? 'Side by side'
+                    : (lead > 0 ? nearName : rivalName) + ' +' + Math.round(Math.abs(lead)) + ' ft';
+            splitText.textContent = beam
+                ? beam.label + ' split · ' + (beam.ms / 1000).toFixed(3) + ' s'
+                : clock > r.player.rt
+                  ? 'Reaction · ' + (r.player.rt / 1000).toFixed(3) + ' s'
+                  : driver?.style || 'Standing start';
+            feetText.textContent = Math.round(p.feet) + ' / 1,320 ft';
+            clockText.textContent = p.time.toFixed(3) + ' s';
+            [p, q].forEach((pos, i) => {
+                channels[i].speed.textContent = pos.speed;
+                channels[i].distance.value = pos.feet;
+                channels[i].gear.textContent = gearLabel(i ? rival : car, pos.speed);
+            });
             lastHud = now;
         }
-        if (now >= finishAt(r) + 80) {
+        if (now >= finishAt(r) + 650) {
+            finished = true;
             onFinish();
             return;
         }

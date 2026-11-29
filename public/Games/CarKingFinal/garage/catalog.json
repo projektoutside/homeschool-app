@@ -65,6 +65,22 @@
       "rarity": "Common"
     },
     {
+      "id": "civic",
+      "year": 2020,
+      "name": "Honda Civic",
+      "trim": "Sport Hatchback · 6MT",
+      "engine": "Turbo petrol",
+      "hp": 180,
+      "torque": 177,
+      "weight": 2881,
+      "drive": "FWD",
+      "sixty": 7.0,
+      "et": 15.3,
+      "price": 240,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
       "id": "zoe",
       "year": 2020,
       "name": "Renault Zoe",
@@ -145,6 +161,22 @@
       "rarity": "Uncommon"
     },
     {
+      "id": "wrangler",
+      "year": 2020,
+      "name": "Jeep Wrangler",
+      "trim": "Rubicon · 2-door",
+      "engine": "Petrol",
+      "hp": 285,
+      "torque": 260,
+      "weight": 4200,
+      "drive": "4WD",
+      "sixty": 7.5,
+      "et": 15.9,
+      "price": 560,
+      "class": "Everyday",
+      "rarity": "Uncommon"
+    },
+    {
       "id": "xc40",
       "year": 2019,
       "name": "Volvo XC40",
@@ -159,6 +191,70 @@
       "price": 650,
       "class": "Everyday",
       "rarity": "Uncommon"
+    },
+    {
+      "id": "miata",
+      "year": 2019,
+      "name": "Mazda MX-5 Miata",
+      "trim": "Club · soft top",
+      "engine": "Petrol",
+      "hp": 181,
+      "torque": 151,
+      "weight": 2341,
+      "drive": "RWD",
+      "sixty": 5.7,
+      "et": 14.5,
+      "price": 730,
+      "class": "Sport",
+      "rarity": "Uncommon"
+    },
+    {
+      "id": "wrx",
+      "year": 2020,
+      "name": "Subaru WRX",
+      "trim": "Premium · 6MT",
+      "engine": "Turbo petrol",
+      "hp": 268,
+      "torque": 258,
+      "weight": 3300,
+      "drive": "AWD",
+      "sixty": 5.4,
+      "et": 14.0,
+      "price": 910,
+      "class": "Sport",
+      "rarity": "Uncommon"
+    },
+    {
+      "id": "370z",
+      "year": 2020,
+      "name": "Nissan 370Z",
+      "trim": "Sport · 6MT",
+      "engine": "Petrol",
+      "hp": 332,
+      "torque": 270,
+      "weight": 3350,
+      "drive": "RWD",
+      "sixty": 5.0,
+      "et": 13.5,
+      "price": 1120,
+      "class": "Sport",
+      "rarity": "Rare"
+    },
+    {
+      "id": "supra",
+      "year": 2020,
+      "name": "Toyota GR Supra",
+      "trim": "3.0",
+      "engine": "Turbo petrol",
+      "hp": 335,
+      "torque": 365,
+      "weight": 3397,
+      "drive": "RWD",
+      "sixty": 4.1,
+      "et": 12.4,
+      "price": 1390,
+      "class": "Sport",
+      "rarity": "Rare"
     },
     {
       "id": "nsx",
@@ -191,6 +287,38 @@
       "price": 2100,
       "class": "Supercar",
       "rarity": "Rare"
+    },
+    {
+      "id": "gtr",
+      "year": 2020,
+      "name": "Nissan GT-R",
+      "trim": "Premium",
+      "engine": "Twin Turbo petrol",
+      "hp": 565,
+      "torque": 467,
+      "weight": 3933,
+      "drive": "AWD",
+      "sixty": 2.9,
+      "et": 11.1,
+      "price": 2490,
+      "class": "Supercar",
+      "rarity": "Epic"
+    },
+    {
+      "id": "r8",
+      "year": 2020,
+      "name": "Audi R8",
+      "trim": "V10 quattro",
+      "engine": "Petrol",
+      "hp": 562,
+      "torque": 406,
+      "weight": 3649,
+      "drive": "AWD",
+      "sixty": 3.4,
+      "et": 11.3,
+      "price": 3080,
+      "class": "Supercar",
+      "rarity": "Epic"
     },
     {
       "id": "gt",
@@ -405,6 +533,85 @@
       "name": "Boost control",
       "slot": "turbo",
       "price": 420
+    },
+    {
+      "id": "competition",
+      "name": "Competition calibration",
+      "slot": "engine",
+      "price": 640
+    },
+    {
+      "id": "slick",
+      "name": "Drag compound",
+      "slot": "tires",
+      "price": 210
+    },
+    {
+      "id": "tangerine",
+      "name": "Tangerine",
+      "slot": "paint",
+      "price": 30
+    },
+    {
+      "id": "orchid",
+      "name": "Wild orchid",
+      "slot": "paint",
+      "price": 45
+    },
+    {
+      "id": "lime",
+      "name": "Lime punch",
+      "slot": "paint",
+      "price": 55
+    },
+    {
+      "id": "pearl",
+      "name": "Pearl clearcoat",
+      "slot": "finish",
+      "price": 95
+    },
+    {
+      "id": "lightweight",
+      "name": "Lightweight panels",
+      "slot": "weight",
+      "price": 100
+    },
+    {
+      "id": "raceweight",
+      "name": "Competition panels",
+      "slot": "weight",
+      "price": 355
+    },
+    {
+      "id": "closeratio",
+      "name": "Close-ratio gears",
+      "slot": "gearbox",
+      "price": 460
+    },
+    {
+      "id": "intercooler",
+      "name": "Charge cooling kit",
+      "slot": "turbo",
+      "price": 720
     }
+  ],
+  "cups": [
+    {"id":"home","name":"Hometown Cup","venue":"Sunset Raceway","art":"track","class":"Everyday","targets":[103,100,98],"prizes":[0,40,80,140]},
+    {"id":"harbor","name":"Harbor Invitational","venue":"Port Azure","art":"harbor","class":"Sport","targets":[101,99,97],"prizes":[0,80,160,280]},
+    {"id":"alpine","name":"Alpine Crown","venue":"Summit Airfield","art":"alpine","class":"Supercar","targets":[100,98,96],"prizes":[0,150,300,500]}
+  ],
+  "licenses": [
+    {"name":"Rookie","rep":0,"prize":0},
+    {"name":"Club","rep":8,"prize":100},
+    {"name":"Regional","rep":24,"prize":240},
+    {"name":"Pro","rep":56,"prize":600}
+  ],
+  "drivers": [
+    {"id":"vee","name":"Vee Park","style":"Quick at the tree","rtMs":-50,"etMs":25,"launchFactor":0.96,"paint":"lagoon"},
+    {"id":"kit","name":"Kit Vega","style":"Late charge","rtMs":35,"etMs":-65,"launchFactor":1.07,"paint":"graphite"},
+    {"id":"jo","name":"Jo Ellis","style":"Smooth launch","rtMs":-18,"etMs":-12,"launchFactor":0.93,"paint":"ivory"},
+    {"id":"sol","name":"Sol Reyes","style":"Top-end specialist","rtMs":28,"etMs":-48,"launchFactor":1.055,"paint":"lagoon"},
+    {"id":"ren","name":"Ren Cole","style":"Sharp reaction","rtMs":-62,"etMs":38,"launchFactor":0.98,"paint":"graphite"},
+    {"id":"nia","name":"Nia Bell","style":"Clean shifts","rtMs":5,"etMs":-40,"launchFactor":1.015,"paint":"ivory"}
   ]
 }

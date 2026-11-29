@@ -42,7 +42,12 @@ def verify_car(car):
     contour = ImageChops.subtract(silhouette, silhouette.filter(ImageFilter.MinFilter(3)))
     luminance = ImageStat.Stat(thumb.convert('L'), mask=contour).mean[0]
     assert luminance < 113, (key, 'Outer ink line is too light', luminance)
-    return { 'year': car['year'], 'model': car['name'], 'files': {p.name:checksum(p) for p in sorted(folder.glob('*.webp'))} }
+    record = { 'year': car['year'], 'model': car['name'], 'files': {p.name:checksum(p) for p in sorted(folder.glob('*.webp'))} }
+    quiz = root / 'quiz' / f'{key}.webp'
+    if quiz.exists():
+        assert Image.open(quiz).size == (960, 540), key
+        record['quiz'] = checksum(quiz)
+    return record
 
 lock = {
     'direction': 'approved-anime-realism-v1',

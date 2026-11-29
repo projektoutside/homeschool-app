@@ -2,16 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { position } from '../public/Games/CarKingFinal/garage/race.mjs';
+import { position, splitTimes } from '../public/Games/CarKingFinal/garage/race.mjs';
 import {
     initialGarage,
     transact,
     finishAt,
     performance,
+    lane,
     compatible,
 } from '../public/Games/CarKingFinal/garage/model.mjs';
 const read = (file) => readFile(new URL('../' + file, import.meta.url), 'utf8');
 const catalog = JSON.parse(await read('public/Games/CarKingFinal/garage/catalog.json'));
+test('both lanes cross every timing beam at the reported split with all driver styles', () => {
+    for (const car of catalog.cars) {
+        for (const driver of catalog.drivers) {
+            const lane = {
+                rt: 185,
+                et: car.et * 1000,
+                trap: 228 * Math.cbrt(car.hp / car.weight),
+                launchFactor: driver.launchFactor,
+            };
+            const splits = splitTimes(lane, car);
+            for (const split of splits) {
+                const point = position(lane, car, split.ms + lane.rt, 0);
+                assert.ok(Math.abs(point.feet - split.feet) < 0.2);
+                assert.ok(point.speed > 0 && split.ms < lane.et);
+            }
+            const final = position(lane, car, lane.rt + lane.et, 0);
+            assert.equal(final.feet, 1320);
+        }
+        assert.ok(performance(car, { engine: 'competition' }).et < performance(car, { engine: 'power' }).et);
+        assert.ok(performance(car, { tires: 'slick' }).et < performance(car, { tires: 'sport' }).et);
+    }
+});
 test('race animation reaches 60 mph, full distance and trap speed on each trim', () => {
     for (const car of catalog.cars) {
         const state = transact(catalog, initialGarage(), 10000, { action: 'buy', carId: car.id }).state;
@@ -36,6 +59,45 @@ test('race animation reaches 60 mph, full distance and trap speed on each trim',
         const finish = position(lane, car, green + lane.et, race.start);
         assert.ok(Math.abs(finish.feet - 1320) < 0.001);
         assert.equal(finish.speed, Math.round(lane.trap));
+    }
+});
+test('a saved race from before driver licenses settles once and upgrades improve measured ET', () => {
+    for (const car of catalog.cars) {
+        const stock = lane(car, {}, () => 0.5);
+        const tuned = lane(car, { engine: 'competition', tires: 'slick' }, () => 0.5);
+        assert.ok(tuned.et < stock.et && tuned.trap > stock.trap, car.name);
+    }
+    const stock = lane(catalog.cars[0], {}, () => 0.5);
+    const race = {
+        id: 'legacy-saved-race',
+        start: 1000,
+        player: stock,
+        rival: { ...stock, car: 'flex', rt: stock.rt + 10 },
+    };
+    const state = { ...initialGarage(), selected: 'prius', owned: ['prius'], race };
+    const command = { action: 'finish', id: race.id };
+    const result = transact(catalog, state, 15, command, finishAt(race));
+    assert.equal(result.state.career.rep, 3);
+    assert.equal(result.balance, 27);
+    const retry = transact(catalog, result.state, result.balance, command, finishAt(race) + 100);
+    assert.equal(retry.balance, result.balance);
+    assert.deepEqual(retry.state.career, result.state.career);
+});
+test('savings goals cost nothing and staged upgrades improve the same car on the same run', () => {
+    const car = catalog.cars.find(c => c.id === 'wrx');
+    const apply = (state, balance, action, carId) => transact(catalog, state, balance, { action, carId });
+    const pin = apply(initialGarage(), 910, 'goal', car.id);
+    assert.equal(pin.balance, 910);
+    assert.equal(apply(pin.state, 910, 'goal', '').state.goal, undefined);
+    assert.throws(() => apply(pin.state, 0, 'buy', car.id), /Insufficient/);
+    assert.equal(pin.state.goal, car.id);
+    const bought = apply(pin.state, 910, 'buy', car.id);
+    assert.equal(bought.state.goal, undefined);
+    assert.throws(() => apply(bought.state, 0, 'goal', car.id), /unowned/);
+    for (const [slot, first, second] of [['weight','lightweight','raceweight'], ['gearbox','shift','closeratio'], ['turbo','boost','intercooler']]) {
+        const run = (build) => lane(car, build, () => 0.5);
+        assert.ok(run({[slot]:second}).et < run({[slot]:first}).et);
+        assert.ok(run({[slot]:first}).et < run({}).et);
     }
 });
 test('every garage model has a plausible race, legal upgrades, fixed ownership prices and persistent records', () => {
@@ -77,7 +139,7 @@ test('every garage model has a plausible race, legal upgrades, fixed ownership p
         doIt('race');
         const r = s.race;
         assert.notEqual(r.rival.car, car.id);
-        assert.equal(r.player.build.paint, 'graphite');
+        assert.deepEqual(r.player.build, s.builds[car.id]);
         doIt('race', { id: 'second-start' });
         assert.deepEqual(s.race, r);
         assert.throws(() => doIt('finish'), /pending/);
@@ -95,6 +157,29 @@ test('every garage model has a plausible race, legal upgrades, fixed ownership p
         }
         assert.equal(s.daily, 60);
     }
+});
+test('cup medals pay only improvements and ghosts preserve the fastest recorded build', () => {
+    let saved = transact(catalog, initialGarage(), 500, {action:'buy',carId:'prius'}).state;
+    const cup = catalog.cups.find(c => c.id === 'home');
+    const prizes = [];
+    // Repeat Bronze, then earn Silver and Gold. A later Bronze keeps the Gold trophy.
+    for (const stars of [[0,0,0],[0,0,0],[1,1,1],[2,2,2],[0,0,0]]) {
+        for (const [i, score] of stars.entries()) {
+            const id = 'heat-' + prizes.length;
+            const staged = transact(catalog, saved, 1000, {action:'race',carId:'prius',cupId:cup.id,id}, 1000, () => .5).state;
+            const r = staged.race;
+            r.player.et = r.target + (score === 2 ? -100 : 100);
+            r.rival.et = r.player.et + (score ? 1000 : -1000);
+            saved = transact(catalog, staged, 1000, {action:'finish',id}, finishAt(r)).state;
+            assert.equal(saved.cups.home.heats[i].stars, score);
+            assert.ok(saved.ghosts.prius.et <= r.player.et);
+            prizes.push(saved.last.cupPrize);
+        }
+    }
+    assert.deepEqual(prizes.filter(Boolean), [40,40,60]);
+    assert.equal(saved.cups.home.best, 3);
+    assert.equal(saved.cups.home.heats.length, 3);
+    assert.equal(saved.ghosts.prius.et, saved.records.prius);
 });
 test('authenticated garage transactions own prices, results and wallet changes in PostgreSQL', async () => {
     const db = new PGlite();
@@ -138,6 +223,50 @@ test('authenticated garage transactions own prices, results and wallet changes i
         const finished = await cmd('finish');
         assert.ok(finished.state.last.reward >= 4);
         assert.equal((await cmd('finish')).balance, finished.balance);
+        // Cross a license threshold while the daily race purse is already exhausted.
+        const legacy = { ...finished.state, daily: 60, career: { rep: 7, starts: 7, wins: 0, recent: [] } };
+        await db.exec('reset role');
+        await db.query('update public.car_king_garages set state=$1', [JSON.stringify(legacy)]);
+        await db.exec('set role authenticated');
+        await assert.rejects(cmd('race', { id: 'wrong-car-class', cupId: 'alpine' }), /ineligible/);
+        await assert.rejects(cmd('race', { id: 'unknown-cup-id', cupId: 'missing-event' }), /ineligible/);
+        let recent = [];
+        let prizes = 0;
+        for (let i = 0; i < 10; i++) {
+            const id = 'career-run-' + i;
+            const staged = await cmd('race', { id, cupId: 'home', target: 999999, medal: 3 });
+            assert.equal(staged.state.race.heat, (i % 3) + 1);
+            assert.equal(staged.state.race.target, Math.round(catalog.cars[0].et * 10 * catalog.cups[0].targets[i % 3]));
+            const race = staged.state.race;
+            assert.ok(!recent.some((e) => e.driver === race.driver || e.car === race.rival.car));
+            const profile = catalog.drivers.find((d) => d.id === race.driver);
+            assert.equal(race.rival.launchFactor, profile.launchFactor);
+            if (i) assert.ok(race.rival.build.tires);
+            recent = [{ driver: race.driver, car: race.rival.car }, ...recent].slice(0, 2);
+            await db.exec(
+                "reset role;update public.car_king_garages set state=jsonb_set(state,'{race,start}','0');set role authenticated",
+            );
+            const result = await cmd('finish', { id });
+            const local = transact(
+                catalog,
+                staged.state,
+                staged.balance,
+                { action: 'finish', id },
+                finishAt(race) + 1,
+            );
+            assert.deepEqual(result.state.career, local.state.career);
+            assert.deepEqual(result.state.cups, local.state.cups);
+            assert.deepEqual(result.state.ghosts, local.state.ghosts);
+            assert.equal(result.state.last.cupPrize, local.state.last.cupPrize);
+            assert.equal(result.balance, local.balance);
+            const duplicate = await cmd('finish', {id});
+            assert.deepEqual(duplicate.state.cups, result.state.cups);
+            assert.equal(duplicate.balance, result.balance);
+            assert.equal(result.state.last.prize, local.state.last.prize);
+            assert.equal(result.balance, staged.balance + result.state.last.prize + result.state.last.cupPrize);
+            if (result.state.last.prize === 100) prizes++;
+        }
+        assert.equal(prizes, 1);
         await db.exec("set request.jwt.claim.sub='00000000-0000-4000-8000-000000000012'");
         assert.deepEqual((await cmd('state')).state.owned, []);
         await assert.rejects(db.query('select * from public.car_king_garages'), /permission denied/);

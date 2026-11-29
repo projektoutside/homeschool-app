@@ -1234,6 +1234,8 @@ class CarGuessingGame {
             await this.handleStartGameClick();
         });
 
+        document.getElementById('spotterBtn').addEventListener('click', () => this.handleStartGameClick(true));
+
         // New game button
         document.getElementById('newGameBtn').addEventListener('click', () => {
             this.resetGame();
@@ -1258,7 +1260,7 @@ class CarGuessingGame {
 
         // Prevent form submission
         document.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter' && e.target.tagName !== 'INPUT') {
+            if (e.key === 'Enter' && !e.target.closest('input, button, select, a, [role="button"]')) {
                 e.preventDefault();
             }
         });
@@ -1338,8 +1340,8 @@ class CarGuessingGame {
                 if (this.nextCarTimer) clearTimeout(this.nextCarTimer);
                 if (this.voiceSystem) this.voiceSystem.cancel();
 
-                // Start game immediately
-                this.handleStartGameClick();
+                // Replay the same type of round with a new deck.
+                this.handleStartGameClick(Boolean(this.sprint));
             });
         }
 
@@ -1402,6 +1404,13 @@ class CarGuessingGame {
         }
         this.menuRevealHandler = revealMenu;
         startScreen.addEventListener('click', revealMenu);
+        clickHint?.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                revealMenu(event);
+                document.getElementById('startBtn').focus();
+            }
+        });
     }
 
     playMenuMusic() {
@@ -1445,9 +1454,20 @@ class CarGuessingGame {
         });
     }
 
-    async handleStartGameClick() {
+    async handleStartGameClick(spotter = false) {
         if (this.isStartingGame) return;
         this.isStartingGame = true;
+        this.sprint = null;
+        if (spotter) {
+            this.previousInput = this.inputMode;
+            this.inputMode = 'choice';
+            const deck = this.carDatabase.filter(car => car.modelYear || car.garageVariant);
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            this.sprint = { deck, answers: [] };
+        }
         if (this.isTestingMic) {
             this.stopMicTest();
         }
@@ -2421,6 +2441,7 @@ class CarGuessingGame {
     beginAnswerWindow() {
         this.clearAnswerTimers();
         this.lastSpeechResultAt = Date.now();
+        if (this.sprint) return;
         this.startTimer();
         this.answerTimer = setTimeout(() => {
             if (!this.isProcessingGuess) {
@@ -2844,16 +2865,23 @@ class CarGuessingGame {
             clearTimeout(this.nextCarTimer);
         }
 
-        // Get random car
-        this.currentCar = this.getRandomCar();
+        if (this.sprint && (this.sprint.answers.length === 5 || !this.sprint.deck.length)) {
+            this.gameOver();
+            return;
+        }
+        this.isProcessingGuess = true;
+        document.getElementById('gameScreen').classList.toggle('ck-spotter-round', Boolean(this.sprint));
+        this.currentCar = this.sprint ? this.sprint.deck.pop() : this.getRandomCar();
 
         // Ensure currentCar.images exists and is an array
         const images = this.currentCar.images || [this.currentCar.image];
-        const randomImage = images[Math.floor(Math.random() * images.length)];
+        const randomImage = (this.sprint && this.currentCar.garageVariant?.image) || images[Math.floor(Math.random() * images.length)];
+        const imageRequest = this.imageRequest = Symbol();
 
         // Load image with enhanced error handling
         const img = new Image();
         img.onload = () => {
+            if (!this.isGameRunning || this.imageRequest !== imageRequest) return;
             console.log(`✅ Successfully loaded: ${this.currentCar.name}`);
             carImage.src = img.src;
             carImage.style.opacity = '1';
@@ -2869,6 +2897,7 @@ class CarGuessingGame {
         };
 
         img.onerror = () => {
+            if (!this.isGameRunning || this.imageRequest !== imageRequest) return;
             console.log(`❌ Failed to load image for ${this.currentCar.name}, trying next car...`);
             // Get a different car and try again
             this.loadNextCar();
@@ -2905,7 +2934,9 @@ class CarGuessingGame {
 
     startQuestionPhase() {
         const questionText = document.getElementById('questionText');
-        questionText.textContent = "🤔 Can you guess this car?";
+        questionText.textContent = this.sprint
+            ? 'Spotter Sprint · Car ' + (this.sprint.answers.length + 1) + ' of 5'
+            : "🤔 Can you guess this car?";
 
         // RESET FLAGS
         this.isProcessingGuess = false; // Reset lock
@@ -3364,6 +3395,7 @@ class CarGuessingGame {
         // Mute mic during celebration
         this.stopListening();
 
+        this.recordSprintAnswer(true);
         this.score += CAR_KING_CORRECT_POINTS;
         if (window === window.parent) {
             import('../garage/wallet.mjs').then(({garageAction}) => garageAction('quiz'))
@@ -3374,24 +3406,20 @@ class CarGuessingGame {
             label: 'Correct Guess',
             meta: {
                 carName: this.currentCar?.name || null,
-                gameMode: this.gameMode
+                gameMode: this.sprint ? 'spotter' : this.gameMode
             }
         });
 
         this.updateScore();
         this.showFeedback(`Correct!! ${this.currentCar.name}`, 'correct');
 
-        // Use new sequence: Random Correct -> Car Voice
-        if (this.voiceSystem) {
-            // sayCorrectGuess replacement
-            this.voiceSystem.playCorrectSequence(this.currentCar.voice).then(() => {
-                // After sequence finishes, move to next car? 
-                // Or wait a bit? The sequence includes the car name, so it acts as the reveal.
-                this.nextCarTimer = setTimeout(() => {
-                    this.loadNextCar();
-                }, 2000);
-            });
-        }
+        const questionToken = this.currentQuestionToken;
+        Promise.resolve(this.voiceSystem?.playCorrectSequence(this.currentCar.voice)).catch(() => false).then(() => {
+            if (!this.isGameRunning || questionToken !== this.currentQuestionToken) return;
+            this.nextCarTimer = setTimeout(() => {
+                if (this.isGameRunning && questionToken === this.currentQuestionToken) this.loadNextCar();
+            }, 2000);
+        });
 
         // Stop timers
         if (this.answerTimer) clearTimeout(this.answerTimer);
@@ -3406,6 +3434,11 @@ class CarGuessingGame {
 
         // Ensure input is locked (if entered via submitGuess, it's already locked, but good for safety)
         this.isProcessingGuess = true;
+        if (this.sprint) {
+            this.recordSprintAnswer(false);
+            this.streak = 0;
+            this.updateScore();
+        }
         this.showAnswerReveal(timedOut ? "Time's up." : 'Not quite.');
         const questionToken = this.currentQuestionToken;
         const feedbackStartedAt = performance.now();
@@ -3415,7 +3448,7 @@ class CarGuessingGame {
             // Keep the answer readable even when narration is muted or unavailable.
             this.nextCarTimer = setTimeout(() => {
                 if (!this.isGameRunning || questionToken !== this.currentQuestionToken) return;
-                if (this.gameMode === 'continuous') this.loadNextCar();
+                if (this.sprint || this.gameMode === 'continuous') this.loadNextCar();
                 else this.gameOver();
             }, Math.max(0, 3000 - (performance.now() - feedbackStartedAt)));
         };
@@ -3461,7 +3494,57 @@ class CarGuessingGame {
         document.getElementById('streakValue').textContent = this.streak;
     }
 
+    recordSprintAnswer(correct) {
+        if (this.sprint) this.sprint.answers.push({ car: this.currentCar, image: document.getElementById('carImage').src, correct });
+    }
+
+    restoreQuizInput() {
+        if (this.previousInput) {
+            this.inputMode = this.previousInput;
+            this.previousInput = null;
+        }
+    }
+
+    showSprintRecap() {
+        const panel = document.getElementById('spotterRecap');
+        const screen = document.getElementById('gameOverScreen');
+        screen.classList.toggle('ck-sprint-results', Boolean(this.sprint));
+        screen.querySelector('.game-over-title').textContent = this.sprint ? 'Spotter notebook' : 'Game Over';
+        panel.hidden = !this.sprint;
+        panel.replaceChildren();
+        if (!this.sprint) return;
+        const total = this.sprint.answers.filter(a => a.correct).length;
+        const summary = document.createElement('p');
+        summary.textContent = total + ' of ' + this.sprint.answers.length + ' identified · ' + this.score + ' points earned';
+        panel.append(summary);
+        for (const answer of this.sprint.answers) {
+            const row = document.createElement('details');
+            const heading = document.createElement('summary');
+            const image = new Image();
+            image.src = answer.image;
+            image.alt = '';
+            const model = answer.car.garageVariant || answer.car;
+            const name = document.createElement('strong');
+            name.textContent = model.modelYear + ' ' + model.name;
+            const result = document.createElement('span');
+            result.textContent = answer.correct ? 'Identified' : 'Review';
+            const fact = document.createElement('p');
+            fact.textContent = answer.car.funFact;
+            heading.append(image, name, result);
+            const inspect = document.createElement('button');
+            inspect.type = 'button';
+            inspect.textContent = 'See in marketplace';
+            inspect.dataset.marketYear = model.modelYear;
+            inspect.dataset.marketName = model.name;
+            row.append(heading, fact, inspect);
+            panel.append(row);
+        }
+    }
+
     resetGame() {
+        this.restoreQuizInput();
+        this.sprint = null;
+        this.imageRequest = null;
         this.invalidateStartSequence('reset-game', { forceCancelAudio: true });
         this.score = 0;
         this.streak = 0;
@@ -3528,7 +3611,9 @@ class CarGuessingGame {
         if (this.voiceSystem) this.voiceSystem.cancel({ force: true });
 
         // Save Score
-        this.saveHighScores(this.score);
+        this.restoreQuizInput();
+        this.showSprintRecap();
+        if (!this.sprint) this.saveHighScores(this.score);
 
         // Update UI
         document.getElementById('finalScoreDisplay').textContent = this.score;

@@ -1,13 +1,21 @@
 {
   "direction": "approved-anime-realism-v1",
   "reference": "88e3839c067fe99d1839b2b3303601bbcd2ced3d16b7ebb641fe373890d95745",
-  "registration": "ce0acb33f36608a7940424de816a70146361603d013de1bb0588020b8e95400f",
+  "registration": "3e52db26564782d9ad32ef320dc61250a22e4f03d7938df968cba1153350b50e",
   "sharedArt": {
+    "alpine-road.webp": "99716f3809a884a828cca6f2be3948d5af07a7d1f195472a51116e5c93c055ab",
+    "alpine-sky.webp": "d2402ee053da7151d2ed637e07ee9e97e895b42edeb953db9dcb63736dbf0138",
+    "alpine-wall.webp": "d6f9458b57d4a8d49d897a7dff0e58fac3e35028241fe2f573ed66b454e299a1",
+    "alpine.webp": "8f40a9ca635bcaea317c531831920002133fda577a012fb46aedd23bea8faa71",
     "approved-reference.webp": "88e3839c067fe99d1839b2b3303601bbcd2ced3d16b7ebb641fe373890d95745",
     "bronze.webp": "8c8465724666c1a7c034291d21dfcc0a73f8a5d197b1c7dbc229f24c2b011080",
     "distance.webp": "ab2d794ce579df72e692d50282d48ff31a5520b8dd11f9a8d50c27f59fe8ee84",
     "forecourt.webp": "eed2325308570636c582222f71da0d696a50d520cef68084a2ad39a2b2d1a8cf",
     "graphite.webp": "cfa8137f2ba16e29340ee55de68b1f48768eac1130584f7c41d2896418b98e05",
+    "harbor-road.webp": "f9c179d9a4a2563ff2eae72fb656fbfce38ea16422c83f831e21ccf50e2c0771",
+    "harbor-sky.webp": "c54bfb8a391b6e17f0532f90983342da0b0bf34238cd2e6e9ed1cc7cca80754c",
+    "harbor-wall.webp": "d15350e02c96dceea3cb9321e9fe6e807542255380f24ded15380e99bf7391b5",
+    "harbor.webp": "16eacf114f58551f5aba68f51fca97dd9f33dc33b4b446e342e39485cd472431",
     "lip.webp": "63aa1e7431b68a51c2eed1b1e7ffa375288c09ce85b4d353eca6a200502978c9",
     "road.webp": "d42db00b2540977e6b2e8c9bed5164f0346e41e29aebdd2f525094410f633d1c",
     "skirt.webp": "148901b47e7a6bb9cb7af2a30f7f925345fa8fdca197bbcb512f4aa0c2cf2e58",
@@ -77,6 +85,20 @@
         "tire1.webp": "0d6c157c5d52421d787c97546f559e5104b5b8d848dd18984e627a933b09c910"
       }
     },
+    "civic": {
+      "year": 2020,
+      "model": "Honda Civic",
+      "files": {
+        "body.webp": "1fa1340461052cd4139c9943c343fac9ae1242e17fc66b91a8d40f366b8592b0",
+        "paint.webp": "310e9a7e917d3ca779f09cc3eee75c4acede158ac3727a2b3b27ed457d9cfc2c",
+        "rim0.webp": "677d81e03b0f316be7f9d66d5b12f5738f251a7ac4ff1233483c16c41a9c13a5",
+        "rim1.webp": "c6ff678806be6646a51e3d0f8280bae547795a986e84928ee68fa9a59c911d05",
+        "stock.webp": "455ec1cddfacad6b0800117766c73d03626ca2eca01d8f57df419ab6101bb81c",
+        "tire0.webp": "011ffb8e9100f4ac7f93ded977034c180b879a0ff77560eee5491b5aca016e2d",
+        "tire1.webp": "4bdb681ce33ec12cb30a499733b8e5e196403ea82f36234bd18e111b05f839a1"
+      },
+      "quiz": "475acc9c9d54fa80a374ad03f1168626fadaba64ff87e521cadb48b78da23183"
+    },
     "zoe": {
       "year": 2020,
       "model": "Renault Zoe",
@@ -142,6 +164,20 @@
         "tire1.webp": "26277c8b79cb62264cfdf741fa83fa3a95ca3b6e7dc209686c640397f8e11961"
       }
     },
+    "wrangler": {
+      "year": 2020,
+      "model": "Jeep Wrangler",
+      "files": {
+        "body.webp": "85495c51ced03819b849e2cf1b06e9a1013aff0e6ce0fb9aa03a2d139399c393",
+        "paint.webp": "e8a4c61d14f6e983e1649eaec3dec13a48c22464c614630a01c0bb0416122fda",
+        "rim0.webp": "805cec0c55885e92077d9cf4d807a9ffef66d6f2538c231b7be501af712d6f74",
+        "rim1.webp": "f6e1dbf575dd0c66e8c019d4019720553c8dd3f514ccf7d72f7322b8efa77069",
+        "stock.webp": "b6a7b5a70aecf818d3374d278bea0cdf28baa1f3a6cb2f709cc4741461525b74",
+        "tire0.webp": "eee86291edcae4ae5dcbe5d5c8a9711279dbdfa2ca81ccbd3076efd973aeed6f",
+        "tire1.webp": "57c2f1685738e99a80ce6a785e96770c04cc861f4d39873a66d259767562cd55"
+      },
+      "quiz": "17696a84d1eeac76397771bcef9aa61753b0ad2c4604d9cb70dc5a050f102c6b"
+    },
     "xc40": {
       "year": 2019,
       "model": "Volvo XC40",
@@ -154,6 +190,62 @@
         "tire0.webp": "6159b3f7f197bd044306704cb2ddbc92e0e301c2d3f1b6a4365333b2490618a4",
         "tire1.webp": "7411ac883dc37524de900143dcf57a931b9938f6631ced8d0cf83bc8dc15c8c4"
       }
+    },
+    "miata": {
+      "year": 2019,
+      "model": "Mazda MX-5 Miata",
+      "files": {
+        "body.webp": "e88af0721f5b91d3ea183d05021256cdcb8df24c86c72414ec78a0367495a165",
+        "paint.webp": "cfeb5a9b655a94488d45344f5ba4eceb0bef6787803a8698f989eea21019cd1c",
+        "rim0.webp": "134c67785e9d7f81f7969ce8e3b68acb5cd554c0d79769c7174886864e1ee5c4",
+        "rim1.webp": "3663e5124b09ca7cfef395de812d476ba1aefa274d6575200f8522347657a413",
+        "stock.webp": "e212e513e713dfd25890c9b1cd3a09c583ed5ceebdc2ebe3379d53d2e0c8908f",
+        "tire0.webp": "c76c4b688406f38e92ce979992de3ecc996f2b8728204bb3407bd490f3b69e64",
+        "tire1.webp": "ff9bb9eca92193b3f9202546d20f996d1890503f29f1d98a4f2b07385f7cfdfb"
+      },
+      "quiz": "b640bd64cc80667ca2011ecc2c53ede26f710c172004b766241e6a2b92becb49"
+    },
+    "wrx": {
+      "year": 2020,
+      "model": "Subaru WRX",
+      "files": {
+        "body.webp": "fdd464278ab08e60c77985a6e61c3c84a61232550bdcae1ef8b8076bea16d2b0",
+        "paint.webp": "88b5b6cbc87004990b9623d5e5fd9d4d593baeca79f47392b7062bb7fe0d056e",
+        "rim0.webp": "cd43a6e8a541f8bb5f896dcde9f8bf0623a140ef1677bac97d2bf5818e46ee4e",
+        "rim1.webp": "ffef45658372518c36f82fb830b30d2f0678156745bd5cd7961e3bcfd721f144",
+        "stock.webp": "0407b263888da229c89eb8ecc15eb6e8aead79008f21b59f869070070f9e0b2e",
+        "tire0.webp": "4967847b82befffe38a2b3da1dd52995f98a44a410a2556ceb6f94b0fcc8cd0a",
+        "tire1.webp": "b06cb72ace0a821321069893a1e9fca5d7139987e6085eef4ef428900886498f"
+      },
+      "quiz": "284af5c82ae1ae1aca465b6cf74735c202f145f75a910dc61ecc79906c00794e"
+    },
+    "370z": {
+      "year": 2020,
+      "model": "Nissan 370Z",
+      "files": {
+        "body.webp": "f985648a5ff208ca75c47a0eb0efec664d3a40c890f8360588454f2d5eb3dd8e",
+        "paint.webp": "6a71dcc88ada2cf5f07478c7bb6d200c4bf613cae4a6069b3a5e6e6df66313f3",
+        "rim0.webp": "85559c013d1680feec9b5f2516488cfd3dcf1b2fe5bdb8a0195c42d2c3610523",
+        "rim1.webp": "02299abe16802731d32aadecdc4f2533b83843f77f69c2e7bad09a3aa85c5f9c",
+        "stock.webp": "7014ff6141d54e1323a32aab426872c5d6a734b75f882cb8a11dfda88e1b35db",
+        "tire0.webp": "3ba9ab41d1a99b35fb622275a9f4bbc4301cddb1ec398689c62b47bd211c5953",
+        "tire1.webp": "4ce89c0a6c735f9cf394de2445353ad37187388db6ae6301927996896856b6dc"
+      },
+      "quiz": "e0dd317783a52736f1463bd35d69d4dd9e9f6dc87e41763dc7bdb8c8533388e8"
+    },
+    "supra": {
+      "year": 2020,
+      "model": "Toyota GR Supra",
+      "files": {
+        "body.webp": "851a076e1fceb750340b2c2a084a9b6e45bdcfac1435721eeeda423625f1aac9",
+        "paint.webp": "6ff1b9d417f44e9828dcd1d246f5ec005ee249913bbede5a281e335e4c72ad56",
+        "rim0.webp": "d3480852d6b69ea8c82914ae4e01ad50f8368a02a7155d143a0dcf2a0dd1f3e3",
+        "rim1.webp": "ce03f4359c0689aae5e5288e135786128f3814c873eeb44d9eb091a4a0c50cbe",
+        "stock.webp": "de604385e4fe6a7175683c798754bc4f80c120f0dbfcdcb9ca1275f20c0fcdad",
+        "tire0.webp": "cbc92a5efa3aad23d16794aeac5888484ee22bfbdaa8841a0e21f18ed4b7b638",
+        "tire1.webp": "a2cc8b7a56c7c63a0e88af8a0bc67f20001ddef1bad63fa3d4739032d0a17b2b"
+      },
+      "quiz": "df143e35b04788469f266521067405c50daa8dbcd770fd2e6ec473349225469c"
     },
     "nsx": {
       "year": 2017,
@@ -180,6 +272,35 @@
         "tire0.webp": "e2ed931aa0aee687c64dc8645701dc6d0035328b9ac242fe92ec98eb47e0d9f9",
         "tire1.webp": "0ea964538c465c39335605f8954d2353d4a32831a4037b3a7ba12e54f255ccb8"
       }
+    },
+    "gtr": {
+      "year": 2020,
+      "model": "Nissan GT-R",
+      "files": {
+        "body.webp": "6a489e939befc4c1b6e033ffd6c050917d2030d12edad1114e4a8192e97ccc57",
+        "carbon-wing.webp": "351cd3158c0d1fa1c1f64d18546c43ae1a9bb5d38f438b47c1d4cd2fcf6e247f",
+        "paint.webp": "39dd8a85c555376e16bcc9d1f0d1e70afe33273142e366f7db28b6611f81e6a5",
+        "rim0.webp": "1dfd34055ca5daa34f52e92818d0d9910e9341cc0a7e950624758cd137a53d0c",
+        "rim1.webp": "5b0dc6eb34bfac0178836137cdd7968b8893535843e855232b2a6de9bcc66bf0",
+        "stock.webp": "d7f701de7a747aa9d99ca8dd0694cea2bc843c928d11400031c230c0462fe1bd",
+        "tire0.webp": "114d0500114483406fb090933bc17de6f0784070693d2383fdc5c09e3d983974",
+        "tire1.webp": "80f956927b73ab29b711c1fe82a96f15c91fdf1a6e24259d64ba8e4366b02e80"
+      },
+      "quiz": "5ba896744802e3cae5f3a7bed7c7ca84a577d350f33e41b386212c60a7a5e989"
+    },
+    "r8": {
+      "year": 2020,
+      "model": "Audi R8",
+      "files": {
+        "body.webp": "074c3024bbaf04a0fa01bc47bf377d55371d2916693e33463138c63bac0a1fd8",
+        "paint.webp": "a951d688004edc6915ea1a62b5ceed26b2a60b38547335a315a128dc9a884421",
+        "rim0.webp": "8ee5e58e4c37924c77df36e18e065af9347f98d94fd2247b2e664f19315ca8f1",
+        "rim1.webp": "6c006ce35fa4abb6015974c8fa4442d4ac39c6a850975c8e878dc560d6d9e7a9",
+        "stock.webp": "64a3d04d81acaa0c6734d77fe6a7365dc6ee403c011611a74f0ecec4af49ad04",
+        "tire0.webp": "4c4e9b3b67dce3da662d6c3b07d2a3a1b7c7e7bb4dd75bcd0d6ce3d6cf1d39a9",
+        "tire1.webp": "cc26dfb63d561f382cfbb3c229a64d7bcd0f4213b17dba6cd118b3f9633215b8"
+      },
+      "quiz": "7533b9a4a5181a0eb376b20e0ef769d14b737615987794d34eb6dc049fb9a994"
     },
     "gt": {
       "year": 2018,

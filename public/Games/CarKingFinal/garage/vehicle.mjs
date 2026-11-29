@@ -20,7 +20,11 @@ function image(url) {
 }
 const materials = new Map();
 const rendering = new Map();
-const pigments = { lagoon: [35, 166, 163], ivory: [227, 213, 169], graphite: [94, 108, 121] };
+const pigments = {
+    lagoon: [35, 166, 163], ivory: [227, 213, 169], graphite: [94, 108, 121],
+    tangerine: [239, 109, 38], orchid: [159, 77, 204], lime: [135, 201, 55],
+};
+const pearlHighlight = [24, 13, 47];
 async function material(id, build) {
     const key = [id, build.paint, build.finish].join('|');
     if (materials.has(key)) return materials.get(key);
@@ -52,7 +56,9 @@ async function renderMaterial(id, build, key) {
             const value = pigment
                 ? pigment[j] * brightness * (1.03 + brightness * 0.12) + 32 * brightness ** 4
                 : base[i + j];
-            v[i + j] = build.finish === 'satin' ? 14 + value * 0.82 : value;
+            if (build.finish === 'satin') v[i + j] = 14 + value * 0.82;
+            else if (build.finish === 'pearl') v[i + j] = value * 0.93 + pearlHighlight[j] * brightness ** 2;
+            else v[i + j] = value;
         }
     }
     ctx.putImageData(pixels, 0, 0);
