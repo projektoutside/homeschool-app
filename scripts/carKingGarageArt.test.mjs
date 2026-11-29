@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+const game = new URL('../public/Games/CarKingFinal/', import.meta.url);
+const load = (path, encoding) => readFile(new URL(path, game), encoding);
+const json = async (path) => JSON.parse(await load(path, 'utf8'));
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+test('all dated quiz models use reviewed artwork, wheel anchors and the approved visual direction', async () => {
+    const [{ cars }, rigs, lock] = await Promise.all(
+        ['catalog', 'rigs', 'style-lock'].map((name) => json('garage/' + name + '.json')),
+    );
+    const ctx = { window: {} };
+    runInNewContext(await load('js/car-data.js', 'utf8'), ctx);
+    const quiz = ctx.window.CAR_DATABASE.filter((c) => c.modelYear);
+    const key = (c) => c.year + ' ' + c.name;
+    assert.deepEqual(
+        cars.map(key).sort(),
+        Array.from(quiz, (c) => key({ year: c.modelYear, name: c.name })).sort(),
+    );
+    assert.ok(cars.every((c) => Number.isInteger(c.year) && c.year >= 2010));
+    assert.equal(lock.direction, 'approved-anime-realism-v1');
+    assert.equal(lock.reference, digest(await load('garage/art/approved-reference.webp')));
+    assert.equal(
+        lock.registration,
+        digest((await load('garage/rigs.json', 'utf8')).replaceAll('\r\n', '\n')),
+    );
+    assert.deepEqual(Object.keys(rigs).sort(), cars.map((c) => c.id).sort());
+    assert.deepEqual(Object.keys(lock.cars).sort(), Object.keys(rigs).sort());
+    async function verifyFiles(prefix, expected) {
+        const names = (await readdir(new URL(prefix, game))).filter((n) => n.endsWith('.webp')).sort();
+        assert.deepEqual(names, Object.keys(expected).sort());
+        for (const name of names)
+            assert.equal(
+                digest(await load(prefix + name)),
+                expected[name],
+                prefix + name + ' differs from reviewed artwork',
+            );
+    }
+    await verifyFiles('garage/art/', lock.sharedArt);
+    for (const car of cars) {
+        const record = lock.cars[car.id];
+        assert.equal(record.year, car.year);
+        assert.equal(record.model, car.name);
+        const layers = ['body', 'paint', 'rim0', 'rim1', 'stock', 'tire0', 'tire1'];
+        if (rigs[car.id].factoryWing) layers.push('carbon-wing');
+        assert.deepEqual(
+            Object.keys(record.files).sort(),
+            layers.sort().map((n) => n + '.webp'),
+        );
+        await verifyFiles('garage/art/' + car.id + '/', record.files);
+    }
+});

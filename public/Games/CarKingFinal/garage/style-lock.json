@@ -1,0 +1,293 @@
+{
+  "direction": "approved-anime-realism-v1",
+  "reference": "88e3839c067fe99d1839b2b3303601bbcd2ced3d16b7ebb641fe373890d95745",
+  "registration": "ce0acb33f36608a7940424de816a70146361603d013de1bb0588020b8e95400f",
+  "sharedArt": {
+    "approved-reference.webp": "88e3839c067fe99d1839b2b3303601bbcd2ced3d16b7ebb641fe373890d95745",
+    "bronze.webp": "8c8465724666c1a7c034291d21dfcc0a73f8a5d197b1c7dbc229f24c2b011080",
+    "distance.webp": "ab2d794ce579df72e692d50282d48ff31a5520b8dd11f9a8d50c27f59fe8ee84",
+    "forecourt.webp": "eed2325308570636c582222f71da0d696a50d520cef68084a2ad39a2b2d1a8cf",
+    "graphite.webp": "cfa8137f2ba16e29340ee55de68b1f48768eac1130584f7c41d2896418b98e05",
+    "lip.webp": "63aa1e7431b68a51c2eed1b1e7ffa375288c09ce85b4d353eca6a200502978c9",
+    "road.webp": "d42db00b2540977e6b2e8c9bed5164f0346e41e29aebdd2f525094410f633d1c",
+    "skirt.webp": "148901b47e7a6bb9cb7af2a30f7f925345fa8fdca197bbcb512f4aa0c2cf2e58",
+    "splitter.webp": "f68d4eea386ddd531fc0464700f98777fd64f7e69e7ed042592fca6c8e2c3ebe",
+    "track.webp": "c886a7d29357c2374856a7a6dd893f90cb44d03e77b14acb8af7d5b36e2e286f",
+    "transmission.webp": "7cbd236ee6e242a7bd2e522483c89559fe6fda90c9135ca7405fbd1f680fc2f6",
+    "tree-amber-1.webp": "f6a461428add20e9c51cdd1f1ddb24028deb7a74b545e29577208eea5c1be320",
+    "tree-amber-2.webp": "99c35282b8f1a5e5ef350d71b6183d0264ed6da2c8c035c8b01bf2105b5b51ef",
+    "tree-amber-3.webp": "280ecf0c2882d9a821b4bf285d37c2e0c85f74bfb0e1dcac3fe02911dce9a1b2",
+    "tree-go.webp": "a2f43850e70900c74decb17cbcab309c01ec3b626007180400397c082b9a13b6",
+    "tree-staged.webp": "4f6563641aa3a53247206badf9972c9565c9f6a4ec7128c31c31a97e42f0b0b5",
+    "tree-unlit.webp": "c49a34b84ccbc5d2119e5851404e5f219d05724c944cc8e07613f775938f2b0e",
+    "wall.webp": "02ad4adc7d14e210476713c53b1d3fc7ed272aecf0dc8e4c5b2f9d828a16cca3",
+    "wing.webp": "370c96430367f84124e00b9f67b855c5b98c0c8b33150e94681b45702e59b02d",
+    "workshop.webp": "028f653e16a2d9276b30bc001be2ce3df6b70340608011ea653dd1de1ec0700b"
+  },
+  "cars": {
+    "prius": {
+      "year": 2023,
+      "model": "Toyota Prius",
+      "files": {
+        "body.webp": "3f49fb4335c6fa29a64e09d201b6dfaef285254e223b44e183a58d38c665abba",
+        "paint.webp": "a686f80f9c1f534a94a62cf8587d576c71caa343431f221f9a7dbfa3d1901ad4",
+        "rim0.webp": "1c769bb90b362810224d5e8490301ad7cbf537b7eba9e634ac2a02dfa8497462",
+        "rim1.webp": "693fa90dc9500544f4fbeeea9f156ca4a6cf9d70a9fde279fa6d677a871cf353",
+        "stock.webp": "9baf100609c6f231a2cc5a81c6c7eee44fbc935ae26ae20b0ac25794bd480bef",
+        "tire0.webp": "319ddf8f047eb3323789c86e61485a0d332d75a605e55c2a4f5ea1977d68be03",
+        "tire1.webp": "4f2f2276404865acc57f97a758e4532d7457ba77ad7c4e2c6073e32f287ae5aa"
+      }
+    },
+    "cube": {
+      "year": 2010,
+      "model": "Nissan Cube",
+      "files": {
+        "body.webp": "7b2821ef4bf2399641279e7224abeac6491d7f573f0d64a22970d8e54da8448b",
+        "paint.webp": "09b46d42a6dd8f31e70b2be9dba4ce050c37d6936d4de9f2f22eac8fe83cf2ff",
+        "rim0.webp": "4190e4350c2c6d58d4fb98f84a97948514a1fd405cd661a6d9056ac05394f562",
+        "rim1.webp": "286a1a8fbefff10195282e00fb2d98a6ef639747bde9cc7e17ffed93fc34b8fd",
+        "stock.webp": "3cab257c28a424fbe3b2e33eb2d3bb5a8753f7695dd3e5cf500dfb6870185dbc",
+        "tire0.webp": "0fb36430807ad5105355f66fe8af2c56a5d706a0476b97ec8810dd26361f7c6d",
+        "tire1.webp": "97123d2591a43949c3be0ea5ff431a9a2af9aa0527f1762462d2e224bf5dd895"
+      }
+    },
+    "fiat": {
+      "year": 2013,
+      "model": "Fiat 500",
+      "files": {
+        "body.webp": "cf4482008189fb13ea67826ed8e81e87ac1d38199937d427be4970ac0c949041",
+        "paint.webp": "9ec7a2a2f18f4f9e5b9be35e5dcb4c3e0b75a9596b2d149e6051b3f9c7101f6b",
+        "rim0.webp": "c9b33a4cc8a4173ddb288305dd92e13dd97621df06aa48f9f4a3e3cabe3b9a1e",
+        "rim1.webp": "dadcee226995a688fc4f04af1eb2081f4149d7321a25153269d2a409b01fdcb0",
+        "stock.webp": "2155fca1018fb6acee9583602194488f3b30408cae360776c72944aa3ea6d0fa",
+        "tire0.webp": "c7593f8b5ab017d4aecaa13b3b4671e6ae737584e6c901514a8e0ac70e3cb3c8",
+        "tire1.webp": "6744b2fe63b78f8726b7cf69dd502c29c5c861ebfe32429e386533ac3a9fda30"
+      }
+    },
+    "cactus": {
+      "year": 2015,
+      "model": "Citroën C4 Cactus",
+      "files": {
+        "body.webp": "410883f84b05d4734ba7de93f15f54e63f1b6efc019f77be06c5863a22ca150f",
+        "paint.webp": "3c0b9c41d3f5daddca1a10a2a353886deaccc575d9762b46fc32914988103b8c",
+        "rim0.webp": "c8ae0c9e7300a98cc85d90dc926ea45dff75ba3f19f1413235e5f653fd337c12",
+        "rim1.webp": "c074172d91037ff347a6f4f239f3c6a7c2344eb816fd2ca99d5b3649292eb4bd",
+        "stock.webp": "164c84d277d28cded882b245c9fed7897e6cf4f6dd7881062e25be518a49a878",
+        "tire0.webp": "5d5aa92aaef891c3e80b8724abc3e2a7750494ac9e204b33e6919cb0d9c37f91",
+        "tire1.webp": "0d6c157c5d52421d787c97546f559e5104b5b8d848dd18984e627a933b09c910"
+      }
+    },
+    "zoe": {
+      "year": 2020,
+      "model": "Renault Zoe",
+      "files": {
+        "body.webp": "aa30ed3fd8270555318086e59583972984ac5de3681e11cf9714c6e4f71f3b41",
+        "paint.webp": "70a4a7133bf068cd21d9198a91cc692ef4d7a44249b40a75b8dbcfd6c8d3f402",
+        "rim0.webp": "64034d835fef100aa05d733ea386c60771ac4fe9e2c575e54d72cb98aaa86db1",
+        "rim1.webp": "7e8c78914452f645b6af368bbe09988587cfe6a4b142db8317632d4a1b63bd46",
+        "stock.webp": "afd10802d11a8f91db22f7fdcd0edc78c64d967b1dea6ea35dc598c182c4745c",
+        "tire0.webp": "1997541f984288fcf3399657259d151a3ce3edd81b2c9ba2cdbcf1100b58e7f6",
+        "tire1.webp": "b13de1146938d17c7f9073774461198b471bcab7d62ae669e4cdbfa1c7898902"
+      }
+    },
+    "e208": {
+      "year": 2020,
+      "model": "Peugeot e-208",
+      "files": {
+        "body.webp": "75379488f24e0a6d67d0a17440f50506021ce005d2f12082a790a2aa5f9725fd",
+        "paint.webp": "4f1971471f0daceeda3fe148daba28a18a3a552ef97e95a02526c658bd46436e",
+        "rim0.webp": "ff734c694bca806080060dde2270162dc594d693aab8eab0e643ce25ad1e6d8a",
+        "rim1.webp": "c22db07ae1774a378c06264ac9ac52cd7244678e776348dd59a35ab14b2d7e89",
+        "stock.webp": "1bbff071320b1659cd879ce7ed4143e1f666725fcf29b3c4324e1f2c00c1e879",
+        "tire0.webp": "4149d2424b65405e2055a730c306681edfda3715b3ac7f8d2fb30127ee678abd",
+        "tire1.webp": "7e7106d9bb064bcd845615e952afdb35c8e0a04d4f921b520350b977e963f318"
+      }
+    },
+    "cx5": {
+      "year": 2017,
+      "model": "Mazda CX-5",
+      "files": {
+        "body.webp": "14c5661de5ca7eac6bce0dffb39e388c13d7a35c0843c2307b797cca32cfc274",
+        "paint.webp": "ae27c99e3e5f3ef833ec60f627a8821e0c75814579120235880716f107ea2ec9",
+        "rim0.webp": "7452631e342e2060040bf48fbc1cc6ce21703f70adc619695f715e496f4197cb",
+        "rim1.webp": "1c27c9e3c9148fee0ecf2c4f8e531130a2bed9e37060533e3c5579ceb8719e55",
+        "stock.webp": "e1024b07bceacb0bcd51a4fbb15cdaddddb09b93efae289fc8e7ff24db444483",
+        "tire0.webp": "5c7fb252928637af88c6ee18e164a012713cc84f3ae685a208c5985a1bf0260d",
+        "tire1.webp": "4b60eb69302032149cb7341e064fb29574c13d7e0b48906e8ca6be640a329a3f"
+      }
+    },
+    "flex": {
+      "year": 2014,
+      "model": "Ford Flex",
+      "files": {
+        "body.webp": "0bf52dd07d4184f70c1f02ca7fc78d80d2a8e004e8567022feff6028a5ed21c1",
+        "paint.webp": "3cb5c75273a1917543c3e6832738b5bdcf468ddcfdecb5ce756811de84550fde",
+        "rim0.webp": "bc3d0acf15bee0782132174876d50bc620cab537ed6fa6a00e051406145d2376",
+        "rim1.webp": "8c18869e7f2c4d231eca8c8044cb7a64aa552cd99a7179e96bca66399609f06c",
+        "stock.webp": "c136323337a98202ab8600eef5c97f44c7e2e0d25c6737c09df3860861ab207d",
+        "tire0.webp": "6b7493f443bb4f865b89b76d9e5cb8d63d494ca7f10860a64ec87abcc2b98370",
+        "tire1.webp": "57f6a1f86f351fcf63a70fcece41aee7eb5e8b3a21feb321a485bbd35ac39324"
+      }
+    },
+    "odyssey": {
+      "year": 2021,
+      "model": "Honda Odyssey",
+      "files": {
+        "body.webp": "0e98e6f3e2b1b324948742ae8da1cae77f1b760602149748ac916774606f34a8",
+        "paint.webp": "79a6c122d933d9b9da11a983f4be7555ab67d38975ab9e8e80519d2571677c8f",
+        "rim0.webp": "a48c76d914cc435d153524be8f509b878d5466156d2e55ef16c484fb596ce4ec",
+        "rim1.webp": "b17cc68527e184cb8308c9e04b7955b746d29d4155f27f25c8ee527c38ffa146",
+        "stock.webp": "b8909546b2f7bb47189ef8d2e3811aa66859380f305137fb1cd0a1bcb42a36ef",
+        "tire0.webp": "1ee698d98853c2f403a429d5739d21caece0e03657c2ea5c8a1639efe5c30595",
+        "tire1.webp": "26277c8b79cb62264cfdf741fa83fa3a95ca3b6e7dc209686c640397f8e11961"
+      }
+    },
+    "xc40": {
+      "year": 2019,
+      "model": "Volvo XC40",
+      "files": {
+        "body.webp": "d56d13368b5ed06bd76c1ab2a34221255c79212c1723d3a6c37e64e2c712b1a0",
+        "paint.webp": "39489786d6a4b3498b3d0b1862478588dfd6a05028b9b129bc2a9783ee8aae8a",
+        "rim0.webp": "a5b88b7abc484581f0ce80ee7d5f0c0964ed44b964fb6abfac470225c7038bdb",
+        "rim1.webp": "f6e66eb2984c79a9044b5fd7bb564dbc0138046d7d1a55bfcf6ebeabbcaea1be",
+        "stock.webp": "e4619f9aec193d7d99844fc8b605b78aebababf5e8e089fe363ef1c93fd6b14e",
+        "tire0.webp": "6159b3f7f197bd044306704cb2ddbc92e0e301c2d3f1b6a4365333b2490618a4",
+        "tire1.webp": "7411ac883dc37524de900143dcf57a931b9938f6631ced8d0cf83bc8dc15c8c4"
+      }
+    },
+    "nsx": {
+      "year": 2017,
+      "model": "Acura NSX",
+      "files": {
+        "body.webp": "29e7d56af77007fa40c20204aa621900ead9b67006a7b004ea08ce7c92f9e6b7",
+        "paint.webp": "b7bd49a6cd33ed8922d0310ceda56ce1707b7ac76285296f4f53b78d53e0c70c",
+        "rim0.webp": "77a6e3dd42ccf503f87e804c2ac7bb9d7d45181528ec9af9f1e892fc989d6a72",
+        "rim1.webp": "a55b41b32bfe283179e2d0a1ce3fc410cec284cce0a4b19d6c0f6114307e389f",
+        "stock.webp": "e6e13199e15149a63b6b0a88579a79c29314a935c3a8668b5c49a89439abe0f2",
+        "tire0.webp": "505897415ae06580a534675941dffb1e3f4f422ab9e9b21de881b1e3cf060b26",
+        "tire1.webp": "a6254ca72c9736e780ea959dd3413f121bb903a91c585450dc65b0d4e25cc08c"
+      }
+    },
+    "lfa": {
+      "year": 2012,
+      "model": "Lexus LFA",
+      "files": {
+        "body.webp": "1eee338c5e44e57568868a3df86246bcc74ad17bfd3c54e26998754434282f5b",
+        "paint.webp": "7618f0483d686a68f3ea243e0753d36fca0326850e9f065bd7aee6b3fc190a89",
+        "rim0.webp": "a1939279ec51d9a831c9a1c25a035ff5c3147f1ec053928205a7a20a45210d1c",
+        "rim1.webp": "296e8ece970fbe6a70ccef091dc477e3ea6981b63f723c81a2951f3ffa66f517",
+        "stock.webp": "8908f4ea09126aa7b447135f9e532c51807983aa273765a9fb71f054ae777320",
+        "tire0.webp": "e2ed931aa0aee687c64dc8645701dc6d0035328b9ac242fe92ec98eb47e0d9f9",
+        "tire1.webp": "0ea964538c465c39335605f8954d2353d4a32831a4037b3a7ba12e54f255ccb8"
+      }
+    },
+    "gt": {
+      "year": 2018,
+      "model": "Ford GT",
+      "files": {
+        "body.webp": "743889dab82dde81b8ce20757e1caa5368b9a074963e56b86d9fe0e2193004c4",
+        "paint.webp": "9d613cc29cfa29d436856017c06c2b0eb40555abc524997310566650bf8d59d2",
+        "rim0.webp": "59f642e34742177ac26af76b98583132f8514e9c14b2474af53afab4a1bfd12a",
+        "rim1.webp": "f47ffea872024ebb3d54d8945db322ae58c073453a336b6f433fe8d9520c4134",
+        "stock.webp": "557518454a78fab77321bd8aa8689d005ee99e8d377516a1566e0fb506682717",
+        "tire0.webp": "7ba179aaf8eab9b1c01902e0aad3da6a35a0ae979849dc678d1d759e3f524c8d",
+        "tire1.webp": "4968da196207312197ac49d8f84952bc0407721cc3c16ecd3ada50dbce056bd3"
+      }
+    },
+    "huayra": {
+      "year": 2014,
+      "model": "Pagani Huayra",
+      "files": {
+        "body.webp": "4933a36db4ada98a9b81e7278272b990845f4aef9e6141cba2bb71068797369f",
+        "paint.webp": "f2edbf63e586128597bc56586a831fbbcbf0e9e72103de261481f6f83395fa7e",
+        "rim0.webp": "04955173c83a9d3de84b06450f74c14a4dfc8b0f52ff9a6f23219ddba1f207ad",
+        "rim1.webp": "7cc4cf05b4dc66410f43c082428a1a3a8b7975f7242d6c63bdc961b5ce6d5f5c",
+        "stock.webp": "081430d1b5ef94fa85117f4275637ce223c8d81a7d718204001abe4ff27312b9",
+        "tire0.webp": "7f5fca9b19adad5cf58b25ede6ab58358706a3aafda767d9944c5bdc210b95ca",
+        "tire1.webp": "2d2bacc2ca7a732f63bddaaccbddb407516cdde77f98e2cf9c79046ba3223c34"
+      }
+    },
+    "lykan": {
+      "year": 2015,
+      "model": "W Motors Lykan HyperSport",
+      "files": {
+        "body.webp": "959cce19a3512781ae5c0d9f4a84ea59bf907c0a6bb458bfc36555979e1aa089",
+        "paint.webp": "824d098414481a82b744086d408dc9bc8613f8eb1ed4a56c0f6bd578a111a21f",
+        "rim0.webp": "180718fdf4a80752b83452746237e4a8e99719bfb21dea1fd1fa3bd47cbf142f",
+        "rim1.webp": "c9f6c7dfb41fab4503d98d87526394228868ab0d593c85ab0ff452d0459dcd2a",
+        "stock.webp": "b4e5b8383d111be3fe3666aee33021500e7edd120df63eee3f9de90a1402bb14",
+        "tire0.webp": "990757e70d98f9f149d60637e7d2c55796ffe953fd3b1e8db6f179a1cebe6e71",
+        "tire1.webp": "1791853962a6e9086c0e383b3507f98c93a1a3ce9d1ff215c466899b44206076"
+      }
+    },
+    "p1": {
+      "year": 2015,
+      "model": "McLaren P1",
+      "files": {
+        "body.webp": "8824cdcb6d12d6cb497b07dba83a7fad193b2745afd8ffd698f07a443fc8b6d0",
+        "carbon-wing.webp": "46bf098a9673aef74eb601594b2e1dc0e0ec9cb61e64669a433fb33a33c24050",
+        "paint.webp": "828d07bdbf3c358d1a18bb65305a46d9412b1cddd4c144c053607ce0b4938d92",
+        "rim0.webp": "d9e39ac68f0ded61ea0d38c77811d7eee7463235c1121395248dad0cb3aeebf9",
+        "rim1.webp": "ba971d7eec764c13d9cd0ae42a0ac559a1be093766e7136bcdf0154df1ebbe25",
+        "stock.webp": "48736f8df2a7eaa914d8a62c81ed6f9eb678562ff31acfd76ac86b6ef4b54749",
+        "tire0.webp": "0c9c0cfda83c9175d8bc25e2a8f4a89ba989a0ca66d1cdd706a22963c51b9f8e",
+        "tire1.webp": "7c9f6ad691938a0d3c334da386b4fab5301e228d1cd1c3d7757f47fe135cddcd"
+      }
+    },
+    "zenvo": {
+      "year": 2019,
+      "model": "Zenvo TSR-S",
+      "files": {
+        "body.webp": "be44799d72e4edd2905a952bcbe98c1931bdd3068cdbf4379b05e7aa5c91cb0c",
+        "carbon-wing.webp": "a33d67834ff82e3daadfa1c6dc63996f6101df68875af4ed987d0279843cd328",
+        "paint.webp": "b7ecff7967c26c47d66e2b81dbbe63c49ba3f0b1344530fd25d4aaab78d7e1f4",
+        "rim0.webp": "50b1fb29706b2c1afa8a28894a5037d5c166b9da932d7319612b13df46d7d7a6",
+        "rim1.webp": "7003f0968abb27355ac9631b0dfe13137cf9d4c33a456e61143d7cbbe1d92cb9",
+        "stock.webp": "9c79a23ef1b8f2b44caa5ace9764f65ce88c7a62e27ba99458f2f424a1af7680",
+        "tire0.webp": "52320ec267b645e6056a6ccdb232180ff94e1783d83d586a424d226373d10a0f",
+        "tire1.webp": "abb4a010d0ca8701e73aa3f663803b4f701281ab117b32aec22d95c85c50e506"
+      }
+    },
+    "regera": {
+      "year": 2020,
+      "model": "Koenigsegg Regera",
+      "files": {
+        "body.webp": "1f0bf444db4e50e4e3220acfb8882489f551a69d6bb531ae04b1e56f8dfa197b",
+        "paint.webp": "7cb82d79e86b5c5299ff9cd6d7ce4923831fdd6781534a9a554e901329f275fe",
+        "rim0.webp": "4611714f7584c98f2df7bdb31f3abd2d3d12b2e61bf227cfbd90214fd19747fb",
+        "rim1.webp": "3ea0c29d48fbefd783fc78ff2d75206ad8ef0340357494751b2b0fb2c057ee6e",
+        "stock.webp": "9eeca45f99498600108a17feb6f3f79ba54d953d3ab1481d96ec913d1b70bab8",
+        "tire0.webp": "fdbe1c8504cc2966ae648c8f372fb387f8290368c0c214c8bb963d339d4ba60f",
+        "tire1.webp": "9d41d6bfce647a56b62ee6d51f84589d14ee4848c2617af218ffd52bd3d64414"
+      }
+    },
+    "battista": {
+      "year": 2022,
+      "model": "Pininfarina Battista",
+      "files": {
+        "body.webp": "5728d5aec417403edddbd26bd1eb92459d04a55efd43cdfba730603c87ab097a",
+        "carbon-wing.webp": "19868febee065897c83fe9f7bdc3f60e8618c05acf5cce1b913052aa7007b1e7",
+        "paint.webp": "01d5a746fc1aac30bade27836895e536a213bb4d7176d73cd325d96dcc7db379",
+        "rim0.webp": "8f27d964303ae959283e722d0c2cbadc5339b74e76eb10990a5972daf41306f2",
+        "rim1.webp": "4e4fe44361104a2d15d60230aa127a5bf130736b339dbcb44b2bdcfeea814be1",
+        "stock.webp": "118126a51c2e29f7968d91c5dae375bebfc0d053e07ba016c0497e84b53b20a6",
+        "tire0.webp": "483cc9ed63ec064009b28abd58c81b3fecf42a370b12293791366b138469c300",
+        "tire1.webp": "bb2a01fdfdd2a312c1ba772db6cd60a1f223004e875d90f550d402c642ab19cd"
+      }
+    },
+    "nevera": {
+      "year": 2022,
+      "model": "Rimac Nevera",
+      "files": {
+        "body.webp": "1decb554046bc55842558ed5fa1adbf4ec75b3013abf5e934e2068983735ae1a",
+        "carbon-wing.webp": "a8c4bc660cdcd43340152985ddf0a85bbd01c29f13df2c27eb48c6d3219c9522",
+        "paint.webp": "af66ee09c63498a1edb5d53c8257a25a22046abb25b8bd36dc459f1a0efa7e2a",
+        "rim0.webp": "813d67d75e1221e823b4b422009f837a13ea73775bc958708bd305793e6df7d0",
+        "rim1.webp": "c6f94582f836cf3ec125430195f55370d27dfd1144783c775a753d57e6e498d3",
+        "stock.webp": "e7cf11ec3a2769a8809f8b3a60939a6391b7d2df43b83435754a97664ac9f2d9",
+        "tire0.webp": "fe27efac1d9127d6a8fbfe2f006842525f31380248f3cd7e4db97b444a207bc7",
+        "tire1.webp": "0639c2e77f803b25c15ec19692f6fb63fa0f2b375c41403c26bb24b2ccfeed7d"
+      }
+    }
+  }
+}

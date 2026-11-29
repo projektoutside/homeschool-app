@@ -413,6 +413,10 @@ begin
     raise exception 'Not authenticated';
   end if;
 
+  if trim(p_game_id) = 'math-car-king' and trim(p_session_id) = 'garage-v1' then
+    raise exception 'Use the Car King garage transaction for these events';
+  end if;
+
   if coalesce(trim(p_game_id), '') = '' then
     raise exception 'Game id is required';
   end if;
