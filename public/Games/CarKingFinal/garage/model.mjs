@@ -30,18 +30,20 @@ export function compatible(car, part) {
 }
 export function performance(car, build = {}) {
     const powerFactor = build.engine === 'competition' ? 1.105 : build.engine ? 1.045 : 1;
-    const hp = Math.round(car.hp * powerFactor * (build.turbo ? 1.055 : 1));
+    const boostFactor = build.turbo === 'intercooler' ? 1.09 : build.turbo ? 1.055 : 1;
+    const hp = Math.round(car.hp * powerFactor * boostFactor);
     const torque = Math.round((car.torque * hp) / car.hp);
-    const mass = car.weight + (build.wing ? 6 : 0) + (build.bumper ? 3 : 0) + (build.skirts ? 4 : 0);
-    const grip =
-        (car.drive === 'AWD' ? 1.09 : car.drive === 'RWD' ? 1.02 : 0.98) +
+    const weightFactor = build.weight === 'raceweight' ? 0.953 : build.weight === 'lightweight' ? 0.982 : 1;
+    const mass = Math.round(car.weight * weightFactor) + (build.wing ? 6 : 0) + (build.bumper ? 3 : 0) + (build.skirts ? 4 : 0);
+    const stockGrip = car.drive === 'AWD' ? 1.09 : car.drive === 'FWD' ? 0.98 : 1.02;
+    const grip = stockGrip +
         (build.tires === 'slick' ? 0.14 : build.tires ? 0.085 : 0) +
         (build.stance ? 0.024 : 0);
-    const stockGrip = car.drive === 'AWD' ? 1.09 : car.drive === 'RWD' ? 1.02 : 0.98;
+    const shiftGain = build.gearbox === 'closeratio' ? 0.19 : build.gearbox ? 0.1 : 0;
     const et =
         car.et * Math.cbrt(mass / hp / (car.weight / car.hp)) -
         (grip - stockGrip) * 1.7 -
-        (build.gearbox ? 0.1 : 0);
+        shiftGain;
     return { hp, torque, mass, grip, et };
 }
 export function lane(car, build, random = Math.random) {
@@ -66,9 +68,10 @@ export function startRace(catalog, car, build, id, now, career = {}, random = Ma
     const target = car.et * 0.7 + (player.et / 1000) * 0.3 + (rep < 8 ? 0.5 : 0);
     const rivals = catalog.cars
         .filter(
-            (c) => c.id !== car.id && c.class === car.class && !recent.some((entry) => entry.car === c.id),
+            (c) => c.id !== car.id && !recent.some((entry) => entry.car === c.id) &&
+                (c.class === car.class || Math.abs(c.et - target) <= 0.75),
         )
-        .sort((a, b) => Math.abs(a.et - target) - Math.abs(b.et - target))
+        .sort((a, b) => Math.abs(a.et - target) - Math.abs(b.et - target) || a.id.localeCompare(b.id))
         .slice(0, 4);
     const rivalBuild = { paint: driver.paint };
     if (rep >= 8) rivalBuild.tires = 'sport';
@@ -95,6 +98,12 @@ export function transact(
     let delta = 0;
     if (action === 'state') return { state: s, balance, delta };
     if (action === 'quiz') return { state: s, balance: balance + 10, delta: 10 };
+    if (action === 'goal') {
+        if (carId && (!car || s.owned.includes(carId))) throw Error('Choose an unowned car');
+        if (carId) s.goal = carId;
+        else delete s.goal;
+        return { state: s, balance, delta };
+    }
     if (action === 'finish') {
         if (s.last?.id === id) return { state: s, balance, delta };
         if (!s.race || s.race.id !== id || now < finishAt(s.race)) throw Error('Race still pending');
@@ -138,6 +147,7 @@ export function transact(
                 if (balance + delta < 0) throw Error('Insufficient points');
                 s.owned.push(key);
             }
+            if (!part && s.goal === car.id) delete s.goal;
             if (part) build[part.slot] = part.id;
             s.selected = car.id;
         } else if (action === 'equip') {

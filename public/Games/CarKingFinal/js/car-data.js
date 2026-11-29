@@ -11,7 +11,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Audi R8",
-        images: ["assets/cars/AudiR8/AudiR8.png"],
+        garageVariant: {"modelYear": 2020, "name": "Audi R8", "image": "garage/quiz/r8.webp"},
+        images: ["garage/quiz/r8.webp", "assets/cars/AudiR8/AudiR8.png"],
         voice: "assets/cars/AudiR8/AudiR8.mp3",
         contextualPhrases: ["Audi R8", "Audi", "R8", "Audi sports car"],
         speechAliases: ["audi are eight", "audi r eight", "aldi r8", "aldi are eight"],
@@ -80,7 +81,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Honda Civic",
-        images: ["assets/cars/HondaCivic/HondaCivic.png"],
+        garageVariant: {"modelYear": 2020, "name": "Honda Civic", "image": "garage/quiz/civic.webp"},
+        images: ["garage/quiz/civic.webp", "assets/cars/HondaCivic/HondaCivic.png"],
         voice: "assets/cars/HondaCivic/HondaCivic.mp3",
         actualWords: ["Honda Civic", "Civic"],
         contextualPhrases: ["Honda Civic", "Civic", "Honda car"],
@@ -135,7 +137,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Mazda Miata",
-        images: ["assets/cars/MazdaMiata/MazdaMiata.png"],
+        garageVariant: {"modelYear": 2019, "name": "Mazda MX-5 Miata", "image": "garage/quiz/miata.webp"},
+        images: ["garage/quiz/miata.webp", "assets/cars/MazdaMiata/MazdaMiata.png"],
         voice: "assets/cars/MazdaMiata/MazdaMiata.mp3",
         keywords: ["miata", "mazda", "mx5", "ma-za-da", "mi-a-ta"],
         funFact: "The Miata is the best-selling roadster in history!"
@@ -165,7 +168,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Nissan GT-R",
-        images: ["assets/cars/SKylinGTR/SKylinGTR.png", "assets/cars/SKylinGTR/SKylinGTR1.jpg"],
+        garageVariant: {"modelYear": 2020, "name": "Nissan GT-R", "image": "garage/quiz/gtr.webp"},
+        images: ["garage/quiz/gtr.webp", "assets/cars/SKylinGTR/SKylinGTR.png", "assets/cars/SKylinGTR/SKylinGTR1.jpg"],
         voice: "assets/cars/SKylinGTR/SKylinGTR.mp3",
         actualWords: ["Nissan GT-R", "GT-R", "Skyline", "Godzilla"],
         contextualPhrases: ["Nissan GT-R", "GT-R", "Skyline GT-R", "Godzilla car"],
@@ -175,7 +179,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Subaru WRX",
-        images: ["assets/cars/SubaruWRX/SubaruWRX.png", "assets/cars/SubaruWRX/SubaruWRX1.png"],
+        garageVariant: {"modelYear": 2020, "name": "Subaru WRX", "image": "garage/quiz/wrx.webp"},
+        images: ["garage/quiz/wrx.webp", "assets/cars/SubaruWRX/SubaruWRX.png", "assets/cars/SubaruWRX/SubaruWRX1.png"],
         voice: "assets/cars/SubaruWRX/SubaruWRX.mp3",
         actualWords: ["Subaru WRX", "WRX", "STI"],
         keywords: ["subaru", "wrx", "sti", "su-ba-ru", "w-r-x"],
@@ -183,7 +188,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Toyota Supra",
-        images: ["assets/cars/Supra/Supra.png"],
+        garageVariant: {"modelYear": 2020, "name": "Toyota GR Supra", "image": "garage/quiz/supra.webp"},
+        images: ["garage/quiz/supra.webp", "assets/cars/Supra/Supra.png"],
         voice: "assets/cars/Supra/Supra.mp3",
         actualWords: ["Toyota Supra", "Supra"],
         keywords: ["supra", "toyota", "su-pra", "to-yo-ta"],
@@ -297,7 +303,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Jeep Wrangler",
-        images: ["assets/cars/JeepWrangler/JeepWrangler1.avif", "assets/cars/JeepWrangler/JeepWrangler2.avif", "assets/cars/JeepWrangler/JeepWrangler3.avif", "assets/cars/JeepWrangler/JeepWrangler4.avif", "assets/cars/JeepWrangler/JeepWrangler5.avif", "assets/cars/JeepWrangler/JeepWrangler6.avif"],
+        garageVariant: {"modelYear": 2020, "name": "Jeep Wrangler", "image": "garage/quiz/wrangler.webp"},
+        images: ["garage/quiz/wrangler.webp", "assets/cars/JeepWrangler/JeepWrangler1.avif", "assets/cars/JeepWrangler/JeepWrangler2.avif", "assets/cars/JeepWrangler/JeepWrangler3.avif", "assets/cars/JeepWrangler/JeepWrangler4.avif", "assets/cars/JeepWrangler/JeepWrangler5.avif", "assets/cars/JeepWrangler/JeepWrangler6.avif"],
         voice: "assets/cars/JeepWrangler/JeepWrangler.mp3",
         keywords: ["jeep", "wrangler", "jee-p", "wran-gler", "je-ep", "je-ep wrang-ler"],
         funFact: "You can take the doors and roof off of a Jeep Wrangler!"
@@ -311,7 +318,8 @@ window.CAR_DATABASE = [
     },
     {
         name: "Nissan 370Z",
-        images: ["assets/cars/Nissan370z/Nissan370z1.avif", "assets/cars/Nissan370z/Nissan370z2.avif", "assets/cars/Nissan370z/Nissan370z3.avif", "assets/cars/Nissan370z/Nissan370z4.avif"],
+        garageVariant: {"modelYear": 2020, "name": "Nissan 370Z", "image": "garage/quiz/370z.webp"},
+        images: ["garage/quiz/370z.webp", "assets/cars/Nissan370z/Nissan370z1.avif", "assets/cars/Nissan370z/Nissan370z2.avif", "assets/cars/Nissan370z/Nissan370z3.avif", "assets/cars/Nissan370z/Nissan370z4.avif"],
         voice: "assets/cars/Nissan370z/Nissan370z.mp3",
         actualWords: ["Nissan 370Z", "370Z", "Three Seventy Z"],
         contextualPhrases: ["Nissan 370Z", "370Z", "Nissan Z car"],

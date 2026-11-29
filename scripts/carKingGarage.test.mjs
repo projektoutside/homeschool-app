@@ -83,6 +83,23 @@ test('a saved race from before driver licenses settles once and upgrades improve
     assert.equal(retry.balance, result.balance);
     assert.deepEqual(retry.state.career, result.state.career);
 });
+test('savings goals cost nothing and staged upgrades improve the same car on the same run', () => {
+    const car = catalog.cars.find(c => c.id === 'wrx');
+    const apply = (state, balance, action, carId) => transact(catalog, state, balance, { action, carId });
+    const pin = apply(initialGarage(), 910, 'goal', car.id);
+    assert.equal(pin.balance, 910);
+    assert.equal(apply(pin.state, 910, 'goal', '').state.goal, undefined);
+    assert.throws(() => apply(pin.state, 0, 'buy', car.id), /Insufficient/);
+    assert.equal(pin.state.goal, car.id);
+    const bought = apply(pin.state, 910, 'buy', car.id);
+    assert.equal(bought.state.goal, undefined);
+    assert.throws(() => apply(bought.state, 0, 'goal', car.id), /unowned/);
+    for (const [slot, first, second] of [['weight','lightweight','raceweight'], ['gearbox','shift','closeratio'], ['turbo','boost','intercooler']]) {
+        const run = (build) => lane(car, build, () => 0.5);
+        assert.ok(run({[slot]:second}).et < run({[slot]:first}).et);
+        assert.ok(run({[slot]:first}).et < run({}).et);
+    }
+});
 test('every garage model has a plausible race, legal upgrades, fixed ownership prices and persistent records', () => {
     for (const car of catalog.cars) {
         let s = initialGarage(),
@@ -122,7 +139,7 @@ test('every garage model has a plausible race, legal upgrades, fixed ownership p
         doIt('race');
         const r = s.race;
         assert.notEqual(r.rival.car, car.id);
-        assert.equal(r.player.build.paint, 'graphite');
+        assert.deepEqual(r.player.build, s.builds[car.id]);
         doIt('race', { id: 'second-start' });
         assert.deepEqual(s.race, r);
         assert.throws(() => doIt('finish'), /pending/);

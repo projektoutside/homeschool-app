@@ -1,6 +1,10 @@
 # My Garage
 
-Open **My Garage** from Car King's title screen or round results. Correct quiz answers earn 10 wallet points. The 2023 Prius costs 120. The marketplace contains ten everyday cars and ten supercars from model years 2010–2023. Purchased cars and parts stay in the collection. Reinstalling an owned part or returning to the factory setup is free.
+Open **My Garage** from Car King's title screen or round results. Correct quiz answers earn 10 wallet points. The 2023 Prius costs 120. The marketplace contains 12 everyday cars, four sport cars and 12 supercars from model years 2010–2023. Select **Save for this car** to track the remaining points and number of correct guesses from the garage. Buying the car clears the goal. Purchased cars and parts stay in the collection. Reinstalling an owned part or returning to the factory setup is free.
+
+The MX-5 Miata Club, WRX Premium, 370Z Sport and GR Supra 3.0 bridge the gap between everyday cars and supercars, from 730 to 1,390 points. New color choices start at 30 points. Lightweight panels are the first weight upgrade at 100 points. Competition panels, close-ratio gears and charge cooling provide further gains on compatible cars. The workbench previews the expected quarter-mile time before purchase.
+
+Each car has its own Bronze, Silver and Gold time trial. Match its stock elapsed time for Bronze, improve by 2.5% for Silver and by 5% for Gold. The garage reads the fastest saved official run, so previously earned records count. Reaction time affects the head-to-head result independently.
 
 ## Play and persistence
 
@@ -17,6 +21,14 @@ The standalone game uses a persistent device wallet. The embedded guest uses the
 Homeschool Hub uses its existing Supabase sign-in and Neon Free for the shared wallet and garage. Enable the Neon Data API with the Hub issuer's public JWKS URL and the `authenticated` audience. Leave blanket public-schema grants off. Generate the migration with `node scripts/neonGarageSchema.mjs`, run the output as the database owner, then refresh the Data API schema cache. Set the Pages repository variable `VITE_NEON_POINTS_API_URL` to the HTTPS Data API endpoint ending in `/rest/v1`. The client sends the signed-in player's access token. The private player table stores only their existing UUID. When fulfilling a verified account erasure, remove that UUID from `wallet_private.players` to cascade deletion of their wallet, ledger and garage.
 
 For an installation hosting both auth and game data on Supabase, leave the Neon URL unset and apply `supabase/schema.sql` followed by `supabase/car-king-garage.sql`. Both backends use the same transaction functions. The server sets prices, checks ownership and settles purchases and race rewards atomically.
+
+## Model references
+
+The eight new showroom profiles use the existing quiz families’ recordings. The new images identify the dated trims. Quarter-mile times, tuning gains and point prices are game calibrations. The factory model references are grouped below.
+
+- Everyday models. [Honda Civic Hatchback specifications](https://hondanews.com/en-US/honda-automobiles/releases/release-abdd33728c044217ba85db3c233b2483-2020-civic-hatchback-specifications-features) · [Jeep Wrangler buyer’s guide](https://www.stellantisfleet.com/content/dam/fca-fleet/na/fleet/en_us/shopping-tools/brochures-literature/docs/2020-Buyer%27sGuide.pdf)
+- Sport models. [Mazda MX-5 specifications](https://news.mazdausa.com/download/2019-Mazda-MX-5-Spec-Deck.pdf) · [Subaru WRX overview](https://subarumedia.iconicweb.com/mediasite/specs/20_WRX_-AAG-FINAL.pdf) · [Nissan 370Z Coupe press kit](https://usa.nissannews.com/en-US/releases/us-2020-nissan-370z-coupe-press-kit) · [Toyota GR Supra introduction](https://pressroom.toyota.com/getting-to-know-the-all-new-2020-toyota-gr-supra/)
+- Supercars. [Nissan GT-R press kit](https://usa.nissannews.com/en-US/releases/2020-nissan-gt-r-press-kit) · [Audi R8 V10 Coupé specifications](https://uploads.audi-mediacenter.com/system/production/car_motorizations/335/file_de/824cd6b831b620f3969a43e61549348b22b8d6e6/Technische_Daten_Audi_R8V10_Coupe_419kW.pdf)
 
 ## Art and layout
 

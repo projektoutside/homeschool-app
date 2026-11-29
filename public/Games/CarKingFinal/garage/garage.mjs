@@ -34,6 +34,7 @@ const slots = {
     engine: 'Power',
     gearbox: 'Transmission',
     turbo: 'Turbo',
+    weight: 'Weight reduction',
 };
 const stockNames = {
     paint: 'Factory paint',
@@ -47,7 +48,9 @@ const stockNames = {
     engine: 'Factory tune',
     gearbox: 'Factory shifts',
     turbo: 'Factory boost',
+    weight: 'Factory panels',
 };
+const tuningSlots = new Set(['engine', 'gearbox', 'turbo', 'weight']);
 let catalog,
     rigs,
     state,
@@ -237,6 +240,25 @@ function bay(c, cl = '') {
         '</div><div class="ck-display" data-vehicle></div></div>'
     );
 }
+function savingsGoal() {
+    const goal = carById(state.goal);
+    if (!goal || owns(goal.id)) return '';
+    const gap = Math.max(0, goal.price - balance);
+    return '<section class="ck-license" aria-label="Savings goal"><div><strong>' +
+        esc(goal.name) + '</strong><span>Savings goal</span></div>' +
+        '<progress aria-label="Points saved" max="' + goal.price + '" value="' + Math.min(balance, goal.price) +
+        '"></progress><small>' + (gap ? pts(gap) + ' to go · ' + Math.ceil(gap / 10) + ' correct guesses' : 'Ready to buy') +
+        '</small>' + action('seeGoal', 'View car') + '</section>';
+}
+function timeTrial(car) {
+    const record = state.records[car.id];
+    const targets = [{ name: 'Bronze', factor: 1 }, { name: 'Silver', factor: .975 }, { name: 'Gold', factor: .95 }];
+    const nextIndex = targets.findIndex(t => !record || record > Math.round(car.et * t.factor * 1000));
+    if (nextIndex < 0) return 'Gold earned';
+    const next = targets[nextIndex];
+    const earned = nextIndex ? targets[nextIndex - 1].name + ' earned · ' : '';
+    return earned + next.name + ' at ' + (Math.round(car.et * next.factor * 1000) / 1000).toFixed(3) + ' s';
+}
 function garage() {
     const list = catalog.cars.filter((c) => owns(c.id));
     if (!list.length)
@@ -246,6 +268,7 @@ function garage() {
             '</div></section><section class="ck-panel">' +
             title('Collection · 0 cars', 'Your first car') +
             '<img class="ck-starter" src="./garage/art/prius/stock.webp" alt="Silver Toyota Prius"><p>The 2023 Prius costs 120 points. Each correct guess earns 10.</p>' +
+            savingsGoal() +
             action('market', 'Shop for Cars', true) +
             action('quiz', 'Play Car King') +
             '</section></div>'
@@ -256,6 +279,7 @@ function garage() {
         '<section class="ck-panel">' +
         title('My Garage · ' + list.length + ' of ' + catalog.cars.length, 'Collection') +
         action('market', 'Shop for Cars', true) +
+        savingsGoal() +
         picker(list) +
         '<dl class="ck-spec">' +
         info('Installed power', performance(current(), installed()).hp + ' hp') +
@@ -286,7 +310,7 @@ function market() {
         '<section class="ck-panel">' +
         title('Marketplace', 'Shop for Cars') +
         '<label class="ck-field">Vehicle class<select id="ck-filter">' +
-        ['All', 'Everyday', 'Supercar']
+        ['All', ...new Set(catalog.cars.map((car) => car.class))]
             .map((v) => '<option ' + (v === filter ? 'selected' : '') + '>' + v + '</option>')
             .join('') +
         '</select></label>' +
@@ -302,7 +326,10 @@ function market() {
         '<small>' +
         esc(c.engine + ' · ' + c.hp + ' hp · ' + c.drive + ' · ~' + c.et.toFixed(1) + ' s quarter mile') +
         '</small>' +
+        '<div class="ck-buttons">' +
         action(has ? 'choose' : 'buyCar', has ? 'Select in garage' : 'Review purchase', true) +
+        (has ? '' : action('pinGoal', state.goal === c.id ? 'Remove savings goal' : 'Save for this car')) +
+        '</div>' +
         '</section></div>'
     );
 }
@@ -339,7 +366,7 @@ function workbench() {
         before = performance(c, build),
         after = performance(c, demoBuild());
     const all = catalog.parts.filter(
-        (p) => compatible(c, p) && ['engine', 'gearbox', 'turbo'].includes(p.slot) === tune,
+        (p) => compatible(c, p) && tuningSlots.has(p.slot) === tune,
     );
     const choices = all.filter((p) => p.slot === selectedSlot),
         key = preview || build[selectedSlot] || 'stock';
@@ -387,6 +414,7 @@ function workbench() {
             .join('') +
         '</div><dl class="ck-spec">' +
         info('Power', after.hp + ' hp') +
+        (selectedSlot === 'weight' ? info('Weight', before.mass + ' → ' + after.mass + ' lb') : '') +
         info('Est. quarter mile', before.et.toFixed(2) + ' → ' + after.et.toFixed(2) + ' s') +
         (after.et < before.et
             ? info('Estimated gain', (before.et - after.et).toFixed(3) + ' s quicker')
@@ -443,6 +471,7 @@ function raceSetup() {
             ? '<p>Stage your car. Both drivers launch and shift automatically.</p>'
             : '<p>Watch an exhibition or buy your first car to race for points.</p>') +
         '<dl class="ck-spec">' +
+        (owned ? info('Time trial', timeTrial(c)) : '') +
         info('Win / finish', '3 / 1 rep · 12 / 4 pts') +
         info(
             'Daily race purse',
@@ -564,7 +593,7 @@ function results() {
               '</b> · ' +
               ms(state.records[p.car]) +
               (r.pb && r.previous ? ' · ' + ms(r.previous - p.et) + ' quicker' : '') +
-              '</p>') +
+              '</p><p><b>Time trial</b> · ' + esc(timeTrial(carById(p.car))) + '</p>') +
         '<div class="ck-buttons">' +
         action('replay', 'Watch replay') +
         (exhibition ? action('market', 'Shop for Cars') : action('tune', 'Upgrade car')) +
@@ -612,6 +641,14 @@ function render() {
         (alertText ? '<div role="alert" class="ck-error">' + esc(alertText) + '</div>' : '') +
         sections[view]() +
         '</div>';
+    const list = dialog.querySelector('.ck-list');
+    const selected = list?.querySelector('[aria-pressed="true"]');
+    if (selected) {
+        const row = selected.getBoundingClientRect();
+        const box = list.getBoundingClientRect();
+        if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
+        else if (row.top < box.top) list.scrollTop -= box.top - row.top;
+    }
     const mount = dialog.querySelector('[data-vehicle]');
     if (mount) {
         const stageCar =
@@ -692,7 +729,7 @@ dialog.addEventListener('click', (e) => {
     if (cmd === 'suggest') {
         const part = catalog.parts.find((p) => p.id === id);
         selectedSlot = part.slot;
-        view = ['engine', 'turbo', 'gearbox'].includes(part.slot) ? 'tune' : 'custom';
+        view = tuningSlots.has(part.slot) ? 'tune' : 'custom';
         preview = id;
         render();
         return;
@@ -716,6 +753,15 @@ dialog.addEventListener('click', (e) => {
         return;
     }
     const c = current();
+    if (cmd === 'pinGoal') {
+        sync('goal', { carId: state.goal === c.id ? '' : c.id });
+        return;
+    }
+    if (cmd === 'seeGoal') {
+        filter = carById(state.goal).class;
+        browse('market', state.goal);
+        return;
+    }
     if (cmd === 'pick') {
         if (view === 'market') {
             focusCar = id;
