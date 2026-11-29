@@ -459,11 +459,22 @@ language sql immutable set search_path = '' as $$
     ('secretary-bird', 'Grassland hunter', false)
 $$;
 
+create or replace function public.animal_zoo_forecast(typical integer, at_ms bigint)
+returns integer language sql immutable set search_path = '' as $$
+  with clock as (select at_ms/86400000 as day, at_ms/8000 as tick),
+  demand as (select (array[-3,1,0,4,6,2,-2])[1+(day%7)::integer] +
+    (array[0,3,6,9,6,3,0,-3,-6,-9,-6,-3])[1+((tick+day)%12)::integer] as pct from clock)
+  select case when typical=0 then 0 else greatest(1,typical+sign(pct)::integer *
+    greatest((typical*abs(pct)+50)/100,case when abs(pct)>=6 then 1 else 0 end)) end from demand
+$$;
+
 create or replace function public.animal_zoo_state()
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   player uuid := auth.uid();
   daily integer;
+  typical integer;
+  sampled_at bigint := floor(extract(epoch from statement_timestamp()) * 1000)::bigint;
   result jsonb;
 begin
   if player is null then raise exception 'Not authenticated'; end if;
@@ -481,7 +492,8 @@ begin
     from residents group by habitat,reserve
   )
   select coalesce((select sum(appeal) from routes),0) +
-    2*greatest(0,(select count(distinct habitat) from residents)-1) into daily;
+    2*greatest(0,(select count(distinct habitat) from residents)-1) into typical;
+  daily := public.animal_zoo_forecast(typical,sampled_at);
 
   insert into public.animal_zoo_map_unlocks(user_id,map_id)
     select player,id from public.animal_zoo_catalog() where threshold>0 and threshold<=daily
@@ -499,6 +511,7 @@ begin
   )
   select jsonb_build_object('owned',coalesce((select jsonb_agg(id) from owned),'[]'::jsonb),
     'discovered',coalesce((select jsonb_agg(id) from guesses),'[]'::jsonb), 'visitors',daily,
+    'typicalVisitors',typical,'sampledAt',sampled_at,
     'placements',coalesce((select jsonb_object_agg(event_id,metadata->>'zoo_map') from ledger where metadata ? 'zoo_map'),'{}'::jsonb),
     'totalPoints',coalesce((select total_points from public.user_points_totals where user_id=player),0))
     into result;

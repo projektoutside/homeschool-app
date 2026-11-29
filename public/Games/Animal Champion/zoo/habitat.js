@@ -49,14 +49,7 @@ export class Habitat {
     this.boardwalk = document.createElement('div');
     this.boardwalk.className = 'zoo-boardwalk';
     this.boardwalk.ariaHidden = 'true';
-    const groups = Math.min(14, Math.ceil(Math.sqrt(visitors) * 0.75));
-    for (let i = 0; i < groups; i++) {
-      const guest = document.createElement('i');
-      const duration = 22 + i % 4;
-      guest.style.setProperty('--delay', (-duration * (i + 0.45) / groups) + 's');
-      guest.style.setProperty('--duration', duration + 's');
-      this.boardwalk.append(guest);
-    }
+    this.setVisitors(visitors);
     stage.append(this.boardwalk);
     stage.onclick = (event) => {
       if (event.target === stage) {
@@ -70,6 +63,18 @@ export class Habitat {
     this.tick = this.tick.bind(this);
     this.measure();
     this.setPaused(paused);
+  }
+
+  setVisitors(visitors) {
+    const groups = Math.min(14, Math.ceil(Math.sqrt(visitors) * 0.75));
+    while (this.boardwalk.childElementCount > groups) this.boardwalk.lastElementChild.remove();
+    for (let i = this.boardwalk.childElementCount; i < groups; i++) {
+      const guest = document.createElement('i');
+      const duration = 22 + i % 4;
+      guest.style.setProperty('--delay', (-duration * (i + 0.45) / groups) + 's');
+      guest.style.setProperty('--duration', duration + 's');
+      this.boardwalk.append(guest);
+    }
   }
 
   measure() {

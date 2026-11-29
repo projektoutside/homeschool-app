@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { applyZoo, backdrop, canPlace, rateZoo } from '../public/Games/Animal Champion/zoo/exhibits.js';
+import { applyZoo, backdrop, canPlace, rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
 import { ANIMAL_DATABASE } from '../public/Games/Animal Champion/js/animal-data.js';
 
 
@@ -50,7 +50,7 @@ test('every species has a free exhibit and a compatible expansion within attaina
 test('guessing, visitor milestones, compatible adoption and exhibit variety drive progression', async () => {
   const maps = JSON.parse(await readFile(new URL('maps.json', zoo)));
   const state = {totalPoints:0, owned:[], discovered:[]};
-  const run = (action,id,map) => applyZoo(state,catalog,maps,action,id,map);
+  const run = (action,id,map) => applyZoo(state,catalog,maps,action,id,map,8000);
   assert.equal(run('buy','beaver').reason,'guess_required');
   state.discovered.push('beaver','skunk','moose','seahorse');
   assert.equal(run('buy','beaver').reason,'insufficient_points');
@@ -81,4 +81,25 @@ test('guessing, visitor milestones, compatible adoption and exhibit variety driv
   }
   assert.equal(state.owned.length,catalog.length+maps.length);
   assert.equal(score().stars,5);
+});
+
+test('attendance changes over time, survives reloads and never fabricates visitors for an empty zoo', () => {
+  const samples = Array.from({length:12}, (_,i)=>visitorForecast(120,8000*i));
+  assert.ok(new Set(samples).size >= 6);
+  assert.ok(Math.min(...samples)<120 && Math.max(...samples)>120);
+  assert.equal(visitorForecast(0,32000),0);
+  assert.equal(visitorForecast(120,8000),visitorForecast(120,15999));
+  assert.notEqual(visitorForecast(120,8000),visitorForecast(120,86408000));
+});
+
+test('a visitor surge opens a map permanently without touching points', async () => {
+  const maps = JSON.parse(await readFile(new URL('maps.json',zoo)));
+  const state = {owned:['beaver','skunk'],totalPoints:0};
+  applyZoo(state,catalog,maps,'list',null,null,8000);
+  assert.ok(!state.owned.includes('map-birch'));
+  applyZoo(state,catalog,maps,'list',null,null,24000);
+  assert.ok(state.owned.includes('map-birch'));
+  applyZoo(state,catalog,maps,'list',null,null,72000);
+  assert.ok(state.owned.includes('map-birch'));
+  assert.equal(state.totalPoints,0);
 });

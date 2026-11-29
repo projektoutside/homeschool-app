@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { rateZoo } from '../public/Games/Animal Champion/zoo/exhibits.js';
+import { rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
 import { PGlite } from '@electric-sql/pglite';
 
 const schemaPath = fileURLToPath(new URL('../supabase/schema.sql', import.meta.url));
@@ -106,7 +106,8 @@ test('points RPC owns writes, is idempotent, and isolates users', async () => {
     assert.equal((await cmd('buy','seahorse')).reason,'habitat_required');
     await cmd('buy','beaver'); await cmd('buy','skunk');
     let state = await cmd('list');
-    assert.equal(state.visitors,11); assert.ok(!state.owned.includes('map-birch'));
+    assert.equal(state.typicalVisitors,11);
+    assert.equal(state.visitors,visitorForecast(11,state.sampledAt));
     const before = state.totalPoints;
     state = await cmd('buy','moose');
     assert.equal(state.totalPoints,before-80); assert.ok(state.owned.includes('map-birch'));
@@ -123,7 +124,8 @@ test('points RPC owns writes, is idempotent, and isolates users', async () => {
         state = await cmd('buy',a.id);
         const map = maps.find(m => state.owned.includes(m.id) && m.species.includes(a.id));
         if (map && state.owned.includes(a.id)) state = await cmd('place',a.id,map.id);
-        assert.equal(state.visitors,rateZoo(catalog.filter(x => state.owned.includes(x.id)),state.placements,maps).visitors);
+        assert.equal(state.visitors,visitorForecast(state.typicalVisitors,state.sampledAt));
+        assert.equal(state.typicalVisitors,rateZoo(catalog.filter(x => state.owned.includes(x.id)),state.placements,maps).visitors);
       }
     }
     assert.equal(state.owned.length,28);

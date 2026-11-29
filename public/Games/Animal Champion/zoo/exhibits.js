@@ -26,18 +26,29 @@ export function rateZoo(residents, placements = {}, maps = []) {
   return {visitors, stars, appeal, variety, behaviors, reserves, trails};
 }
 
+// A shared UTC day pattern and a rising/falling crowd wave stay consistent across reloads.
+export function visitorForecast(typical, now = Date.now()) {
+  if (!typical) return 0;
+  const day = Math.floor(now / 86400000);
+  const phase = (Math.floor(now / 8000) + day) % 12;
+  const wave = [0,3,6,9,6,3,0,-3,-6,-9,-6,-3][phase];
+  const demand = [-3,1,0,4,6,2,-2][day % 7] + wave;
+  const change = Math.max(Math.floor((typical * Math.abs(demand) + 50) / 100), Math.abs(demand) >= 6 ? 1 : 0);
+  return Math.max(1, typical + Math.sign(demand) * change);
+}
+
 export function destinations(animal, owned, maps) {
   const eligible = maps.filter(map => owned.includes(map.id) && map.species.includes(animal.id));
   return [...eligible.map(map => map.id), ...(animal.starter ? ['home'] : [])];
 }
 
-export function applyZoo(state, animals, maps, action = 'list', id, requestedMap) {
+export function applyZoo(state, animals, maps, action = 'list', id, requestedMap, now = Date.now()) {
   state.placements ??= {};
   state.discovered ??= [];
   const unlock = () => {
     const residents = animals.filter(a => state.owned.includes(a.id));
     const {visitors} = rateZoo(residents, state.placements, maps);
-    for (const map of maps) if (visitors >= map.threshold && !state.owned.includes(map.id)) state.owned.push(map.id);
+    for (const map of maps) if (visitorForecast(visitors, now) >= map.threshold && !state.owned.includes(map.id)) state.owned.push(map.id);
   };
   unlock();
   const animal = animals.find(a => a.id === id);
@@ -61,7 +72,7 @@ export function applyZoo(state, animals, maps, action = 'list', id, requestedMap
     else reason = 'invalid';
   } else if (action !== 'list') reason = 'invalid';
   if (!reason && action !== 'list') unlock();
-  return {...state, accepted:!reason, reason:reason ?? null};
+  return {...state, sampledAt:now, accepted:!reason, reason:reason ?? null};
 }
 
 let inventory;

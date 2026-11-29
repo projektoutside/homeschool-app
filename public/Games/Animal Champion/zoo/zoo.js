@@ -1,7 +1,7 @@
 import { ANIMAL_DATABASE } from '../js/animal-data.js';
 import { VOICE_LIBRARY } from '../js/voice-manifest.js';
 import { Habitat } from './habitat.js';
-import { HABITATS, rateZoo, destinations, backdrop, loadInventory } from './exhibits.js';
+import { HABITATS, rateZoo, visitorForecast, destinations, backdrop, loadInventory } from './exhibits.js';
 import { zooWallet } from './wallet.js';
 
 const names = new Map(ANIMAL_DATABASE.map(animal => [animal.id, animal]));
@@ -63,6 +63,7 @@ export class YourZoo {
       this.ready = true;
       this.status.textContent = '';
       this.render();
+      this.crowdTimer = setInterval(() => this.updateCrowd(), 2000);
     } catch (error) {
       if (epoch !== this.epoch) return;
       this.status.textContent = error.message || 'Your zoo could not load.';
@@ -73,6 +74,9 @@ export class YourZoo {
   close() {
     this.epoch++;
     this.ready = false;
+    clearInterval(this.crowdTimer);
+    this.checkingCrowd = false;
+    this.nextCrowdCheck = 0;
     this.busy = false;
     this.preview = null;
     this.scene?.destroy();
@@ -93,14 +97,42 @@ export class YourZoo {
     this.discovered = new Set(state.discovered);
     this.placements = state.placements ?? {};
     this.balance = state.totalPoints;
+    this.clockOffset = Number.isFinite(state.sampledAt) ? state.sampledAt - Date.now() : 0;
   }
 
   get rating() { return rateZoo(this.residents, this.placements, this.maps); }
 
+  get liveVisitors() { return visitorForecast(this.rating.visitors, Date.now() + (this.clockOffset ?? 0)); }
+
+  async updateCrowd() {
+    if (!this.ready || document.hidden || this.busy || this.checkingCrowd) return;
+    const live = this.liveVisitors;
+    this.screen.querySelector('#zooVisitors').textContent = number.format(live);
+    this.scene?.setVisitors(live);
+    this.content.querySelectorAll('[data-shortfall]').forEach(label => {
+      label.textContent = Math.max(0, Number(label.dataset.shortfall) - live) + ' more visitors/day';
+    });
+    if (Date.now() < this.nextCrowdCheck || !this.maps.some(map => !this.owned.has(map.id) && live >= map.threshold)) return;
+    const epoch = this.epoch;
+    this.checkingCrowd = true;
+    try {
+      const state = await zooWallet('list');
+      if (epoch !== this.epoch || !state.accepted || this.busy) return;
+      const opened = this.maps.filter(map => !this.owned.has(map.id) && state.owned.includes(map.id));
+      // A concurrent adoption or move owns its newer balance and placements.
+      for (const map of opened) this.owned.add(map.id);
+      if (opened.length) {
+        if (this.view !== 'visit') this.render();
+        this.status.textContent = 'Now open: ' + opened.map(map => map.name).join(', ') + '.';
+      }
+    } catch { if (epoch === this.epoch) this.nextCrowdCheck = Date.now() + 15000; }
+    finally { if (epoch === this.epoch) this.checkingCrowd = false; }
+  }
+
   ratingDetails() {
     const r = this.rating;
     return `<details class="zoo-rating"><summary>Zoo rating · ${r.stars} / 5 stars</summary>
-      <p>${r.visitors} visitors/day: ${r.appeal} from residents, ${r.variety} from species variety,
+      <p>Typical attendance is ${r.visitors}/day. Daily demand and passing crowds change the live forecast.</p><p>Visitor appeal: ${r.appeal} from residents, ${r.variety} from species variety,
       ${r.behaviors} from different behaviors on each route, ${r.reserves} from occupied reserves and ${r.trails} from exploring multiple regions.</p>
       <p>Each reserve draws 4 visitors when occupied and 3 per resident. Each route rewards up to three additional species (+2 each) and behaviors (+3 each).</p></details>`;
   }
@@ -120,7 +152,7 @@ export class YourZoo {
 
   updateTotals() {
     this.screen.querySelector('#zooCount').textContent = String(this.residents.length);
-    this.screen.querySelector('#zooVisitors').textContent = number.format(this.rating.visitors);
+    this.screen.querySelector('#zooVisitors').textContent = number.format(this.liveVisitors);
     this.screen.querySelector('#zooBalance').textContent = this.balance == null ? '…' : number.format(this.balance);
   }
 
@@ -197,7 +229,7 @@ export class YourZoo {
       this.render();
       this.content.querySelector('select').focus();
     };
-    this.scene = new Habitat(stage, [featured], this.rating.visitors, (item, reaction) => {
+    this.scene = new Habitat(stage, [featured], this.liveVisitors, (item, reaction) => {
       this.feature(item, true);
       this.status.textContent = item.name + ' ' + reaction + '.';
     }, this.paused, backdrop(featured, map));
@@ -256,7 +288,7 @@ export class YourZoo {
   }
 
   renderMaps() {
-    const visitors = this.rating.visitors;
+    const visitors = this.liveVisitors;
     const cards = this.maps.filter(map => map.habitat === this.habitat).map(map => {
       const owned = this.owned.has(map.id);
       const remaining = Math.max(0, map.threshold - visitors);
@@ -272,7 +304,7 @@ export class YourZoo {
           this.owned.has(a.id) ? `<button data-place="${a.id}" data-map="${map.id}">Place here</button>` : this.adoptionButton(this.catalog.find(item => item.id === a.id), map.id)}</div>`;
       }).join('')}</div>` : '';
       return `<article class="adoption-card map-card"><img src="zoo/art/${map.art}.webp" alt="">
-        <div><small>${owned ? 'Open · ' + route.visitors + ' visitors/day from this map' : remaining + ' more visitors/day'}</small>
+        <div><small ${owned ? '' : 'data-shortfall="' + map.threshold + '"'}>${owned ? 'Open · ' + route.visitors + ' typical visitors/day' : remaining + ' more visitors/day'}</small>
         <h4>${map.name}</h4><p>${eligible.map(a => a.name).join(' · ')}</p>${button}${placements}</div></article>`;
     });
     this.content.innerHTML = `<div class="zoo-market" tabindex="0" aria-label="Habitat map shop">
@@ -327,7 +359,7 @@ export class YourZoo {
       this.view = 'visit';
       this.render();
       this.content.querySelector('[data-call]')?.focus();
-      this.status.textContent = item.name + ' is home! Your zoo now attracts ' + this.rating.visitors + ' visitors per day.';
+      this.status.textContent = item.name + ' is home! Your zoo now attracts ' + this.liveVisitors + ' visitors per day.';
       this.audio.playSequence([VOICE_LIBRARY.animals[id]]);
     } catch (error) {
       if (epoch === this.epoch) this.status.textContent = error.message || 'Reopen the zoo to check this adoption.';
