@@ -1,3 +1,5 @@
+import { ANIMAL_DATABASE } from './animal-data.js';
+
 const FILLER_WORDS = new Set([
   'a', 'an', 'animal', 'answer', 'are', 'guess', 'i', 'is', 'it', 'its', 'like',
   'looks', 'maybe', 'probably', 'see', 'that', 'the', 'think', 'this', 'uh', 'um',
@@ -64,6 +66,8 @@ const phraseMatches = (candidate, target) => {
   ));
 };
 
+const officialNames = new Set(ANIMAL_DATABASE.map(animal => normalizeAnimalSpeech(animal.name).compact));
+
 export const matchAnimalSpeech = (candidates, animal) => {
   if (!animal) return { matched: false };
   const phrases = [animal.name, ...(animal.speechAliases ?? [])]
@@ -74,6 +78,7 @@ export const matchAnimalSpeech = (candidates, animal) => {
   for (const value of uniqueCandidates) {
     const candidate = normalizeAnimalSpeech(value);
     if (!candidate.text) continue;
+    if (officialNames.has(candidate.compact) && candidate.compact !== phrases[0]?.compact) continue;
     for (const target of phrases) {
       if (phraseMatches(candidate, target)) {
         return { matched: true, candidate: candidate.text, target: target.text };

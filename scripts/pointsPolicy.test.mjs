@@ -74,6 +74,21 @@ test('points RPC owns writes, is idempotent, and isolates users', async () => {
     );
     assert.deepEqual(inventory.rows, [{ event_id: 'block-wood', points: -9 }]);
 
+    const catalog = JSON.parse(await readFile(new URL('../public/Games/Animal Champion/zoo/catalog.json', import.meta.url), 'utf8'));
+    const adopt = (id, delta) => db.query(
+      'select * from public.apply_game_points_event($1,$2,$3,$4)', ['animal-champion', 'your-zoo-v1', id, delta],
+    );
+    await assert.rejects(adopt('beaver', -1), /Invalid zoo adoption/);
+    await assert.rejects(adopt('unknown', -10), /Invalid zoo adoption/);
+    await assert.rejects(adopt('beaver', 20), /Invalid zoo adoption/);
+    assert.equal((await adopt('beaver', -20)).rows[0].reason, 'insufficient_points');
+    const budget = catalog.reduce((sum, item) => sum + item.price, 0);
+    await apply('zoo-fixture', budget);
+    for (const item of catalog) {
+      assert.equal((await adopt(item.id, -item.price)).rows[0].accepted, true, item.id);
+    }
+    assert.deepEqual((await adopt('beaver', -20)).rows[0], { accepted: false, total_points: 1, reason: 'duplicate' });
+
     await db.query(`select set_config('request.jwt.claim.sub', '${USER_B}', false)`);
     assert.equal((await db.query('select count(*)::int as count from public.user_points_events')).rows[0].count, 0);
     assert.equal((await apply('first', 7)).rows[0].total_points, 7);

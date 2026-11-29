@@ -7,6 +7,7 @@
   <title>Animal Champion</title>
   <link rel="icon" href="assets/images/ui/thumb.webp" type="image/webp">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="zoo/zoo.css">
 </head>
 <body>
   <main id="animalChampionApp" class="app-shell">
@@ -62,7 +63,31 @@
             <small>Pick from four answers</small>
           </button>
         </div>
-        <button id="startButton" class="primary-action" type="button">Start Game</button>
+        <div class="expedition-actions">
+          <button id="zooOpen" class="secondary-action" type="button">Your Zoo</button>
+          <button id="startButton" class="primary-action" type="button">Start Game</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="zooScreen" class="zoo" aria-labelledby="zooTitle" hidden>
+      <header class="zoo-header">
+        <button type="button" id="zooBack" class="zoo-back">‹ Menu</button>
+        <div class="zoo-title"><h2 id="zooTitle" tabindex="-1">Your Zoo</h2></div>
+        <dl class="zoo-stats">
+          <div><dt>Animals</dt><dd id="zooCount">0</dd></div>
+          <div><dt>Visitors / day</dt><dd id="zooVisitors">0</dd></div>
+          <div><dt>Points</dt><dd id="zooBalance">…</dd></div>
+        </dl>
+      </header>
+      <div class="zoo-body">
+        <nav class="zoo-navigation" aria-label="Zoo activities">
+          <button type="button" data-view="visit" aria-pressed="true">Visit habitats</button>
+          <button type="button" data-view="adopt" aria-pressed="false">Adopt animals</button>
+        </nav>
+        <div id="zooHabitats" class="zoo-habitats" role="group" aria-label="Choose a habitat"></div>
+        <div id="zooContent" class="zoo-content"></div>
+        <p id="zooStatus" class="zoo-status" role="status" aria-live="polite"></p>
       </div>
     </section>
 

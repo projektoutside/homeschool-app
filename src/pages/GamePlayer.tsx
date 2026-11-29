@@ -10,7 +10,7 @@ import { useZoomLock } from '../hooks/useZoomLock';
 import { useManagerConfig } from '../hooks/useManagerConfig';
 import { supabase } from '../lib/supabase';
 import { getGameHostPolicy } from '../utils/gameHostPolicy';
-import { loadWordShopPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
+import { loadWordShopPrices, loadZooPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
 import { teardownIframeElement, teardownIframeElementWhenDisconnected } from '../utils/iframeLifecycle';
 import { GAME_STAMINA_COST, getSecondsUntilNextRecharge } from '../utils/stamina';
 import { resumeIframeRuntime, syncIframeSoundSettings } from '../utils/iframeRuntime';
@@ -474,8 +474,10 @@ const GamePlayer: React.FC = () => {
                 return;
             }
 
-            if (isWordPuzzleGame && message?.type === WORD_SHOP_REQUEST
-                && message.gameId === WORD_PUZZLE_GAME_ID && event.origin === window.location.origin
+            const zooRequest = isAnimalChampionGame && message?.type === 'ANIMAL_ZOO_REQUEST';
+            if (((isWordPuzzleGame && message?.type === WORD_SHOP_REQUEST) || zooRequest)
+                && message.gameId === currentGameId
+                && (!zooRequest || (user?.id && message.userId === user.id)) && event.origin === window.location.origin
                 && typeof message.requestId === 'string' && message.requestId.length <= 80
                 && message.sessionId === pointsSessionId
                 && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string'))) {
@@ -483,10 +485,12 @@ const GamePlayer: React.FC = () => {
                 const source = frame?.contentWindow;
                 const requestId = message.requestId;
                 const requestUserId = user?.id;
+                const shopGame = zooRequest ? ANIMAL_CHAMPION_GAME_ID : WORD_PUZZLE_GAME_ID;
+                const shopSession = zooRequest ? 'your-zoo-v1' : WORD_SHOP_SESSION;
                 const itemId = typeof message.itemId === 'string' ? message.itemId : '';
                 const reply = (result: object) => {
                     if (frame?.isConnected && source !== null && source === iframeRef.current?.contentWindow) {
-                        source?.postMessage({ type: WORD_SHOP_RESULT, requestId, userId: requestUserId, ...result }, event.origin);
+                        source?.postMessage({ type: zooRequest ? 'ANIMAL_ZOO_RESULT' : WORD_SHOP_RESULT, requestId, userId: requestUserId, sessionId: pointsSessionId, ...result }, event.origin);
                     }
                 };
                 void (async () => {
@@ -494,10 +498,10 @@ const GamePlayer: React.FC = () => {
                         reply({ accepted: false, reason: 'wallet_sync' });
                         return;
                     }
-                    const prices = await loadWordShopPrices(frame.src);
+                    const prices = await (zooRequest ? loadZooPrices(frame.src) : loadWordShopPrices(frame.src));
                     if (message.action === 'list') {
-                        const owned = await listPointPurchases(WORD_PUZZLE_GAME_ID, WORD_SHOP_SESSION);
-                        reply({ accepted: true, owned: owned.filter((id) => prices.has(id)) });
+                        const owned = await listPointPurchases(shopGame, shopSession);
+                        reply({ accepted: true, totalPoints, owned: owned.filter((id) => prices.has(id)) });
                         return;
                     }
                     const price = prices.get(itemId);
@@ -506,8 +510,8 @@ const GamePlayer: React.FC = () => {
                         return;
                     }
                     const result = await purchasePointItem({
-                        gameId: WORD_PUZZLE_GAME_ID, sessionId: WORD_SHOP_SESSION, eventId: itemId,
-                        points: price, label: 'Word Shop purchase',
+                        gameId: shopGame, sessionId: shopSession, eventId: itemId,
+                        points: price, label: zooRequest ? 'Zoo adoption' : 'Word Shop purchase',
                     });
                     reply({ ...result, itemId });
                 })().catch(() => reply({ accepted: false, reason: 'wallet_sync' }));

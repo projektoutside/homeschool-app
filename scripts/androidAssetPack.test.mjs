@@ -248,8 +248,8 @@ test('release build inspects both bundle modules and enforces the base size limi
   assert.match(inspector, /animal-speech\.js/);
   assert.match(inspector, /animal-champion-128\.webp/);
   assert.match(inspector, /shared\/lahsPointsBridge\.js/);
-  assert.match(inspector, /expectedAnimalImageCount\s*=\s*200/);
-  assert.match(inspector, /expectedAnimalVoiceCount\s*=\s*179/);
+  assert.match(inspector, /expectedAnimalImageCount\s*=\s*240/);
+  assert.match(inspector, /expectedAnimalVoiceCount\s*=\s*199/);
   assert.match(inspector, /StringComparer.*Ordinal/);
   assert.match(inspector, /bundletool-all-\*\.jar/);
   assert.match(inspector, /dist:on-demand/);
@@ -259,6 +259,17 @@ test('release build inspects both bundle modules and enforces the base size limi
 
 const fixedAnimalBundleEntries = [
   'game_assets/assets/Games/Animal Champion/index.html',
+  'game_assets/assets/Games/Animal Champion/zoo/catalog.json',
+  'game_assets/assets/Games/Animal Champion/zoo/wallet.js',
+  'game_assets/assets/Games/Animal Champion/zoo/habitat.js',
+  'game_assets/assets/Games/Animal Champion/zoo/zoo.js',
+  'game_assets/assets/Games/Animal Champion/zoo/zoo.css',
+  'game_assets/assets/Games/Animal Champion/zoo/art/gate.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/visitors.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/woodland.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/coast.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/wetlands.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/grassland.webp',
   'game_assets/assets/Games/Animal Champion/css/style.css',
   'game_assets/assets/Games/Animal Champion/js/animal-data.js',
   'game_assets/assets/Games/Animal Champion/js/difficulty.js',
@@ -281,13 +292,15 @@ const selectedAnimalVoiceBundleEntries = ALL_VOICE_CLIPS.map(({ path: voicePath 
 ));
 const requiredAnimalBundleEntries = [
   ...fixedAnimalBundleEntries,
+  ...ANIMAL_DATABASE.filter(({ images }) => images[0].endsWith('/zoo-portrait.webp'))
+    .map(({ id }) => `game_assets/assets/Games/Animal Champion/zoo/art/${id}.webp`),
   ...selectedAnimalBundleEntries,
   ...selectedAnimalVoiceBundleEntries,
 ];
 
 test('Android bundle inspector accepts a complete exact Animal Champion archive', async () => {
-  assert.equal(requiredAnimalBundleEntries.length, 393);
-  assert.equal(new Set(requiredAnimalBundleEntries).size, 393);
+  assert.equal(requiredAnimalBundleEntries.length, 484);
+  assert.equal(new Set(requiredAnimalBundleEntries).size, 484);
 
   const archivePath = await createSyntheticAnimalBundle(requiredAnimalBundleEntries);
   const { stdout } = await runAnimalBundleInspector(archivePath);

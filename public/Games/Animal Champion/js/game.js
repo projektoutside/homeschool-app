@@ -1,3 +1,5 @@
+import { YourZoo } from '../zoo/zoo.js';
+import { earnStandalonePoints } from '../zoo/wallet.js';
 import { ANIMAL_DATABASE } from './animal-data.js';
 import { AnimalChampionAudio } from './audio-system.js';
 import { DIFFICULTIES, isValidDifficulty } from './difficulty.js';
@@ -181,6 +183,21 @@ export class AnimalChampionController {
       () => this.selectInputMode(INPUT_MODES.CHOICE),
       listenerOptions,
     );
+    const zooScreen = this.document.getElementById('zooScreen');
+    if (zooScreen) {
+      this.zoo = new YourZoo(zooScreen, this.audio);
+      this.document.getElementById('zooOpen').addEventListener('click', () => {
+        this.invalidateRun();
+        this.phase = 'zoo';
+        this.showScreen('zoo');
+        this.zoo.open();
+      }, listenerOptions);
+      this.document.getElementById('zooBack').addEventListener('click', () => {
+        this.zoo.close();
+        this.mainMenu();
+        this.document.getElementById('zooOpen').focus();
+      }, listenerOptions);
+    }
     this.elements.startButton.addEventListener('click', () => this.startRun(), listenerOptions);
     this.elements.soundToggle.addEventListener('click', () => this.toggleSound(), listenerOptions);
     this.elements.newGameButton.addEventListener('click', () => this.mainMenu(), listenerOptions);
@@ -228,6 +245,7 @@ export class AnimalChampionController {
 
   showScreen(screenName) {
     const screens = {
+      ...(this.zoo ? { zoo: this.zoo.screen } : {}),
       menu: this.elements.menuScreen,
       countdown: this.elements.countdownScreen,
       game: this.elements.gameScreen,
@@ -786,6 +804,7 @@ export class AnimalChampionController {
     this.renderFeedback(result);
 
     if (result.outcome === OUTCOMES.CORRECT) {
+      if (this.window.parent === this.window) earnStandalonePoints(POINTS_PER_CORRECT).catch(() => {});
       const correctAnimal = this.animalById.get(result.correctAnimalId);
       try {
         const platformAward = this.window.LAHSPointsBridge?.awardPoints(POINTS_PER_CORRECT, {
@@ -1043,6 +1062,7 @@ export class AnimalChampionController {
   }
 
   teardown() {
+    this.zoo?.destroy();
     this.invalidateRun();
     this.listenerController?.abort();
     this.listenerController = null;

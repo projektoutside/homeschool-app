@@ -417,6 +417,23 @@ begin
     raise exception 'Use the Car King garage transaction for these events';
   end if;
 
+  if trim(p_game_id) = 'animal-champion' and trim(p_session_id) = 'your-zoo-v1' then
+    if p_points is distinct from (case
+      when trim(p_event_id) in ('butterfly', 'bee', 'ladybug') then -10
+      when trim(p_event_id) in ('beaver', 'skunk') then -20
+      when trim(p_event_id) in ('raccoon', 'swan') then -30
+      when trim(p_event_id) in ('dragonfly') then -40
+      when trim(p_event_id) in ('woodpecker', 'puffin', 'lobster', 'heron') then -50
+      when trim(p_event_id) in ('sea-otter') then -70
+      when trim(p_event_id) in ('moose') then -80
+      when trim(p_event_id) in ('seahorse', 'kingfisher') then -100
+      when trim(p_event_id) in ('secretary-bird') then -110
+      when trim(p_event_id) in ('walrus', 'shoebill', 'saiga') then -120
+      else 0 end) or coalesce(p_points, 0) >= 0 then
+      raise exception 'Invalid zoo adoption price or animal';
+    end if;
+  end if;
+
   if coalesce(trim(p_game_id), '') = '' then
     raise exception 'Game id is required';
   end if;

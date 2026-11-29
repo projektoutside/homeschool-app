@@ -105,7 +105,12 @@ const legacyRuntimeRoster = [
   { id: 'wolf', name: 'Wolf', images: ['Animals/Wolf/chatgpt-generated.webp', 'Animals/Wolf/chatgpt-anime.webp'] },
   { id: 'zebra', name: 'Zebra', images: ['Animals/Zebra/chatgpt-generated.webp', 'Animals/Zebra/animal-champion-secondary.webp'] },
 ];
-const expectedRuntimeRoster = [...challengingRuntimeRoster, ...legacyRuntimeRoster];
+const zooNames = ["Beaver", "Raccoon", "Skunk", "Moose", "Woodpecker", "Puffin", "Sea Otter", "Lobster", "Seahorse", "Walrus", "Swan", "Heron", "Shoebill", "Kingfisher", "Dragonfly", "Butterfly", "Bee", "Ladybug", "Saiga", "Secretary Bird"];
+const zooRoster = zooNames.map(name => ({
+  name, id: name.toLowerCase().replaceAll(' ', '-'), images: [`Animals/${name}/zoo-portrait.webp`, `Animals/${name}/zoo-field.webp`],
+}));
+const zooIds = new Set(zooRoster.map(({ id }) => id));
+const expectedRuntimeRoster = [...challengingRuntimeRoster, ...legacyRuntimeRoster, ...zooRoster];
 const challengingGameplay = challengingRuntimeRoster.flatMap(({ images }) => images);
 const challengingIds = new Set(challengingRuntimeRoster.map(({ id }) => id));
 const cartoonGameplay = legacyRuntimeRoster.map(
@@ -115,18 +120,21 @@ const expectedDifficultyAnimals = {
   [DIFFICULTIES.EASY]: [
     'Cat', 'Chicken', 'Cow', 'Dog', 'Duck', 'Elephant', 'Horse', 'Lion', 'Monkey',
     'Mouse', 'Penguin', 'Pig', 'Rabbit', 'Sheep', 'Tiger', 'Turtle', 'Zebra',
+    'Beaver', 'Raccoon', 'Skunk', 'Swan', 'Butterfly', 'Bee', 'Ladybug',
   ],
   [DIFFICULTIES.HARD]: [
     'Armadillo', 'Badger', 'Bison', 'Capybara', 'Chameleon', 'Emu', 'Lemur',
     'Manatee', 'Meerkat', 'Platypus', 'Porcupine', 'Wombat',
     'Bear', 'Camel', 'Deer', 'Dolphin', 'Donkey', 'Eagle', 'Fox', 'Frog', 'Giraffe',
     'Goat', 'Hamster', 'Kangaroo', 'Panda', 'Parrot', 'Polar Bear', 'Squirrel', 'Wolf',
+    'Moose', 'Woodpecker', 'Puffin', 'Sea Otter', 'Lobster', 'Heron', 'Dragonfly',
   ],
   [DIFFICULTIES.EXPERT]: [
     'Aardvark', 'Axolotl', 'Caracal', 'Cassowary', 'Ibex', 'Komodo Dragon', 'Lynx',
     'Narwhal', 'Okapi', 'Orangutan', 'Pangolin', 'Red Panda', 'Tapir',
     'Bat', 'Cheetah', 'Chimpanzee', 'Crocodile', 'Flamingo', 'Gorilla', 'Hippopotamus',
     'Koala', 'Octopus', 'Owl', 'Peacock', 'Rhinoceros', 'Seal', 'Shark', 'Snake', 'Whale',
+    'Seahorse', 'Walrus', 'Shoebill', 'Kingfisher', 'Saiga', 'Secretary Bird',
   ],
 };
 const generatedUi = [
@@ -265,20 +273,20 @@ test('all approved generated originals and their prompt records exist', async ()
   );
 });
 
-test('runtime data selects exactly 75 animals and 200 unique images across the approved difficulties', async () => {
+test('runtime data selects exactly 95 animals and 240 unique images across the approved difficulties', async () => {
   const { ANIMAL_DATABASE } = await loadRuntimeData();
   const ids = ANIMAL_DATABASE.map(({ id }) => id);
   const names = ANIMAL_DATABASE.map(({ name }) => name);
   const paths = ANIMAL_DATABASE.flatMap(({ images }) => images);
 
-  assert.equal(ANIMAL_DATABASE.length, 75);
-  assert.equal(new Set(ids).size, 75);
-  assert.equal(new Set(names).size, 75);
+  assert.equal(ANIMAL_DATABASE.length, 95);
+  assert.equal(new Set(ids).size, 95);
+  assert.equal(new Set(names).size, 95);
   assert.ok(ANIMAL_DATABASE.every(({ id, images }) => (
-    images.length === (challengingIds.has(id) ? 2 : 3) && new Set(images).size === images.length
+    images.length === (zooIds.has(id) || challengingIds.has(id) ? 2 : 3) && new Set(images).size === images.length
   )));
-  assert.equal(paths.length, 200);
-  assert.equal(new Set(paths).size, 200);
+  assert.equal(paths.length, 240);
+  assert.equal(new Set(paths).size, 240);
   assert.ok(paths.every((value) => value.endsWith('.webp')));
   assert.ok(paths.every((value) => !value.includes('chatgpt-third') && !value.includes('chatgpt-fourth')));
   assert.deepEqual(
@@ -286,7 +294,7 @@ test('runtime data selects exactly 75 animals and 200 unique images across the a
     expectedRuntimeRoster,
   );
   assert.deepEqual(
-    ANIMAL_DATABASE.filter(({ id }) => !challengingIds.has(id)).map(({ images }) => images[2]),
+    ANIMAL_DATABASE.filter(({ id }) => !challengingIds.has(id) && !zooIds.has(id)).map(({ images }) => images[2]),
     cartoonGameplay,
   );
   for (const [difficulty, expectedNames] of Object.entries(expectedDifficultyAnimals)) {
@@ -349,7 +357,8 @@ test('selected images have real WebP signatures, unique SHA-256 content, and the
   const existingPaths = paths.filter(
     (relativePath) => !ledgerGeneratedGameplaySet.has(relativePath)
       && !cartoonGameplaySet.has(relativePath)
-      && !challengingGameplaySet.has(relativePath),
+      && !challengingGameplaySet.has(relativePath)
+      && !zooRoster.some(({ images }) => images.includes(relativePath)),
   );
   const hashes = [];
 
@@ -374,7 +383,7 @@ test('selected images have real WebP signatures, unique SHA-256 content, and the
       assert.deepEqual(dimensions, { width: 853, height: 1280 }, `Generated dimensions: ${relativePath}`);
     }
   }
-  assert.equal(new Set(hashes).size, 200);
+  assert.equal(new Set(hashes).size, 240);
 });
 
 test('generated gameplay and UI assets have approved dimensions and complete ledger coverage', async () => {

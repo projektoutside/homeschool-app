@@ -1,0 +1,22 @@
+[
+  {"id": "beaver", "habitat": "Woodland", "price": 20, "visitors": 3},
+  {"id": "raccoon", "habitat": "Woodland", "price": 30, "visitors": 3},
+  {"id": "skunk", "habitat": "Woodland", "price": 20, "visitors": 3},
+  {"id": "moose", "habitat": "Woodland", "price": 80, "visitors": 7},
+  {"id": "woodpecker", "habitat": "Woodland", "price": 50, "visitors": 7},
+  {"id": "puffin", "habitat": "Coast", "price": 50, "visitors": 7},
+  {"id": "sea-otter", "habitat": "Coast", "price": 70, "visitors": 7},
+  {"id": "lobster", "habitat": "Coast", "price": 50, "visitors": 7},
+  {"id": "seahorse", "habitat": "Coast", "price": 100, "visitors": 14},
+  {"id": "walrus", "habitat": "Coast", "price": 120, "visitors": 14},
+  {"id": "swan", "habitat": "Wetlands", "price": 30, "visitors": 3},
+  {"id": "heron", "habitat": "Wetlands", "price": 50, "visitors": 7},
+  {"id": "shoebill", "habitat": "Wetlands", "price": 120, "visitors": 14},
+  {"id": "kingfisher", "habitat": "Wetlands", "price": 100, "visitors": 14},
+  {"id": "dragonfly", "habitat": "Wetlands", "price": 40, "visitors": 7},
+  {"id": "butterfly", "habitat": "Grassland", "price": 10, "visitors": 3},
+  {"id": "bee", "habitat": "Grassland", "price": 10, "visitors": 3},
+  {"id": "ladybug", "habitat": "Grassland", "price": 10, "visitors": 3},
+  {"id": "saiga", "habitat": "Grassland", "price": 120, "visitors": 14},
+  {"id": "secretary-bird", "habitat": "Grassland", "price": 110, "visitors": 14}
+]

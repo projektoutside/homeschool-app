@@ -9,8 +9,8 @@ $ErrorActionPreference = 'Stop'
 $resolvedBundlePath = (Resolve-Path -LiteralPath $BundlePath).Path
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$expectedAnimalImageCount = 200
-$expectedAnimalVoiceCount = 179
+$expectedAnimalImageCount = 240
+$expectedAnimalVoiceCount = 199
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $animalDataPath = Join-Path $repoRoot 'public\Games\Animal Champion\js\animal-data.js'
 $animalVoiceLedgerPath = Join-Path $repoRoot 'public\Games\Animal Champion\assets\audio\voice\voice-ledger.json'
@@ -44,6 +44,17 @@ if ($animalVoiceLedger.clipCount -ne $expectedAnimalVoiceCount -or $animalVoiceL
 
 $requiredAnimalEntries = @(
     'game_assets/assets/Games/Animal Champion/index.html',
+    'game_assets/assets/Games/Animal Champion/zoo/catalog.json',
+    'game_assets/assets/Games/Animal Champion/zoo/wallet.js',
+    'game_assets/assets/Games/Animal Champion/zoo/habitat.js',
+    'game_assets/assets/Games/Animal Champion/zoo/zoo.js',
+    'game_assets/assets/Games/Animal Champion/zoo/zoo.css',
+    'game_assets/assets/Games/Animal Champion/zoo/art/gate.webp',
+    'game_assets/assets/Games/Animal Champion/zoo/art/visitors.webp',
+    'game_assets/assets/Games/Animal Champion/zoo/art/woodland.webp',
+    'game_assets/assets/Games/Animal Champion/zoo/art/coast.webp',
+    'game_assets/assets/Games/Animal Champion/zoo/art/wetlands.webp',
+    'game_assets/assets/Games/Animal Champion/zoo/art/grassland.webp',
     'game_assets/assets/Games/Animal Champion/css/style.css',
     'game_assets/assets/Games/Animal Champion/js/animal-data.js',
     'game_assets/assets/Games/Animal Champion/js/difficulty.js',
@@ -58,6 +69,10 @@ $requiredAnimalEntries = @(
     'game_assets/assets/Games/shared/lahsPointsBridge.js',
     'base/assets/public/assets/thumbnails/optimized/animal-champion-128.webp'
 )
+$zooCatalog = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'public/Games/Animal Champion/zoo/catalog.json') | ConvertFrom-Json
+foreach ($animal in $zooCatalog) {
+    $requiredAnimalEntries += "game_assets/assets/Games/Animal Champion/zoo/art/$($animal.id).webp"
+}
 foreach ($animalImagePath in $animalImagePaths) {
     $requiredAnimalEntries += "game_assets/assets/Games/Animal Champion/$animalImagePath"
 }
