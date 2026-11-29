@@ -47,7 +47,7 @@ export const GENERATED_CONTENT_ITEMS: ContentItem[] = [
   {
     "id": "animal-champion",
     "title": "Animal Champion",
-    "description": "Identify 75 animals in fast visual challenge rounds.",
+    "description": "Identify 95 animals, then spend your points to bring four animated zoo habitats to life.",
     "type": "game",
     "playerMode": "single",
     "appPointsEnabled": true,

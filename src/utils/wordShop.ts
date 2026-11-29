@@ -6,18 +6,21 @@ const ITEM_PATTERN = /^(block|border|effect)-[a-z]+$/;
 const catalogs = new Map<string, Promise<Map<string, number>>>();
 
 export function loadWordShopPrices(frameSource: string): Promise<Map<string, number>> {
-  const url = new URL('phonics-shop-catalog.json', frameSource);
+  return loadPrices(new URL('phonics-shop-catalog.json', frameSource), ITEM_PATTERN);
+}
+
+function loadPrices(url: URL, itemPattern: RegExp): Promise<Map<string, number>> {
   if (url.origin !== window.location.origin) return Promise.reject(new Error('Unexpected shop origin'));
 
   let catalog = catalogs.get(url.href);
   if (!catalog) {
     catalog = fetch(url).then(async (response) => {
-      if (!response.ok) throw new Error('Word Shop catalog unavailable');
+      if (!response.ok) throw new Error('Shop catalog unavailable');
       const entries: { id: string; price: number }[] = await response.json();
       const prices = new Map<string, number>();
       for (const {id, price} of entries) {
-        if (!ITEM_PATTERN.test(id) || !Number.isSafeInteger(price) || price < 1 || prices.has(id)) {
-          throw new Error('Invalid Word Shop catalog');
+        if (!itemPattern.test(id) || !Number.isSafeInteger(price) || price < 1 || prices.has(id)) {
+          throw new Error('Invalid shop catalog');
         }
         prices.set(id, price);
       }

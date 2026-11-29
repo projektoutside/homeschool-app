@@ -48,16 +48,16 @@ test('Animal Champion legacy document and every selected asset are launchable', 
     await access(path.join(gameRoot, relativePath));
   }
 
-  assert.equal(ANIMAL_DATABASE.length, 75);
+  assert.equal(ANIMAL_DATABASE.length, 95);
   const selectedImages = ANIMAL_DATABASE.flatMap(({ images }) => images);
-  assert.equal(selectedImages.length, 200);
-  assert.equal(new Set(selectedImages).size, 200);
+  assert.equal(selectedImages.length, 240);
+  assert.equal(new Set(selectedImages).size, 240);
   for (const relativePath of selectedImages) {
     await access(path.join(gameRoot, relativePath));
   }
 
-  assert.equal(ALL_VOICE_CLIPS.length, 179);
-  assert.equal(new Set(ALL_VOICE_CLIPS.map(({ path: voicePath }) => voicePath)).size, 179);
+  assert.equal(ALL_VOICE_CLIPS.length, 199);
+  assert.equal(new Set(ALL_VOICE_CLIPS.map(({ path: voicePath }) => voicePath)).size, 199);
   for (const { path: voicePath } of ALL_VOICE_CLIPS) {
     await access(path.join(gameRoot, voicePath));
   }
@@ -91,7 +91,7 @@ test('generated catalog registers the exact Animal Champion record and legacy al
   assert.deepEqual(animalRecords[0], {
     id: 'animal-champion',
     title: 'Animal Champion',
-    description: 'Identify 75 animals in fast visual challenge rounds.',
+    description: 'Identify 95 animals, then spend your points to bring four animated zoo habitats to life.',
     type: 'game',
     playerMode: 'single',
     appPointsEnabled: true,

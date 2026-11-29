@@ -54,11 +54,35 @@
     ]
   },
   {
+    "name": "Beaver",
+    "folder": "Animals/Beaver",
+    "images": [
+      "Animals/Beaver/zoo-field.webp",
+      "Animals/Beaver/zoo-portrait.webp"
+    ]
+  },
+  {
+    "name": "Bee",
+    "folder": "Animals/Bee",
+    "images": [
+      "Animals/Bee/zoo-field.webp",
+      "Animals/Bee/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Bison",
     "folder": "Animals/Bison",
     "images": [
       "Animals/Bison/animal-champion-cartoon.webp",
       "Animals/Bison/animal-champion-realistic.webp"
+    ]
+  },
+  {
+    "name": "Butterfly",
+    "folder": "Animals/Butterfly",
+    "images": [
+      "Animals/Butterfly/zoo-field.webp",
+      "Animals/Butterfly/zoo-portrait.webp"
     ]
   },
   {
@@ -217,6 +241,14 @@
     ]
   },
   {
+    "name": "Dragonfly",
+    "folder": "Animals/Dragonfly",
+    "images": [
+      "Animals/Dragonfly/zoo-field.webp",
+      "Animals/Dragonfly/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Duck",
     "folder": "Animals/Duck",
     "images": [
@@ -337,6 +369,14 @@
     ]
   },
   {
+    "name": "Heron",
+    "folder": "Animals/Heron",
+    "images": [
+      "Animals/Heron/zoo-field.webp",
+      "Animals/Heron/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Hippopotamus",
     "folder": "Animals/Hippopotamus",
     "images": [
@@ -378,6 +418,14 @@
     ]
   },
   {
+    "name": "Kingfisher",
+    "folder": "Animals/Kingfisher",
+    "images": [
+      "Animals/Kingfisher/zoo-field.webp",
+      "Animals/Kingfisher/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Koala",
     "folder": "Animals/Koala",
     "images": [
@@ -397,6 +445,14 @@
     ]
   },
   {
+    "name": "Ladybug",
+    "folder": "Animals/Ladybug",
+    "images": [
+      "Animals/Ladybug/zoo-field.webp",
+      "Animals/Ladybug/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Lemur",
     "folder": "Animals/Lemur",
     "images": [
@@ -413,6 +469,14 @@
       "Animals/Lion/chatgpt-fourth.webp",
       "Animals/Lion/chatgpt-generated.webp",
       "Animals/Lion/chatgpt-third.webp"
+    ]
+  },
+  {
+    "name": "Lobster",
+    "folder": "Animals/Lobster",
+    "images": [
+      "Animals/Lobster/zoo-field.webp",
+      "Animals/Lobster/zoo-portrait.webp"
     ]
   },
   {
@@ -447,6 +511,14 @@
       "Animals/Monkey/chatgpt-anime.webp",
       "Animals/Monkey/chatgpt-fourth.webp",
       "Animals/Monkey/chatgpt-generated.webp"
+    ]
+  },
+  {
+    "name": "Moose",
+    "folder": "Animals/Moose",
+    "images": [
+      "Animals/Moose/zoo-field.webp",
+      "Animals/Moose/zoo-portrait.webp"
     ]
   },
   {
@@ -600,6 +672,14 @@
     ]
   },
   {
+    "name": "Puffin",
+    "folder": "Animals/Puffin",
+    "images": [
+      "Animals/Puffin/zoo-field.webp",
+      "Animals/Puffin/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Rabbit",
     "folder": "Animals/Rabbit",
     "images": [
@@ -609,6 +689,14 @@
       "Animals/Rabbit/chatgpt-fourth.webp",
       "Animals/Rabbit/chatgpt-generated.webp",
       "Animals/Rabbit/chatgpt-third.webp"
+    ]
+  },
+  {
+    "name": "Raccoon",
+    "folder": "Animals/Raccoon",
+    "images": [
+      "Animals/Raccoon/zoo-field.webp",
+      "Animals/Raccoon/zoo-portrait.webp"
     ]
   },
   {
@@ -631,6 +719,30 @@
     ]
   },
   {
+    "name": "Saiga",
+    "folder": "Animals/Saiga",
+    "images": [
+      "Animals/Saiga/zoo-field.webp",
+      "Animals/Saiga/zoo-portrait.webp"
+    ]
+  },
+  {
+    "name": "Sea Otter",
+    "folder": "Animals/Sea Otter",
+    "images": [
+      "Animals/Sea Otter/zoo-field.webp",
+      "Animals/Sea Otter/zoo-portrait.webp"
+    ]
+  },
+  {
+    "name": "Seahorse",
+    "folder": "Animals/Seahorse",
+    "images": [
+      "Animals/Seahorse/zoo-field.webp",
+      "Animals/Seahorse/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Seal",
     "folder": "Animals/Seal",
     "images": [
@@ -639,6 +751,14 @@
       "Animals/Seal/chatgpt-fourth.webp",
       "Animals/Seal/chatgpt-generated.webp",
       "Animals/Seal/chatgpt-third.webp"
+    ]
+  },
+  {
+    "name": "Secretary Bird",
+    "folder": "Animals/Secretary Bird",
+    "images": [
+      "Animals/Secretary Bird/zoo-field.webp",
+      "Animals/Secretary Bird/zoo-portrait.webp"
     ]
   },
   {
@@ -664,6 +784,22 @@
     ]
   },
   {
+    "name": "Shoebill",
+    "folder": "Animals/Shoebill",
+    "images": [
+      "Animals/Shoebill/zoo-field.webp",
+      "Animals/Shoebill/zoo-portrait.webp"
+    ]
+  },
+  {
+    "name": "Skunk",
+    "folder": "Animals/Skunk",
+    "images": [
+      "Animals/Skunk/zoo-field.webp",
+      "Animals/Skunk/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Snake",
     "folder": "Animals/Snake",
     "images": [
@@ -683,6 +819,14 @@
       "Animals/Squirrel/chatgpt-fourth.webp",
       "Animals/Squirrel/chatgpt-generated.webp",
       "Animals/Squirrel/chatgpt-third.webp"
+    ]
+  },
+  {
+    "name": "Swan",
+    "folder": "Animals/Swan",
+    "images": [
+      "Animals/Swan/zoo-field.webp",
+      "Animals/Swan/zoo-portrait.webp"
     ]
   },
   {
@@ -716,6 +860,14 @@
     ]
   },
   {
+    "name": "Walrus",
+    "folder": "Animals/Walrus",
+    "images": [
+      "Animals/Walrus/zoo-field.webp",
+      "Animals/Walrus/zoo-portrait.webp"
+    ]
+  },
+  {
     "name": "Whale",
     "folder": "Animals/Whale",
     "images": [
@@ -743,6 +895,14 @@
     "images": [
       "Animals/Wombat/animal-champion-cartoon.webp",
       "Animals/Wombat/animal-champion-realistic.webp"
+    ]
+  },
+  {
+    "name": "Woodpecker",
+    "folder": "Animals/Woodpecker",
+    "images": [
+      "Animals/Woodpecker/zoo-field.webp",
+      "Animals/Woodpecker/zoo-portrait.webp"
     ]
   },
   {

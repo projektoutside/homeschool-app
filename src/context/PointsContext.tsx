@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { guestZooCommand, type ZooCommand } from '../utils/zooShop';
 import { useAuth } from './AuthContext';
 import { pointsApiUrl, pointsDatabaseFor } from '../lib/pointsDatabase';
 import {
@@ -36,6 +37,7 @@ interface CachedPointsState {
 }
 
 interface PointsContextValue {
+  zooCommand:(command:ZooCommand, frameSource:string) => Promise<Record<string,unknown>>;
   garageCommand: (command: Record<string, unknown>, frameUrl: string) => Promise<{state: object; balance: number; now?: number}>;
   totalPoints: number;
   stars: number;
@@ -609,6 +611,37 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, [canSyncPoints, commitState, flushPendingEvents, getCurrentTotalPoints, listPointPurchases, user?.id, wallet]);
 
+  const zooCommand = useCallback(async (command:ZooCommand, frameSource:string) => {
+    const id = user?.id;
+    if (!id || activeUserId.current !== id) throw Error('Wallet is loading');
+    return withPointLedger(id, async () => {
+      if (activeUserId.current !== id) throw Error('Player changed');
+      if (isGuest) {
+        const cache = readCachedPointsState(id);
+        const balance = normalizeStoredPointTotal(cache.serverTotalPoints + getPendingPointsTotal(cache.pendingEvents));
+        const change = await guestZooCommand(frameSource, id, cache.pendingEvents, balance, command);
+        if (activeUserId.current !== id) throw Error('Player changed');
+        if (change.ledger !== cache.pendingEvents && !commitState(cache.serverTotalPoints, change.ledger, true)) {
+          throw Error('Could not save your zoo');
+        }
+        return change.result;
+      }
+      if (!canSyncPoints() || !wallet) throw Error('Connect to your wallet to open Your Zoo.');
+      await flushPendingEvents();
+      if (activeUserId.current !== id || pendingEventsRef.current.length || flushInProgressRef.current) throw Error('Wallet is syncing');
+      flushInProgressRef.current = true;
+      try {
+        const {data,error} = await wallet.rpc('animal_zoo_inventory', {
+          p_action:command.action, p_animal:command.itemId || null, p_map:command.mapId || null,
+          p_copy:command.copyId || null, p_request:command.requestId, p_quantity:command.quantity,
+        });
+        if (error || !data || activeUserId.current !== id) throw Error('Zoo unavailable');
+        commitState(normalizeStoredPointTotal(data.totalPoints), pendingEventsRef.current);
+        return data;
+      } finally { flushInProgressRef.current = false; }
+    });
+  }, [canSyncPoints, commitState, flushPendingEvents, isGuest, user?.id, wallet]);
+
   const garageCommand = useCallback(async (command: Record<string, unknown>, frameUrl: string) => {
     const id = user?.id;
     if (!id || activeUserId.current !== id) throw Error('Wallet is loading');
@@ -651,9 +684,9 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     loading,
     awardPoints,
     spendPoints,
-    garageCommand, listPointPurchases,
+    garageCommand, zooCommand, listPointPurchases,
     purchasePointItem,
-  }), [awardPoints, garageCommand, listPointPurchases, loading, purchasePointItem, spendPoints, totalPoints]);
+  }), [awardPoints, garageCommand, zooCommand, listPointPurchases, loading, purchasePointItem, spendPoints, totalPoints]);
 
   return <PointsContext.Provider value={value}>{children}</PointsContext.Provider>;
 };

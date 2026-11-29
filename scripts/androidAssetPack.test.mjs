@@ -189,8 +189,8 @@ test('Android relative base path does not become a React Router basename', async
 test('Android release version advances beyond the published internal test', async () => {
   const appBuild = await readSource('android/app/build.gradle');
 
-  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 22);
-  assert.match(appBuild, /versionName\s+"1\.0\.22"/);
+  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 23);
+  assert.match(appBuild, /versionName\s+"1\.0\.23"/);
 });
 
 test('Android release disables the unavailable paid cloud backend', async () => {
@@ -248,8 +248,8 @@ test('release build inspects both bundle modules and enforces the base size limi
   assert.match(inspector, /animal-speech\.js/);
   assert.match(inspector, /animal-champion-128\.webp/);
   assert.match(inspector, /shared\/lahsPointsBridge\.js/);
-  assert.match(inspector, /expectedAnimalImageCount\s*=\s*200/);
-  assert.match(inspector, /expectedAnimalVoiceCount\s*=\s*179/);
+  assert.match(inspector, /expectedAnimalImageCount\s*=\s*240/);
+  assert.match(inspector, /expectedAnimalVoiceCount\s*=\s*199/);
   assert.match(inspector, /StringComparer.*Ordinal/);
   assert.match(inspector, /bundletool-all-\*\.jar/);
   assert.match(inspector, /dist:on-demand/);
@@ -259,6 +259,31 @@ test('release build inspects both bundle modules and enforces the base size limi
 
 const fixedAnimalBundleEntries = [
   'game_assets/assets/Games/Animal Champion/index.html',
+  'game_assets/assets/Games/Animal Champion/zoo/catalog.json',
+  'game_assets/assets/Games/Animal Champion/zoo/exhibits.js',
+  'game_assets/assets/Games/Animal Champion/zoo/maps.json',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-ice.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-grass.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-marsh.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-steppe.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-birch.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-fjord.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-lagoon.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-meadow.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-aurora.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-eelgrass.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-kopje.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-steppe.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/wallet.js',
+  'game_assets/assets/Games/Animal Champion/zoo/habitat.js',
+  'game_assets/assets/Games/Animal Champion/zoo/zoo.js',
+  'game_assets/assets/Games/Animal Champion/zoo/zoo.css',
+  'game_assets/assets/Games/Animal Champion/zoo/art/gate.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/visitors.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/woodland.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/coast.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/wetlands.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/grassland.webp',
   'game_assets/assets/Games/Animal Champion/css/style.css',
   'game_assets/assets/Games/Animal Champion/js/animal-data.js',
   'game_assets/assets/Games/Animal Champion/js/difficulty.js',
@@ -281,13 +306,15 @@ const selectedAnimalVoiceBundleEntries = ALL_VOICE_CLIPS.map(({ path: voicePath 
 ));
 const requiredAnimalBundleEntries = [
   ...fixedAnimalBundleEntries,
+  ...ANIMAL_DATABASE.filter(({ images }) => images[0].endsWith('/zoo-portrait.webp'))
+    .map(({ id }) => `game_assets/assets/Games/Animal Champion/zoo/art/${id}.webp`),
   ...selectedAnimalBundleEntries,
   ...selectedAnimalVoiceBundleEntries,
 ];
 
 test('Android bundle inspector accepts a complete exact Animal Champion archive', async () => {
-  assert.equal(requiredAnimalBundleEntries.length, 393);
-  assert.equal(new Set(requiredAnimalBundleEntries).size, 393);
+  assert.equal(requiredAnimalBundleEntries.length, 498);
+  assert.equal(new Set(requiredAnimalBundleEntries).size, 498);
 
   const archivePath = await createSyntheticAnimalBundle(requiredAnimalBundleEntries);
   const { stdout } = await runAnimalBundleInspector(archivePath);

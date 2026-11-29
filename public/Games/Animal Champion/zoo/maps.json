@@ -1,0 +1,10 @@
+[
+  {"id":"map-birch","name":"Birch Hollow","habitat":"Woodland","threshold":12,"art":"reserve-birch","species":["beaver","raccoon","skunk","moose","woodpecker"],"sharedExhibits":[["moose","beaver","woodpecker"]]},
+  {"id":"map-fjord","name":"Tidewater Fjord","habitat":"Coast","threshold":38,"art":"reserve-fjord","species":["puffin","sea-otter","lobster"]},
+  {"id":"map-lagoon","name":"Willow Lagoon","habitat":"Wetlands","threshold":55,"art":"reserve-lagoon","species":["swan","heron","shoebill","kingfisher","dragonfly"]},
+  {"id":"map-meadow","name":"Wildflower Meadow","habitat":"Grassland","threshold":22,"art":"reserve-meadow","species":["bee","butterfly","ladybug"],"sharedExhibits":[["bee","butterfly"]]},
+  {"id":"map-aurora","name":"Aurora Sound","habitat":"Coast","threshold":105,"art":"reserve-aurora","species":["walrus"]},
+  {"id":"map-eelgrass","name":"Emerald Shallows","habitat":"Coast","threshold":80,"art":"reserve-eelgrass","species":["seahorse","lobster"]},
+  {"id":"map-kopje","name":"Acacia Plains","habitat":"Grassland","threshold":135,"art":"reserve-kopje","species":["secretary-bird"]},
+  {"id":"map-steppe","name":"Copper Steppe","habitat":"Grassland","threshold":160,"art":"reserve-steppe","species":["saiga"]}
+]

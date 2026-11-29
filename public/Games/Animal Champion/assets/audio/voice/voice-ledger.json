@@ -10,7 +10,7 @@
     "similarityBoost": 0.75,
     "outputFormat": "MP3 44.1 kHz (128kbps)"
   },
-  "clipCount": 179,
+  "clipCount": 199,
   "clips": [
     {
       "id": "menu-01",
@@ -40,9 +40,9 @@
       "id": "menu-04",
       "path": "assets/audio/voice/menu/menu-04.mp3",
       "persona": "dramatic-commentator",
-      "script": "[dramatically] Seventy-five animals. One champion. Countless wild surprises. Your expedition starts now!",
-      "bytes": 116958,
-      "sha256": "db23ee5f6a087c9bcefc44cdf6ad886d5d5a3bc4de099ea8db22335889a8b68f"
+      "script": "[dramatically] Ninety-five animals. One champion. Countless wild surprises. Your expedition starts now!",
+      "bytes": 130853,
+      "sha256": "78ae2f6ec0b77044e2b6a1336b90d1c9a07fda0b33ca4b019423334516d3f3d9"
     },
     {
       "id": "menu-05",
@@ -843,6 +843,166 @@
       "script": "[proudly] Champion performance. Your focus and wildlife knowledge were outstanding!",
       "bytes": 95224,
       "sha256": "8bd64fe2899dab89ba27ca43c01aebaf952ea3fb8ea5dcae78a140e45d206b89"
+    },
+    {
+      "id": "animal-beaver",
+      "path": "assets/audio/voice/animals/beaver.mp3",
+      "persona": "bubbly-host",
+      "script": "[cheerfully] It's a beaver! Its broad, flat tail helps it steer underwater.",
+      "bytes": 94909,
+      "sha256": "4603de51e40cd3bb657c5083b2ced1f6fad476258688b3d3e999a91584564223"
+    },
+    {
+      "id": "animal-raccoon",
+      "path": "assets/audio/voice/animals/raccoon.mp3",
+      "persona": "bubbly-host",
+      "script": "[cheerfully] It's a raccoon! Look at those nimble front paws! A raccoon can feel for food in muddy water.",
+      "bytes": 133361,
+      "sha256": "b8cd54f01fd08d4a4aa4f032f9660d77d3c25ac1f088771eb3b03a6d5920eec7"
+    },
+    {
+      "id": "animal-skunk",
+      "path": "assets/audio/voice/animals/skunk.mp3",
+      "persona": "bubbly-host",
+      "script": "[cheerfully] It's a skunk! Those bold stripes warn other animals to give it space.",
+      "bytes": 97417,
+      "sha256": "c04016a960072a7ef888f6ce8d8a36349edb7961ee6155a70e48a7672306595e"
+    },
+    {
+      "id": "animal-moose",
+      "path": "assets/audio/voice/animals/moose.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] It's a moose! Look at those wide antlers! A bull moose grows a new set each year.",
+      "bytes": 107866,
+      "sha256": "15976acb9d6aa96b37a93e6c6fecf0409d689de0dde8fc5a19fc267f9917bb4e"
+    },
+    {
+      "id": "animal-woodpecker",
+      "path": "assets/audio/voice/animals/woodpecker.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] It's a woodpecker! Stiff tail feathers brace it against the tree as it taps the bark.",
+      "bytes": 110373,
+      "sha256": "82243e59ffbb5b6ff157274152405d2e975634d122560e26805fb241ff98082a"
+    },
+    {
+      "id": "animal-puffin",
+      "path": "assets/audio/voice/animals/puffin.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] It's a puffin! A puffin flaps its wings underwater to chase little fish.",
+      "bytes": 98671,
+      "sha256": "56b774f8de9b8a8161dfe3721461e8d96258cb75a2f42b70f467522a5faef2f2"
+    },
+    {
+      "id": "animal-sea-otter",
+      "path": "assets/audio/voice/animals/sea-otter.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] It's a sea otter! It can roll onto its back and use a stone to crack open a shell.",
+      "bytes": 104104,
+      "sha256": "6ae4dfcc7365b959509cc72227f9081639f8a874e8058319db5c4a915f11ad24"
+    },
+    {
+      "id": "animal-lobster",
+      "path": "assets/audio/voice/animals/lobster.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] It's a lobster! That big crusher claw can crack shells, while the slimmer claw grips food.",
+      "bytes": 124584,
+      "sha256": "6b1fa7cd370584a05dafaef25d2b7976222b1f29370178138db13cf6aeab02e7"
+    },
+    {
+      "id": "animal-seahorse",
+      "path": "assets/audio/voice/animals/seahorse.mp3",
+      "persona": "curious-naturalist",
+      "script": "[curiously] It's a seahorse! Watch that curly tail! It anchors the seahorse to waving seagrass.",
+      "bytes": 125838,
+      "sha256": "b6fe1f102ff8506185eac3564b457a03dd8ccf56197ca1ceb7c8c530dab75339"
+    },
+    {
+      "id": "animal-walrus",
+      "path": "assets/audio/voice/animals/walrus.mp3",
+      "persona": "curious-naturalist",
+      "script": "[curiously] It's a walrus! Sensitive whiskers help it find food on the sea floor.",
+      "bytes": 115389,
+      "sha256": "74859e880a3682684fafc11092158cb8af4c4f11a46b263901b7f01d5505f470"
+    },
+    {
+      "id": "animal-swan",
+      "path": "assets/audio/voice/animals/swan.mp3",
+      "persona": "bubbly-host",
+      "script": "[cheerfully] It's a swan! That long neck reaches underwater to gather plants.",
+      "bytes": 96163,
+      "sha256": "55a4b764d626c2c8ad3d41634a135e4ee4faad620d4a9f666d6d5269e42a8b81"
+    },
+    {
+      "id": "animal-heron",
+      "path": "assets/audio/voice/animals/heron.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] It's a heron! A heron stands still in shallow water, then darts its bill at a fish.",
+      "bytes": 112881,
+      "sha256": "2bd510cf4476b2d8a0f1ece8f2a0e8743809941762d97d96825f8b43e10b8b47"
+    },
+    {
+      "id": "animal-shoebill",
+      "path": "assets/audio/voice/animals/shoebill.mp3",
+      "persona": "curious-naturalist",
+      "script": "[curiously] It's a shoebill! Look at that enormous shoe-shaped bill! This bird waits patiently in the marsh.",
+      "bytes": 134615,
+      "sha256": "ca4a5af2ccd12398952d41c6e3918dddc19127d933b3f8e16862ef82d44fa451"
+    },
+    {
+      "id": "animal-kingfisher",
+      "path": "assets/audio/voice/animals/kingfisher.mp3",
+      "persona": "curious-naturalist",
+      "script": "[curiously] It's a kingfisher! From a branch above the water, it can dive headfirst after a fish.",
+      "bytes": 132107,
+      "sha256": "2d9530384ebd2ecc21677e3edddfa9ad2e61640bcb1d051f7091ed9b8fbfe773"
+    },
+    {
+      "id": "animal-dragonfly",
+      "path": "assets/audio/voice/animals/dragonfly.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] It's a dragonfly! Two pairs of wings help it hover, turn, and even fly backward.",
+      "bytes": 133361,
+      "sha256": "8f490f530fe93a1da6efd438563fb591548dededee55c7d6af408c266062e12c"
+    },
+    {
+      "id": "animal-butterfly",
+      "path": "assets/audio/voice/animals/butterfly.mp3",
+      "persona": "bubbly-host",
+      "script": "[cheerfully] It's a butterfly! Its curled feeding tube unrolls like a tiny straw to sip nectar.",
+      "bytes": 117897,
+      "sha256": "b863ce91a7fc5ade65de5c246664305a25a1993081283d8ab4d35238ab319d6c"
+    },
+    {
+      "id": "animal-bee",
+      "path": "assets/audio/voice/animals/bee.mp3",
+      "persona": "bubbly-host",
+      "script": "[cheerfully] It's a bee! Pollen sticks to its fuzzy body as it visits flowers.",
+      "bytes": 97417,
+      "sha256": "3a7443a797a60800a10c55af48f4885b0edbd652d53d8bf00a8239f46ed0c841"
+    },
+    {
+      "id": "animal-ladybug",
+      "path": "assets/audio/voice/animals/ladybug.mp3",
+      "persona": "bubbly-host",
+      "script": "[cheerfully] It's a ladybug! The spotted red covers lift up to reveal a pair of flying wings.",
+      "bytes": 116643,
+      "sha256": "a14aee7781afff1cea5adb6aee9f791e1e40784f6bf5292fb404ed3d2fb4b879"
+    },
+    {
+      "id": "animal-saiga",
+      "path": "assets/audio/voice/animals/saiga.mp3",
+      "persona": "curious-naturalist",
+      "script": "[curiously] It's a saiga! Its large, flexible nose helps filter dust from the windy grassland air.",
+      "bytes": 123330,
+      "sha256": "8055d8f70756b88c9cd1559e6189f39914c7145feb11af806173abba707b360a"
+    },
+    {
+      "id": "animal-secretary-bird",
+      "path": "assets/audio/voice/animals/secretary-bird.mp3",
+      "persona": "curious-naturalist",
+      "script": "[curiously] It's a secretary bird! Watch those long legs! This bird walks through tall grass looking for prey.",
+      "bytes": 147572,
+      "sha256": "d2b8ad34df1959a49a169c10156b2341136084760190a9a53baa9a961f90b826"
     },
     {
       "id": "animal-aardvark",

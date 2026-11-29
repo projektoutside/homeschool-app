@@ -92,7 +92,7 @@ const GamePlayer: React.FC = () => {
     const [staminaCountdownNowMs, setStaminaCountdownNowMs] = useState(() => Date.now());
     const { isGuest, user } = useAuth();
     const { resolvedItems } = useManagerConfig();
-    const { totalPoints, stars, awardPoints, garageCommand, listPointPurchases, purchasePointItem } = usePoints();
+    const { totalPoints, stars, awardPoints, garageCommand, zooCommand, listPointPurchases, purchasePointItem } = usePoints();
     const { currentStamina, nextRechargeAtMs, consumeStamina } = useStamina();
     const { settings: soundSettings } = useSoundSettings();
     const processedPointEventsRef = useRef<Set<string>>(new Set());
@@ -371,6 +371,9 @@ const GamePlayer: React.FC = () => {
                 orientation?: unknown;
                 requestId?: unknown;
                 itemId?: unknown;
+                mapId?: unknown;
+                copyId?: unknown;
+                quantity?: unknown;
                 command?: Record<string, unknown>;
                 userId?: unknown;
             } | null;
@@ -474,19 +477,25 @@ const GamePlayer: React.FC = () => {
                 return;
             }
 
-            if (isWordPuzzleGame && message?.type === WORD_SHOP_REQUEST
-                && message.gameId === WORD_PUZZLE_GAME_ID && event.origin === window.location.origin
+            const zooRequest = isAnimalChampionGame && message?.type === 'ANIMAL_ZOO_REQUEST';
+            if (((isWordPuzzleGame && message?.type === WORD_SHOP_REQUEST) || zooRequest)
+                && message.gameId === currentGameId
+                && (!zooRequest || (user?.id && message.userId === user.id)) && event.origin === window.location.origin
                 && typeof message.requestId === 'string' && message.requestId.length <= 80
                 && message.sessionId === pointsSessionId
-                && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string'))) {
+                && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string')
+                    || (zooRequest && (message.action === 'place' || message.action === 'remove') && typeof message.copyId === 'string'))) {
                 const frame = iframeRef.current;
                 const source = frame?.contentWindow;
                 const requestId = message.requestId;
                 const requestUserId = user?.id;
+                const shopGame = zooRequest ? ANIMAL_CHAMPION_GAME_ID : WORD_PUZZLE_GAME_ID;
+                const shopSession = zooRequest ? 'your-zoo-v1' : WORD_SHOP_SESSION;
                 const itemId = typeof message.itemId === 'string' ? message.itemId : '';
+                const mapId = typeof message.mapId === 'string' ? message.mapId : '';
                 const reply = (result: object) => {
                     if (frame?.isConnected && source !== null && source === iframeRef.current?.contentWindow) {
-                        source?.postMessage({ type: WORD_SHOP_RESULT, requestId, userId: requestUserId, ...result }, event.origin);
+                        source?.postMessage({ type: zooRequest ? 'ANIMAL_ZOO_RESULT' : WORD_SHOP_RESULT, requestId, userId: requestUserId, sessionId: pointsSessionId, ...result }, event.origin);
                     }
                 };
                 void (async () => {
@@ -494,10 +503,18 @@ const GamePlayer: React.FC = () => {
                         reply({ accepted: false, reason: 'wallet_sync' });
                         return;
                     }
+                    if (zooRequest) {
+                        const action = message.action;
+                        if (action !== 'list' && action !== 'buy' && action !== 'place' && action !== 'remove') return;
+                        const copyId = typeof message.copyId === 'string' ? message.copyId : '';
+                        const quantity = typeof message.quantity === 'number' ? message.quantity : 1;
+                        reply(await zooCommand({action, itemId, mapId, copyId, quantity, requestId}, frame.src));
+                        return;
+                    }
                     const prices = await loadWordShopPrices(frame.src);
                     if (message.action === 'list') {
-                        const owned = await listPointPurchases(WORD_PUZZLE_GAME_ID, WORD_SHOP_SESSION);
-                        reply({ accepted: true, owned: owned.filter((id) => prices.has(id)) });
+                        const owned = await listPointPurchases(shopGame, shopSession);
+                        reply({ accepted: true, totalPoints, owned: owned.filter((id) => prices.has(id)) });
                         return;
                     }
                     const price = prices.get(itemId);
@@ -506,7 +523,7 @@ const GamePlayer: React.FC = () => {
                         return;
                     }
                     const result = await purchasePointItem({
-                        gameId: WORD_PUZZLE_GAME_ID, sessionId: WORD_SHOP_SESSION, eventId: itemId,
+                        gameId: shopGame, sessionId: shopSession, eventId: itemId,
                         points: price, label: 'Word Shop purchase',
                     });
                     reply({ ...result, itemId });
@@ -670,7 +687,7 @@ const GamePlayer: React.FC = () => {
 
         window.addEventListener('message', handleGameMessage);
         return () => window.removeEventListener('message', handleGameMessage);
-    }, [awardPoints, garageCommand, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, listPointPurchases, navigate, pointsSessionId, postMessageToGame, purchasePointItem, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
+    }, [awardPoints, garageCommand, zooCommand, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, listPointPurchases, navigate, pointsSessionId, postMessageToGame, purchasePointItem, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
 
     useEffect(() => {
         if (!item || !isImmersiveType || !launchPath) {

@@ -380,10 +380,11 @@ test('Animal Champion shell has the exact stable semantic contract', async () =>
   assert.equal(attribute(scripts[1], 'type'), 'module', 'expected the controller to load as a module');
 
   const links = [...html.matchAll(/<link\b([^>]*)>/gi)].map((match) => match[1]);
-  assert.equal(links.length, 2, 'expected local icon and stylesheet dependencies');
+  assert.equal(links.length, 3, 'expected local icon and stylesheet dependencies');
   assert.deepEqual(links.map((tag) => [attribute(tag, 'rel'), attribute(tag, 'href')]), [
     ['icon', 'assets/images/ui/thumb.webp'],
     ['stylesheet', 'css/style.css'],
+    ['stylesheet', 'zoo/zoo.css'],
   ]);
 
   assert.doesNotMatch(html, /<(?:audio|input|textarea)\b/i);
@@ -452,6 +453,8 @@ test('Animal Champion controller exposes the playable runtime contract', async (
   const imports = [...game.matchAll(/^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?$/gm)]
     .map(([, bindings, source]) => ({ bindings: bindings.replace(/\s+/g, ' ').trim(), source }));
   assert.deepEqual(imports, [
+    { bindings: '{ YourZoo }', source: '../zoo/zoo.js' },
+    { bindings: '{ earnStandalonePoints }', source: '../zoo/wallet.js' },
     { bindings: '{ ANIMAL_DATABASE }', source: './animal-data.js' },
     { bindings: '{ AnimalChampionAudio }', source: './audio-system.js' },
     { bindings: '{ DIFFICULTIES, isValidDifficulty }', source: './difficulty.js' },
@@ -475,7 +478,7 @@ test('Animal Champion controller exposes the playable runtime contract', async (
   assert.equal((game.match(/animalChampionLeaderboard/g) ?? []).length, 1, 'expected one isolated storage-key declaration');
   assert.deepEqual(
     [...new Set([...game.matchAll(/this\.phase\s*=\s*['"]([^'"]+)['"]/g)].map((match) => match[1]))],
-    ['menu-locked', 'menu-ready', 'countdown', 'loading-round', 'answering', 'feedback', 'game-over', 'error'],
+    ['menu-locked', 'zoo', 'menu-ready', 'countdown', 'loading-round', 'answering', 'feedback', 'game-over', 'error'],
     'expected every explicit controller state',
   );
   assert.match(game, /new AnimalChampionAudio\(\{ window/);

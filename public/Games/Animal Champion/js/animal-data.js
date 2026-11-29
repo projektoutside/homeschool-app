@@ -360,4 +360,84 @@ export const ANIMAL_DATABASE = Object.freeze([
     'Animals/Zebra/animal-champion-secondary.webp',
     'Animals/Zebra/animal-champion-cartoon.webp',
   ], DIFFICULTIES.EASY),
+  animal('beaver', 'Beaver', [
+    'Animals/Beaver/zoo-portrait.webp',
+    'Animals/Beaver/zoo-field.webp',
+  ], DIFFICULTIES.EASY),
+  animal('raccoon', 'Raccoon', [
+    'Animals/Raccoon/zoo-portrait.webp',
+    'Animals/Raccoon/zoo-field.webp',
+  ], DIFFICULTIES.EASY),
+  animal('skunk', 'Skunk', [
+    'Animals/Skunk/zoo-portrait.webp',
+    'Animals/Skunk/zoo-field.webp',
+  ], DIFFICULTIES.EASY),
+  animal('moose', 'Moose', [
+    'Animals/Moose/zoo-portrait.webp',
+    'Animals/Moose/zoo-field.webp',
+  ], DIFFICULTIES.HARD),
+  animal('woodpecker', 'Woodpecker', [
+    'Animals/Woodpecker/zoo-portrait.webp',
+    'Animals/Woodpecker/zoo-field.webp',
+  ], DIFFICULTIES.HARD, ['pileated woodpecker']),
+  animal('puffin', 'Puffin', [
+    'Animals/Puffin/zoo-portrait.webp',
+    'Animals/Puffin/zoo-field.webp',
+  ], DIFFICULTIES.HARD),
+  animal('sea-otter', 'Sea Otter', [
+    'Animals/Sea Otter/zoo-portrait.webp',
+    'Animals/Sea Otter/zoo-field.webp',
+  ], DIFFICULTIES.HARD, ['otter']),
+  animal('lobster', 'Lobster', [
+    'Animals/Lobster/zoo-portrait.webp',
+    'Animals/Lobster/zoo-field.webp',
+  ], DIFFICULTIES.HARD, ['American lobster']),
+  animal('seahorse', 'Seahorse', [
+    'Animals/Seahorse/zoo-portrait.webp',
+    'Animals/Seahorse/zoo-field.webp',
+  ], DIFFICULTIES.EXPERT, ['sea horse']),
+  animal('walrus', 'Walrus', [
+    'Animals/Walrus/zoo-portrait.webp',
+    'Animals/Walrus/zoo-field.webp',
+  ], DIFFICULTIES.EXPERT),
+  animal('swan', 'Swan', [
+    'Animals/Swan/zoo-portrait.webp',
+    'Animals/Swan/zoo-field.webp',
+  ], DIFFICULTIES.EASY),
+  animal('heron', 'Heron', [
+    'Animals/Heron/zoo-portrait.webp',
+    'Animals/Heron/zoo-field.webp',
+  ], DIFFICULTIES.HARD, ['great blue heron']),
+  animal('shoebill', 'Shoebill', [
+    'Animals/Shoebill/zoo-portrait.webp',
+    'Animals/Shoebill/zoo-field.webp',
+  ], DIFFICULTIES.EXPERT),
+  animal('kingfisher', 'Kingfisher', [
+    'Animals/Kingfisher/zoo-portrait.webp',
+    'Animals/Kingfisher/zoo-field.webp',
+  ], DIFFICULTIES.EXPERT, ['king fisher']),
+  animal('dragonfly', 'Dragonfly', [
+    'Animals/Dragonfly/zoo-portrait.webp',
+    'Animals/Dragonfly/zoo-field.webp',
+  ], DIFFICULTIES.HARD),
+  animal('butterfly', 'Butterfly', [
+    'Animals/Butterfly/zoo-portrait.webp',
+    'Animals/Butterfly/zoo-field.webp',
+  ], DIFFICULTIES.EASY, ['monarch butterfly']),
+  animal('bee', 'Bee', [
+    'Animals/Bee/zoo-portrait.webp',
+    'Animals/Bee/zoo-field.webp',
+  ], DIFFICULTIES.EASY, ['honey bee', 'honeybee', 'be']),
+  animal('ladybug', 'Ladybug', [
+    'Animals/Ladybug/zoo-portrait.webp',
+    'Animals/Ladybug/zoo-field.webp',
+  ], DIFFICULTIES.EASY, ['ladybird', 'lady beetle']),
+  animal('saiga', 'Saiga', [
+    'Animals/Saiga/zoo-portrait.webp',
+    'Animals/Saiga/zoo-field.webp',
+  ], DIFFICULTIES.EXPERT, ['saiga antelope']),
+  animal('secretary-bird', 'Secretary Bird', [
+    'Animals/Secretary Bird/zoo-portrait.webp',
+    'Animals/Secretary Bird/zoo-field.webp',
+  ], DIFFICULTIES.EXPERT, ['secretarybird']),
 ]);

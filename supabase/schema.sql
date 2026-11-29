@@ -389,6 +389,163 @@ create policy "Users can read own points events"
 drop policy if exists "Users can insert own points events" on public.user_points_events;
 revoke insert, update, delete on public.user_points_events from public, anon, authenticated;
 
+-- Keep this points catalog in parity with the two packaged zoo catalogs.
+create or replace function public.animal_zoo_catalog()
+returns table (id text, habitat text, visitors integer, price integer, threshold integer, species text[])
+language sql immutable set search_path = '' as $$
+  values
+    ('beaver', 'Woodland', 3, 20, 0, null::text[]),
+    ('raccoon', 'Woodland', 3, 30, 0, null::text[]),
+    ('skunk', 'Woodland', 3, 20, 0, null::text[]),
+    ('moose', 'Woodland', 7, 80, 0, null::text[]),
+    ('woodpecker', 'Woodland', 7, 50, 0, null::text[]),
+    ('puffin', 'Coast', 7, 50, 0, null::text[]),
+    ('sea-otter', 'Coast', 7, 70, 0, null::text[]),
+    ('lobster', 'Coast', 7, 50, 0, null::text[]),
+    ('seahorse', 'Coast', 14, 100, 0, null::text[]),
+    ('walrus', 'Coast', 14, 120, 0, null::text[]),
+    ('swan', 'Wetlands', 3, 30, 0, null::text[]),
+    ('heron', 'Wetlands', 7, 50, 0, null::text[]),
+    ('shoebill', 'Wetlands', 14, 120, 0, null::text[]),
+    ('kingfisher', 'Wetlands', 14, 100, 0, null::text[]),
+    ('dragonfly', 'Wetlands', 7, 40, 0, null::text[]),
+    ('butterfly', 'Grassland', 3, 10, 0, null::text[]),
+    ('bee', 'Grassland', 3, 10, 0, null::text[]),
+    ('ladybug', 'Grassland', 3, 10, 0, null::text[]),
+    ('saiga', 'Grassland', 14, 120, 0, null::text[]),
+    ('secretary-bird', 'Grassland', 14, 110, 0, null::text[]),
+    ('map-birch', 'Woodland', 0, 0, 12, array['beaver','raccoon','skunk','moose','woodpecker']),
+    ('map-fjord', 'Coast', 0, 0, 38, array['puffin','sea-otter','lobster']),
+    ('map-lagoon', 'Wetlands', 0, 0, 55, array['swan','heron','shoebill','kingfisher','dragonfly']),
+    ('map-meadow', 'Grassland', 0, 0, 22, array['bee','butterfly','ladybug']),
+    ('map-aurora', 'Coast', 0, 0, 105, array['walrus']),
+    ('map-eelgrass', 'Coast', 0, 0, 80, array['seahorse','lobster']),
+    ('map-kopje', 'Grassland', 0, 0, 135, array['secretary-bird']),
+    ('map-steppe', 'Grassland', 0, 0, 160, array['saiga'])
+$$;
+
+-- Persist reached milestones even if a later move changes today's attendance.
+create table if not exists public.animal_zoo_map_unlocks (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  map_id text not null,
+  primary key(user_id,map_id)
+);
+alter table public.animal_zoo_map_unlocks enable row level security;
+revoke all on public.animal_zoo_map_unlocks from public, anon, authenticated;
+
+create or replace function public.animal_zoo_traits()
+returns table (id text, behavior text, starter boolean)
+language sql immutable set search_path = '' as $$
+  values
+    ('beaver', 'Builder', true),
+    ('raccoon', 'Forager', true),
+    ('skunk', 'Forager', true),
+    ('moose', 'Browser', true),
+    ('woodpecker', 'Climber', true),
+    ('puffin', 'Flier', true),
+    ('sea-otter', 'Diver', true),
+    ('lobster', 'Seafloor forager', true),
+    ('seahorse', 'Reef swimmer', false),
+    ('walrus', 'Diver', false),
+    ('swan', 'Paddler', true),
+    ('heron', 'Wader', true),
+    ('shoebill', 'Wader', false),
+    ('kingfisher', 'Flier', false),
+    ('dragonfly', 'Flier', true),
+    ('butterfly', 'Pollinator', true),
+    ('bee', 'Pollinator', true),
+    ('ladybug', 'Leaf forager', true),
+    ('saiga', 'Grazer', false),
+    ('secretary-bird', 'Grassland hunter', false)
+$$;
+
+create or replace function public.animal_zoo_forecast(typical integer, at_ms bigint)
+returns integer language sql immutable set search_path = '' as $$
+  with clock as (select at_ms/86400000 as day, at_ms/8000 as tick),
+  demand as (select (array[-3,1,0,4,6,2,-2])[1+(day%7)::integer] +
+    (array[0,3,6,9,6,3,0,-3,-6,-9,-6,-3])[1+((tick+day)%12)::integer] as pct from clock)
+  select case when typical=0 then 0 else greatest(1,typical+sign(pct)::integer *
+    greatest((typical*abs(pct)+50)/100,case when abs(pct)>=6 then 1 else 0 end)) end from demand
+$$;
+
+create or replace function public.animal_zoo_copies()
+returns table (key text, species text, number integer, price integer, map text, removed boolean, row_id bigint)
+language sql stable security definer set search_path = '' as $$
+  select case when e.session_id='your-zoo-v1' then 'legacy-'||a.id else e.event_id end,
+         a.id, case when e.session_id='your-zoo-v1' then 1 else (e.metadata->>'number')::integer end,
+         -e.points, case when e.session_id='your-zoo-v1' then coalesce(e.metadata->>'zoo_map','home') else e.metadata->>'zoo_map' end,
+         e.metadata @> '{"removed":true}'::jsonb, e.id
+    from public.user_points_events e join public.animal_zoo_traits() a
+      on a.id=case when e.session_id='your-zoo-v1' then e.event_id else e.metadata->>'species' end
+    where e.user_id=auth.uid() and e.game_id='animal-champion' and e.points<0
+      and e.session_id in ('your-zoo-v1','your-zoo-v2')
+$$;
+revoke all on function public.animal_zoo_copies() from public, anon, authenticated;
+
+create or replace function public.animal_zoo_state()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  player uuid := auth.uid();
+  daily integer;
+  typical integer;
+  sampled_at bigint := floor(extract(epoch from statement_timestamp()) * 1000)::bigint;
+  result jsonb;
+begin
+  if player is null then raise exception 'Not authenticated'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('your-zoo:' || player::text, 0));
+  with residents as (
+    select a.id,a.visitors,a.habitat,t.behavior,nullif(c.map,'home') as reserve,
+           row_number() over(partition by a.id order by c.row_id) as ordinal
+    from public.animal_zoo_copies() c join public.animal_zoo_catalog() a on a.id=c.species
+    join public.animal_zoo_traits() t on t.id=a.id where not c.removed and c.map is not null
+  ), routes as (
+    select sum(case when ordinal=1 then visitors else greatest(2,visitors/2) end) +
+      2*least(3,count(distinct id)-1) + 3*least(3,count(distinct behavior)-1)
+      + case when reserve is null then 0 else 4+3*count(*) end as appeal
+    from residents group by habitat,reserve
+  )
+  select coalesce((select sum(appeal) from routes),0) +
+    2*greatest(0,(select count(distinct habitat) from residents)-1) into typical;
+  daily := public.animal_zoo_forecast(typical,sampled_at);
+
+  insert into public.animal_zoo_map_unlocks(user_id,map_id)
+    select player,id from public.animal_zoo_catalog() where threshold>0 and threshold<=daily
+    on conflict do nothing;
+
+  with ledger as (
+    select event_id, metadata from public.user_points_events where user_id=player and game_id='animal-champion'
+      and session_id='your-zoo-v1' and points<0
+  ), owned as (
+    select event_id as id from ledger where event_id like 'map-%' union select map_id from public.animal_zoo_map_unlocks where user_id=player
+  ), guesses as (
+    select distinct a.id from public.user_points_events e join public.animal_zoo_traits() a
+      on a.id=coalesce(e.metadata->>'animalId',replace(lower(e.metadata->>'animalName'),' ','-'))
+    where e.user_id=player and e.game_id='animal-champion' and e.points=10 and right(e.event_id,8)=':correct'
+  )
+  select jsonb_build_object('owned',coalesce((select jsonb_agg(id) from owned),'[]'::jsonb),
+    'discovered',coalesce((select jsonb_agg(id) from guesses),'[]'::jsonb), 'visitors',daily,
+    'typicalVisitors',typical,'sampledAt',sampled_at,
+    'copies',coalesce((select jsonb_agg(to_jsonb(c)-'row_id' order by c.row_id) from public.animal_zoo_copies() c where not c.removed),'[]'::jsonb),
+    'totalPoints',coalesce((select total_points from public.user_points_totals where user_id=player),0))
+    into result;
+  return result;
+end;
+$$;
+revoke all on function public.animal_zoo_state() from public, anon, authenticated;
+
+create or replace function public.animal_zoo_placements(p_animal text default null,p_map text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  state jsonb := public.animal_zoo_state();
+begin
+  if p_animal is not null or p_map is not null then raise exception 'Use the inventory to place an animal'; end if;
+  return (select coalesce(jsonb_object_agg(c.species,c.map),'{}'::jsonb) from public.animal_zoo_copies() c
+    where not c.removed and c.map is not null);
+end;
+$$;
+revoke all on function public.animal_zoo_placements(text,text) from public, anon;
+grant execute on function public.animal_zoo_placements(text,text) to authenticated;
+
 create or replace function public.apply_game_points_event(
   p_game_id text,
   p_session_id text,
@@ -415,6 +572,10 @@ begin
 
   if trim(p_game_id) = 'math-car-king' and trim(p_session_id) = 'garage-v1' then
     raise exception 'Use the Car King garage transaction for these events';
+  end if;
+
+  if trim(p_game_id)='animal-champion' and trim(p_session_id) in ('your-zoo-v1','your-zoo-v2') then
+    raise exception 'Use the zoo inventory transaction';
   end if;
 
   if coalesce(trim(p_game_id), '') = '' then
@@ -505,3 +666,68 @@ $$;
 -- The RPC is the only client write path; keep its execution scoped to signed-in users.
 revoke all on function public.apply_game_points_event(text, text, text, integer, jsonb, timestamptz) from public, anon;
 grant execute on function public.apply_game_points_event(text, text, text, integer, jsonb, timestamptz) to authenticated;
+
+-- Older clients cannot move a resident or write to the retired purchase path.
+create or replace function public.animal_zoo_command(p_action text,p_animal text default null,p_map text default null)
+returns jsonb language sql security definer set search_path = '' as $$
+  select jsonb_build_object('accepted',false,'reason','update_required')
+$$;
+revoke all on function public.animal_zoo_command(text,text,text) from public, anon;
+grant execute on function public.animal_zoo_command(text,text,text) to authenticated;
+
+create or replace function public.animal_zoo_inventory(p_action text,p_animal text,p_map text,p_copy text,p_request text,p_quantity integer)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  player uuid := auth.uid();
+  state jsonb := public.animal_zoo_state();
+  item record;
+  animal record;
+  last_number integer;
+  refund integer;
+begin
+  -- animal_zoo_state holds the player's transaction lock until both ledger and wallet commit.
+  if p_action='buy' then
+    select a.id,a.price,t.starter into item from public.animal_zoo_catalog() a join public.animal_zoo_traits() t using(id) where a.id=p_animal;
+    if not found or p_request is null or p_request !~* '^[a-f0-9-]{36}$' or coalesce(p_quantity,0) not between 1 and 10 then
+      return state || '{"accepted":false,"reason":"invalid"}'::jsonb;
+    end if;
+    if exists(select 1 from public.animal_zoo_copies() where key=p_request||':1') then return state||'{"accepted":true}'::jsonb; end if;
+    if not (state->'discovered' ? p_animal) then return state||'{"accepted":false,"reason":"guess_required"}'::jsonb; end if;
+    if not item.starter and not exists(select 1 from public.animal_zoo_catalog() m where p_animal=any(m.species) and state->'owned' ? m.id)
+      then return state||'{"accepted":false,"reason":"habitat_required"}'::jsonb; end if;
+    update public.user_points_totals set total_points=total_points-item.price*p_quantity,updated_at=now()
+      where user_id=player and total_points>=item.price*p_quantity;
+    if not found then return state||'{"accepted":false,"reason":"insufficient_points"}'::jsonb; end if;
+    select coalesce(max(number),0) into last_number from public.animal_zoo_copies() where species=p_animal;
+    insert into public.user_points_events(user_id,game_id,session_id,event_id,points,label,metadata)
+      select player,'animal-champion','your-zoo-v2',p_request||':'||i,-item.price,'Zoo adoption',
+        jsonb_build_object('species',p_animal,'number',last_number+i) from generate_series(1,p_quantity) i;
+  elsif p_action in ('place','remove') then
+    select * into animal from public.animal_zoo_copies() where key=p_copy;
+    if not found then return state||'{"accepted":false,"reason":"invalid"}'::jsonb; end if;
+    if p_action='place' then
+      if animal.removed then return state||'{"accepted":false,"reason":"invalid"}'::jsonb; end if;
+      if animal.map is not null then
+        if animal.map=p_map then return state||'{"accepted":true}'::jsonb; end if;
+        return state||'{"accepted":false,"reason":"already_placed"}'::jsonb;
+      end if;
+      if p_map is null or not ((p_map='home' and exists(select 1 from public.animal_zoo_traits() where id=animal.species and starter))
+        or (state->'owned' ? p_map and exists(select 1 from public.animal_zoo_catalog() where id=p_map and animal.species=any(species))))
+        then return state||'{"accepted":false,"reason":"habitat_required"}'::jsonb; end if;
+      update public.user_points_events set metadata=metadata||jsonb_build_object('zoo_map',p_map) where id=animal.row_id and user_id=player;
+    elsif not animal.removed then
+      refund := animal.price/2;
+      update public.user_points_events set metadata=metadata||'{"removed":true}'::jsonb where id=animal.row_id and user_id=player;
+      insert into public.user_points_events(user_id,game_id,session_id,event_id,points,label)
+        values(player,'animal-champion','your-zoo-v2','sale/'||p_copy,refund,'Zoo animal trade');
+      insert into public.user_points_totals as wallet(user_id,total_points) values(player,refund)
+        on conflict(user_id) do update set total_points=wallet.total_points+excluded.total_points,updated_at=now();
+    end if;
+  elsif p_action is distinct from 'list' then return state||'{"accepted":false,"reason":"invalid"}'::jsonb;
+  else return state||'{"accepted":true}'::jsonb;
+  end if;
+  return public.animal_zoo_state()||'{"accepted":true}'::jsonb;
+end;
+$$;
+revoke all on function public.animal_zoo_inventory(text,text,text,text,text,integer) from public, anon;
+grant execute on function public.animal_zoo_inventory(text,text,text,text,text,integer) to authenticated;

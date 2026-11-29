@@ -35,43 +35,45 @@ test('exports the gameplay constants consumed by the controller', () => {
   assert.ok(Object.isFrozen(OUTCOMES));
 });
 
-test('one shuffled deck shows all 75 animals before any repeat and prevents a boundary repeat', () => {
+test('one shuffled deck shows all 95 animals before any repeat and prevents a boundary repeat', () => {
   const engine = buildEngine();
   engine.startRun(MODES.CONTINUOUS);
   const seen = [];
-  for (let index = 0; index < 75; index += 1) {
+  for (let index = 0; index < 95; index += 1) {
     const round = engine.beginRound();
     seen.push(round.correctAnimalId);
     answerCorrectly(engine, round);
     engine.finishFeedback();
   }
-  assert.equal(new Set(seen).size, 75);
+  assert.equal(new Set(seen).size, 95);
   assert.notEqual(engine.beginRound().correctAnimalId, seen.at(-1));
 });
 
 test('difficulty decks contain only their assigned animals and keep all distractors in the same tier', () => {
   const expectedCounts = new Map([
-    [DIFFICULTIES.EASY, 17],
-    [DIFFICULTIES.HARD, 29],
-    [DIFFICULTIES.EXPERT, 29],
+    [DIFFICULTIES.EASY, 24],
+    [DIFFICULTIES.HARD, 36],
+    [DIFFICULTIES.EXPERT, 35],
   ]);
-  for (const [difficulty, expectedCount] of expectedCounts) {
-    const engine = buildEngine();
-    const started = engine.startRun(MODES.CONTINUOUS, difficulty);
-    assert.equal(started.difficulty, difficulty);
-    const allowedIds = new Set(
-      ANIMAL_DATABASE.filter((animal) => animal.difficulty === difficulty).map(({ id }) => id),
-    );
-    assert.equal(allowedIds.size, expectedCount);
-    const seen = new Set();
-    for (let index = 0; index < expectedCount; index += 1) {
-      const round = engine.beginRound();
-      seen.add(round.correctAnimalId);
-      assert.ok(round.choiceIds.every((id) => allowedIds.has(id)));
-      answerCorrectly(engine, round);
-      engine.finishFeedback();
+  for (const mode of Object.values(MODES)) {
+    for (const [difficulty, expectedCount] of expectedCounts) {
+      const engine = buildEngine();
+      const started = engine.startRun(mode, difficulty);
+      assert.equal(started.difficulty, difficulty);
+      const allowedIds = new Set(
+        ANIMAL_DATABASE.filter((animal) => animal.difficulty === difficulty).map(({ id }) => id),
+      );
+      assert.equal(allowedIds.size, expectedCount);
+      const seen = new Set();
+      for (let index = 0; index < expectedCount; index += 1) {
+        const round = engine.beginRound();
+        seen.add(round.correctAnimalId);
+        assert.ok(round.choiceIds.every((id) => allowedIds.has(id)));
+        answerCorrectly(engine, round);
+        engine.finishFeedback();
+      }
+      assert.deepEqual(seen, allowedIds);
     }
-    assert.deepEqual(seen, allowedIds);
   }
 });
 

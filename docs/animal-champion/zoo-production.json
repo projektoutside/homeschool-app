@@ -1,0 +1,279 @@
+{
+  "voice": {
+    "name": "Animal Champion",
+    "voiceId": "9ht2IU06mrxQvgPesQHy",
+    "model": "eleven_v3",
+    "clips": [
+      {
+        "clip": "beaver",
+        "generation": "Z4oR97exOqd8pdFdqQmM"
+      },
+      {
+        "clip": "raccoon",
+        "generation": "wq1dGknLu6Tkva1SMjo3"
+      },
+      {
+        "clip": "skunk",
+        "generation": "GmvNxXQP6WRv16v3hZZE"
+      },
+      {
+        "clip": "moose",
+        "generation": "b3oY7zv7tBbaESKU0eMZ"
+      },
+      {
+        "clip": "woodpecker",
+        "generation": "CSOPcJrswzx9ScjZCZSt"
+      },
+      {
+        "clip": "puffin",
+        "generation": "B20uoKCjkZbXcRrrNvrg"
+      },
+      {
+        "clip": "sea-otter",
+        "generation": "zWAsaGlGvYJDNUYaHkXw"
+      },
+      {
+        "clip": "lobster",
+        "generation": "isN040t8stZrxQdV76pF"
+      },
+      {
+        "clip": "seahorse",
+        "generation": "OZTm0x6VFhrJlaUUHVey"
+      },
+      {
+        "clip": "walrus",
+        "generation": "VidHwRtFqwnys9mx9WGq"
+      },
+      {
+        "clip": "swan",
+        "generation": "mNkRJzRIIZJWRBAREalA"
+      },
+      {
+        "clip": "heron",
+        "generation": "ctIex5ZuR5hLiurkwMQC"
+      },
+      {
+        "clip": "shoebill",
+        "generation": "cHF6atOEIwGkxUhOhbN1"
+      },
+      {
+        "clip": "kingfisher",
+        "generation": "jDvUcBzMHf4SqrY1yiig"
+      },
+      {
+        "clip": "dragonfly",
+        "generation": "BVJ0WajGr8f4CnxAN960"
+      },
+      {
+        "clip": "butterfly",
+        "generation": "KIi8yW5OGVzGCxrE9dtd"
+      },
+      {
+        "clip": "bee",
+        "generation": "k3QJxSy13Ugj6AOuiTDw"
+      },
+      {
+        "clip": "ladybug",
+        "generation": "2i1ZI1qcgPkTxCtOLeNm"
+      },
+      {
+        "clip": "saiga",
+        "generation": "NAPS7zon1W0RRmfsXu13"
+      },
+      {
+        "clip": "secretary-bird",
+        "generation": "QcVluTOENP9vznRDzAGi"
+      },
+      {
+        "clip": "menu-04",
+        "generation": "y5OIYe9x0B0JdZLK9dYM"
+      }
+    ]
+  },
+  "habitatExpansion": {
+    "generator": "native Codex Images",
+    "sourceAtlases": [{"set":"reserve","source":"exec-dd25d692-8e85-48d3-87ab-7ecb92fc3f69.png"},{"set":"special","source":"exec-db44b6e6-c2d9-4bd2-abb2-82aabc3a2f49.png"},{"set":"annex","source":"exec-0c95f882-1a37-49c9-bf2f-b64d2898d07a.png"},{"set":"moose","source":"exec-19e17cd5-12f4-4d4c-89a3-8f56ba61fdf4.png"},{"set":"bee","source":"exec-11dc6082-2eec-46ab-8d98-c417c3b5663d.png"}],
+    "production": "Three landscape atlases supply eight visitor-milestone maps and four specialist home exhibits. Moose and bee were redrawn from complete four-pose sources and packaged with SpriteForge. Walrus and seahorse received larger cell margins."
+  },
+  "images": {
+    "generator": "native Codex Images",
+    "reference": "CarKingFinal/garage/art/approved-reference.webp",
+    "portraits": [
+      {
+        "animals": [
+          "beaver",
+          "raccoon",
+          "skunk",
+          "moose"
+        ],
+        "prompt": "Create a single square production atlas with exactly FOUR distinct, completely edge-to-edge illustrations in a geometrically exact uniform 2 by 2 grid. No margins, gutters, outlines around panels, lettering, frames, people, numbers or typography. Each quadrant is an independent square wildlife collector illustration with a different environmental background. Match the reference's premium Car King illustration art direction: confident thin dark ink contour linework, sculpted cel-shaded planes with natural painterly backgrounds, dramatic warm sun and cool shadow, vivid but natural color, beautifully observed texture. Animals have realistic proportions and decisive silhouettes. No cars or garages. Center the animal and keep its distinctive features comfortably inside its cell. TOP LEFT: beaver with broad flat paddle tail. TOP RIGHT: raccoon with black eye mask and ringed tail. BOTTOM LEFT: striped skunk black fur white back stripes, lifted tail. BOTTOM RIGHT: bull moose with broad palmate antlers. Show exactly the named subject individually in each quadrant. Each should fill the cell and read clearly on a phone."
+      },
+      {
+        "animals": [
+          "woodpecker",
+          "puffin",
+          "sea-otter",
+          "lobster"
+        ],
+        "prompt": "Create a single square production atlas with exactly FOUR distinct, completely edge-to-edge illustrations in a geometrically exact uniform 2 by 2 grid. No margins, gutters, outlines around panels, lettering, frames, people, numbers or typography. Each quadrant is an independent square wildlife collector illustration with a different environmental background. Match the reference's premium Car King illustration art direction: confident thin dark ink contour linework, sculpted cel-shaded planes with natural painterly backgrounds, dramatic warm sun and cool shadow, vivid but natural color, beautifully observed texture. Animals have realistic proportions and decisive silhouettes. No cars or garages. Center the animal and keep its distinctive features comfortably inside its cell. TOP LEFT: pileated woodpecker with red crest, gripping tree trunk. TOP RIGHT: Atlantic puffin on a grassy sea cliff. BOTTOM LEFT: sea otter floating on its back in kelp. BOTTOM RIGHT: American lobster on the sea floor, two large claws. Show exactly the named subject individually in each quadrant. Each should fill the cell and read clearly on a phone."
+      },
+      {
+        "animals": [
+          "seahorse",
+          "walrus",
+          "swan",
+          "heron"
+        ],
+        "prompt": "Create a single square production atlas with exactly FOUR distinct, completely edge-to-edge illustrations in a geometrically exact uniform 2 by 2 grid. No margins, gutters, outlines around panels, lettering, frames, people, numbers or typography. Each quadrant is an independent square wildlife collector illustration with a different environmental background. Match the reference's premium Car King illustration art direction: confident thin dark ink contour linework, sculpted cel-shaded planes with natural painterly backgrounds, dramatic warm sun and cool shadow, vivid but natural color, beautifully observed texture. Animals have realistic proportions and decisive silhouettes. No cars or garages. Center the animal and keep its distinctive features comfortably inside its cell. TOP LEFT: yellow seahorse curled tail holding seagrass. TOP RIGHT: Pacific walrus with two ivory tusks resting on ice. BOTTOM LEFT: mute swan with elegant long neck on a pond. BOTTOM RIGHT: great blue heron wading in marsh. Show exactly the named subject individually in each quadrant. Each should fill the cell and read clearly on a phone."
+      },
+      {
+        "animals": [
+          "shoebill",
+          "kingfisher",
+          "dragonfly",
+          "butterfly"
+        ],
+        "prompt": "Create a single square production atlas with exactly FOUR distinct, completely edge-to-edge illustrations in a geometrically exact uniform 2 by 2 grid. No margins, gutters, outlines around panels, lettering, frames, people, numbers or typography. Each quadrant is an independent square wildlife collector illustration with a different environmental background. Match the reference's premium Car King illustration art direction: confident thin dark ink contour linework, sculpted cel-shaded planes with natural painterly backgrounds, dramatic warm sun and cool shadow, vivid but natural color, beautifully observed texture. Animals have realistic proportions and decisive silhouettes. No cars or garages. Center the animal and keep its distinctive features comfortably inside its cell. TOP LEFT: shoebill stork with enormous shoe-shaped bill. TOP RIGHT: common kingfisher, blue wings and orange breast perched by water. BOTTOM LEFT: emerald dragonfly with four transparent wings by reeds. BOTTOM RIGHT: monarch butterfly, orange black open wings on flower. Show exactly the named subject individually in each quadrant. Each should fill the cell and read clearly on a phone."
+      },
+      {
+        "animals": [
+          "bee",
+          "ladybug",
+          "saiga",
+          "secretary-bird"
+        ],
+        "prompt": "Create a single square production atlas with exactly FOUR distinct, completely edge-to-edge illustrations in a geometrically exact uniform 2 by 2 grid. No margins, gutters, outlines around panels, lettering, frames, people, numbers or typography. Each quadrant is an independent square wildlife collector illustration with a different environmental background. Match the reference's premium Car King illustration art direction: confident thin dark ink contour linework, sculpted cel-shaded planes with natural painterly backgrounds, dramatic warm sun and cool shadow, vivid but natural color, beautifully observed texture. Animals have realistic proportions and decisive silhouettes. No cars or garages. Center the animal and keep its distinctive features comfortably inside its cell. TOP LEFT: honey bee on a clover blossom, six legs. TOP RIGHT: red seven-spotted ladybug on leaf. BOTTOM LEFT: male saiga antelope with bulbous drooping nose and upright pale horns, steppe. BOTTOM RIGHT: secretary bird with long orange legs and black quill crest striding through savanna grasses. Show exactly the named subject individually in each quadrant. Each should fill the cell and read clearly on a phone."
+      }
+    ],
+    "motion": [
+      {
+        "animals": [
+          "beaver",
+          "raccoon"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: beaver with broad flat paddle tail, walking, alternate fore/hind foot contacts and swinging broad paddle tail. BOTTOM row: raccoon with black eye mask and ringed tail, walking, alternating paw contacts and swaying ringed tail. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "skunk",
+          "moose"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: striped skunk black fur white back stripes, lifted tail, walk with jaunty raised bushy white-striped tail, alternating paw poses. BOTTOM row: bull moose with broad palmate antlers, walking with antlers steady, alternating long foreleg contacts. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "woodpecker",
+          "puffin"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: pileated woodpecker with red crest, gripping tree trunk, flight with red crest, wings sweeping up, halfway down, folded low, halfway up. BOTTOM row: Atlantic puffin on a grassy sea cliff, fluttering in flight, wings raised, outstretched, lowered, rising. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "sea-otter",
+          "lobster"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: sea otter floating on its back in kelp, swimming on its back, brown long body, head looking right, playful hind flipper kicks. BOTTOM row: American lobster on the sea floor, two large claws, slow crawl with two raised crusher claws alternating open and closed. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "seahorse",
+          "walrus"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: yellow seahorse curled tail holding seagrass, upright hovering, curled tail uncurls and re-curls and little fin flutters. BOTTOM row: Pacific walrus with two ivory tusks resting on ice, swimming horizontally, long tusks and sweeping front flippers. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "swan",
+          "heron"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: mute swan with elegant long neck on a pond, swimming, white body, arched neck gently dipping and rising, moving feet. BOTTOM row: great blue heron wading in marsh, wading on long legs which alternately lift and step. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "shoebill",
+          "kingfisher"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: shoebill stork with enormous shoe-shaped bill, stately walk, large grey shoe-like bill, long legs stepping. BOTTOM row: common kingfisher, blue wings and orange breast perched by water, bright orange and cobalt flying, wings beat up then down. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "dragonfly",
+          "butterfly"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: emerald dragonfly with four transparent wings by reeds, hovering, four translucent wings, changing wing angles. BOTTOM row: monarch butterfly, orange black open wings on flower, monarch flight flapping orange and black wings, wide to narrow in half profile. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      },
+      {
+        "animals": [
+          "bee",
+          "ladybug"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: honey bee on a clover blossom, six legs, hovering honeybee with beating wings, curled legs extend and retract. BOTTOM row: red seven-spotted ladybug on leaf, red black-spotted ladybug walking side-on, six little feet, elytra part slightly. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills.",
+        "edit": "Edit the transparent spritesheet. Erase every flower, petal, stem and green leaf from ALL eight cells, plus all shadows under feet. Restore transparent pixels in their place. Complete the shape of feet as needed. Deliver ONLY four airborne honeybees in the first row and four six-legged ladybugs in the second, in the same four animation poses. Keep every insect entirely inside its original quadrant of the 4 by 2 grid, same rightward direction, consistent insect center, wings up then down for the bees and alternate stepping feet on the ladybugs. Preserve genuine transparency. No ground, perch or props anywhere."
+      },
+      {
+        "animals": [
+          "saiga",
+          "secretary-bird"
+        ],
+        "prompt": "Game runtime animation spritesheet only, 4 columns by 2 rows, exactly eight equal square cells on a wide 2:1 canvas, perfectly straight grid. No visible grid lines. Each row shows the SAME individual animal repeated four times, FULL BODY pure side view facing RIGHT, with different successive anatomically natural action poses for a four-frame loop. TOP row: male saiga antelope with bulbous drooping nose and upright pale horns, steppe, saiga with distinctive bulbous nose, pale horns, walking with alternate long leg contacts. BOTTOM row: secretary bird with long orange legs and black quill crest striding through savanna grasses, secretary bird with crest and black leg feathers, striding with alternating legs. Keep body scale, eye height and center consistent within its row. Each individual sprite fits entirely within its cell with 10% breathing room including legs, tails, wings; no contact between cells. Surface-free isolated cutouts. Real transparency around all 8 silhouettes, no ground or shadows, no background, no text. Match premium Car King reference's fine inked outlines, modeled painterly highlights and strong cel-shaded shadows, crisp readable silhouettes at small gaming sizes. No cars. The poses in each row must show significant leg, wing, fin or tail articulation, not four identical stills."
+      }
+    ],
+    "entrance": "One ultra-wide cinematic landscape banner illustration for the game Your Zoo. From a slightly elevated guest's-eye view, a beautiful open timber zoo entrance near the right third, a winding ochre footpath and wooden footbridge across a sparkling creek, connecting wetland ponds, coastal rocks, rich woodland, and meadow grasses. Delightful hand-painted national park travel poster art with precise fine ink contours, expressive ink shadows, matte cel-shaded planes, warm peach and golden sunlight, deep forest-green shadows and teal water. Match the supplied Car King illustration's craftsmanship and palette of warm light and strong shape design. Left third has restful deep forest shadow to overlay a title. Right side is beautifully detailed. Clean natural daylight, family-friendly, no legible writing, no logos, no lettering, no cars, no visible people or animals. Panoramic 3:1 aspect ratio. This is the zoo before the player welcomes visitors.",
+    "habitats": "A square game environment atlas: four equal square scenes in a strictly uniform 2x2 grid, straight edge-to-edge cuts at exact halfway horizontal and vertical; no gutters, text, animals, visitors or signs. A different naturalistic zoo habitat in each quadrant. Wide side-on illustrated game stage, clean open foreground with useable space for animated animals. Upper third panorama with warm skies/background, bottom two thirds traversable terrain. TL temperate woodland enclosure, shaded forest clearing with tiny stream, golden late afternoon. TR coastal wildlife cove split level side-on! upper half distant shoreline with a boulder and clear air for flying puffins, lower half underwater turquoise kelp with sandy bottom and rocks. BL freshwater reed marsh, shallow pond with muddy banks and tall rushes around edges, bright blue sky. BR lush golden savanna and wildflower grassland with blue foothills, winding footpath, rich ochre-green meadow, trees at far horizon. All four share the reference's richly inked, clean cel shaded Car King visual style, warm crisp sunlight and painterly lighting. No vehicles or human figures.",
+    "visitors": "Transparent side-on game sprite sheet, wide 2:1, four columns and two rows of equal square cells. Row one: four consecutive walk cycle poses of the SAME casually dressed zoo visitor, warm brown skin, teal T-shirt, rolled tan trousers, rust-orange backpack, cream sun hat, walking to the RIGHT, alternate leg extension and arm swing across four cells. Row two: four consecutive walk poses of the SAME PAIR, an adult in a rust shirt, dark hair and jeans with a little child in a yellow sun hat and blue shirt, walking together to the RIGHT holding hands. Each of the four equal cells in the lower row has the complete pair. Full-body distant three-quarter side views; simplify ink lines, realistic anatomy and strongly shaped cel shading, warm sunlight. Same art direction as the reference. No scenery, furniture, animals, signs, text, ground, contact shadows, vehicles or props on ground. Real transparency. Every full body fits comfortably inside its own cell with pad at edges, same scale and baseline in its row; separate cells do not touch.",
+    "fieldViews": [
+      {
+        "animals": [
+          "Beaver",
+          "Raccoon",
+          "Skunk",
+          "Moose"
+        ],
+        "prompt": "A square atlas of exactly FOUR independent wildlife field illustrations in a precisely uniform edge-to-edge 2x2 grid. No margins or gutters, badges, words, people or panel outlines. Upper left: swimming at water level, tail trailing on the surface, side view. Upper right: clambering down a fallen log beside a creek, full body. Lower left: stepping across a damp woodland clearing, tail upright, full body. Lower right: a cow moose without antlers wading through a shallow boreal lake. One single clear identifiable subject per square, including all distinctive anatomical features within the square. Fresh, natural action poses, bright cool morning lighting, varied camera perspectives. Match Car King's premium inked, cel shaded realism and environmental depth from the reference. No cars. Crisp clean naturalist illustration suitable for identifying these animals in a children's wildlife quiz.",
+        "replacement": {
+          "animals": [
+            "Raccoon",
+            "Skunk"
+          ],
+          "prompt": "A wide 2:1 image split into exactly TWO equal SQUARE wildlife field guide plates side by side (NOT a 2x2 grid). Left square: a single North American RACCOON (Procyon lotor) climbing a rough tree trunk in a leafy North American forest, facing the viewer. Prominent BLACK BANDIT MASK on its face, rounded ears, grey fur, bushy black-and-grey RINGED TAIL clearly visible wrapping downward, agile small paws. Right square: a single STRIPED SKUNK (Mephitis mephitis) foraging in a green North American meadow. Jet black fur with the distinctive bold WHITE longitudinal stripes over its back and into its enormous upswept BLACK AND WHITE PLUME TAIL. Cute but realistic feet and anatomy. Each animal must be utterly recognizable as its own species and fill the independent square from center. Soft cool sunrise, precise painterly cel shading and confident fine linework, premium automotive game illustration craftsmanship of the Car King style reference. No words, margins, dividers, vehicles, other animals, people or decorative overlays."
+        }
+      },
+      {
+        "animals": [
+          "Woodpecker",
+          "Puffin",
+          "Sea Otter",
+          "Lobster"
+        ],
+        "prompt": "A square atlas of exactly FOUR independent wildlife field illustrations in a precisely uniform edge-to-edge 2x2 grid. No margins or gutters, badges, words, people or panel outlines. Upper left: flying past autumn birches, red crest apparent and wings spread. Upper right: a puffin in flight seen over ocean swells, visibly orange bill. Lower left: floating sideways in calm water, thick fur, long body, paws holding a pebble. Lower right: side view walking over blue-grey sea floor using long antennae. One single clear identifiable subject per square, including all distinctive anatomical features within the square. Fresh, natural action poses, bright cool morning lighting, varied camera perspectives. Match Car King's premium inked, cel shaded realism and environmental depth from the reference. No cars. Crisp clean naturalist illustration suitable for identifying these animals in a children's wildlife quiz."
+      },
+      {
+        "animals": [
+          "Seahorse",
+          "Walrus",
+          "Swan",
+          "Heron"
+        ],
+        "prompt": "A square atlas of exactly FOUR independent wildlife field illustrations in a precisely uniform edge-to-edge 2x2 grid. No margins or gutters, badges, words, people or panel outlines. Upper left: full body profile against azure water, curled tail floating free. Upper right: a walrus swimming in three quarter side view underwater with whiskered muzzle and tusks. Lower left: a white adult swan stretching its broad wings in shallow blue water. Lower right: a great blue heron in profile taking flight with its neck folded in, long trailing legs. One single clear identifiable subject per square, including all distinctive anatomical features within the square. Fresh, natural action poses, bright cool morning lighting, varied camera perspectives. Match Car King's premium inked, cel shaded realism and environmental depth from the reference. No cars. Crisp clean naturalist illustration suitable for identifying these animals in a children's wildlife quiz."
+      },
+      {
+        "animals": [
+          "Shoebill",
+          "Kingfisher",
+          "Dragonfly",
+          "Butterfly"
+        ],
+        "prompt": "A square atlas of exactly FOUR independent wildlife field illustrations in a precisely uniform edge-to-edge 2x2 grid. No margins or gutters, badges, words, people or panel outlines. Upper left: shoebill standing in papyrus, three-quarter face with visibly huge shoe-shaped bill. Upper right: tiny blue and orange common kingfisher diving headfirst above a river, side view. Lower left: a vivid dragonfly viewed from above, four outstretched wings over a dark pond. Lower right: side view of a monarch butterfly resting on a thistle with wings folded upright. One single clear identifiable subject per square, including all distinctive anatomical features within the square. Fresh, natural action poses, bright cool morning lighting, varied camera perspectives. Match Car King's premium inked, cel shaded realism and environmental depth from the reference. No cars. Crisp clean naturalist illustration suitable for identifying these animals in a children's wildlife quiz."
+      },
+      {
+        "animals": [
+          "Bee",
+          "Ladybug",
+          "Saiga",
+          "Secretary Bird"
+        ],
+        "prompt": "A square atlas of exactly FOUR independent wildlife field illustrations in a precisely uniform edge-to-edge 2x2 grid. No margins or gutters, badges, words, people or panel outlines. Upper left: a honeybee in midflight away from yellow flowers carrying golden pollen on hind legs. Upper right: a single red spotted ladybug walking up a vertical blade of grass, close side view. Lower left: a pale saiga antelope in profile galloping across an open steppe, distinctive bulbous nose. Lower right: full-length secretary bird striding toward the camera at a three-quarter angle, black crest and orange legs in dry grass. One single clear identifiable subject per square, including all distinctive anatomical features within the square. Fresh, natural action poses, bright cool morning lighting, varied camera perspectives. Match Car King's premium inked, cel shaded realism and environmental depth from the reference. No cars. Crisp clean naturalist illustration suitable for identifying these animals in a children's wildlife quiz."
+      }
+    ]
+  }
+}
