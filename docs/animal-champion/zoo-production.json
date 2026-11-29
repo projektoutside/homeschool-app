@@ -93,7 +93,7 @@
   "habitatExpansion": {
     "generator": "native Codex Images",
     "sourceAtlases": [{"set":"reserve","source":"exec-dd25d692-8e85-48d3-87ab-7ecb92fc3f69.png"},{"set":"special","source":"exec-db44b6e6-c2d9-4bd2-abb2-82aabc3a2f49.png"},{"set":"annex","source":"exec-0c95f882-1a37-49c9-bf2f-b64d2898d07a.png"},{"set":"moose","source":"exec-19e17cd5-12f4-4d4c-89a3-8f56ba61fdf4.png"},{"set":"bee","source":"exec-11dc6082-2eec-46ab-8d98-c417c3b5663d.png"}],
-    "production": "Three landscape atlases supply eight purchasable maps and four specialist home exhibits. Moose and bee were redrawn from complete four-pose sources and packaged with SpriteForge. Walrus and seahorse received larger cell margins."
+    "production": "Three landscape atlases supply eight visitor-milestone maps and four specialist home exhibits. Moose and bee were redrawn from complete four-pose sources and packaged with SpriteForge. Walrus and seahorse received larger cell margins."
   },
   "images": {
     "generator": "native Codex Images",

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { backdrop, canPlace } from '../public/Games/Animal Champion/zoo/exhibits.js';
+import { applyZoo, backdrop, canPlace, rateZoo } from '../public/Games/Animal Champion/zoo/exhibits.js';
 import { ANIMAL_DATABASE } from '../public/Games/Animal Champion/js/animal-data.js';
-import { HABITATS, attendance } from '../public/Games/Animal Champion/zoo/habitat.js';
+
 
 const zoo = new URL('../public/Games/Animal Champion/zoo/', import.meta.url);
 const catalog = JSON.parse(await readFile(new URL('catalog.json', zoo), 'utf8'));
@@ -30,8 +30,8 @@ test('every species has a free exhibit and a compatible expansion within attaina
   const maps = JSON.parse(await readFile(new URL('maps.json', zoo), 'utf8'));
   assert.equal(new Set(maps.map(map => map.id)).size, maps.length);
   for (const map of maps) {
-    assert.ok(map.threshold > 0 && map.threshold <= attendance(catalog));
-    assert.ok(map.price > 0 && map.species.length);
+    assert.ok(map.threshold > 0 && map.threshold <= rateZoo(catalog).visitors);
+    assert.ok(map.price === undefined && map.species.length);
     for (const id of map.species) assert.ok(catalog.some(a => a.id === id && a.habitat === map.habitat));
     assert.ok((await readFile(new URL('art/' + map.art + '.webp', zoo))).length > 1000);
   }
@@ -47,18 +47,38 @@ test('every species has a free exhibit and a compatible expansion within attaina
   assert.equal(canPlace(['moose','map-fjord'], 'moose', 'map-fjord', maps), false);
 });
 
-test('attendance increases with rarity and awards each three- and five-species habitat bonus once', () => {
-  assert.equal(attendance([]), 0);
-  for (const habitat of HABITATS) {
-    const residents = catalog.filter(item => item.habitat === habitat);
-    assert.equal(residents.length, 5);
-    let baseVisitors = 0;
-    residents.forEach((item, index) => {
-      baseVisitors += item.visitors;
-      const expectedBonus = [0, 0, 8, 8, 20][index];
-      assert.equal(attendance(residents.slice(0, index + 1)), baseVisitors + expectedBonus);
-    });
+test('guessing, visitor milestones, compatible adoption and exhibit variety drive progression', async () => {
+  const maps = JSON.parse(await readFile(new URL('maps.json', zoo)));
+  const state = {totalPoints:0, owned:[], discovered:[]};
+  const run = (action,id,map) => applyZoo(state,catalog,maps,action,id,map);
+  assert.equal(run('buy','beaver').reason,'guess_required');
+  state.discovered.push('beaver','skunk','moose','seahorse');
+  assert.equal(run('buy','beaver').reason,'insufficient_points');
+  state.totalPoints = 3000;
+  assert.equal(run('buy','seahorse').reason,'habitat_required');
+  assert.equal(run('buy','map-birch').reason,'invalid');
+  run('buy','beaver'); run('buy','skunk');
+  const score = () => rateZoo(catalog.filter(a => state.owned.includes(a.id)),state.placements,maps);
+  assert.equal(score().visitors,11);
+  assert.ok(!state.owned.includes('map-birch'));
+  run('buy','moose');
+  assert.ok(state.owned.includes('map-birch'));
+  const balance = state.totalPoints, old = score().visitors;
+  assert.ok(run('place','moose','map-birch').accepted);
+  assert.ok(score().visitors > old);
+  assert.equal(run('place','beaver','map-aurora').reason,'invalid');
+  assert.equal(run('buy','moose').totalPoints,balance);
+  const unlocked = new Set(state.owned);
+  run('place','moose','home');
+  for (const id of unlocked) assert.ok(state.owned.includes(id));
+  state.discovered = catalog.map(a => a.id);
+  for (let pass=0; pass<catalog.length; pass++) {
+    for (const a of catalog) run('buy',a.id);
+    for (const a of catalog) {
+      const reserve = maps.find(m => state.owned.includes(m.id) && m.species.includes(a.id));
+      if (reserve) run('place',a.id,reserve.id);
+    }
   }
-  assert.equal(attendance(catalog), 234);
-  assert.ok(catalog.find(item => item.id === 'shoebill').visitors > catalog.find(item => item.id === 'swan').visitors);
+  assert.equal(state.owned.length,catalog.length+maps.length);
+  assert.equal(score().stars,5);
 });

@@ -804,7 +804,7 @@ export class AnimalChampionController {
     this.renderFeedback(result);
 
     if (result.outcome === OUTCOMES.CORRECT) {
-      if (this.window.parent === this.window) earnStandalonePoints(POINTS_PER_CORRECT).catch(() => {});
+      if (this.window.parent === this.window) earnStandalonePoints(POINTS_PER_CORRECT, result.correctAnimalId).catch(() => {});
       const correctAnimal = this.animalById.get(result.correctAnimalId);
       try {
         const platformAward = this.window.LAHSPointsBridge?.awardPoints(POINTS_PER_CORRECT, {
@@ -812,6 +812,7 @@ export class AnimalChampionController {
           label: 'Correct animal identification',
           meta: {
             animalName: correctAnimal.name,
+            animalId: correctAnimal.id,
             gameMode: this.engine.getState().mode,
             gameDifficulty: this.engine.getState().difficulty,
           },

@@ -1,4 +1,4 @@
-import { attendance, canPlace, loadInventory } from './exhibits.js';
+import { applyZoo, loadInventory } from './exhibits.js';
 
 // Read and write each local zoo using one IndexedDB transaction.
 function localTransaction(change, mode = 'readwrite', key = 'standalone') {
@@ -23,42 +23,23 @@ function localTransaction(change, mode = 'readwrite', key = 'standalone') {
   });
 }
 
-export const earnStandalonePoints = (points) => localTransaction((state) => {
+export const earnStandalonePoints = (points, animalId) => localTransaction((state) => {
   state.totalPoints += points;
+  if (animalId) {
+    state.discovered ??= [];
+    if (!state.discovered.includes(animalId)) state.discovered.push(animalId);
+  }
   return { accepted: true };
 });
 
-export function localPlacements(profile, owned, maps, animal, map) {
-  return localTransaction(state => {
-    state.placements ??= {};
-    if (animal) {
-      if (!canPlace(owned, animal, map, maps)) return {accepted:false, reason:'invalid'};
-      state.placements[animal] = map;
-    }
-    return {accepted:true, placements:state.placements};
-  }, animal ? 'readwrite' : 'readonly', 'placements/' + profile);
+export function readLegacyPlacements(profile) {
+  return localTransaction(state => state.placements ?? {}, 'readonly', 'placements/' + profile);
 }
 
 export async function zooWallet(action, item, mapId) {
   if (window.parent === window) {
     const {animals, maps} = await loadInventory();
-    return localTransaction(state => {
-      state.placements ??= {};
-      if (action === 'place') {
-        if (!canPlace(state.owned, item.id, mapId, maps)) return {accepted:false, reason:'invalid'};
-        state.placements[item.id] = mapId;
-      } else if (action === 'buy' && !state.owned.includes(item.id)) {
-        const entry = [...animals, ...maps].find(candidate => candidate.id === item.id);
-        if (!entry) return {accepted:false, reason:'invalid'};
-        if (entry.threshold > attendance(animals.filter(a => state.owned.includes(a.id)))) {
-          return {...state, accepted:false, reason:'visitor_gate'};
-        }
-        if (state.totalPoints < entry.price) return {...state, accepted:false, reason:'insufficient_points'};
-        state.totalPoints -= entry.price;
-        state.owned.push(entry.id);
-      }
-      return {...state, accepted:true};
-    }, action === 'list' ? 'readonly' : 'readwrite');
+    return localTransaction(state => applyZoo(state, animals, maps, action, item?.id, mapId));
   }
 
 

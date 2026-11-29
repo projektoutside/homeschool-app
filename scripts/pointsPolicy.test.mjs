@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { rateZoo } from '../public/Games/Animal Champion/zoo/exhibits.js';
 import { PGlite } from '@electric-sql/pglite';
 
 const schemaPath = fileURLToPath(new URL('../supabase/schema.sql', import.meta.url));
@@ -80,41 +81,56 @@ test('points RPC owns writes, is idempotent, and isolates users', async () => {
     );
     const maps = JSON.parse(await readFile(new URL('../public/Games/Animal Champion/zoo/maps.json', import.meta.url)));
     const sqlCatalog = (await db.query('select * from public.animal_zoo_catalog()')).rows;
-    for (const row of [...catalog, ...maps]) {
-      assert.deepEqual(sqlCatalog.find(entry => entry.id === row.id), {id:row.id, habitat:row.habitat,
-        price:row.price, visitors:row.visitors ?? 0, threshold:row.threshold ?? 0, species:row.species ?? null});
+    for (const row of [...catalog,...maps]) {
+      const actual = sqlCatalog.find(a => a.id === row.id);
+      assert.deepEqual(actual,{id:row.id,habitat:row.habitat,price:row.price ?? 0,visitors:row.visitors ?? 0,
+        threshold:row.threshold ?? 0,species:row.species ?? null});
     }
-    const place = (animal = null, map = null) => db.query('select public.animal_zoo_placements($1,$2) as placements', [animal,map]);
-    await assert.rejects(adopt('map-birch', -40), /visitor milestone/);
-    await assert.rejects(place('moose','home'), /not owned/);
-    await assert.rejects(adopt('beaver', -1), /Invalid zoo adoption/);
-    await assert.rejects(adopt('unknown', -10), /Invalid zoo adoption/);
-    await assert.rejects(adopt('beaver', 20), /Invalid zoo adoption/);
-    assert.equal((await adopt('beaver', -20)).rows[0].reason, 'insufficient_points');
-    const budget = catalog.reduce((sum, item) => sum + item.price, 0);
-    await apply('zoo-fixture', budget);
-    // Four familiar animals in two regions reach exactly 12 visitors without a habitat bonus.
-    const first = ['beaver','skunk','butterfly','bee'];
-    for (const id of first) {
-      const item = catalog.find(a => a.id === id);
-      assert.equal((await adopt(id, -item.price)).rows[0].accepted, true);
-      if (id !== 'bee') await assert.rejects(adopt('map-birch', -40), /visitor milestone/);
+    const cmd = async (action,animal=null,map=null) =>
+      (await db.query('select public.animal_zoo_command($1,$2,$3) as state',[action,animal,map])).rows[0].state;
+    const guess = (id, metadata, outcome='correct') => db.query(
+      'select * from public.apply_game_points_event($1,$2,$3,$4,$5)',
+      ['animal-champion','quiz','round:'+id+':'+outcome,outcome==='correct' ? 10 : 1,JSON.stringify(metadata)]);
+    const place = (animal=null,map=null) => db.query('select public.animal_zoo_placements($1,$2) as placements',[animal,map]);
+    assert.equal((await cmd('buy','map-birch')).reason,'invalid');
+    await assert.rejects(adopt('map-birch',-40),/Invalid zoo adoption/);
+    await assert.rejects(adopt('map-birch',0),/Invalid zoo adoption/);
+    await assert.rejects(adopt('beaver',-1),/Invalid zoo adoption/);
+    await assert.rejects(adopt('beaver',-20),/guess_required/);
+    await guess('beaver',{animalId:'beaver'},'wrong');
+    assert.equal((await cmd('buy','beaver')).reason,'guess_required');
+    await guess('beaver',{animalName:'Beaver'});
+    assert.equal((await cmd('buy','beaver')).reason,'insufficient_points');
+    await apply('zoo-fixture',2500);
+    for (const a of catalog) if (a.id!=='beaver') await guess(a.id,{animalId:a.id});
+    assert.equal((await cmd('buy','seahorse')).reason,'habitat_required');
+    await cmd('buy','beaver'); await cmd('buy','skunk');
+    let state = await cmd('list');
+    assert.equal(state.visitors,11); assert.ok(!state.owned.includes('map-birch'));
+    const before = state.totalPoints;
+    state = await cmd('buy','moose');
+    assert.equal(state.totalPoints,before-80); assert.ok(state.owned.includes('map-birch'));
+    state = await cmd('place','moose','map-birch');
+    assert.equal(state.placements.moose,'map-birch');
+    assert.equal(state.totalPoints,before-80);
+    assert.equal((await cmd('buy','moose')).totalPoints,state.totalPoints);
+    assert.equal((await cmd('place','moose','map-fjord')).reason,'invalid');
+    assert.equal((await cmd('buy','raccoon','map-fjord')).reason,'habitat_required');
+    state = await cmd('buy','raccoon');
+    assert.equal(state.placements.raccoon,'map-birch');
+    for (let pass=0; pass<4 && state.owned.length<28; pass++) {
+      for (const a of catalog) {
+        state = await cmd('buy',a.id);
+        const map = maps.find(m => state.owned.includes(m.id) && m.species.includes(a.id));
+        if (map && state.owned.includes(a.id)) state = await cmd('place',a.id,map.id);
+        assert.equal(state.visitors,rateZoo(catalog.filter(x => state.owned.includes(x.id)),state.placements,maps).visitors);
+      }
     }
-    await apply('threshold-fixture', 40);
-    assert.equal((await adopt('map-birch', -40)).rows[0].accepted, true);
-    for (const item of catalog.filter(a => !first.includes(a.id))) {
-      assert.equal((await adopt(item.id, -item.price)).rows[0].accepted, true, item.id);
-    }
-    assert.deepEqual((await adopt('beaver', -20)).rows[0], { accepted: false, total_points: 1, reason: 'duplicate' });
-
-    assert.equal((await adopt('map-fjord', -65)).rows[0].reason, 'insufficient_points');
-    await assert.rejects(place('puffin','map-fjord'), /Invalid zoo placement/);
-    assert.equal((await adopt('map-birch', -40)).rows[0].reason, 'duplicate');
-    await assert.rejects(place('walrus','map-birch'), /Invalid zoo placement/);
-    assert.deepEqual((await place('moose','map-birch')).rows[0].placements, {moose:'map-birch'});
-    assert.deepEqual((await place()).rows[0].placements, {moose:'map-birch'});
+    assert.equal(state.owned.length,28);
+    assert.equal((await place()).rows[0].placements.moose,'map-birch');
     await db.query(`select set_config('request.jwt.claim.sub', '${USER_B}', false)`);
     assert.deepEqual((await place()).rows[0].placements, {});
+    assert.deepEqual((await cmd('list')).discovered, []);
     await assert.rejects(place('moose','map-birch'), /Invalid zoo placement/);
     assert.equal((await db.query('select count(*)::int as count from public.user_points_events')).rows[0].count, 0);
     assert.equal((await apply('first', 7)).rows[0].total_points, 7);

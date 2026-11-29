@@ -1,4 +1,3 @@
-export { HABITATS, habitatBonus, attendance } from './exhibits.js';
 
 // Travel is in body lengths per second. Depth is a fraction of the illustrated terrain.
 const profiles = {

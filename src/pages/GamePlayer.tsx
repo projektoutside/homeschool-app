@@ -11,7 +11,6 @@ import { useManagerConfig } from '../hooks/useManagerConfig';
 import { supabase } from '../lib/supabase';
 import { getGameHostPolicy } from '../utils/gameHostPolicy';
 import { loadWordShopPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
-import { openZooCatalog } from '../utils/zooShop';
 import { teardownIframeElement, teardownIframeElementWhenDisconnected } from '../utils/iframeLifecycle';
 import { GAME_STAMINA_COST, getSecondsUntilNextRecharge } from '../utils/stamina';
 import { resumeIframeRuntime, syncIframeSoundSettings } from '../utils/iframeRuntime';
@@ -93,7 +92,7 @@ const GamePlayer: React.FC = () => {
     const [staminaCountdownNowMs, setStaminaCountdownNowMs] = useState(() => Date.now());
     const { isGuest, user } = useAuth();
     const { resolvedItems } = useManagerConfig();
-    const { totalPoints, stars, awardPoints, garageCommand, listPointPurchases, purchasePointItem } = usePoints();
+    const { totalPoints, stars, awardPoints, garageCommand, zooCommand, listPointPurchases, purchasePointItem } = usePoints();
     const { currentStamina, nextRechargeAtMs, consumeStamina } = useStamina();
     const { settings: soundSettings } = useSoundSettings();
     const processedPointEventsRef = useRef<Set<string>>(new Set());
@@ -502,39 +501,13 @@ const GamePlayer: React.FC = () => {
                         reply({ accepted: false, reason: 'wallet_sync' });
                         return;
                     }
-                    const zoo = zooRequest ? await openZooCatalog(frame.src) : null;
-                    const prices = zoo?.prices ?? await loadWordShopPrices(frame.src);
-                    if (zoo && (message.action !== 'buy' || zoo.maps.some(map => map.id === itemId))) {
-                        const owned = await listPointPurchases(shopGame, shopSession);
-                        if (message.action === 'list' || message.action === 'place') {
-                            const moving = message.action === 'place';
-                            if (moving && !zoo.canPlace(owned, itemId, mapId, zoo.maps)) {
-                                reply({accepted:false, reason:'invalid'});
-                                return;
-                            }
-                            let placements;
-                            if (isGuest) {
-                                const result = await zoo.localPlacements(requestUserId, owned, zoo.maps,
-                                    moving ? itemId : undefined, moving ? mapId : undefined);
-                                if (!result.accepted) throw Error('Placement unavailable');
-                                placements = result.placements;
-                            } else {
-                                if (!supabase) throw Error('Profile offline');
-                                const {data, error} = await supabase.rpc('animal_zoo_placements', {
-                                    p_animal: moving ? itemId : null, p_map: moving ? mapId : null,
-                                });
-                                if (error) throw error;
-                                placements = data;
-                            }
-                            reply({accepted:true, totalPoints, owned:owned.filter(id => prices.has(id)), placements});
-                            return;
-                        }
-                        const map = zoo.maps.find(entry => entry.id === itemId);
-                        if (map && !owned.includes(itemId) && zoo.attendance(zoo.animals.filter(a => owned.includes(a.id))) < map.threshold) {
-                            reply({accepted:false, reason:'visitor_gate'});
-                            return;
-                        }
+                    if (zooRequest) {
+                        const action = message.action;
+                        if (action !== 'list' && action !== 'buy' && action !== 'place') return;
+                        reply(await zooCommand({action, itemId, mapId}, frame.src));
+                        return;
                     }
+                    const prices = await loadWordShopPrices(frame.src);
                     if (message.action === 'list') {
                         const owned = await listPointPurchases(shopGame, shopSession);
                         reply({ accepted: true, totalPoints, owned: owned.filter((id) => prices.has(id)) });
@@ -547,7 +520,7 @@ const GamePlayer: React.FC = () => {
                     }
                     const result = await purchasePointItem({
                         gameId: shopGame, sessionId: shopSession, eventId: itemId,
-                        points: price, label: zooRequest ? (itemId.startsWith('map-') ? 'Zoo map' : 'Zoo adoption') : 'Word Shop purchase',
+                        points: price, label: 'Word Shop purchase',
                     });
                     reply({ ...result, itemId });
                 })().catch(() => reply({ accepted: false, reason: 'wallet_sync' }));
@@ -710,7 +683,7 @@ const GamePlayer: React.FC = () => {
 
         window.addEventListener('message', handleGameMessage);
         return () => window.removeEventListener('message', handleGameMessage);
-    }, [awardPoints, garageCommand, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, listPointPurchases, navigate, pointsSessionId, postMessageToGame, purchasePointItem, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
+    }, [awardPoints, garageCommand, zooCommand, currentGameId, isAnimalChampionGame, isCarKingGame, isGuest, isSinglePlayerPointsGame, isWordPuzzleGame, listPointPurchases, navigate, pointsSessionId, postMessageToGame, purchasePointItem, stars, syncCarKingMicPreference, syncGamePointsContext, syncWordPuzzleUserContext, totalPoints, user]);
 
     useEffect(() => {
         if (!item || !isImmersiveType || !launchPath) {

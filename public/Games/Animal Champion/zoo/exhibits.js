@@ -1,8 +1,67 @@
 export const HABITATS = ['Woodland', 'Coast', 'Wetlands', 'Grassland'];
-export const habitatBonus = count => count >= 5 ? 20 : count >= 3 ? 8 : 0;
-export function attendance(residents) {
-  return residents.reduce((sum, animal) => sum + animal.visitors, 0) +
-    HABITATS.reduce((sum, region) => sum + habitatBonus(residents.filter(animal => animal.habitat === region).length), 0);
+
+// Each map is a visitor route through separate species exhibits.
+export function rateZoo(residents, placements = {}, maps = []) {
+  const routes = new Map();
+  const regions = new Set();
+  let appeal = 0, variety = 0, behaviors = 0, reserves = 0;
+  for (const animal of new Map(residents.map(a => [a.id, a])).values()) {
+    const reserve = maps.find(m => m.id === placements[animal.id] && m.species.includes(animal.id));
+    const key = reserve?.id ?? animal.habitat;
+    const route = routes.get(key) ?? {count:0, behaviors:new Set(), reserve:Boolean(reserve)};
+    route.count++;
+    route.behaviors.add(animal.behavior);
+    routes.set(key, route);
+    regions.add(animal.habitat);
+    appeal += animal.visitors;
+  }
+  for (const route of routes.values()) {
+    variety += 2 * Math.min(3, route.count - 1);
+    behaviors += 3 * Math.min(3, route.behaviors.size - 1);
+    if (route.reserve) reserves += 4 + 3 * route.count;
+  }
+  const trails = 2 * Math.max(0, regions.size - 1);
+  const visitors = appeal + variety + behaviors + reserves + trails;
+  const stars = [1,24,60,110,170].filter(min => visitors >= min).length;
+  return {visitors, stars, appeal, variety, behaviors, reserves, trails};
+}
+
+export function destinations(animal, owned, maps) {
+  const eligible = maps.filter(map => owned.includes(map.id) && map.species.includes(animal.id));
+  return [...eligible.map(map => map.id), ...(animal.starter ? ['home'] : [])];
+}
+
+export function applyZoo(state, animals, maps, action = 'list', id, requestedMap) {
+  state.placements ??= {};
+  state.discovered ??= [];
+  const unlock = () => {
+    const residents = animals.filter(a => state.owned.includes(a.id));
+    const {visitors} = rateZoo(residents, state.placements, maps);
+    for (const map of maps) if (visitors >= map.threshold && !state.owned.includes(map.id)) state.owned.push(map.id);
+  };
+  unlock();
+  const animal = animals.find(a => a.id === id);
+  let reason;
+  if (action === 'buy') {
+    if (!animal) reason = 'invalid';
+    else if (!state.owned.includes(id)) {
+      const available = destinations(animal, state.owned, maps);
+      const map = requestedMap || available[0];
+      if (!state.discovered.includes(id)) reason = 'guess_required';
+      else if (!available.includes(map)) reason = 'habitat_required';
+      else if (state.totalPoints < animal.price) reason = 'insufficient_points';
+      else {
+        state.totalPoints -= animal.price;
+        state.owned.push(id);
+        state.placements[id] = map;
+      }
+    }
+  } else if (action === 'place') {
+    if (animal && canPlace(state.owned, id, requestedMap, maps)) state.placements[id] = requestedMap;
+    else reason = 'invalid';
+  } else if (action !== 'list') reason = 'invalid';
+  if (!reason && action !== 'list') unlock();
+  return {...state, accepted:!reason, reason:reason ?? null};
 }
 
 let inventory;

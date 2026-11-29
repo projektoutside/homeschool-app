@@ -22,7 +22,10 @@ async function main() {
       const {earnStandalonePoints,zooWallet} = await import('./zoo/wallet.js');
       const catalog = await (await fetch('./zoo/catalog.json')).json();
       await earnStandalonePoints(2500);
-      for (const item of catalog) await zooWallet('buy', item);
+      for (const item of catalog) {
+        await earnStandalonePoints(10,item.id);
+        await zooWallet('buy', item);
+      }
     });
     await page.locator('#menuReveal').click();
     await page.locator('#zooOpen').click();
@@ -57,7 +60,7 @@ async function main() {
       }
       await page.locator('.zoo-navigation [data-view=maps]').click();
       await page.locator('[data-habitat=Coast]').click();
-      await page.locator('[data-buy=map-aurora]').scrollIntoViewIfNeeded();
+      await page.locator('.map-card:has-text("Aurora Sound")').scrollIntoViewIfNeeded();
       assert.ok(await page.locator('.zoo-market').evaluate(n => n.scrollWidth <= n.clientWidth+1));
     }
     console.log(engine+' passed '+sizes.length+' display layouts.');
