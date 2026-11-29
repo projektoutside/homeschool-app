@@ -70,6 +70,21 @@ function createCarFeedbackHarness() {
   return { game, timers, feedback, transitions, setNow: (value) => { now = value; } };
 }
 
+test('Car King advances a correct answer with unavailable audio and ignores a stale celebration', async () => {
+  for (const replaced of [false, true]) {
+    const {game,timers,transitions} = createCarFeedbackHarness();
+    Object.assign(game, {score:0, streak:0, updateScore() {}, voiceSystem: {
+      playCorrectSequence: () => Promise.reject(new Error('audio unavailable')),
+    }});
+    game.handleCorrectGuess();
+    if (replaced) game.currentQuestionToken++;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(game.score, 10);
+    assert.equal(timers.length, replaced ? 0 : 1);
+    if (!replaced) { timers[0].callback(); assert.deepEqual(transitions, ['next-car']); }
+  }
+});
+
 test('Car King reveals mistakes for a readable interval with muted or failed narration', async () => {
   for (const mode of ['continuous', 'challenger']) {
     const harness = createCarFeedbackHarness();

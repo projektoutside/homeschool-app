@@ -6,6 +6,14 @@ The MX-5 Miata Club, WRX Premium, 370Z Sport and GR Supra 3.0 bridge the gap bet
 
 Each car has its own Bronze, Silver and Gold time trial. Match its stock elapsed time for Bronze, improve by 2.5% for Silver and by 5% for Gold. The garage reads the fastest saved official run, so previously earned records count. Reaction time affects the head-to-head result independently.
 
+## Spotter Sprint and championships
+
+**Spotter Sprint** deals five different showroom models. Players tap an answer at their own pace and earn the usual 10 points for each correct identification. The notebook shows the cars they saw, their answers’ outcomes and a fact about each model. Open a notebook entry to find that exact car in the marketplace. A sprint uses the existing car recordings and restores the player's usual input setting afterward.
+
+Open **Championship cups** in the garage or at the drag strip. Everyday cars enter the Hometown Cup, sport cars enter the Harbor Invitational at Port Azure, and supercars enter the Alpine Crown at Summit Airfield. Each series lasts three heats. Win the matchup for one star and meet the displayed elapsed-time target for another. Finish to earn Bronze, collect three stars for Silver or five for Gold. Medal prizes pay once per cup, with the difference paid when players improve their medal. Players can upgrade or switch to another eligible car between heats. Official results, cup standings and in-progress races use the existing player save.
+
+After an official run, **Race your ghost** compares the current build with the quickest recorded run for that car, including its original wheels, paint, upgrades and reaction time. Practice and replay leave points, medals and personal records intact. An older elapsed-time record remains on the timeslip while the first new official run supplies the recorded ghost.
+
 ## Play and persistence
 
 **Drag Strip** on the title screen opens the staging area. An exhibition lets new players watch two AI racers before buying a car. Official races rotate six named drivers and avoid the two most recent opponents and vehicles. The match considers class and performance. Higher licenses bring tuned rivals. Drivers have distinct reaction times and acceleration profiles.
@@ -15,6 +23,10 @@ Every official finish earns one reputation point, or three for a win. Club, Regi
 Select an owned car to inspect its simulated performance, preview fitted parts, change its paint and finish or enter a quarter-mile race. Each purchase shows the resulting balance before confirmation. The points awarded per finish are 12 for a win and 4 otherwise, up to 60 per UTC day. The reaction time plus the elapsed time decides the result. The personal record is each car's quickest elapsed time. A race interrupted by closing the garage or refreshing can be resumed. Installed parts are captured at staging.
 
 The standalone game uses a persistent device wallet. The embedded guest uses the homeschool app's existing device wallet and its ledger lock. These are separate player profiles. Signed-in ownership, selections, builds, records and races live in the user's account. The account garage requires a connection and never spends from a guest wallet as a fallback. Numerical performance values are game calibrations for the listed trim.
+
+## Release order
+
+Apply the updated wallet SQL before releasing the website, installed web app and Android build. The prior RPC accepts ordinary races and does not understand cup entries. Existing clients can still stage and finish ordinary races after the migration. An already-staged race settles under the original rules, and its player lane becomes available for ghost practice.
 
 ## Account provisioning
 

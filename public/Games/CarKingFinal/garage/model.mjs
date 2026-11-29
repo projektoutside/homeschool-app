@@ -84,11 +84,25 @@ export function startRace(catalog, car, build, id, now, career = {}, random = Ma
     return { id, start: now + 2500, player, rival, driver: driver.id };
 }
 export const finishAt = (r) => r.start + Math.max(r.player.et + r.player.rt, r.rival.et + r.rival.rt);
+export function nextHeat(cup, progress) {
+    return (progress?.heats?.length || 0) % cup.targets.length;
+}
+function settleCup(cup, progress, race, won) {
+    const previous = progress?.best || 0;
+    const stars = Number(won) + Number(race.player.et <= race.target);
+    const heats = [...(race.heat === 1 ? [] : progress.heats), {
+        car: race.player.car, rival: race.rival.car, driver: race.driver, et: race.player.et, target: race.target, won, stars,
+    }];
+    const total = heats.reduce((sum, heat) => sum + heat.stars, 0);
+    const medal = heats.length < cup.targets.length ? 0 : total >= 5 ? 3 : total >= 3 ? 2 : 1;
+    const best = Math.max(previous, medal);
+    return { progress: { heats, best }, stars, medal, prize: cup.prizes[best] - cup.prizes[previous] };
+}
 export function transact(
     catalog,
     state,
     balance,
-    { action, carId, partId, slot, id },
+    { action, carId, partId, slot, id, cupId },
     now = Date.now(),
     random = Math.random,
 ) {
@@ -131,6 +145,14 @@ export function transact(
         };
         delta += prize;
         s.last = { ...r, won, reward: delta, prize, repGain, previous, pb: !previous || p.et < previous };
+        if (r.cupId) {
+            const cup = catalog.cups.find(c => c.id === r.cupId);
+            const result = settleCup(cup, s.cups?.[cup.id], r, won);
+            (s.cups ||= {})[cup.id] = result.progress;
+            delta += result.prize;
+            Object.assign(s.last, { stars: result.stars, medal: result.medal, cupPrize: result.prize, reward: delta });
+        }
+        if (!s.ghosts?.[p.car] || p.et < s.ghosts[p.car].et) (s.ghosts ||= {})[p.car] = structuredClone(p);
         s.records[p.car] = previous ? Math.min(previous, p.et) : p.et;
         s.race = null;
     } else {
@@ -160,8 +182,15 @@ export function transact(
             else delete build[slot];
         } else if (action === 'select') s.selected = car.id;
         else if (action === 'race') {
-            if (!s.race && s.last?.id !== id)
+            if (!s.race && s.last?.id !== id) {
+                const cup = cupId && catalog.cups.find(c => c.id === cupId);
+                if (cupId && (!cup || car.class !== cup.class)) throw Error('Car is ineligible for this cup');
                 s.race = startRace(catalog, car, build, id, now, s.career, random);
+                if (cup) {
+                    const heat = nextHeat(cup, s.cups?.[cup.id]);
+                    Object.assign(s.race, { cupId, heat: heat + 1, target: Math.round(car.et * 10 * cup.targets[heat]) });
+                }
+            }
         } else throw Error('Unknown action');
     }
     return { state: s, balance: balance + delta, delta };

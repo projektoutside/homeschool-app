@@ -39,7 +39,7 @@
                 <div class="title-impact-ring"></div>
             </div>
 
-            <div class="menu-click" role="button" aria-label="Click Anywhere to Start">
+            <div class="menu-click" role="button" tabindex="0" aria-label="Open Car King menu">
                 Click Anywhere to Start
                 <span class="menu-click-sheen"></span>
             </div>
@@ -48,7 +48,10 @@
                 <div class="panel-drift"></div>
                 <button id="gameModeBtn" class="menu-btn secondary" style="margin-bottom: 0.5rem;">Mode: Challenger
                     🏆</button>
-                <button id="startBtn" class="menu-btn primary">Start Game</button>
+                <div class="ck-menu-pair">
+                    <button id="startBtn" class="menu-btn primary">Start Game</button>
+                    <button id="spotterBtn" class="menu-btn secondary" type="button">Spotter Sprint</button>
+                </div>
                 <div class="ck-menu-pair">
                     <button id="garageBtn" class="menu-btn secondary" type="button">My Garage</button>
                     <button id="stripBtn" class="menu-btn secondary" type="button">Drag Strip</button>
@@ -237,6 +240,7 @@
                 <div id="finalScoreDisplay" class="final-score-value">0</div>
             </div>
 
+            <section id="spotterRecap" aria-label="Spotter notebook" hidden></section>
             <div class="leaderboard-section">
                 <h3 class="leaderboard-title">🏆 All-Time Legends 🏆</h3>
                 <div id="leaderboardList" class="leaderboard-list">

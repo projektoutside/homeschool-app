@@ -58,12 +58,14 @@ test('Neon migration preserves external player ownership and balances on replay'
     assert.equal(built.balance, bought.balance - 100);
     assert.equal(built.state.builds.wrx.weight, 'lightweight');
     assert.equal((await command('buy', 'wrx', {partId: 'lightweight'})).balance, built.balance);
-    const newRun = await command('race', 'wrx', {id: 'club-saved-run'});
+    const newRun = await command('race', 'wrx', {id: 'club-saved-run', cupId: 'harbor'});
     assert.equal(newRun.state.race.player.build.weight, 'lightweight');
     await db.exec("reset role; update public.car_king_garages set state=jsonb_set(state,'{race,start}','0') where state->>'selected'='wrx'");
     await identify(player);
     const raced = await command('finish', 'wrx', {id: 'club-saved-run'});
     assert.equal(raced.state.records.wrx, raced.state.last.player.et);
+    assert.deepEqual(raced.state.ghosts.wrx, raced.state.last.player);
+    assert.equal(raced.state.cups.harbor.heats.length, 1);
     assert.equal(raced.state.records.prius, before.state.records.prius);
     assert.deepEqual(raced.state.builds.prius, before.state.builds.prius);
     await db.exec('reset role; set role anonymous');

@@ -117,7 +117,7 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
         rival = catalog.cars.find((c) => c.id === r.rival.car);
     const splits = splitTimes(r.player, car);
     const driver = catalog.drivers.find((d) => d.id === r.driver);
-    const rivalName = driver?.name || 'Rival';
+    const rivalName = r.ghost ? 'Your ghost' : driver?.name || 'Rival';
     const sign = document.createElement('div');
     sign.className = 'ck-beam-sign';
     sign.setAttribute('aria-hidden', 'true');

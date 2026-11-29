@@ -1,4 +1,4 @@
-import { compatible, finishAt, licenseFor, loadCatalog, performance, startRace } from './model.mjs';
+import { compatible, finishAt, lane, licenseFor, loadCatalog, nextHeat, performance, startRace } from './model.mjs';
 import { garageAction } from './wallet.mjs';
 import { vehicle } from './vehicle.mjs';
 import { animateRace, splitTimes } from './race.mjs';
@@ -58,6 +58,7 @@ let catalog,
     view = 'garage',
     focusCar = '',
     filter = 'All',
+    cupId = 'home',
     selectedSlot = 'paint',
     preview = '',
     confirm = null,
@@ -194,7 +195,12 @@ async function openGarage(event) {
         await sync('state', {}, () => {
             userStamp = account();
             focusCar = state.selected || '';
-            browse(destination);
+            const spotted = catalog.cars.find(c =>
+                c.year === Number(opener?.dataset.marketYear) && c.name === opener?.dataset.marketName);
+            if (spotted) {
+                filter = spotted.class;
+                browse('market', spotted.id);
+            } else browse(destination);
         });
     } catch (e) {
         if (ticket === epoch) {
@@ -291,6 +297,7 @@ function garage() {
         ) +
         '</dl>' +
         '<div class="ck-buttons">' +
+        action('openCups', 'Championship cups') +
         action('inspect', 'Inspect') +
         action('custom', 'Customize') +
         action('race', state.race ? 'Resume race' : 'Race', true) +
@@ -457,6 +464,45 @@ function nextUpgrade(car) {
                 b.gain / b.part.price - a.gain / a.part.price,
         )[0];
 }
+const medals = ['Unranked', 'Bronze', 'Silver', 'Gold'];
+function openCup(id) {
+    const cup = catalog.cups.find(item => item.id === id) || catalog.cups[0];
+    cupId = cup.id;
+    const candidates = catalog.cars.filter(c => c.class === cup.class);
+    const car = candidates.find(c => c.id === state.selected && owns(c.id)) ||
+        candidates.find(c => owns(c.id)) || candidates[0];
+    browse('cups', car.id);
+}
+function cups() {
+    const cup = catalog.cups.find(c => c.id === cupId);
+    const progress = state.cups?.[cupId];
+    const heats = progress?.heats || [];
+    const index = nextHeat(cup, progress);
+    const c = current();
+    const entries = catalog.cars.filter(item => item.class === cup.class && owns(item.id));
+    const target = (Math.round(c.et * 10 * cup.targets[index]) / 1000).toFixed(3);
+    const tickets = catalog.cups.map(item => {
+        const rank = state.cups?.[item.id]?.best || 0;
+        return `<button type="button" class="ck-ticket" data-do="cup" data-id="${item.id}" aria-pressed="${item.id === cupId}">
+            <img src="./garage/art/${item.art}.webp" alt=""><span><strong>${esc(item.name)}</strong><small>${esc(item.class)} · ${medals[rank]}</small></span></button>`;
+    }).join('');
+    const rounds = cup.targets.map((_,i) => {
+        const h = heats[i];
+        return `<li><span>Heat ${i+1}</span><strong>${h ? (h.et / 1000).toFixed(3) + ' s' : '—'}</strong><small>${h ? h.stars+' / 2 stars' : 'To race'}</small></li>`;
+    }).join('');
+    return `<div class="ck-layout ck-cup-layout"><section class="ck-bay ck-venue-${cup.id}">
+        <div class="ck-stage-title">${title(cup.venue, cup.name)}</div><div class="ck-display" data-vehicle></div>
+        <div class="ck-entry-name">${esc(c.year+' '+c.name)}</div></section><section class="ck-panel ck-cup-panel">
+        <div class="ck-tickets" aria-label="Championship cups">${tickets}</div>
+        <h3>${progress?.best ? medals[progress.best]+' trophy' : 'Three-heat championship'}</h3>
+        <p>Earn a star for a win and another for meeting the time target. Finish all three heats for Bronze, earn 3 stars for Silver or 5 for Gold.</p>
+        <ol class="ck-heat-board" aria-label="Heat results">${rounds}</ol>
+        <small>Medal purse · Bronze ${pts(cup.prizes[1])} / Silver ${pts(cup.prizes[2])} / Gold ${pts(cup.prizes[3])}. A better medal pays the difference.</small>
+        ${entries.length ? `<label class="ck-field">Race entry<select id="ck-entry">${entries.map(car=>`<option value="${car.id}" ${car.id===c.id?'selected':''}>${esc(car.year+' '+car.name)}</option>`).join('')}</select></label>` : ''}
+        ${state.race ? action('resumeOfficial','Resume active race',true) : entries.length ?
+            action('cupRace',(heats.length === cup.targets.length ? 'New series' : 'Stage heat '+(index+1))+' · '+target+' s target',true) :
+            action('cupShop','Shop '+cup.class.toLowerCase()+' cars',true)}</section></div>`;
+}
 function raceSetup() {
     const c = state.race ? carById(state.race.player.car) : current();
     const owned = owns(c.id);
@@ -505,6 +551,9 @@ function raceSetup() {
                   'data-id="' + upgrade.part.id + '"',
               )
             : '') +
+        action('openCups', 'Championship cups') +
+        (owned && state.ghosts?.[c.id] && !state.race ? action('ghost',
+            'Race your ghost · ' + (state.ghosts[c.id].et / 1000).toFixed(3) + ' s') : '') +
         action('exhibition', 'Watch exhibition') +
         (state.last ? action('results', 'Last timeslip') : '') +
         '</section></div>'
@@ -513,15 +562,16 @@ function raceSetup() {
 function racing() {
     const r = screening?.race || state.race;
     const rival = driverOf(r);
+    const cup = catalog.cups.find(item => item.id === r.cupId);
     return (
-        '<section class="ck-track"><div class="ck-plane ck-distance"></div><div class="ck-plane ck-wall"></div><div class="ck-plane ck-road"></div><div class="ck-race-top"><div>' +
-        title(screening?.label || 'Race day', 'Quarter mile') +
+        '<section class="ck-track ck-venue-' + (cup?.id || 'home') + (r.ghost ? ' ck-ghost' : '') + '"><div class="ck-plane ck-distance"></div><div class="ck-plane ck-wall"></div><div class="ck-plane ck-road"></div><div class="ck-race-top"><div>' +
+        title(cup ? cup.venue + ' · Heat ' + r.heat + ' / 3' : screening?.label || 'Race day', cup?.name || 'Quarter mile') +
         '<strong role="status" data-cue>Staging</strong></div><div class="ck-timing"><small>Elapsed</small><b data-clock>0.000 s</b><span data-feet>0 / 1,320 ft</span></div></div>' +
         '<div class="ck-lights"><img src="./garage/art/tree-unlit.webp" alt=""><img class="ck-lamp" alt=""></div><div class="ck-far"></div><div class="ck-near"></div>' +
         '<div class="ck-broadcast"><div class="ck-call"><strong data-gap>On the line</strong><span data-split>Standing start</span></div>' +
         [
             [r.player, nearName(r), 'near'],
-            [r.rival, rival?.name || 'Rival', 'far'],
+            [r.rival, r.ghost ? 'Your ghost' : rival?.name || 'Rival', 'far'],
         ]
             .map(
                 ([lane, name, key]) =>
@@ -540,22 +590,22 @@ function results() {
         q = r.rival;
     const ms = (n) => (n / 1000).toFixed(3) + ' s',
         margin = Math.abs(p.rt + p.et - q.rt - q.et);
-    const driver = driverOf(r)?.name || 'Opponent';
-    const exhibition = Boolean(r.exhibitionDriver);
+    const driver = r.ghost ? 'Your ghost' : driverOf(r)?.name || 'Opponent';
+    const exhibition = Boolean(r.exhibitionDriver || r.ghost);
     const winner = p.rt + p.et < q.rt + q.et;
     const nearSplits = splitTimes(p, carById(p.car)),
         farSplits = splitTimes(q, carById(q.car));
     return (
         '<div class="ck-layout">' +
-        bay(carById(p.car), 'ck-strip-bay') +
+        bay(carById(p.car), 'ck-strip-bay ck-venue-' + (r.cupId || 'home')) +
         '<section class="ck-panel ck-slip">' +
         title(
-            exhibition ? 'Exhibition timeslip' : 'Official timeslip / ¼ mile',
+            r.ghost ? 'Ghost practice / ¼ mile' : exhibition ? 'Exhibition timeslip' : 'Official timeslip / ¼ mile',
             margin === 0
                 ? 'Dead heat'
                 : winner
                   ? exhibition
-                      ? nearName(r) + ' wins'
+                      ? (r.ghost ? 'You won' : nearName(r) + ' wins')
                       : 'You won'
                   : driver + ' wins',
         ) +
@@ -571,6 +621,9 @@ function results() {
               pts(r.prize) +
               ' prize included</strong>'
             : '') +
+        (r.cupId ? '<div class="ck-cup-result"><strong>' + esc(catalog.cups.find(c => c.id === r.cupId).name) +
+            ' · ' + (r.medal ? medals[r.medal] + ' finish' : 'Heat ' + r.heat + ' complete') + '</strong><span>' +
+            r.stars + ' / 2 stars · Target ' + ms(r.target) + (r.cupPrize ? ' · Medal prize +' + pts(r.cupPrize) : '') + '</span></div>' : '') +
         '<table><thead><tr><th>Timing</th><th>' +
         esc(nearName(r)) +
         '</th><th>' +
@@ -596,8 +649,9 @@ function results() {
               '</p><p><b>Time trial</b> · ' + esc(timeTrial(carById(p.car))) + '</p>') +
         '<div class="ck-buttons">' +
         action('replay', 'Watch replay') +
-        (exhibition ? action('market', 'Shop for Cars') : action('tune', 'Upgrade car')) +
-        action('race', exhibition ? 'Back to strip' : 'Race again', true) +
+        (exhibition && !r.ghost ? action('market', 'Shop for Cars') : action('tune', 'Upgrade car')) +
+        (r.cupId ? action('openCups', r.heat < 3 ? 'Next championship heat' : 'Cup standings', true, 'data-id="'+r.cupId+'"')
+            : action('race', exhibition ? 'Back to strip' : 'Race again', true)) +
         '</div></section></div>'
     );
 }
@@ -614,7 +668,7 @@ function render() {
             inspect,
             custom: workbench,
             tune: workbench,
-            race: raceSetup,
+            cups, race: raceSetup,
             racing,
             results,
         };
@@ -624,7 +678,7 @@ function render() {
         inspect: 'Inspection',
         custom: 'Customization',
         tune: 'Performance',
-        race: 'Quarter mile',
+        cups: 'Championships', race: 'Quarter mile',
         racing: 'Race day',
         results: 'Timeslip',
     }[view];
@@ -753,6 +807,30 @@ dialog.addEventListener('click', (e) => {
         return;
     }
     const c = current();
+    if (cmd === 'ghost' && !state.race && state.ghosts?.[c.id]) {
+        const practice = { ghost: true, id: 'ghost', start: Date.now() + 2500,
+            player: lane(c, installed()), rival: structuredClone(state.ghosts[c.id]) };
+        screening = { race: practice, label: 'Ghost practice' };
+        browse('racing');
+        return;
+    }
+    if (cmd === 'cup' || cmd === 'openCups') {
+        openCup(id || state.race?.cupId || catalog.cups.find(item => item.class === c.class)?.id);
+        return;
+    }
+    if (cmd === 'cupShop') {
+        filter = c.class;
+        browse('market', c.id);
+        return;
+    }
+    if (cmd === 'resumeOfficial') {
+        browse('race', state.race.player.car);
+        return;
+    }
+    if (cmd === 'cupRace') {
+        sync('race', {carId: c.id, cupId}, () => browse('racing'));
+        return;
+    }
     if (cmd === 'pinGoal') {
         sync('goal', { carId: state.goal === c.id ? '' : c.id });
         return;
@@ -818,6 +896,11 @@ dialog.addEventListener('click', (e) => {
     else if (['market', 'inspect', 'custom', 'tune', 'race', 'garage'].includes(cmd)) browse(cmd);
 });
 dialog.addEventListener('change', (e) => {
+    if (e.target.id === 'ck-entry') {
+        focusCar = e.target.value;
+        render();
+        dialog.querySelector('#ck-entry').focus();
+    }
     if (e.target.id === 'ck-filter') {
         filter = e.target.value;
         focusCar = catalog.cars.find((c) => filter === 'All' || c.class === filter).id;
@@ -840,6 +923,10 @@ dialog.addEventListener('cancel', (e) => {
 });
 for (const id of ['garageBtn', 'garageResultsBtn', 'stripBtn'])
     document.getElementById(id).addEventListener('click', openGarage);
+document.getElementById('spotterRecap').addEventListener('click', e => {
+    const button = e.target.closest('[data-market-year]');
+    if (button) openGarage({currentTarget: button});
+});
 window.LAHSPointsBridge?.onContextChange((ctx) => {
     if (!dialog.open || !state) return;
     if (userStamp !== account()) {

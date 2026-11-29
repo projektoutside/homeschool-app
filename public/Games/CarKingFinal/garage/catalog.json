@@ -595,6 +595,11 @@
       "price": 720
     }
   ],
+  "cups": [
+    {"id":"home","name":"Hometown Cup","venue":"Sunset Raceway","art":"track","class":"Everyday","targets":[103,100,98],"prizes":[0,40,80,140]},
+    {"id":"harbor","name":"Harbor Invitational","venue":"Port Azure","art":"harbor","class":"Sport","targets":[101,99,97],"prizes":[0,80,160,280]},
+    {"id":"alpine","name":"Alpine Crown","venue":"Summit Airfield","art":"alpine","class":"Supercar","targets":[100,98,96],"prizes":[0,150,300,500]}
+  ],
   "licenses": [
     {"name":"Rookie","rep":0,"prize":0},
     {"name":"Club","rep":8,"prize":100},

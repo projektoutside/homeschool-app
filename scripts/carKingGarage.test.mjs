@@ -158,6 +158,29 @@ test('every garage model has a plausible race, legal upgrades, fixed ownership p
         assert.equal(s.daily, 60);
     }
 });
+test('cup medals pay only improvements and ghosts preserve the fastest recorded build', () => {
+    let saved = transact(catalog, initialGarage(), 500, {action:'buy',carId:'prius'}).state;
+    const cup = catalog.cups.find(c => c.id === 'home');
+    const prizes = [];
+    // Repeat Bronze, then earn Silver and Gold. A later Bronze keeps the Gold trophy.
+    for (const stars of [[0,0,0],[0,0,0],[1,1,1],[2,2,2],[0,0,0]]) {
+        for (const [i, score] of stars.entries()) {
+            const id = 'heat-' + prizes.length;
+            const staged = transact(catalog, saved, 1000, {action:'race',carId:'prius',cupId:cup.id,id}, 1000, () => .5).state;
+            const r = staged.race;
+            r.player.et = r.target + (score === 2 ? -100 : 100);
+            r.rival.et = r.player.et + (score ? 1000 : -1000);
+            saved = transact(catalog, staged, 1000, {action:'finish',id}, finishAt(r)).state;
+            assert.equal(saved.cups.home.heats[i].stars, score);
+            assert.ok(saved.ghosts.prius.et <= r.player.et);
+            prizes.push(saved.last.cupPrize);
+        }
+    }
+    assert.deepEqual(prizes.filter(Boolean), [40,40,60]);
+    assert.equal(saved.cups.home.best, 3);
+    assert.equal(saved.cups.home.heats.length, 3);
+    assert.equal(saved.ghosts.prius.et, saved.records.prius);
+});
 test('authenticated garage transactions own prices, results and wallet changes in PostgreSQL', async () => {
     const db = new PGlite();
     try {
@@ -205,11 +228,15 @@ test('authenticated garage transactions own prices, results and wallet changes i
         await db.exec('reset role');
         await db.query('update public.car_king_garages set state=$1', [JSON.stringify(legacy)]);
         await db.exec('set role authenticated');
+        await assert.rejects(cmd('race', { id: 'wrong-car-class', cupId: 'alpine' }), /ineligible/);
+        await assert.rejects(cmd('race', { id: 'unknown-cup-id', cupId: 'missing-event' }), /ineligible/);
         let recent = [];
         let prizes = 0;
         for (let i = 0; i < 10; i++) {
             const id = 'career-run-' + i;
-            const staged = await cmd('race', { id });
+            const staged = await cmd('race', { id, cupId: 'home', target: 999999, medal: 3 });
+            assert.equal(staged.state.race.heat, (i % 3) + 1);
+            assert.equal(staged.state.race.target, Math.round(catalog.cars[0].et * 10 * catalog.cups[0].targets[i % 3]));
             const race = staged.state.race;
             assert.ok(!recent.some((e) => e.driver === race.driver || e.car === race.rival.car));
             const profile = catalog.drivers.find((d) => d.id === race.driver);
@@ -228,9 +255,15 @@ test('authenticated garage transactions own prices, results and wallet changes i
                 finishAt(race) + 1,
             );
             assert.deepEqual(result.state.career, local.state.career);
+            assert.deepEqual(result.state.cups, local.state.cups);
+            assert.deepEqual(result.state.ghosts, local.state.ghosts);
+            assert.equal(result.state.last.cupPrize, local.state.last.cupPrize);
+            assert.equal(result.balance, local.balance);
+            const duplicate = await cmd('finish', {id});
+            assert.deepEqual(duplicate.state.cups, result.state.cups);
+            assert.equal(duplicate.balance, result.balance);
             assert.equal(result.state.last.prize, local.state.last.prize);
-            assert.equal(result.balance, staged.balance + result.state.last.prize);
-            assert.equal((await cmd('finish', { id })).balance, result.balance);
+            assert.equal(result.balance, staged.balance + result.state.last.prize + result.state.last.cupPrize);
             if (result.state.last.prize === 100) prizes++;
         }
         assert.equal(prizes, 1);

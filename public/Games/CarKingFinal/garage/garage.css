@@ -612,6 +612,7 @@
     flex-grow: 0;
 }
 
+#startScreen .menu-click[aria-hidden='true'], #startScreen .menu-panel[aria-hidden='true'] { visibility: hidden; }
 .ck-menu-pair {
     display: flex;
     gap: .45rem;
@@ -637,6 +638,53 @@
 .ck-license strong { font: 1.35em 'Bay Display', sans-serif; text-transform: uppercase; }
 .ck-license span, #ck-garage .ck-license small { color: #d6e7de; font-size: .85em; }
 .ck-license progress { width: 100%; height: 6px; display: block; margin-block: 7px; accent-color: var(--coral); }
+.ck-bay.ck-venue-home { background-image: url('./art/track.webp'); }
+.ck-bay.ck-venue-harbor { background-image: url('./art/harbor.webp'); }
+.ck-bay.ck-venue-alpine { background-image: url('./art/alpine.webp'); }
+.ck-ghost .ck-far .ck-car { opacity: .67; filter: drop-shadow(0 0 4px #8bffff); }
+.ck-venue-harbor .ck-distance { background-image: url('./art/harbor-sky.webp'); }
+.ck-venue-harbor .ck-wall { background-image: url('./art/harbor-wall.webp'); }
+.ck-venue-harbor .ck-road { background-image: url('./art/harbor-road.webp'); }
+.ck-venue-alpine .ck-distance { background-image: url('./art/alpine-sky.webp'); }
+.ck-venue-alpine .ck-wall { background-image: url('./art/alpine-wall.webp'); }
+.ck-venue-alpine .ck-road { background-image: url('./art/alpine-road.webp'); }
+.ck-cup-layout .ck-display { bottom: 6%; }
+.ck-entry-name {
+    position: absolute; left: 3%; bottom: 2.5%; padding: 4px 10px;
+    background: var(--ink); color: white; font: 1.1rem 'Bay Display', sans-serif;
+}
+.ck-cup-panel h3 { margin: 0; font: 2rem/1 'Bay Display', sans-serif; text-transform: uppercase; }
+.ck-tickets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.ck-ticket { min-width: 0; padding: 0; background: white; color: var(--ink); border: 2px solid var(--ink); text-align: left; }
+.ck-ticket[aria-pressed=true] { background: #c1eadc; box-shadow: inset 0 -4px var(--ink); }
+.ck-ticket img { display: block; width: 100%; aspect-ratio: 2.4; object-fit: cover; }
+.ck-ticket span { display: block; padding: 7px; }
+.ck-ticket strong { display: block; font: 1.12rem/1 'Bay Display', sans-serif; }
+#ck-garage .ck-ticket small { font-size: .7rem; margin-top: 4px; overflow-wrap: anywhere; }
+.ck-heat-board { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; padding: 0; list-style: none; }
+.ck-heat-board li { display: grid; gap: 4px; padding: 9px; border-block: 2px solid var(--ink); border-left: 1px solid #b0b8b5; }
+.ck-heat-board li:first-child { border-left: 0; }
+.ck-heat-board span { font: 1.1rem 'Bay Display', sans-serif; text-transform: uppercase; }
+.ck-cup-result { display: grid; gap: 3px; padding: 12px; background: #c1eadc; border-left: 4px solid var(--ink); }
+.ck-spotter-round .timer-bar, .ck-sprint-results .leaderboard-section, .ck-sprint-results .final-score-box { display: none; }
+.ck-sprint-results .game-over-container {
+    width: min(600px, 96vw); max-height: 94dvh; padding: clamp(14px,3vw,30px);
+    gap: 10px; background: #192a38; border: 2px solid #88b1b2; border-radius: 14px;
+    overflow-y: auto; overscroll-behavior: contain;
+}
+.ck-sprint-results .game-over-title { flex: none; font: 2.3rem/1 'Bay Display',sans-serif; margin: 0; }
+#spotterRecap { width: 100%; min-height: 0; overflow-y: auto; color: #182634; background: #faf3df; text-align: left; z-index: 1; }
+#spotterRecap > p { margin: 0; padding: 10px; background: #bde6d6; font-weight: bold; }
+#spotterRecap details { border-bottom: 1px solid #a7aaa1; }
+#spotterRecap summary { display: flex; align-items: center; gap: 9px; padding: 4px 10px; min-height: 44px; cursor: pointer; }
+#spotterRecap summary:focus-visible { outline: 3px solid #356964; outline-offset: -3px; }
+#spotterRecap summary img { width: clamp(48px,12vw,84px); height: 44px; object-fit: contain; }
+#spotterRecap summary strong { flex: 1; font: 1.18rem/1.1 'Bay Display', sans-serif; }
+#spotterRecap summary span { font-size: .8rem; }
+#spotterRecap details button { margin: 0 12px 12px; padding: 8px 12px; color: white; background: #233e4a; border: 0; font: inherit; cursor: pointer; }
+#spotterRecap details p { margin: 0; padding: 4px 12px 12px; }
+.ck-sprint-results .game-over-actions { flex: none; gap: 5px; }
+.ck-sprint-results .game-over-actions button { min-width: 0; padding-inline: 5px; }
 .ck-license-award { background: var(--mint); border-left: 4px solid var(--ink); padding: 8px 12px; }
 .ck-track { --lane-one: #ff9679; --lane-two: #a2e6d4; font-variant-numeric: tabular-nums; }
 .ck-near, .ck-far { transform-origin: 0 91.67%; will-change: transform; }
