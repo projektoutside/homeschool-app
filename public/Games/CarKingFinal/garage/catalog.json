@@ -405,6 +405,32 @@
       "name": "Boost control",
       "slot": "turbo",
       "price": 420
+    },
+    {
+      "id": "competition",
+      "name": "Competition calibration",
+      "slot": "engine",
+      "price": 640
+    },
+    {
+      "id": "slick",
+      "name": "Drag compound",
+      "slot": "tires",
+      "price": 210
     }
+  ],
+  "licenses": [
+    {"name":"Rookie","rep":0,"prize":0},
+    {"name":"Club","rep":8,"prize":100},
+    {"name":"Regional","rep":24,"prize":240},
+    {"name":"Pro","rep":56,"prize":600}
+  ],
+  "drivers": [
+    {"id":"vee","name":"Vee Park","style":"Quick at the tree","rtMs":-50,"etMs":25,"launchFactor":0.96,"paint":"lagoon"},
+    {"id":"kit","name":"Kit Vega","style":"Late charge","rtMs":35,"etMs":-65,"launchFactor":1.07,"paint":"graphite"},
+    {"id":"jo","name":"Jo Ellis","style":"Smooth launch","rtMs":-18,"etMs":-12,"launchFactor":0.93,"paint":"ivory"},
+    {"id":"sol","name":"Sol Reyes","style":"Top-end specialist","rtMs":28,"etMs":-48,"launchFactor":1.055,"paint":"lagoon"},
+    {"id":"ren","name":"Ren Cole","style":"Sharp reaction","rtMs":-62,"etMs":38,"launchFactor":0.98,"paint":"graphite"},
+    {"id":"nia","name":"Nia Bell","style":"Clean shifts","rtMs":5,"etMs":-40,"launchFactor":1.015,"paint":"ivory"}
   ]
 }

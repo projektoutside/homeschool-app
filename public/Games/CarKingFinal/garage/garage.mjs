@@ -1,7 +1,7 @@
-import { compatible, finishAt, loadCatalog, performance } from './model.mjs';
+import { compatible, finishAt, licenseFor, loadCatalog, performance, startRace } from './model.mjs';
 import { garageAction } from './wallet.mjs';
 import { vehicle } from './vehicle.mjs';
-import { animateRace } from './race.mjs';
+import { animateRace, splitTimes } from './race.mjs';
 
 const dialog = document.querySelector('#ck-garage');
 const esc = (s) =>
@@ -62,6 +62,7 @@ let catalog,
     epoch = 0,
     clockOffset = 0,
     stopRace,
+    screening,
     opener,
     userStamp = '',
     alertText = '';
@@ -98,6 +99,7 @@ function browse(next, id) {
 function closeGarage() {
     epoch++;
     cleanup();
+    screening = null;
     busy = false;
     dialog.close();
     dialog.replaceChildren();
@@ -163,6 +165,7 @@ async function openGarage(event) {
     if (dialog.open) return;
     const ticket = ++epoch;
     opener = event?.currentTarget || opener;
+    const destination = opener?.id === 'stripBtn' ? 'race' : 'garage';
     userStamp = account();
     view = 'garage';
     state = null;
@@ -187,7 +190,8 @@ async function openGarage(event) {
         rigs = anchors;
         await sync('state', {}, () => {
             userStamp = account();
-            browse('garage');
+            focusCar = state.selected || '';
+            browse(destination);
         });
     } catch (e) {
         if (ticket === epoch) {
@@ -384,6 +388,9 @@ function workbench() {
         '</div><dl class="ck-spec">' +
         info('Power', after.hp + ' hp') +
         info('Est. quarter mile', before.et.toFixed(2) + ' → ' + after.et.toFixed(2) + ' s') +
+        (after.et < before.et
+            ? info('Estimated gain', (before.et - after.et).toFixed(3) + ' s quicker')
+            : '') +
         '</dl>' +
         action(
             'install',
@@ -394,75 +401,174 @@ function workbench() {
         '</section></div>'
     );
 }
+const driverOf = (r) => catalog.drivers.find((d) => d.id === r.driver);
+const nearName = (r) => r.exhibitionDriver || 'You';
+
+function licensePanel() {
+    const { rep = 0, wins = 0, starts = 0 } = state.career || {};
+    const license = licenseFor(catalog, rep);
+    const next = catalog.licenses.find((l) => l.rep > rep);
+    return `<section class="ck-license" aria-label="Racing license"><div><strong>${esc(license.name)} license</strong>
+        <span>${wins} wins / ${starts} starts</span></div>${
+            next
+                ? `<progress aria-label="Reputation toward ${esc(next.name)}" max="${next.rep - license.rep}" value="${rep - license.rep}"></progress>
+        <small>${rep} / ${next.rep} rep · ${esc(next.name)} pays ${pts(next.prize)}</small>`
+                : `<small>${rep} rep · Highest license earned</small>`
+        }</section>`;
+}
+function nextUpgrade(car) {
+    const build = state.builds[car.id] || {};
+    const baseline = performance(car, build).et;
+    return catalog.parts
+        .filter((part) => compatible(car, part) && !owns(car.id, part.id))
+        .map((part) => ({ part, gain: baseline - performance(car, { ...build, [part.slot]: part.id }).et }))
+        .filter((option) => option.gain > 0.001)
+        .sort(
+            (a, b) =>
+                Number(b.part.price <= balance) - Number(a.part.price <= balance) ||
+                b.gain / b.part.price - a.gain / a.part.price,
+        )[0];
+}
 function raceSetup() {
     const c = state.race ? carById(state.race.player.car) : current();
+    const owned = owns(c.id);
+    const upgrade = owned && !state.race && nextUpgrade(c);
     return (
         '<div class="ck-layout">' +
         bay(c, 'ck-strip-bay') +
         '<section class="ck-panel">' +
-        title('Drag strip', 'Quarter mile') +
-        '<p>' +
-        esc(c.name) +
-        ' runs against a nearby competitor in its class. The lights, launch and shifts are automatic.</p><dl class="ck-spec">' +
-        info('Distance', '1,320 ft') +
-        info('Win / finish', '12 / 4 pts') +
-        info('Daily reward limit', '60 pts') +
+        title('Car King drag strip', 'Quarter mile') +
+        licensePanel() +
+        (owned
+            ? '<p>Stage your car. Both drivers launch and shift automatically.</p>'
+            : '<p>Watch an exhibition or buy your first car to race for points.</p>') +
+        '<dl class="ck-spec">' +
+        info('Win / finish', '3 / 1 rep · 12 / 4 pts') +
+        info(
+            'Daily race purse',
+            pts(
+                Math.max(
+                    0,
+                    60 -
+                        (state.day === new Date(Date.now() + clockOffset).toISOString().slice(0, 10)
+                            ? state.daily
+                            : 0),
+                ),
+            ) + ' left',
+        ) +
         info(
             'Personal best',
             state.records[c.id] ? (state.records[c.id] / 1000).toFixed(3) + ' s' : 'First run pending',
         ) +
         '</dl>' +
-        action('startRace', state.race ? 'Resume race' : 'Stage car', true) +
+        (owned
+            ? action('startRace', state.race ? 'Resume race' : 'Stage car', true)
+            : action('market', 'Shop for Cars', true)) +
+        (upgrade
+            ? action(
+                  'suggest',
+                  upgrade.part.name +
+                      ' · ' +
+                      upgrade.gain.toFixed(2) +
+                      ' s quicker · ' +
+                      pts(upgrade.part.price),
+                  false,
+                  'data-id="' + upgrade.part.id + '"',
+              )
+            : '') +
+        action('exhibition', 'Watch exhibition') +
         (state.last ? action('results', 'Last timeslip') : '') +
         '</section></div>'
     );
 }
 function racing() {
-    const r = state.race;
+    const r = screening?.race || state.race;
+    const rival = driverOf(r);
     return (
         '<section class="ck-track"><div class="ck-plane ck-distance"></div><div class="ck-plane ck-wall"></div><div class="ck-plane ck-road"></div><div class="ck-race-top"><div>' +
-        title('Drag strip / automatic', 'Quarter mile') +
-        '<strong role="status" data-cue>Staging</strong></div><div><b data-feet></b><progress max="1320" value="0" aria-label="Race distance"></progress></div></div><div class="ck-lights"><img src="./garage/art/tree-unlit.webp" alt=""><img class="ck-lamp" alt=""></div><div class="ck-far"></div><div class="ck-near"></div><div class="ck-race-bottom"><div><small>Your lane</small><strong>' +
-        esc(carById(r.player.car).name) +
-        '</strong><b data-live></b></div><div><small>Opponent</small><strong>' +
-        esc(carById(r.rival.car).name) +
-        '</strong></div></div></section>'
+        title(screening?.label || 'Race day', 'Quarter mile') +
+        '<strong role="status" data-cue>Staging</strong></div><div class="ck-timing"><small>Elapsed</small><b data-clock>0.000 s</b><span data-feet>0 / 1,320 ft</span></div></div>' +
+        '<div class="ck-lights"><img src="./garage/art/tree-unlit.webp" alt=""><img class="ck-lamp" alt=""></div><div class="ck-far"></div><div class="ck-near"></div>' +
+        '<div class="ck-broadcast"><div class="ck-call"><strong data-gap>On the line</strong><span data-split>Standing start</span></div>' +
+        [
+            [r.player, nearName(r), 'near'],
+            [r.rival, rival?.name || 'Rival', 'far'],
+        ]
+            .map(
+                ([lane, name, key]) =>
+                    `<div class="ck-channel ck-channel-${key}"><span class="ck-lane-num">${key === 'near' ? '01' : '02'}</span>
+             <div class="ck-driver"><strong>${esc(name)}</strong><small>${esc(carById(lane.car).name)}</small></div>
+             <div class="ck-speed"><b data-speed="${key}">0</b> mph</div><small data-gear="${key}">Staged</small>
+             <progress data-lane="${key}" value="0" max="1320" aria-label="${esc(name)} distance"></progress></div>`,
+            )
+            .join('') +
+        '</div></section>'
     );
 }
 function results() {
-    const r = state.last,
+    const r = screening?.race || state.last,
         p = r.player,
         q = r.rival;
     const ms = (n) => (n / 1000).toFixed(3) + ' s',
         margin = Math.abs(p.rt + p.et - q.rt - q.et);
+    const driver = driverOf(r)?.name || 'Opponent';
+    const exhibition = Boolean(r.exhibitionDriver);
+    const winner = p.rt + p.et < q.rt + q.et;
+    const nearSplits = splitTimes(p, carById(p.car)),
+        farSplits = splitTimes(q, carById(q.car));
     return (
         '<div class="ck-layout">' +
         bay(carById(p.car), 'ck-strip-bay') +
         '<section class="ck-panel ck-slip">' +
         title(
-            'Official timeslip / ¼ mile',
-            margin === 0 ? 'Dead heat' : r.won ? 'You won' : 'Opponent wins',
+            exhibition ? 'Exhibition timeslip' : 'Official timeslip / ¼ mile',
+            margin === 0
+                ? 'Dead heat'
+                : winner
+                  ? exhibition
+                      ? nearName(r) + ' wins'
+                      : 'You won'
+                  : driver + ' wins',
         ) +
         '<p>' +
         ms(margin) +
-        ' finish margin · +' +
-        r.reward +
-        ' pts</p><table><thead><tr><th>Lane</th><th>You</th><th>Opponent</th></tr></thead><tbody>' +
+        ' finish margin' +
+        (exhibition ? '' : ' · +' + r.reward + ' pts' + (r.repGain ? ' · +' + r.repGain + ' rep' : '')) +
+        '</p>' +
+        (r.prize
+            ? '<strong class="ck-license-award">' +
+              esc(licenseFor(catalog, state.career.rep).name) +
+              ' license earned · ' +
+              pts(r.prize) +
+              ' prize included</strong>'
+            : '') +
+        '<table><thead><tr><th>Timing</th><th>' +
+        esc(nearName(r)) +
+        '</th><th>' +
+        esc(driver) +
+        '</th></tr></thead><tbody>' +
         [
             ['Reaction', ms(p.rt), ms(q.rt)],
+            ...nearSplits.map((s, i) => [s.label, ms(s.ms), ms(farSplits[i].ms)]),
             ['Elapsed', ms(p.et), ms(q.et)],
             ['Trap', p.trap + ' mph', q.trap + ' mph'],
             ['Total', ms(p.rt + p.et), ms(q.rt + q.et)],
         ]
             .map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>')
             .join('') +
-        '</tbody></table><p><b>' +
-        (r.pb ? 'New personal best' : 'Personal best') +
-        '</b> · ' +
-        ms(state.records[p.car]) +
-        '</p><div class="ck-buttons">' +
-        action('garage', 'My Garage') +
-        action('race', 'Race again', true) +
+        '</tbody></table>' +
+        (exhibition
+            ? ''
+            : '<p><b>' +
+              (r.pb ? 'New personal best' : 'Personal best') +
+              '</b> · ' +
+              ms(state.records[p.car]) +
+              (r.pb && r.previous ? ' · ' + ms(r.previous - p.et) + ' quicker' : '') +
+              '</p>') +
+        '<div class="ck-buttons">' +
+        action('replay', 'Watch replay') +
+        (exhibition ? action('market', 'Shop for Cars') : action('tune', 'Upgrade car')) +
+        action('race', exhibition ? 'Back to strip' : 'Race again', true) +
         '</div></section></div>'
     );
 }
@@ -510,13 +616,13 @@ function render() {
     if (mount) {
         const stageCar =
             view === 'results'
-                ? carById(state.last.player.car)
+                ? carById((screening?.race || state.last).player.car)
                 : view === 'race' && state.race
                   ? carById(state.race.player.car)
                   : c;
         const build =
             view === 'results'
-                ? state.last.player.build
+                ? (screening?.race || state.last).player.build
                 : view === 'race' && state.race
                   ? state.race.player.build
                   : ['custom', 'tune'].includes(view)
@@ -525,8 +631,16 @@ function render() {
         mount.append(vehicle(stageCar, rigs[stageCar.id], build));
     }
     if (view === 'racing')
-        stopRace = animateRace(dialog, state.race, catalog, rigs, clockOffset, () =>
-            sync('finish', { id: state.race.id }, () => browse('results')),
+        stopRace = animateRace(
+            dialog,
+            screening?.race || state.race,
+            catalog,
+            rigs,
+            screening ? 0 : clockOffset,
+            () => {
+                if (screening) browse('results');
+                else sync('finish', { id: state.race.id }, () => browse('results', state.last.player.car));
+            },
         );
     if (confirm) {
         const { name, price } = confirm,
@@ -560,6 +674,29 @@ dialog.addEventListener('click', (e) => {
     if (!el || busy) return;
     const cmd = el.dataset.do,
         id = el.dataset.id;
+    if (cmd === 'replay') {
+        const race = screening?.race || state.last;
+        screening = { label: 'Replay', race: { ...race, start: Date.now() + 2500 } };
+        browse('racing');
+        return;
+    }
+    if (cmd === 'exhibition') {
+        const pick = (list) => list[Math.floor(Math.random() * list.length)];
+        const race = startRace(catalog, pick(catalog.cars), {}, 'exhibition', Date.now(), state.career);
+        race.exhibitionDriver = pick(catalog.drivers.filter((d) => d.id !== race.driver)).name;
+        screening = { race, label: 'Exhibition' };
+        browse('racing');
+        return;
+    }
+    if (cmd !== 'results') screening = null;
+    if (cmd === 'suggest') {
+        const part = catalog.parts.find((p) => p.id === id);
+        selectedSlot = part.slot;
+        view = ['engine', 'turbo', 'gearbox'].includes(part.slot) ? 'tune' : 'custom';
+        preview = id;
+        render();
+        return;
+    }
     if (cmd === 'close') {
         closeGarage();
         return;
@@ -626,12 +763,13 @@ dialog.addEventListener('click', (e) => {
     if (cmd === 'startRace') {
         if (state.race) {
             if (Date.now() + clockOffset >= finishAt(state.race))
-                sync('finish', { id: state.race.id }, () => browse('results'));
+                sync('finish', { id: state.race.id }, () => browse('results', state.last.player.car));
             else browse('racing');
         } else sync('race', { carId: c.id }, () => browse('racing'));
         return;
     }
-    if (['market', 'inspect', 'custom', 'tune', 'race', 'garage', 'results'].includes(cmd)) browse(cmd);
+    if (cmd === 'results') browse('results', state.last.player.car);
+    else if (['market', 'inspect', 'custom', 'tune', 'race', 'garage'].includes(cmd)) browse(cmd);
 });
 dialog.addEventListener('change', (e) => {
     if (e.target.id === 'ck-filter') {
@@ -654,7 +792,7 @@ dialog.addEventListener('cancel', (e) => {
         render();
     } else closeGarage();
 });
-for (const id of ['garageBtn', 'garageResultsBtn'])
+for (const id of ['garageBtn', 'garageResultsBtn', 'stripBtn'])
     document.getElementById(id).addEventListener('click', openGarage);
 window.LAHSPointsBridge?.onContextChange((ctx) => {
     if (!dialog.open || !state) return;

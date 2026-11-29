@@ -4,6 +4,10 @@ Open **My Garage** from Car King's title screen or round results. Correct quiz a
 
 ## Play and persistence
 
+**Drag Strip** on the title screen opens the staging area. An exhibition lets new players watch two AI racers before buying a car. Official races rotate six named drivers and avoid the two most recent opponents and vehicles. The match considers class and performance. Higher licenses bring tuned rivals. Drivers have distinct reaction times and acceleration profiles.
+
+Every official finish earns one reputation point, or three for a win. Club, Regional and Pro licenses pay one-time prizes of 100, 240 and 600 points at 8, 24 and 56 reputation. These prizes are separate from the daily race purse. The staging area recommends an upgrade using its predicted time gain and the player's budget. The timeslip includes 60-foot, 330-foot, eighth-mile and 1,000-foot splits. Replays and exhibitions do not spend points or change records.
+
 Select an owned car to inspect its simulated performance, preview fitted parts, change its paint and finish or enter a quarter-mile race. Each purchase shows the resulting balance before confirmation. The points awarded per finish are 12 for a win and 4 otherwise, up to 60 per UTC day. The reaction time plus the elapsed time decides the result. The personal record is each car's quickest elapsed time. A race interrupted by closing the garage or refreshing can be resumed. Installed parts are captured at staging.
 
 The standalone game uses a persistent device wallet. The embedded guest uses the homeschool app's existing device wallet and its ledger lock. These are separate player profiles. Signed-in ownership, selections, builds, records and races live in the user's account. The account garage requires a connection and never spends from a guest wallet as a fallback. Numerical performance values are game calibrations for the listed trim.
