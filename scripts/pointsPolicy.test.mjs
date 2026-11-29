@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
+import { randomUUID } from 'node:crypto';
+import { destinations, exhibitResidents, rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
 import { PGlite } from '@electric-sql/pglite';
 
 const schemaPath = fileURLToPath(new URL('../supabase/schema.sql', import.meta.url));
@@ -76,9 +77,6 @@ test('points RPC owns writes, is idempotent, and isolates users', async () => {
     assert.deepEqual(inventory.rows, [{ event_id: 'block-wood', points: -9 }]);
 
     const catalog = JSON.parse(await readFile(new URL('../public/Games/Animal Champion/zoo/catalog.json', import.meta.url), 'utf8'));
-    const adopt = (id, delta) => db.query(
-      'select * from public.apply_game_points_event($1,$2,$3,$4)', ['animal-champion', 'your-zoo-v1', id, delta],
-    );
     const maps = JSON.parse(await readFile(new URL('../public/Games/Animal Champion/zoo/maps.json', import.meta.url)));
     const sqlCatalog = (await db.query('select * from public.animal_zoo_catalog()')).rows;
     for (const row of [...catalog,...maps]) {
@@ -86,59 +84,87 @@ test('points RPC owns writes, is idempotent, and isolates users', async () => {
       assert.deepEqual(actual,{id:row.id,habitat:row.habitat,price:row.price ?? 0,visitors:row.visitors ?? 0,
         threshold:row.threshold ?? 0,species:row.species ?? null});
     }
-    const cmd = async (action,animal=null,map=null) =>
-      (await db.query('select public.animal_zoo_command($1,$2,$3) as state',[action,animal,map])).rows[0].state;
-    const guess = (id, metadata, outcome='correct') => db.query(
+    const cmd = async (action, {item=null,map=null,copy=null,request=randomUUID(),quantity=1}={}) =>
+      (await db.query('select public.animal_zoo_inventory($1,$2,$3,$4,$5,$6) as state',[action,item,map,copy,request,quantity])).rows[0].state;
+    const guess = (id,metadata,outcome='correct') => db.query(
       'select * from public.apply_game_points_event($1,$2,$3,$4,$5)',
       ['animal-champion','quiz','round:'+id+':'+outcome,outcome==='correct' ? 10 : 1,JSON.stringify(metadata)]);
-    const place = (animal=null,map=null) => db.query('select public.animal_zoo_placements($1,$2) as placements',[animal,map]);
-    assert.equal((await cmd('buy','map-birch')).reason,'invalid');
-    await assert.rejects(adopt('map-birch',-40),/Invalid zoo adoption/);
-    await assert.rejects(adopt('map-birch',0),/Invalid zoo adoption/);
-    await assert.rejects(adopt('beaver',-1),/Invalid zoo adoption/);
-    await assert.rejects(adopt('beaver',-20),/guess_required/);
-    await guess('beaver',{animalId:'beaver'},'wrong');
-    assert.equal((await cmd('buy','beaver')).reason,'guess_required');
-    await guess('beaver',{animalName:'Beaver'});
-    assert.equal((await cmd('buy','beaver')).reason,'insufficient_points');
+    for (const session of ['your-zoo-v1','your-zoo-v2']) {
+      await assert.rejects(db.query('select * from public.apply_game_points_event($1,$2,$3,$4)',
+        ['animal-champion',session,'moose',100]), /inventory transaction/);
+    }
+    await assert.rejects(db.query("select public.animal_zoo_placements('moose','home')"),/Use the inventory/);
+    assert.equal((await db.query("select public.animal_zoo_command('buy','moose',null) as s")).rows[0].s.reason,'update_required');
+    const order = {item:'moose',quantity:3,request:randomUUID()};
+    assert.equal((await cmd('buy',{item:'map-birch'})).reason,'invalid');
+    await guess('moose',{animalId:'moose'},'wrong');
+    assert.equal((await cmd('buy',order)).reason,'guess_required');
+    await guess('moose',{animalName:'Moose'});
+    assert.equal((await cmd('buy',order)).reason,'insufficient_points');
+    await guess('skunk',{animalId:'skunk'});
+    await guess('seahorse',{animalId:'seahorse'});
     await apply('zoo-fixture',2500);
-    for (const a of catalog) if (a.id!=='beaver') await guess(a.id,{animalId:a.id});
-    assert.equal((await cmd('buy','seahorse')).reason,'habitat_required');
-    await cmd('buy','beaver'); await cmd('buy','skunk');
-    let state = await cmd('list');
-    assert.equal(state.typicalVisitors,11);
-    assert.equal(state.visitors,visitorForecast(11,state.sampledAt));
-    const before = state.totalPoints;
-    state = await cmd('buy','moose');
-    assert.equal(state.totalPoints,before-80); assert.ok(state.owned.includes('map-birch'));
-    state = await cmd('place','moose','map-birch');
-    assert.equal(state.placements.moose,'map-birch');
-    assert.equal(state.totalPoints,before-80);
-    assert.equal((await cmd('buy','moose')).totalPoints,state.totalPoints);
-    assert.equal((await cmd('place','moose','map-fjord')).reason,'invalid');
-    assert.equal((await cmd('buy','raccoon','map-fjord')).reason,'habitat_required');
-    state = await cmd('buy','raccoon');
-    assert.equal(state.placements.raccoon,'map-birch');
-    for (let pass=0; pass<4 && state.owned.length<28; pass++) {
-      for (const a of catalog) {
-        state = await cmd('buy',a.id);
-        const map = maps.find(m => state.owned.includes(m.id) && m.species.includes(a.id));
-        if (map && state.owned.includes(a.id)) state = await cmd('place',a.id,map.id);
+    assert.equal((await cmd('buy',{item:'seahorse'})).reason,'habitat_required');
+    const before = (await cmd('list')).totalPoints;
+    let state = await cmd('buy',order);
+    assert.equal(state.totalPoints,before-240);
+    assert.equal((await cmd('buy',order)).totalPoints,state.totalPoints);
+    assert.equal(state.typicalVisitors,0);
+    const [a,b,c] = state.copies;
+    assert.deepEqual(state.copies.map(x=>x.number),[1,2,3]);
+    assert.equal((await cmd('place',{copy:a.key,map:'map-fjord'})).reason,'habitat_required');
+    const skunk = (await cmd('buy',{item:'skunk'})).copies.find(x=>x.species==='skunk');
+    await cmd('place',{copy:skunk.key,map:'home'});
+    for (const resident of [a,b,c]) {
+      const map = resident===c ? 'map-birch' : 'home';
+      state = await cmd('place',{copy:resident.key,map});
+      assert.equal(state.accepted,true,JSON.stringify(state));
+      assert.equal(state.typicalVisitors,rateZoo(exhibitResidents(state.copies,catalog),maps).visitors);
+      assert.equal(state.visitors,visitorForecast(state.typicalVisitors,state.sampledAt));
+    }
+    assert.ok(state.owned.includes('map-birch'));
+    assert.equal((await cmd('place',{copy:c.key,map:'home'})).reason,'already_placed');
+    const peak = state.typicalVisitors;
+    state = await cmd('remove',{copy:c.key});
+    assert.equal(state.totalPoints,before-220);
+    assert.equal(state.copies.length,3);
+    assert.ok(state.typicalVisitors<peak);
+    assert.equal((await cmd('remove',{copy:c.key})).totalPoints,state.totalPoints);
+    assert.equal((await cmd('buy',order)).totalPoints,state.totalPoints);
+    assert.equal((await cmd('place',{copy:c.key,map:'map-birch'})).reason,'invalid');
+    await db.exec("reset role");
+    await db.query("insert into public.user_points_events(user_id,game_id,session_id,event_id,points,metadata) values($1,'animal-champion','your-zoo-v1','beaver',-17,$2)",[USER_A,JSON.stringify({zoo_map:'map-birch'})]);
+    await db.exec("set role authenticated");
+    const migrated = (await cmd('list')).copies.find(x=>x.key==='legacy-beaver');
+    assert.equal(migrated.map,'map-birch'); assert.equal(migrated.price,17);
+    assert.equal((await cmd('remove',{copy:migrated.key})).totalPoints,state.totalPoints+8);
+    for (const item of catalog) await guess(item.id,{animalId:item.id});
+    state = await cmd('list');
+    for (let pass=0; pass<4 && state.owned.length<maps.length; pass++) {
+      for (const item of catalog) {
+        if (state.copies.some(c=>c.species===item.id)) continue;
+        const [map] = destinations(item,state.owned,maps);
+        if (!map) continue;
+        state = await cmd('buy',{item:item.id});
+        assert.ok(state.accepted);
+        const copy = state.copies.find(c=>c.species===item.id);
+        state = await cmd('place',{copy:copy.key,map});
+        assert.ok(state.accepted);
+        assert.equal(state.typicalVisitors,rateZoo(exhibitResidents(state.copies,catalog),maps).visitors);
         assert.equal(state.visitors,visitorForecast(state.typicalVisitors,state.sampledAt));
-        assert.equal(state.typicalVisitors,rateZoo(catalog.filter(x => state.owned.includes(x.id)),state.placements,maps).visitors);
       }
     }
-    assert.equal(state.owned.length,28);
-    assert.equal((await place()).rows[0].placements.moose,'map-birch');
+    assert.equal(state.owned.length,maps.length);
     await db.query(`select set_config('request.jwt.claim.sub', '${USER_B}', false)`);
-    assert.deepEqual((await place()).rows[0].placements, {});
-    assert.deepEqual((await cmd('list')).discovered, []);
-    await assert.rejects(place('moose','map-birch'), /Invalid zoo placement/);
+    assert.equal((await cmd('list')).copies.length,0);
+    assert.equal((await cmd('remove',{copy:a.key})).reason,'invalid');
+    assert.equal((await cmd('place',{copy:a.key,map:'home'})).reason,'invalid');
     assert.equal((await db.query('select count(*)::int as count from public.user_points_events')).rows[0].count, 0);
     assert.equal((await apply('first', 7)).rows[0].total_points, 7);
 
     await db.exec('reset role; set role anon;');
     await assert.rejects(apply('anonymous', 1), /permission denied/);
+    await assert.rejects(cmd('list'), /permission denied/);
   } finally {
     await db.close();
   }

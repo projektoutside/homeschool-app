@@ -1,22 +1,25 @@
 export const HABITATS = ['Woodland', 'Coast', 'Wetlands', 'Grassland'];
 
 // Each map is a visitor route through separate species exhibits.
-export function rateZoo(residents, placements = {}, maps = []) {
+export function rateZoo(residents, maps = []) {
   const routes = new Map();
   const regions = new Set();
   let appeal = 0, variety = 0, behaviors = 0, reserves = 0;
-  for (const animal of new Map(residents.map(a => [a.id, a])).values()) {
-    const reserve = maps.find(m => m.id === placements[animal.id] && m.species.includes(animal.id));
+  const seen = new Set();
+  for (const animal of residents) {
+    const reserve = maps.find(m => m.id === animal.map && m.species.includes(animal.id));
     const key = reserve?.id ?? animal.habitat;
-    const route = routes.get(key) ?? {count:0, behaviors:new Set(), reserve:Boolean(reserve)};
+    const route = routes.get(key) ?? {count:0, species:new Set(), behaviors:new Set(), reserve:Boolean(reserve)};
     route.count++;
+    route.species.add(animal.id);
     route.behaviors.add(animal.behavior);
     routes.set(key, route);
     regions.add(animal.habitat);
-    appeal += animal.visitors;
+    appeal += seen.has(animal.id) ? Math.max(2, Math.floor(animal.visitors / 2)) : animal.visitors;
+    seen.add(animal.id);
   }
   for (const route of routes.values()) {
-    variety += 2 * Math.min(3, route.count - 1);
+    variety += 2 * Math.min(3, route.species.size - 1);
     behaviors += 3 * Math.min(3, route.behaviors.size - 1);
     if (route.reserve) reserves += 4 + 3 * route.count;
   }
@@ -42,36 +45,59 @@ export function destinations(animal, owned, maps) {
   return [...eligible.map(map => map.id), ...(animal.starter ? ['home'] : [])];
 }
 
-export function applyZoo(state, animals, maps, action = 'list', id, requestedMap, now = Date.now()) {
-  state.placements ??= {};
+export function exhibitResidents(copies, catalog) {
+  const species = new Map(catalog.map(a => [a.id,a]));
+  return copies.filter(c => !c.removed && c.map && species.has(c.species))
+    .map(c => ({...species.get(c.species), ...c}));
+}
+
+export function applyZoo(state, animals, maps, command = {}, now = Date.now()) {
+  const {action='list', itemId, mapId, copyId, requestId, quantity=1} = command;
   state.discovered ??= [];
-  const unlock = () => {
-    const residents = animals.filter(a => state.owned.includes(a.id));
-    const {visitors} = rateZoo(residents, state.placements, maps);
-    for (const map of maps) if (visitorForecast(visitors, now) >= map.threshold && !state.owned.includes(map.id)) state.owned.push(map.id);
-  };
+  if (!state.copies) {
+    state.copies = animals.filter(a => state.owned.includes(a.id)).map(a => ({
+      key:'legacy-'+a.id, species:a.id, number:1, price:a.price, map:state.placements?.[a.id] ?? 'home',
+    }));
+    state.owned = state.owned.filter(id => maps.some(m => m.id === id));
+    delete state.placements;
+  }
+  function unlock() {
+    const score = rateZoo(exhibitResidents(state.copies, animals), maps);
+    const live = visitorForecast(score.visitors, now);
+    for (const map of maps) if (live >= map.threshold && !state.owned.includes(map.id)) state.owned.push(map.id);
+  }
   unlock();
-  const animal = animals.find(a => a.id === id);
+  const copy = state.copies.find(c => c.key === copyId);
+  const animal = animals.find(a => a.id === (action === 'buy' ? itemId : copy?.species));
   let reason;
   if (action === 'buy') {
-    if (!animal) reason = 'invalid';
-    else if (!state.owned.includes(id)) {
-      const available = destinations(animal, state.owned, maps);
-      const map = requestedMap || available[0];
-      if (!state.discovered.includes(id)) reason = 'guess_required';
-      else if (!available.includes(map)) reason = 'habitat_required';
-      else if (state.totalPoints < animal.price) reason = 'insufficient_points';
+    if (!animal || !Number.isInteger(quantity) || quantity < 1 || quantity > 10 ||
+        !/^[a-f0-9-]{36}$/i.test(requestId ?? '')) reason = 'invalid';
+    else if (!state.copies.some(c => c.key === requestId + ':1')) {
+      if (!state.discovered.includes(animal.id)) reason = 'guess_required';
+      else if (!destinations(animal,state.owned,maps).length) reason = 'habitat_required';
+      else if (state.totalPoints < animal.price * quantity) reason = 'insufficient_points';
       else {
-        state.totalPoints -= animal.price;
-        state.owned.push(id);
-        state.placements[id] = map;
+        let number = state.copies.reduce((n,c) => c.species === animal.id ? Math.max(n,c.number) : n, 0);
+        state.totalPoints -= animal.price * quantity;
+        for (let i=1; i<=quantity; i++) state.copies.push({
+          key:requestId+':'+i, species:animal.id, number:++number, price:animal.price, map:null,
+        });
       }
     }
   } else if (action === 'place') {
-    if (animal && canPlace(state.owned, id, requestedMap, maps)) state.placements[id] = requestedMap;
-    else reason = 'invalid';
+    if (!copy || copy.removed || !animal) reason = 'invalid';
+    else if (copy.map && copy.map !== mapId) reason = 'already_placed';
+    else if (!copy.map && !destinations(animal,state.owned,maps).includes(mapId)) reason = 'habitat_required';
+    else copy.map = mapId;
+  } else if (action === 'remove') {
+    if (!copy) reason = 'invalid';
+    else if (!copy.removed) {
+      copy.removed = true;
+      state.totalPoints += Math.floor(copy.price / 2);
+    }
   } else if (action !== 'list') reason = 'invalid';
-  if (!reason && action !== 'list') unlock();
+  if (!reason && (action === 'place' || action === 'remove')) unlock();
   return {...state, sampledAt:now, accepted:!reason, reason:reason ?? null};
 }
 
@@ -85,11 +111,6 @@ export function loadInventory() {
   return inventory ??= Promise.all([read('catalog.json'), read('maps.json')])
     .then(([animals, maps]) => ({animals, maps}))
     .catch(error => { inventory = null; throw error; });
-}
-
-export function canPlace(owned, animal, map, maps) {
-  return owned.includes(animal) && !animal.startsWith('map-') && (map === 'home' ||
-    (owned.includes(map) && maps.some(item => item.id === map && item.species.includes(animal))));
 }
 
 const homeArt = {walrus:'home-ice', seahorse:'home-grass', shoebill:'home-marsh', saiga:'home-steppe',

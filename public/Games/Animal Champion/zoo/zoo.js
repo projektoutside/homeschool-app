@@ -1,7 +1,7 @@
 import { ANIMAL_DATABASE } from '../js/animal-data.js';
 import { VOICE_LIBRARY } from '../js/voice-manifest.js';
 import { Habitat } from './habitat.js';
-import { HABITATS, rateZoo, visitorForecast, destinations, backdrop, loadInventory } from './exhibits.js';
+import { HABITATS, rateZoo, exhibitResidents, visitorForecast, destinations, backdrop, loadInventory } from './exhibits.js';
 import { zooWallet } from './wallet.js';
 
 const names = new Map(ANIMAL_DATABASE.map(animal => [animal.id, animal]));
@@ -18,13 +18,19 @@ export class YourZoo {
     this.habitat = 'Woodland';
     this.view = 'visit';
     this.owned = new Set();
+    this.copies = [];
     this.discovered = new Set();
-    this.placements = {};
+    this.pendingOrder = null;
     this.epoch = 0;
     this.paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
     screen.querySelector('#zooHabitats').innerHTML = HABITATS.map(name =>
       '<button type="button" data-habitat="' + name + '">' + name + '</button>').join('');
     this.events = new AbortController();
+    screen.addEventListener('change', event => {
+      if (!event.target.matches('[data-quantity]')) return;
+      const buy = event.target.parentElement.parentElement.querySelector('[data-buy]');
+      buy.textContent = 'Buy · ' + Number(buy.dataset.price) * Number(event.target.value) + ' pts';
+    }, {signal:this.events.signal});
     screen.addEventListener('click', event => this.click(event), { signal: this.events.signal });
   }
 
@@ -33,6 +39,8 @@ export class YourZoo {
     const epoch = this.epoch;
     this.ready = false;
     this.owned.clear();
+    this.pendingOrder = null;
+    this.copies = [];
     this.balance = null;
     this.status.textContent = 'Opening your zoo…';
     this.content.replaceChildren();
@@ -79,6 +87,8 @@ export class YourZoo {
     this.nextCrowdCheck = 0;
     this.busy = false;
     this.preview = null;
+    this.removing = false;
+    this.dialog?.close();
     this.scene?.destroy();
     this.scene = null;
     this.unsubscribe?.();
@@ -90,17 +100,22 @@ export class YourZoo {
     this.events.abort();
   }
 
-  get residents() { return (this.catalog ?? []).filter(item => this.owned.has(item.id)); }
+  get residents() { return exhibitResidents(this.copies, this.catalog ?? []); }
+
+  location(copy) {
+    if (!copy.map) return 'In inventory';
+    return this.maps.find(m => m.id === copy.map)?.name ?? this.catalog.find(a => a.id === copy.species).habitat + ' trail';
+  }
 
   applyState(state) {
     this.owned = new Set(state.owned);
     this.discovered = new Set(state.discovered);
-    this.placements = state.placements ?? {};
+    this.copies = state.copies.filter(c => !c.removed);
     this.balance = state.totalPoints;
     this.clockOffset = Number.isFinite(state.sampledAt) ? state.sampledAt - Date.now() : 0;
   }
 
-  get rating() { return rateZoo(this.residents, this.placements, this.maps); }
+  get rating() { return rateZoo(this.residents, this.maps); }
 
   get liveVisitors() { return visitorForecast(this.rating.visitors, Date.now() + (this.clockOffset ?? 0)); }
 
@@ -119,10 +134,19 @@ export class YourZoo {
       const state = await zooWallet('list');
       if (epoch !== this.epoch || !state.accepted || this.busy) return;
       const opened = this.maps.filter(map => !this.owned.has(map.id) && state.owned.includes(map.id));
-      // A concurrent adoption or move owns its newer balance and placements.
+      // Only merge the grants; a newer transaction may already have changed the inventory.
       for (const map of opened) this.owned.add(map.id);
       if (opened.length) {
-        if (this.view !== 'visit') this.render();
+        if (this.view === 'maps') this.render();
+        for (const locked of this.content.querySelectorAll('[data-needs-map]')) {
+          const animal = this.catalog.find(a => a.id === locked.dataset.needsMap);
+          if (destinations(animal,[...this.owned],this.maps).length) locked.outerHTML = this.adoptionButton(animal);
+        }
+        for (const select of this.content.querySelectorAll('[data-destination]')) {
+          for (const map of opened.filter(m => m.species.includes(select.dataset.destination))) {
+            select.add(new Option(map.name,map.id));
+          }
+        }
         this.status.textContent = 'Now open: ' + opened.map(map => map.name).join(', ') + '.';
       }
     } catch { if (epoch === this.epoch) this.nextCrowdCheck = Date.now() + 15000; }
@@ -134,24 +158,22 @@ export class YourZoo {
     return `<details class="zoo-rating"><summary>Zoo rating · ${r.stars} / 5 stars</summary>
       <p>Typical attendance is ${r.visitors}/day. Daily demand and passing crowds change the live forecast.</p><p>Visitor appeal: ${r.appeal} from residents, ${r.variety} from species variety,
       ${r.behaviors} from different behaviors on each route, ${r.reserves} from occupied reserves and ${r.trails} from exploring multiple regions.</p>
-      <p>Each reserve draws 4 visitors when occupied and 3 per resident. Each route rewards up to three additional species (+2 each) and behaviors (+3 each).</p></details>`;
+      <p>A second animal of the same species earns half its individual appeal (at least 2 visitors). Each reserve draws 4 visitors when occupied and 3 per resident. Each route rewards up to three additional species (+2 each) and behaviors (+3 each).</p></details>`;
   }
 
-  adoptionButton(item, mapId) {
-    if (this.owned.has(item.id)) return '<button disabled>In your zoo</button>';
+  adoptionButton(item) {
     if (!this.discovered.has(item.id)) return '<button disabled>Guess correctly in ' + item.difficulty + '</button>';
     const options = destinations(item, [...this.owned], this.maps);
-    const target = mapId ?? options[0];
-    if (!options.includes(target)) {
+    if (!options.length) {
       const required = this.maps.filter(map => map.species.includes(item.id)).map(map => map.name).join(' or ');
-      return '<button disabled>Open ' + required + '</button>';
+      return '<button disabled data-needs-map="' + item.id + '">Open ' + required + '</button>';
     }
-    const name = this.maps.find(map => map.id === target)?.name ?? item.habitat + ' trail';
-    return `<button class="zoo-action" data-buy="${item.id}" data-map="${target}">Adopt in ${name} · ${item.price} pts</button>`;
+    return `<div class="purchase-row"><label>Qty <select data-quantity aria-label="Quantity of ${item.name}">${Array.from({length:10}, (_,i) => i+1).map(n => '<option>'+n+'</option>').join('')}</select></label>
+      <button class="zoo-action" data-buy="${item.id}" data-price="${item.price}">Buy · ${item.price} pts</button></div>`;
   }
 
   updateTotals() {
-    this.screen.querySelector('#zooCount').textContent = String(this.residents.length);
+    this.screen.querySelector('#zooCount').textContent = String(this.copies.length);
     this.screen.querySelector('#zooVisitors').textContent = number.format(this.liveVisitors);
     this.screen.querySelector('#zooBalance').textContent = this.balance == null ? '…' : number.format(this.balance);
   }
@@ -161,23 +183,25 @@ export class YourZoo {
     this.scene = null;
     this.updateTotals();
     const selection = this.catalog.filter(item => item.habitat === this.habitat);
-    const residents = selection.filter(item => this.owned.has(item.id));
+    const residents = this.residents.filter(item => item.habitat === this.habitat);
+    this.screen.querySelector('#zooHabitats').hidden = this.view === 'inventory';
     this.screen.querySelectorAll('[data-habitat]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.habitat === this.habitat)));
     this.screen.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === this.view)));
     const milestone = this.ratingDetails();
+    if (this.view === 'inventory') { this.renderInventory(); return; }
     if (this.view === 'maps') {
       this.renderMaps();
       return;
     }
     if (this.view === 'adopt') {
       const cards = selection.map(item => {
-        const owned = this.owned.has(item.id);
+        const placed = residents.find(c => c.species === item.id);
         return `<article class="adoption-card">
           <img src="${item.images[0]}" alt="${item.name}">
           <div>
-            <small>${item.behavior} · ${rarity[item.difficulty]} · +${item.visitors} visitors/day</small>
+            <small>${item.behavior} · ${rarity[item.difficulty]} · ${item.visitors} base appeal</small>
             <h4>${item.name}</h4>
-            ${owned || this.discovered.has(item.id) ? `<button type="button" data-preview="${item.id}">${owned ? 'Visit animal' : 'Meet animal'}</button>` : ''}
+            ${placed ? `<button data-visit="${placed.key}">Visit animal</button>` : this.discovered.has(item.id) ? `<button data-preview="${item.id}">Meet animal</button>` : ''}
             ${this.adoptionButton(item)}
           </div>
         </article>`;
@@ -188,16 +212,16 @@ export class YourZoo {
       </div>`;
       return;
     }
-    const known = selection.filter(item => this.discovered.has(item.id) && !this.owned.has(item.id));
-    const guest = known.find(item => item.id === this.preview) ?? (!residents.length ? known[0] : null);
+    const known = selection.filter(item => this.discovered.has(item.id) && !residents.some(c => c.species === item.id));
+    const guest = known.find(item => item.id === this.preview);
     if (!guest && !residents.length) {
       this.content.innerHTML = `<div class="empty-exhibit" style="background-image:url('zoo/art/${this.habitat.toLowerCase()}.webp')">
-        <div><h3>${this.habitat} trail</h3><p>Guess a ${this.habitat.toLowerCase()} species correctly in Animal Champion to unlock its adoption.</p>
-        <button class="zoo-action" data-view="adopt">See species</button></div></div>`;
+        <div><h3>${this.habitat} trail</h3><p>Place an animal from your inventory to open an exhibit here.</p>
+        <button class="zoo-action" data-view="inventory">Open inventory</button> <button data-view="adopt">See species</button></div></div>`;
       return;
     }
-    const featured = guest ?? residents.find(item => item.id === this.selected) ?? residents[0];
-    const map = this.maps.find(m => m.id === this.placements[featured.id] && this.owned.has(m.id) && m.species.includes(featured.id));
+    const featured = guest ?? residents.find(item => item.key === this.selected) ?? residents[0];
+    const map = this.maps.find(m => m.id === featured.map && this.owned.has(m.id) && m.species.includes(featured.id));
     const exhibitName = map?.name ?? this.habitat + ' trail';
     const selectable = guest ? [...residents, guest] : residents;
     this.content.innerHTML = `<div class="habitat-visit">
@@ -210,7 +234,7 @@ export class YourZoo {
       <div class="keeper-panel">
         <label class="exhibit-picker">Exhibit
           <select aria-label="Choose an animal exhibit">${selectable.map(item =>
-            `<option value="${item.id}" ${item.id === featured.id ? 'selected' : ''}>${item.name}</option>`).join('')}</select>
+            `<option value="${item.key ?? item.id}" ${item === featured ? 'selected' : ''}>${item.name}${item.key ? ' #' + item.number : ''}</option>`).join('')}</select>
         </label>
         <div class="keeper-info">
           <small id="zooResidentLabel"></small>
@@ -225,7 +249,7 @@ export class YourZoo {
     stage.style.backgroundImage = 'url("zoo/art/' + backdrop(featured, map) + '.webp")';
     this.content.querySelector('select').onchange = event => {
       this.selected = event.target.value;
-      this.preview = this.owned.has(this.selected) ? null : this.selected;
+      this.preview = residents.some(c => c.key === this.selected) ? null : this.selected;
       this.render();
       this.content.querySelector('select').focus();
     };
@@ -237,14 +261,14 @@ export class YourZoo {
   }
 
   feature(item, speak) {
-    this.selected = item.id;
-    const owned = this.owned.has(item.id);
-    this.content.querySelector('#zooResidentLabel').textContent = owned ? 'Zoo resident' : 'Visiting animal · preview';
+    this.selected = item.key ?? item.id;
+    const owned = Boolean(item.key);
+    this.content.querySelector('#zooResidentLabel').textContent = owned ? 'Zoo resident #' + item.number : 'Visiting animal · preview';
     this.content.querySelector('#zooFeatured').textContent = item.name;
     this.content.querySelector('#zooFact').textContent = fact(item.id).split('! ').slice(1).join('! ') || fact(item.id);
     this.content.querySelector('.keeper-actions').innerHTML = owned ?
       '<button class="zoo-action" data-call type="button">Call ' + item.name + ' over</button>' +
-      '<button data-view="maps" type="button">Habitat maps</button>' :
+      '<button data-view="inventory" type="button">Inventory</button>' :
       this.adoptionButton(item);
     if (speak) this.audio.playSequence([VOICE_LIBRARY.animals[item.id]]);
   }
@@ -255,14 +279,22 @@ export class YourZoo {
     const data = button.dataset;
     if ('reload' in data) { this.open(); return; }
     if (!this.ready || this.busy) return;
-    if (data.place) { this.place(data.place, data.map); return; }
+    if ('removeMode' in data) {
+      this.removing = !this.removing;
+      this.renderInventory();
+      this.content.querySelector('[data-remove-mode]')?.focus();
+      return;
+    }
+    if (data.remove) { this.confirmRemoval(data.remove,button); return; }
+    if (data.visit) { this.visit(data.visit); return; }
+    if (data.place) { this.mutate('place',{copyId:data.place,mapId:button.parentElement.querySelector('select').value}); return; }
     if (data.manage) {
       this.manage = this.manage === data.manage ? null : data.manage;
       this.render();
       this.content.querySelector('[data-manage="' + data.manage + '"]')?.focus();
       return;
     }
-    if (data.buy) { this.buy(data.buy, data.map); return; }
+    if (data.buy) { this.mutate('buy',{itemId:data.buy,quantity:Number(button.parentElement.querySelector('select').value)}); return; }
     if ('pause' in data) {
       this.paused = !this.paused;
       this.scene.setPaused(this.paused);
@@ -276,6 +308,7 @@ export class YourZoo {
     }
     if (!data.view && !data.habitat && !data.preview) return;
     this.audio.cancel();
+    this.removing = false;
     this.preview = data.preview ?? null;
     this.selected = data.preview ?? null;
     this.view = data.preview ? 'visit' : data.view ?? this.view;
@@ -293,76 +326,116 @@ export class YourZoo {
       const owned = this.owned.has(map.id);
       const remaining = Math.max(0, map.threshold - visitors);
       const eligible = map.species.map(id => names.get(id));
-      const here = eligible.filter(a => this.owned.has(a.id) && this.placements[a.id] === map.id);
+      const here = this.residents.filter(a => a.map === map.id);
       const expanded = owned && this.manage === map.id;
-      const route = rateZoo(this.residents.filter(a => this.placements[a.id] === map.id), this.placements, this.maps);
+      const route = rateZoo(here, this.maps);
       const button = owned ? `<button class="zoo-action" data-manage="${map.id}" aria-expanded="${expanded}">Manage exhibits · ${here.length}</button>` :
         `<button disabled>Opens at ${map.threshold} visitors/day</button>`;
-      const placements = expanded ? `<div class="map-placements">${eligible.map(a => {
-        const placed = here.includes(a);
-        return `<div><strong>${a.name}</strong>${placed ? `<button data-preview="${a.id}">Visit exhibit</button><button data-place="${a.id}" data-map="home">Return home</button>` :
-          this.owned.has(a.id) ? `<button data-place="${a.id}" data-map="${map.id}">Place here</button>` : this.adoptionButton(this.catalog.find(item => item.id === a.id), map.id)}</div>`;
-      }).join('')}</div>` : '';
+      const placements = expanded ? `<div class="map-placements">${here.map(c => `<div><strong>${c.name} #${c.number}</strong><button data-visit="${c.key}">Visit exhibit</button></div>`).join('')}
+        <button data-view="inventory">Place from inventory</button></div>` : '';
       return `<article class="adoption-card map-card"><img src="zoo/art/${map.art}.webp" alt="">
         <div><small ${owned ? '' : 'data-shortfall="' + map.threshold + '"'}>${owned ? 'Open · ' + route.visitors + ' typical visitors/day' : remaining + ' more visitors/day'}</small>
         <h4>${map.name}</h4><p>${eligible.map(a => a.name).join(' · ')}</p>${button}${placements}</div></article>`;
     });
     this.content.innerHTML = `<div class="zoo-market" tabindex="0" aria-label="Habitat map shop">
-      <div class="market-heading"><h3>${this.habitat} maps</h3><p>Maps open permanently at visitor milestones. Choose a map to place or adopt compatible animals.</p>${this.ratingDetails()}</div>
+      <div class="market-heading"><h3>${this.habitat} maps</h3><p>Maps open permanently at visitor milestones. Manage permanent exhibits from your inventory.</p>${this.ratingDetails()}</div>
       <div class="map-shelf">${cards.join('')}</div></div>`;
   }
 
-  async place(id, mapId) {
-    const item = this.catalog.find(entry => entry.id === id);
-    if (!item || this.busy) return;
-    const epoch = this.epoch;
-    this.busy = true;
-    try {
-      const result = await zooWallet('place', item, mapId);
-      if (epoch !== this.epoch) return;
-      if (!result.accepted) throw Error('This exhibit is unavailable. Reopen your zoo to check ownership.');
-      this.applyState(result);
-      this.selected = id;
-      this.preview = null;
-      this.view = 'visit';
-      this.render();
-      this.content.querySelector('[data-call]')?.focus();
-      this.status.textContent = item.name + ' moved to ' + (this.maps.find(map => map.id === mapId)?.name ?? 'its home exhibit') + '.';
-    } catch (error) {
-      if (epoch === this.epoch) this.status.textContent = error.message;
-    } finally {
-      if (epoch === this.epoch) this.busy = false;
-    }
+  visit(key) {
+    const copy = this.residents.find(c => c.key === key);
+    if (!copy) return;
+    this.selected = key;
+    this.preview = null;
+    this.habitat = copy.habitat;
+    this.view = 'visit';
+    this.removing = false;
+    this.render();
   }
 
-  async buy(id, mapId) {
-    const item = this.catalog.find(entry => entry.id === id);
-    if (!item || this.owned.has(id) || this.busy) return;
+  renderInventory() {
+    const placed = this.residents.length;
+    const cards = this.catalog.flatMap(animal => {
+      const group = this.copies.filter(c => c.species === animal.id);
+      if (!group.length) return [];
+      const ready = group.filter(c => !c.map).length;
+      const destinationsForCopy = destinations(animal,[...this.owned],this.maps);
+      const options = destinationsForCopy.map(id => `<option value="${id}">${this.maps.find(m => m.id === id)?.name ?? animal.habitat + ' trail'}</option>`).join('');
+      return [`<details class="stock-card" ${this.expanded === animal.id || this.removing ? 'open' : ''}>
+        <summary><img src="${animal.images[0]}" alt=""><span><strong>${animal.name}</strong><small>${ready} ready · ${group.length-ready} placed</small></span><b aria-label="${group.length} owned">×${group.length}</b></summary>
+        <ul>${group.map(c => `<li><div><strong>${animal.name} #${c.number}</strong><small>${this.location(c)}</small></div>
+          ${this.removing ? `<button data-remove="${c.key}">Select for removal</button>` :
+            c.map ? `<button data-visit="${c.key}">Visit</button>` :
+            `<div class="place-copy"><select data-destination="${animal.id}" aria-label="Destination for ${animal.name} #${c.number}">${options}</select><button class="zoo-action" data-place="${c.key}">Place permanently</button></div>`}</li>`).join('')}</ul></details>`];
+    });
+    this.content.innerHTML = `<div class="zoo-market inventory-panel"><div class="stock-heading"><div><h3>Animal inventory</h3>
+      <p>${this.copies.length-placed} ready to place · ${placed} in exhibits</p></div>
+      ${this.copies.length ? `<button class="stock-remove" data-remove-mode aria-pressed="${this.removing}">${this.removing ? 'Cancel removal' : 'Remove an animal'}</button>` : ''}</div>
+      ${this.removing ? '<p>Select the individual animal you want to trade.</p>' : ''}
+      ${cards.length ? '<div class="stock-grid">'+cards.join('')+'</div>' : '<p>Buy an animal, then choose its permanent exhibit to start attracting visitors.</p><button class="zoo-action" data-view="adopt">Browse animals</button>'}</div>`;
+  }
+
+  confirmRemoval(key, trigger) {
+    const copy = this.copies.find(c => c.key === key);
+    if (!copy || this.dialog?.open) return;
+    const name = names.get(copy.species).name + ' #' + copy.number;
+    const dialog = document.createElement('dialog');
+    this.dialog = dialog;
+    dialog.className = 'zoo-confirm';
+    dialog.setAttribute('aria-labelledby','tradeTitle');
+    dialog.setAttribute('aria-describedby','tradeDetail');
+    dialog.innerHTML = `<h3 id="tradeTitle">Remove ${name}?</h3><p id="tradeDetail">Are you sure? This permanently removes ${name} from ${copy.map ? this.location(copy) : 'your inventory'}. You receive ${Math.floor(copy.price/2)} points, half the ${copy.price} paid.</p>
+      <div><button class="zoo-action" autofocus>Keep animal</button><button class="stock-remove">Remove for ${Math.floor(copy.price/2)} pts</button></div>`;
+    this.screen.append(dialog);
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (this.dialog === dialog) this.dialog = null;
+      if (trigger.isConnected) trigger.focus();
+    }, {once:true});
+    dialog.querySelector('.zoo-action').onclick = () => dialog.close();
+    dialog.querySelector('.stock-remove').onclick = () => {
+      dialog.close();
+      this.mutate('remove',{copyId:key});
+    };
+    dialog.showModal();
+  }
+
+  async mutate(action, options) {
+    if (this.busy) return;
     const epoch = this.epoch;
+    const previous = this.rating.visitors;
+    const copy = this.copies.find(c => c.key === options.copyId);
+    const animal = this.catalog.find(a => a.id === (options.itemId ?? copy?.species));
+    if (!animal) return;
     this.busy = true;
-    this.status.textContent = 'Checking your points…';
     try {
-      const result = await zooWallet('buy', item, mapId);
+      if (action === 'buy') {
+        const intent = animal.id + '/' + options.quantity;
+        if (this.pendingOrder?.intent !== intent) this.pendingOrder = {intent, requestId:crypto.randomUUID()};
+        options.requestId = this.pendingOrder.requestId;
+      }
+      const result = await zooWallet(action, animal, options);
       if (epoch !== this.epoch) return;
-      if (Number.isFinite(result.totalPoints)) this.balance = result.totalPoints;
-      this.updateTotals();
+      if (result.accepted || result.reason !== 'wallet_sync') this.pendingOrder = null;
       if (!result.accepted) {
-        this.status.textContent = result.reason === 'insufficient_points' ?
-          'You need ' + Math.max(0, item.price - this.balance) + ' more points. Each correct quiz answer earns 10.' :
-          result.reason === 'guess_required' ? 'Guess this animal correctly in a quiz first.' : result.reason === 'habitat_required' ? 'Open a suitable habitat map first.' : 'Purchase unavailable. Reopen your zoo to check your wallet.';
+        const messages = {insufficient_points:'You need more points for this purchase.', guess_required:'Guess this species correctly first.',
+          wallet_sync:'Your wallet is connecting. Try again in a moment.', habitat_required:'Choose an open, compatible habitat.', already_placed:'This animal already has a permanent exhibit.'};
+        this.status.textContent = messages[result.reason] ?? 'The inventory changed. Reopen Your Zoo to refresh.';
         return;
       }
       this.applyState(result);
-      this.preview = null;
-      this.selected = id;
-      this.habitat = item.habitat;
-      this.view = 'visit';
-      this.render();
-      this.content.querySelector('[data-call]')?.focus();
-      this.status.textContent = item.name + ' is home! Your zoo now attracts ' + this.liveVisitors + ' visitors per day.';
-      this.audio.playSequence([VOICE_LIBRARY.animals[id]]);
+      this.expanded = animal.id;
+      this.removing = false;
+      if (action === 'place') this.visit(copy.key);
+      else { this.view = 'inventory'; this.render(); }
+      const now = Date.now() + this.clockOffset;
+      const effect = this.rating.visitors === previous ? '' : ` Visitors/day: ${visitorForecast(previous, now)} → ${visitorForecast(this.rating.visitors, now)}.`;
+      this.status.textContent = action === 'buy' ? options.quantity + ' × ' + animal.name + ' added to inventory.' :
+        action === 'place' ? animal.name + ' #' + copy.number + ' placed permanently.' + effect :
+        animal.name + ' #' + copy.number + ' removed. +' + Math.floor(copy.price/2) + ' points.' + effect;
+      (this.content.querySelector('[data-call]') ?? this.content.querySelector('details[open] summary') ?? this.content.querySelector('button'))?.focus();
     } catch (error) {
-      if (epoch === this.epoch) this.status.textContent = error.message || 'Reopen the zoo to check this adoption.';
+      if (epoch === this.epoch) this.status.textContent = error.message || 'Reopen your zoo to check your inventory.';
     } finally {
       if (epoch === this.epoch) this.busy = false;
     }

@@ -36,10 +36,12 @@ export function readLegacyPlacements(profile) {
   return localTransaction(state => state.placements ?? {}, 'readonly', 'placements/' + profile);
 }
 
-export async function zooWallet(action, item, mapId) {
+export async function zooWallet(action, item, options = {}) {
+  const requestId = options.requestId ?? crypto.randomUUID();
+  const command = {action, itemId:item?.id, mapId:options.mapId, copyId:options.copyId, quantity:options.quantity ?? 1, requestId};
   if (window.parent === window) {
     const {animals, maps} = await loadInventory();
-    return localTransaction(state => applyZoo(state, animals, maps, action, item?.id, mapId));
+    return localTransaction(state => applyZoo(state, animals, maps, command));
   }
 
 
@@ -49,7 +51,6 @@ export async function zooWallet(action, item, mapId) {
     bridge?.requestContext();
     return Promise.reject(Error('Your points are connecting.'));
   }
-  const requestId = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     function finish(callback, value) {
       clearTimeout(timer);
@@ -69,7 +70,7 @@ export async function zooWallet(action, item, mapId) {
     }
     const timer = setTimeout(() => finish(reject, Error('The wallet timed out. Reload your zoo to check your points.')), 8000);
     window.addEventListener('message', receive);
-    parent.postMessage({ type: 'ANIMAL_ZOO_REQUEST', gameId: 'animal-champion', action, itemId: item?.id,
-      mapId, userId: ctx.userId, sessionId: ctx.sessionId, requestId }, location.origin);
+    parent.postMessage({ type: 'ANIMAL_ZOO_REQUEST', gameId: 'animal-champion', ...command,
+      userId: ctx.userId, sessionId: ctx.sessionId }, location.origin);
   });
 }

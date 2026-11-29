@@ -20,11 +20,16 @@ async function main() {
     await page.goto(url);
     await page.evaluate(async () => {
       const {earnStandalonePoints,zooWallet} = await import('./zoo/wallet.js');
-      const catalog = await (await fetch('./zoo/catalog.json')).json();
+      const {destinations,loadInventory} = await import('./zoo/exhibits.js');
+      const {animals:catalog,maps} = await loadInventory();
       await earnStandalonePoints(2500);
       for (const item of catalog) {
         await earnStandalonePoints(10,item.id);
-        await zooWallet('buy', item);
+        const bought = await zooWallet('buy',item);
+        if (!bought.accepted) continue;
+        const copy = bought.copies.find(c => c.species === item.id);
+        const [mapId] = destinations(item,bought.owned,maps);
+        await zooWallet('place',item,{copyId:copy.key,mapId});
       }
     });
     await page.locator('#menuReveal').click();
@@ -33,7 +38,7 @@ async function main() {
       await page.setViewportSize({width,height});
       await page.locator('.zoo-navigation [data-view=visit]').click();
       await page.locator('[data-habitat=Woodland]').click();
-      await page.locator('select').selectOption('moose');
+      await page.getByLabel('Choose an animal exhibit').selectOption({label:'Moose #1'});
       await page.locator('.zoo-creature').dispatchEvent('click');
       const pause = page.locator('[data-pause]');
       if (await pause.innerText() === 'Pause motion') await pause.click();
@@ -58,6 +63,14 @@ async function main() {
         });
         assert.deepEqual(issues, [], engine+' '+width+'x'+height);
       }
+      await page.locator('.zoo-navigation [data-view=inventory]').click();
+      await page.locator('[data-remove-mode]').click();
+      await page.locator('[data-remove]').first().click();
+      const dialog = page.getByRole('dialog');
+      const bounds = await dialog.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x+bounds.width <= width+1 && bounds.y+bounds.height <= height+1);
+      await dialog.getByRole('button',{name:'Keep animal'}).click();
+      assert.ok(await page.locator('.inventory-panel').evaluate(n=>n.clientHeight>42 && n.scrollWidth<=n.clientWidth+1));
       await page.locator('.zoo-navigation [data-view=maps]').click();
       await page.locator('[data-habitat=Coast]').click();
       await page.locator('.map-card:has-text("Aurora Sound")').scrollIntoViewIfNeeded();

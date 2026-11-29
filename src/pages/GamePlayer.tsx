@@ -372,6 +372,8 @@ const GamePlayer: React.FC = () => {
                 requestId?: unknown;
                 itemId?: unknown;
                 mapId?: unknown;
+                copyId?: unknown;
+                quantity?: unknown;
                 command?: Record<string, unknown>;
                 userId?: unknown;
             } | null;
@@ -482,7 +484,7 @@ const GamePlayer: React.FC = () => {
                 && typeof message.requestId === 'string' && message.requestId.length <= 80
                 && message.sessionId === pointsSessionId
                 && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string')
-                    || (zooRequest && message.action === 'place' && typeof message.itemId === 'string' && typeof message.mapId === 'string'))) {
+                    || (zooRequest && (message.action === 'place' || message.action === 'remove') && typeof message.copyId === 'string'))) {
                 const frame = iframeRef.current;
                 const source = frame?.contentWindow;
                 const requestId = message.requestId;
@@ -503,8 +505,10 @@ const GamePlayer: React.FC = () => {
                     }
                     if (zooRequest) {
                         const action = message.action;
-                        if (action !== 'list' && action !== 'buy' && action !== 'place') return;
-                        reply(await zooCommand({action, itemId, mapId}, frame.src));
+                        if (action !== 'list' && action !== 'buy' && action !== 'place' && action !== 'remove') return;
+                        const copyId = typeof message.copyId === 'string' ? message.copyId : '';
+                        const quantity = typeof message.quantity === 'number' ? message.quantity : 1;
+                        reply(await zooCommand({action, itemId, mapId, copyId, quantity, requestId}, frame.src));
                         return;
                     }
                     const prices = await loadWordShopPrices(frame.src);

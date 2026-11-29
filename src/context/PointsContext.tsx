@@ -631,8 +631,9 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (activeUserId.current !== id || pendingEventsRef.current.length || flushInProgressRef.current) throw Error('Wallet is syncing');
       flushInProgressRef.current = true;
       try {
-        const {data,error} = await wallet.rpc('animal_zoo_command', {
+        const {data,error} = await wallet.rpc('animal_zoo_inventory', {
           p_action:command.action, p_animal:command.itemId || null, p_map:command.mapId || null,
+          p_copy:command.copyId || null, p_request:command.requestId, p_quantity:command.quantity,
         });
         if (error || !data || activeUserId.current !== id) throw Error('Zoo unavailable');
         commitState(normalizeStoredPointTotal(data.totalPoints), pendingEventsRef.current);

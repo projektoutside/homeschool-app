@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createHash } from 'node:crypto';
-import { applyZoo, backdrop, canPlace, rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
+import { createHash, randomUUID } from 'node:crypto';
+import { applyZoo, backdrop, destinations, exhibitResidents, rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
 import { ANIMAL_DATABASE } from '../public/Games/Animal Champion/js/animal-data.js';
 
 
@@ -39,48 +39,80 @@ test('every species has a free exhibit and a compatible expansion within attaina
     const map = maps.find(m => m.species.includes(animal.id));
     assert.ok(map);
     assert.ok((await readFile(new URL('art/' + backdrop(animal) + '.webp', zoo))).length > 1000);
-    assert.ok(canPlace([animal.id, map.id], animal.id, map.id, maps));
-    assert.ok(canPlace([animal.id], animal.id, 'home', maps));
-    assert.equal(canPlace([animal.id], animal.id, map.id, maps), false);
-    assert.equal(canPlace([map.id], animal.id, map.id, maps), false);
+    assert.ok(destinations(animal,[map.id],maps).includes(map.id));
+    assert.deepEqual(destinations(animal,[],maps),animal.starter ? ['home'] : []);
   }
-  assert.equal(canPlace(['moose','map-fjord'], 'moose', 'map-fjord', maps), false);
 });
 
-test('guessing, visitor milestones, compatible adoption and exhibit variety drive progression', async () => {
-  const maps = JSON.parse(await readFile(new URL('maps.json', zoo)));
-  const state = {totalPoints:0, owned:[], discovered:[]};
-  const run = (action,id,map) => applyZoo(state,catalog,maps,action,id,map,8000);
-  assert.equal(run('buy','beaver').reason,'guess_required');
-  state.discovered.push('beaver','skunk','moose','seahorse');
-  assert.equal(run('buy','beaver').reason,'insufficient_points');
-  state.totalPoints = 3000;
-  assert.equal(run('buy','seahorse').reason,'habitat_required');
-  assert.equal(run('buy','map-birch').reason,'invalid');
-  run('buy','beaver'); run('buy','skunk');
-  const score = () => rateZoo(catalog.filter(a => state.owned.includes(a.id)),state.placements,maps);
-  assert.equal(score().visitors,11);
-  assert.ok(!state.owned.includes('map-birch'));
-  run('buy','moose');
+test('individual purchases, fixed exhibits and half-price trades survive reloads and retries', async () => {
+  const maps = JSON.parse(await readFile(new URL('maps.json',zoo)));
+  const state = {owned:[], totalPoints:0, discovered:[]};
+  const run = (action, options={}) => applyZoo(state,catalog,maps,{action,requestId:randomUUID(),...options},8000);
+  const score = () => rateZoo(exhibitResidents(state.copies,catalog),maps);
+  const itemId = 'moose', requestId = randomUUID(), buy = {requestId,itemId,quantity:3};
+  assert.equal(run('buy',buy).reason,'guess_required');
+  state.discovered.push(itemId,'seahorse');
+  state.totalPoints = 239;
+  assert.equal(run('buy',buy).reason,'insufficient_points');
+  assert.equal(state.totalPoints,239);
+  assert.equal(state.copies.length,0);
+  state.totalPoints = 1000;
+  assert.equal(run('buy',{itemId:'seahorse'}).reason,'habitat_required');
+  assert.equal(run('buy',{itemId:'map-birch'}).reason,'invalid');
+  assert.equal(run('buy',buy).totalPoints,760);
+  assert.equal(run('buy',buy).totalPoints,760);
+  assert.deepEqual(state.copies.map(c=>c.number),[1,2,3]);
+  assert.equal(score().visitors,0);
+  const [first,second,third] = state.copies;
+  const place = (c,mapId) => run('place',{copyId:c.key,mapId});
+  assert.equal(place(first,'map-fjord').reason,'habitat_required');
+  assert.ok(place(first,'home').accepted);
+  const single = score();
+  assert.ok(single.visitors>0);
+  assert.ok(place(second,'home').accepted);
+  assert.ok(score().visitors>single.visitors);
+  assert.equal(score().variety,single.variety);
+  assert.ok(score().appeal<single.appeal*2);
+  state.discovered.push('beaver');
+  run('buy',{itemId:'beaver'});
+  place(state.copies.at(-1),'home');
   assert.ok(state.owned.includes('map-birch'));
-  const balance = state.totalPoints, old = score().visitors;
-  assert.ok(run('place','moose','map-birch').accepted);
-  assert.ok(score().visitors > old);
-  assert.equal(run('place','beaver','map-aurora').reason,'invalid');
-  assert.equal(run('buy','moose').totalPoints,balance);
-  const unlocked = new Set(state.owned);
-  run('place','moose','home');
-  for (const id of unlocked) assert.ok(state.owned.includes(id));
-  state.discovered = catalog.map(a => a.id);
-  for (let pass=0; pass<catalog.length; pass++) {
-    for (const a of catalog) run('buy',a.id);
+  assert.ok(place(third,'map-birch').accepted);
+  assert.ok(place(third,'map-birch').accepted);
+  assert.equal(place(third,'home').reason,'already_placed');
+  const peak = score().visitors;
+  first.price = 61; // A historical price differs from the current catalog.
+  assert.equal(run('remove',{copyId:first.key}).totalPoints,770);
+  assert.ok(score().visitors<peak);
+  assert.equal(run('remove',{copyId:first.key}).totalPoints,770);
+  assert.equal(run('buy',buy).totalPoints,770);
+  assert.equal(place(first,'home').reason,'invalid');
+  assert.equal(third.map,'map-birch');
+  run('buy',{itemId});
+  assert.equal(state.copies.at(-1).number,4);
+  const saved = JSON.parse(JSON.stringify(state));
+  assert.deepEqual(applyZoo(saved,catalog,maps,{},8000).copies,state.copies);
+});
+
+test('legacy residents retain their home and all visitor milestones remain reachable', async () => {
+  const maps = JSON.parse(await readFile(new URL('maps.json',zoo)));
+  const state = {owned:['moose','map-birch'], placements:{moose:'map-birch'}, totalPoints:10000,discovered:catalog.map(a=>a.id)};
+  const run = command => applyZoo(state,catalog,maps,command,8000);
+  assert.equal(run({}).copies[0].map,'map-birch');
+  assert.deepEqual(state.owned,['map-birch']);
+  for (let pass=0;pass<4;pass++) {
     for (const a of catalog) {
-      const reserve = maps.find(m => state.owned.includes(m.id) && m.species.includes(a.id));
-      if (reserve) run('place',a.id,reserve.id);
+      if (state.copies.some(c=>c.species===a.id)) continue;
+      const [mapId] = destinations(a,state.owned,maps);
+      if (!mapId) continue;
+      const requestId = randomUUID();
+      assert.ok(run({action:'buy',itemId:a.id,requestId}).accepted);
+      assert.ok(run({action:'place',copyId:requestId+':1',mapId}).accepted);
     }
   }
-  assert.equal(state.owned.length,catalog.length+maps.length);
-  assert.equal(score().stars,5);
+  assert.equal(state.copies.length,catalog.length);
+  assert.equal(state.owned.length,maps.length);
+  assert.equal(rateZoo(exhibitResidents(state.copies,catalog),maps).stars,5);
 });
 
 test('attendance changes over time, survives reloads and never fabricates visitors for an empty zoo', () => {
@@ -95,11 +127,11 @@ test('attendance changes over time, survives reloads and never fabricates visito
 test('a visitor surge opens a map permanently without touching points', async () => {
   const maps = JSON.parse(await readFile(new URL('maps.json',zoo)));
   const state = {owned:['beaver','skunk'],totalPoints:0};
-  applyZoo(state,catalog,maps,'list',null,null,8000);
+  applyZoo(state,catalog,maps,{},8000);
   assert.ok(!state.owned.includes('map-birch'));
-  applyZoo(state,catalog,maps,'list',null,null,24000);
+  applyZoo(state,catalog,maps,{},24000);
   assert.ok(state.owned.includes('map-birch'));
-  applyZoo(state,catalog,maps,'list',null,null,72000);
+  applyZoo(state,catalog,maps,{},72000);
   assert.ok(state.owned.includes('map-birch'));
   assert.equal(state.totalPoints,0);
 });

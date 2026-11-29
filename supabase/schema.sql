@@ -468,6 +468,20 @@ returns integer language sql immutable set search_path = '' as $$
     greatest((typical*abs(pct)+50)/100,case when abs(pct)>=6 then 1 else 0 end)) end from demand
 $$;
 
+create or replace function public.animal_zoo_copies()
+returns table (key text, species text, number integer, price integer, map text, removed boolean, row_id bigint)
+language sql stable security definer set search_path = '' as $$
+  select case when e.session_id='your-zoo-v1' then 'legacy-'||a.id else e.event_id end,
+         a.id, case when e.session_id='your-zoo-v1' then 1 else (e.metadata->>'number')::integer end,
+         -e.points, case when e.session_id='your-zoo-v1' then coalesce(e.metadata->>'zoo_map','home') else e.metadata->>'zoo_map' end,
+         e.metadata @> '{"removed":true}'::jsonb, e.id
+    from public.user_points_events e join public.animal_zoo_traits() a
+      on a.id=case when e.session_id='your-zoo-v1' then e.event_id else e.metadata->>'species' end
+    where e.user_id=auth.uid() and e.game_id='animal-champion' and e.points<0
+      and e.session_id in ('your-zoo-v1','your-zoo-v2')
+$$;
+revoke all on function public.animal_zoo_copies() from public, anon, authenticated;
+
 create or replace function public.animal_zoo_state()
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -480,14 +494,13 @@ begin
   if player is null then raise exception 'Not authenticated'; end if;
   perform pg_advisory_xact_lock(hashtextextended('your-zoo:' || player::text, 0));
   with residents as (
-    select a.*, t.behavior, m.id as reserve
-    from public.user_points_events e
-    join public.animal_zoo_catalog() a on a.id=e.event_id and a.visitors>0
-    join public.animal_zoo_traits() t on t.id=a.id
-    left join public.animal_zoo_catalog() m on m.id=e.metadata->>'zoo_map' and a.id=any(m.species)
-    where e.user_id=player and e.game_id='animal-champion' and e.session_id='your-zoo-v1' and e.points<0
+    select a.id,a.visitors,a.habitat,t.behavior,nullif(c.map,'home') as reserve,
+           row_number() over(partition by a.id order by c.row_id) as ordinal
+    from public.animal_zoo_copies() c join public.animal_zoo_catalog() a on a.id=c.species
+    join public.animal_zoo_traits() t on t.id=a.id where not c.removed and c.map is not null
   ), routes as (
-    select sum(visitors) + 2*least(3,count(*)-1) + 3*least(3,count(distinct behavior)-1)
+    select sum(case when ordinal=1 then visitors else greatest(2,visitors/2) end) +
+      2*least(3,count(distinct id)-1) + 3*least(3,count(distinct behavior)-1)
       + case when reserve is null then 0 else 4+3*count(*) end as appeal
     from residents group by habitat,reserve
   )
@@ -503,7 +516,7 @@ begin
     select event_id, metadata from public.user_points_events where user_id=player and game_id='animal-champion'
       and session_id='your-zoo-v1' and points<0
   ), owned as (
-    select event_id as id from ledger union select map_id from public.animal_zoo_map_unlocks where user_id=player
+    select event_id as id from ledger where event_id like 'map-%' union select map_id from public.animal_zoo_map_unlocks where user_id=player
   ), guesses as (
     select distinct a.id from public.user_points_events e join public.animal_zoo_traits() a
       on a.id=coalesce(e.metadata->>'animalId',replace(lower(e.metadata->>'animalName'),' ','-'))
@@ -512,7 +525,7 @@ begin
   select jsonb_build_object('owned',coalesce((select jsonb_agg(id) from owned),'[]'::jsonb),
     'discovered',coalesce((select jsonb_agg(id) from guesses),'[]'::jsonb), 'visitors',daily,
     'typicalVisitors',typical,'sampledAt',sampled_at,
-    'placements',coalesce((select jsonb_object_agg(event_id,metadata->>'zoo_map') from ledger where metadata ? 'zoo_map'),'{}'::jsonb),
+    'copies',coalesce((select jsonb_agg(to_jsonb(c)-'row_id' order by c.row_id) from public.animal_zoo_copies() c where not c.removed),'[]'::jsonb),
     'totalPoints',coalesce((select total_points from public.user_points_totals where user_id=player),0))
     into result;
   return result;
@@ -525,16 +538,9 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   state jsonb := public.animal_zoo_state();
 begin
-  if p_animal is not null or p_map is not null then
-    if not exists (select 1 from public.animal_zoo_traits() where id=p_animal) or not (state->'owned' ? p_animal)
-       or p_map is null or (p_map <> 'home' and (not (state->'owned' ? p_map) or not exists
-         (select 1 from public.animal_zoo_catalog() where id=p_map and p_animal=any(species))))
-    then raise exception 'Invalid zoo placement'; end if;
-    update public.user_points_events set metadata=metadata || jsonb_build_object('zoo_map',p_map)
-      where user_id=auth.uid() and game_id='animal-champion' and session_id='your-zoo-v1' and event_id=p_animal and points<0;
-    state := public.animal_zoo_state();
-  end if;
-  return state->'placements';
+  if p_animal is not null or p_map is not null then raise exception 'Use the inventory to place an animal'; end if;
+  return (select coalesce(jsonb_object_agg(c.species,c.map),'{}'::jsonb) from public.animal_zoo_copies() c
+    where not c.removed and c.map is not null);
 end;
 $$;
 revoke all on function public.animal_zoo_placements(text,text) from public, anon;
@@ -555,8 +561,6 @@ set search_path = ''
 as $$
 declare
   current_user_id uuid := auth.uid();
-  zoo_state jsonb;
-  zoo_map text;
   inserted_event boolean := false;
   event_accepted boolean := false;
   current_total bigint := 0;
@@ -570,25 +574,8 @@ begin
     raise exception 'Use the Car King garage transaction for these events';
   end if;
 
-  if trim(p_game_id) = 'animal-champion' and trim(p_session_id) = 'your-zoo-v1' then
-    if not exists (select 1 from public.animal_zoo_catalog() where id=trim(p_event_id) and visitors>0 and p_points=-price) then
-      raise exception 'Invalid zoo adoption price or animal';
-    end if;
-    zoo_state := public.animal_zoo_state();
-    if not (zoo_state->'owned' ? trim(p_event_id)) then
-      if not (zoo_state->'discovered' ? trim(p_event_id)) then raise exception 'guess_required'; end if;
-      zoo_map := p_metadata->>'zoo_map';
-      if zoo_map is null then
-        select m.id into zoo_map from public.animal_zoo_catalog() m where trim(p_event_id)=any(m.species)
-          and zoo_state->'owned' ? m.id order by m.threshold limit 1;
-        zoo_map := coalesce(zoo_map,'home');
-      end if;
-      if not ((zoo_map='home' and exists (select 1 from public.animal_zoo_traits() where id=trim(p_event_id) and starter))
-        or ((zoo_state->'owned' ? zoo_map) and exists
-          (select 1 from public.animal_zoo_catalog() where id=zoo_map and trim(p_event_id)=any(species))))
-      then raise exception 'habitat_required'; end if;
-      p_metadata := jsonb_build_object('zoo_map',zoo_map);
-    end if;
+  if trim(p_game_id)='animal-champion' and trim(p_session_id) in ('your-zoo-v1','your-zoo-v2') then
+    raise exception 'Use the zoo inventory transaction';
   end if;
 
   if coalesce(trim(p_game_id), '') = '' then
@@ -680,44 +667,67 @@ $$;
 revoke all on function public.apply_game_points_event(text, text, text, integer, jsonb, timestamptz) from public, anon;
 grant execute on function public.apply_game_points_event(text, text, text, integer, jsonb, timestamptz) to authenticated;
 
+-- Older clients cannot move a resident or write to the retired purchase path.
 create or replace function public.animal_zoo_command(p_action text,p_animal text default null,p_map text default null)
-returns jsonb language plpgsql security definer set search_path = '' as $$
-declare
-  state jsonb := public.animal_zoo_state();
-  cost integer;
-  purchase record;
-begin
-  if p_action='buy' then
-    select price into cost from public.animal_zoo_catalog() where id=p_animal and visitors>0;
-    if cost is null then return state || '{"accepted":false,"reason":"invalid"}'::jsonb; end if;
-    if not (state->'owned' ? p_animal) then
-      begin
-        select * into purchase from public.apply_game_points_event('animal-champion','your-zoo-v1',p_animal,-cost,
-          jsonb_build_object('zoo_map',p_map));
-        if not purchase.accepted and purchase.reason <> 'duplicate' then
-          return state || jsonb_build_object('accepted',false,'reason',purchase.reason);
-        end if;
-      exception when raise_exception then
-        if sqlerrm in ('guess_required','habitat_required') then
-          return state || jsonb_build_object('accepted',false,'reason',sqlerrm);
-        end if;
-        raise;
-      end;
-      state := public.animal_zoo_state();
-    end if;
-  elsif p_action='place' then
-    if p_animal is null or p_map is null then return state || '{"accepted":false,"reason":"invalid"}'::jsonb; end if;
-    begin
-      perform public.animal_zoo_placements(p_animal,p_map);
-      state := public.animal_zoo_state();
-    exception when raise_exception then
-      if sqlerrm='Invalid zoo placement' then return state || '{"accepted":false,"reason":"invalid"}'::jsonb; end if;
-      raise;
-    end;
-  elsif p_action is distinct from 'list' then return state || '{"accepted":false,"reason":"invalid"}'::jsonb;
-  end if;
-  return state || '{"accepted":true}'::jsonb;
-end;
+returns jsonb language sql security definer set search_path = '' as $$
+  select jsonb_build_object('accepted',false,'reason','update_required')
 $$;
 revoke all on function public.animal_zoo_command(text,text,text) from public, anon;
 grant execute on function public.animal_zoo_command(text,text,text) to authenticated;
+
+create or replace function public.animal_zoo_inventory(p_action text,p_animal text,p_map text,p_copy text,p_request text,p_quantity integer)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  player uuid := auth.uid();
+  state jsonb := public.animal_zoo_state();
+  item record;
+  animal record;
+  last_number integer;
+  refund integer;
+begin
+  -- animal_zoo_state holds the player's transaction lock until both ledger and wallet commit.
+  if p_action='buy' then
+    select a.id,a.price,t.starter into item from public.animal_zoo_catalog() a join public.animal_zoo_traits() t using(id) where a.id=p_animal;
+    if not found or p_request is null or p_request !~* '^[a-f0-9-]{36}$' or coalesce(p_quantity,0) not between 1 and 10 then
+      return state || '{"accepted":false,"reason":"invalid"}'::jsonb;
+    end if;
+    if exists(select 1 from public.animal_zoo_copies() where key=p_request||':1') then return state||'{"accepted":true}'::jsonb; end if;
+    if not (state->'discovered' ? p_animal) then return state||'{"accepted":false,"reason":"guess_required"}'::jsonb; end if;
+    if not item.starter and not exists(select 1 from public.animal_zoo_catalog() m where p_animal=any(m.species) and state->'owned' ? m.id)
+      then return state||'{"accepted":false,"reason":"habitat_required"}'::jsonb; end if;
+    update public.user_points_totals set total_points=total_points-item.price*p_quantity,updated_at=now()
+      where user_id=player and total_points>=item.price*p_quantity;
+    if not found then return state||'{"accepted":false,"reason":"insufficient_points"}'::jsonb; end if;
+    select coalesce(max(number),0) into last_number from public.animal_zoo_copies() where species=p_animal;
+    insert into public.user_points_events(user_id,game_id,session_id,event_id,points,label,metadata)
+      select player,'animal-champion','your-zoo-v2',p_request||':'||i,-item.price,'Zoo adoption',
+        jsonb_build_object('species',p_animal,'number',last_number+i) from generate_series(1,p_quantity) i;
+  elsif p_action in ('place','remove') then
+    select * into animal from public.animal_zoo_copies() where key=p_copy;
+    if not found then return state||'{"accepted":false,"reason":"invalid"}'::jsonb; end if;
+    if p_action='place' then
+      if animal.removed then return state||'{"accepted":false,"reason":"invalid"}'::jsonb; end if;
+      if animal.map is not null then
+        if animal.map=p_map then return state||'{"accepted":true}'::jsonb; end if;
+        return state||'{"accepted":false,"reason":"already_placed"}'::jsonb;
+      end if;
+      if p_map is null or not ((p_map='home' and exists(select 1 from public.animal_zoo_traits() where id=animal.species and starter))
+        or (state->'owned' ? p_map and exists(select 1 from public.animal_zoo_catalog() where id=p_map and animal.species=any(species))))
+        then return state||'{"accepted":false,"reason":"habitat_required"}'::jsonb; end if;
+      update public.user_points_events set metadata=metadata||jsonb_build_object('zoo_map',p_map) where id=animal.row_id and user_id=player;
+    elsif not animal.removed then
+      refund := animal.price/2;
+      update public.user_points_events set metadata=metadata||'{"removed":true}'::jsonb where id=animal.row_id and user_id=player;
+      insert into public.user_points_events(user_id,game_id,session_id,event_id,points,label)
+        values(player,'animal-champion','your-zoo-v2','sale/'||p_copy,refund,'Zoo animal trade');
+      insert into public.user_points_totals as wallet(user_id,total_points) values(player,refund)
+        on conflict(user_id) do update set total_points=wallet.total_points+excluded.total_points,updated_at=now();
+    end if;
+  elsif p_action is distinct from 'list' then return state||'{"accepted":false,"reason":"invalid"}'::jsonb;
+  else return state||'{"accepted":true}'::jsonb;
+  end if;
+  return public.animal_zoo_state()||'{"accepted":true}'::jsonb;
+end;
+$$;
+revoke all on function public.animal_zoo_inventory(text,text,text,text,text,integer) from public, anon;
+grant execute on function public.animal_zoo_inventory(text,text,text,text,text,integer) to authenticated;
