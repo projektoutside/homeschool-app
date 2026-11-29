@@ -22,20 +22,29 @@ export class Habitat {
     this.paused = paused;
     this.last = null;
     this.elapsed = 0;
-    // Each resident has a private exhibit even when several use the same map artwork.
-    this.actors = animals.map(animal => {
+    this.actors = animals.map((animal, index) => {
       const type = types[animal.id] ?? 'walk';
       const profile = profiles[type];
       const node = document.createElement('button');
       node.type = 'button';
       node.className = 'zoo-creature';
-      node.setAttribute('aria-label', 'Meet ' + animal.name);
+      const shared = animals.length > 1;
+      node.setAttribute('aria-label', 'Meet ' + animal.name + (shared ? ' #' + animal.number : ''));
       const sprite = document.createElement('span');
       sprite.style.backgroundImage = 'url("zoo/art/' + animal.id + '.webp")';
       node.append(sprite);
+      if (shared) {
+        const tag = document.createElement('small');
+        tag.className = 'resident-number';
+        tag.textContent = '#' + animal.number;
+        tag.setAttribute('aria-hidden','true');
+        node.append(tag);
+      }
       stage.append(node);
-      const actor = {animal, profile, type, node, sprite, x:.34, goal:.81, depth:profile.depth[0],
-        targetDepth:profile.depth[1], speed:0, phase:0, face:1, rest:0, reaction:0};
+      const face = index % 2 ? -1 : 1;
+      const actor = {animal, profile, type, node, sprite, index, x:face > 0 ? .22 : .78,
+        goal:face > 0 ? .91 : .09, depth:lerp(...profile.depth, index / animals.length),
+        targetDepth:between(...profile.depth), speed:0, phase:index * .37, face, rest:0, reaction:0};
       node.onclick = () => {
         this.aim(actor, actor.x < .5 ? actor.x + .21 : actor.x - .21);
         actor.reaction = 1.55;
@@ -80,11 +89,15 @@ export class Habitat {
   measure() {
     this.width = this.stage.clientWidth;
     this.height = this.stage.clientHeight;
+    const laneWidth = this.width / this.actors.length;
     const guest = this.boardwalk.firstElementChild;
     this.floor = this.height - this.boardwalk.offsetHeight - (guest?.offsetHeight ?? 0) - 4;
     for (const actor of this.actors) {
       const fraction = actor.animal.id === 'moose' ? .35 : actor.profile.size;
       actor.size = Math.max(1, Math.min(Math.max(45, this.width * fraction), this.height * .52, this.width * .38, this.floor - 8, 290));
+      if (this.actors.length > 1) actor.size = Math.min(actor.size, Math.max(44, laneWidth * .56));
+      actor.startX = laneWidth * actor.index + actor.size / 2 + 8;
+      actor.travel = Math.max(1, laneWidth - actor.size - 16);
       actor.node.style.width = actor.size + 'px';
     }
     this.draw(0);
@@ -96,7 +109,7 @@ export class Habitat {
     actor.rest = 0;
   }
 
-  call(position = .5) {
+  call(position = .5, copyKey) {
     this.marker?.remove();
     const marker = document.createElement('span');
     marker.className = 'gather-marker';
@@ -104,10 +117,9 @@ export class Habitat {
     this.stage.append(marker);
     this.marker = marker;
     for (const actor of this.actors) {
-      const pad = actor.size / 2 + 8;
-      const x = clamp(position * this.width, pad, this.width - pad);
-      this.aim(actor, (x - pad) / Math.max(1, this.width - 2 * pad));
-      marker.style.left = x + 'px';
+      if (copyKey && actor.animal.key !== copyKey) continue;
+      this.aim(actor, (position * this.width - actor.startX) / actor.travel);
+      marker.style.left = (copyKey ? actor.startX + actor.goal * actor.travel : clamp(position * this.width, 8, this.width - 8)) + 'px';
       marker.style.top = Math.min(this.floor - 3, actor.targetDepth * this.height) + 'px';
       if (this.paused) actor.x = actor.goal;
     }
@@ -135,7 +147,7 @@ export class Habitat {
       const {profile, type, node, sprite, size} = a;
       const flying = type === 'fly' || type === 'hover';
       const swimming = type === 'swim' || type === 'float';
-      const range = Math.max(1, this.width - size - 16);
+      const range = a.travel;
       const distance = (a.goal - a.x) * range;
       a.reaction = Math.max(0, a.reaction - dt);
       a.rest = Math.max(0, a.rest - dt);
@@ -172,7 +184,7 @@ export class Habitat {
       const half = size / 2;
       const radians = angle * Math.PI / 180;
       const extent = half * scale * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
-      const x = clamp(half + 8 + a.x * range, extent + 2, this.width - extent - 2);
+      const x = clamp(a.startX + a.x * range, extent + 2, this.width - extent - 2);
       const y = clamp((a.depth + lift) * this.height - (flying ? 0 : half * .52), extent + 2, this.floor - extent);
       node.style.left = x + 'px';
       node.style.top = y + 'px';

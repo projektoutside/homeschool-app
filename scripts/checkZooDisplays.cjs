@@ -16,7 +16,7 @@ async function main() {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch(
     engine === 'chromium' && process.env.CHROME_CHANNEL ? {channel:process.env.CHROME_CHANNEL} : {});
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({hasTouch:true});
     await page.goto(url);
     await page.evaluate(async () => {
       const {earnStandalonePoints,zooWallet} = await import('./zoo/wallet.js');
@@ -31,6 +31,12 @@ async function main() {
         const [mapId] = destinations(item,bought.owned,maps);
         await zooWallet('place',item,{copyId:copy.key,mapId});
       }
+      const item = catalog.find(animal => animal.id === 'moose');
+      const herd = await zooWallet('buy',item,{quantity:3});
+      for (const [number,mapId] of [[2,'map-birch'],[3,'home']]) {
+        const copy = herd.copies.find(c => c.species === 'moose' && c.number === number);
+        if (!(await zooWallet('place',item,{copyId:copy.key,mapId})).accepted) throw Error('Moose fixture placement failed');
+      }
     });
     await page.locator('#menuReveal').click();
     await page.locator('#zooOpen').click();
@@ -39,9 +45,22 @@ async function main() {
       await page.locator('.zoo-navigation [data-view=visit]').click();
       await page.locator('[data-habitat=Woodland]').click();
       await page.getByLabel('Choose an animal exhibit').selectOption({label:'Moose #1'});
-      await page.locator('.zoo-creature').dispatchEvent('click');
+      await page.getByRole('heading',{name:'Birch Hollow'}).waitFor();
+      const actors = page.locator('.zoo-creature');
+      assert.deepEqual(await actors.evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),['Meet Moose #1','Meet Moose #2']);
       const pause = page.locator('[data-pause]');
-      if (await pause.innerText() === 'Pause motion') await pause.click();
+      if (await pause.innerText() === 'Play motion') await pause.click();
+      const starts = await actors.evaluateAll(nodes => nodes.map(n => parseFloat(n.style.left)));
+      await page.waitForFunction(x => [...document.querySelectorAll('.zoo-creature')].every((n,i) => Math.abs(parseFloat(n.style.left)-x[i])>1),starts);
+      await pause.click();
+      for (const [i,name] of ['Moose #1','Moose #2'].entries()) {
+        const actor = page.getByRole('button',{name:'Meet '+name, exact:true});
+        await actor.tap();
+        assert.equal(await page.locator('#zooFeatured').innerText(),name);
+        assert.match(await page.locator('#zooStatus').innerText(),new RegExp(name+' pauses'));
+        assert.equal(await actor.getAttribute('data-reacting'),'true');
+        if (i === 0) assert.equal(await actors.nth(1).getAttribute('data-reacting'),'false');
+      }
       for (const target of [0,1]) {
         await page.locator('.habitat-stage').evaluate((stage, edge) => {
           const box = stage.getBoundingClientRect();
@@ -50,13 +69,18 @@ async function main() {
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const issues = await page.evaluate(() => {
           const rect = s => document.querySelector(s).getBoundingClientRect();
-          const stage = rect('.habitat-stage'), sprite = rect('.zoo-creature span');
+          const stage = rect('.habitat-stage');
           const visitor = rect('.zoo-boardwalk i'), boardwalk = rect('.zoo-boardwalk');
           const nav = rect('.zoo-navigation'), regions = rect('.zoo-habitats');
           const errors = [];
           if (document.documentElement.scrollWidth > innerWidth+1) errors.push('Page overflow');
-          if (sprite.left < stage.left-1 || sprite.right > stage.right+1 || sprite.top < stage.top-1 ||
-              sprite.bottom > Math.min(visitor.top, boardwalk.top)+1) errors.push('Sprite cropped or obscured');
+          for (const node of document.querySelectorAll('.zoo-creature')) {
+            const sprite = node.querySelector('span').getBoundingClientRect();
+            if (sprite.left < stage.left-1 || sprite.right > stage.right+1 || sprite.top < stage.top-1 ||
+                sprite.bottom > Math.min(visitor.top, boardwalk.top)+1) errors.push('Sprite cropped or obscured');
+            const hit = document.elementFromPoint(sprite.x+sprite.width/2,sprite.y+sprite.height/2);
+            if (!node.contains(hit)) errors.push('Animal tap target obscured');
+          }
           if (Math.min(nav.right,regions.right)-Math.max(nav.left,regions.left)>1 &&
               Math.min(nav.bottom,regions.bottom)-Math.max(nav.top,regions.top)>1) errors.push('Navigation overlap');
           return errors;

@@ -223,6 +223,11 @@ export class YourZoo {
     const featured = guest ?? residents.find(item => item.key === this.selected) ?? residents[0];
     const map = this.maps.find(m => m.id === featured.map && this.owned.has(m.id) && m.species.includes(featured.id));
     const exhibitName = map?.name ?? this.habitat + ' trail';
+    const pen = guest ? [guest] : residents.filter(item => item.species === featured.species && item.map === featured.map);
+    // Frame a small group so even a large collection keeps individually tappable residents.
+    const groupSize = 4;
+    const start = Math.floor(pen.indexOf(featured) / groupSize) * groupSize;
+    const inView = pen.slice(start, start + groupSize);
     const selectable = guest ? [...residents, guest] : residents;
     this.content.innerHTML = `<div class="habitat-visit">
       <div class="habitat-window">
@@ -242,32 +247,39 @@ export class YourZoo {
           <p id="zooFact"></p>
         </div>
         <div class="keeper-actions"></div>
-        <p class="habitat-progress">Tap ${featured.name} to say hello.</p>${milestone}
+        <p class="habitat-progress">${pen.length > inView.length ? inView.length + ' of ' + pen.length + ' in view. ' : ''}${pen.length > 1 ? 'Tap an animal to say hello.' : 'Tap ' + featured.name + ' to say hello.'}</p>${milestone}
       </div>
     </div>`;
     const stage = this.content.querySelector('.habitat-stage');
     stage.style.backgroundImage = 'url("zoo/art/' + backdrop(featured, map) + '.webp")';
     this.content.querySelector('select').onchange = event => {
       this.selected = event.target.value;
+      const neighbor = inView.find(item => item.key === this.selected);
+      if (neighbor) {
+        this.feature(neighbor, false);
+        return;
+      }
       this.preview = residents.some(c => c.key === this.selected) ? null : this.selected;
       this.render();
       this.content.querySelector('select').focus();
     };
-    this.scene = new Habitat(stage, [featured], this.liveVisitors, (item, reaction) => {
+    this.scene = new Habitat(stage, inView, this.liveVisitors, (item, reaction) => {
       this.feature(item, true);
-      this.status.textContent = item.name + ' ' + reaction + '.';
-    }, this.paused, backdrop(featured, map));
+      this.status.textContent = this.content.querySelector('#zooFeatured').textContent + ' ' + reaction + '.';
+    }, this.paused);
     this.feature(featured, false);
   }
 
   feature(item, speak) {
     this.selected = item.key ?? item.id;
+    this.content.querySelector('.exhibit-picker select').value = this.selected;
     const owned = Boolean(item.key);
+    const name = this.scene.actors.length > 1 ? item.name + ' #' + item.number : item.name;
     this.content.querySelector('#zooResidentLabel').textContent = owned ? 'Zoo resident #' + item.number : 'Visiting animal · preview';
-    this.content.querySelector('#zooFeatured').textContent = item.name;
+    this.content.querySelector('#zooFeatured').textContent = name;
     this.content.querySelector('#zooFact').textContent = fact(item.id).split('! ').slice(1).join('! ') || fact(item.id);
     this.content.querySelector('.keeper-actions').innerHTML = owned ?
-      '<button class="zoo-action" data-call type="button">Call ' + item.name + ' over</button>' +
+      '<button class="zoo-action" data-call type="button">Call ' + name + ' over</button>' +
       '<button data-view="inventory" type="button">Inventory</button>' :
       this.adoptionButton(item);
     if (speak) this.audio.playSequence([VOICE_LIBRARY.animals[item.id]]);
@@ -302,8 +314,8 @@ export class YourZoo {
       return;
     }
     if ('call' in data) {
-      this.scene.call();
-      this.status.textContent = 'Your animals are gathering at the viewing spot.';
+      this.scene.call(.5, this.selected);
+      this.status.textContent = this.content.querySelector('#zooFeatured').textContent + ' is coming closer.';
       return;
     }
     if (!data.view && !data.habitat && !data.preview) return;
