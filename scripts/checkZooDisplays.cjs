@@ -47,17 +47,18 @@ async function main() {
       await page.getByLabel('Choose an animal exhibit').selectOption({label:'Moose #1'});
       await page.getByRole('heading',{name:'Birch Hollow'}).waitFor();
       const actors = page.locator('.zoo-creature');
-      assert.deepEqual(await actors.evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),['Meet Moose #1','Meet Moose #2']);
+      const neighbors = ['Moose #1','Woodpecker #1','Moose #2'];
+      assert.deepEqual(await actors.evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),neighbors.map(n=>'Meet '+n));
       const pause = page.locator('[data-pause]');
       if (await pause.innerText() === 'Play motion') await pause.click();
       const starts = await actors.evaluateAll(nodes => nodes.map(n => parseFloat(n.style.left)));
       await page.waitForFunction(x => [...document.querySelectorAll('.zoo-creature')].every((n,i) => Math.abs(parseFloat(n.style.left)-x[i])>1),starts);
       await pause.click();
-      for (const [i,name] of ['Moose #1','Moose #2'].entries()) {
+      for (const [i,name] of neighbors.entries()) {
         const actor = page.getByRole('button',{name:'Meet '+name, exact:true});
         await actor.tap();
         assert.equal(await page.locator('#zooFeatured').innerText(),name);
-        assert.match(await page.locator('#zooStatus').innerText(),new RegExp(name+' pauses'));
+        assert.ok((await page.locator('#zooStatus').innerText()).startsWith(name+' '));
         assert.equal(await actor.getAttribute('data-reacting'),'true');
         if (i === 0) assert.equal(await actors.nth(1).getAttribute('data-reacting'),'false');
       }

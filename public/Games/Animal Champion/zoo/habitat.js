@@ -42,7 +42,7 @@ export class Habitat {
       }
       stage.append(node);
       const face = index % 2 ? -1 : 1;
-      const actor = {animal, profile, type, node, sprite, index, x:face > 0 ? .22 : .78,
+      const actor = {animal, profile, type, node, sprite, x:face > 0 ? .22 : .78,
         goal:face > 0 ? .91 : .09, depth:lerp(...profile.depth, index / animals.length),
         targetDepth:between(...profile.depth), speed:0, phase:index * .37, face, rest:0, reaction:0};
       node.onclick = () => {
@@ -89,14 +89,25 @@ export class Habitat {
   measure() {
     this.width = this.stage.clientWidth;
     this.height = this.stage.clientHeight;
-    const laneWidth = this.width / this.actors.length;
     const guest = this.boardwalk.firstElementChild;
     this.floor = this.height - this.boardwalk.offsetHeight - (guest?.offsetHeight ?? 0) - 4;
+    const flies = actor => actor.type === 'fly' || actor.type === 'hover';
+    const mixed = new Set(this.actors.map(a => a.animal.species)).size > 1;
+    const fliers = this.actors.filter(flies);
+    // A flying neighbor can cross above a walker without taking its tap target.
+    const layers = mixed && fliers.length && fliers.length < this.actors.length
+      ? [fliers, this.actors.filter(a => !flies(a))] : [this.actors];
     for (const actor of this.actors) {
+      const layer = layers.find(group => group.includes(actor));
+      const laneWidth = this.width / layer.length;
+      const split = this.floor * .40;
+      actor.ceiling = layers.length > 1 && !flies(actor) ? split : 0;
+      actor.floor = layers.length > 1 && flies(actor) ? split : this.floor;
       const fraction = actor.animal.id === 'moose' ? .35 : actor.profile.size;
       actor.size = Math.max(1, Math.min(Math.max(45, this.width * fraction), this.height * .52, this.width * .38, this.floor - 8, 290));
       if (this.actors.length > 1) actor.size = Math.min(actor.size, Math.max(44, laneWidth * .56));
-      actor.startX = laneWidth * actor.index + actor.size / 2 + 8;
+      actor.size = Math.min(actor.size, Math.max(1, (actor.floor - actor.ceiling - 4) / 1.25));
+      actor.startX = laneWidth * layer.indexOf(actor) + actor.size / 2 + 8;
       actor.travel = Math.max(1, laneWidth - actor.size - 16);
       actor.node.style.width = actor.size + 'px';
     }
@@ -185,7 +196,7 @@ export class Habitat {
       const radians = angle * Math.PI / 180;
       const extent = half * scale * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
       const x = clamp(a.startX + a.x * range, extent + 2, this.width - extent - 2);
-      const y = clamp((a.depth + lift) * this.height - (flying ? 0 : half * .52), extent + 2, this.floor - extent);
+      const y = clamp((a.depth + lift) * this.height - (flying ? 0 : half * .52), a.ceiling + extent + 2, a.floor - extent);
       node.style.left = x + 'px';
       node.style.top = y + 'px';
       node.dataset.reacting = String(a.reaction > 0);

@@ -2,12 +2,29 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { applyZoo, backdrop, destinations, exhibitResidents, rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
+import { applyZoo, backdrop, destinations, exhibitNeighbors, exhibitResidents, rateZoo, visitorForecast } from '../public/Games/Animal Champion/zoo/exhibits.js';
 import { ANIMAL_DATABASE } from '../public/Games/Animal Champion/js/animal-data.js';
 
 
 const zoo = new URL('../public/Games/Animal Champion/zoo/', import.meta.url);
 const catalog = JSON.parse(await readFile(new URL('catalog.json', zoo), 'utf8'));
+
+test('reserve neighbors share only their designated exhibit and placement', async () => {
+  const maps = JSON.parse(await readFile(new URL('maps.json',zoo)));
+  for (const map of maps) {
+    const groups = (map.sharedExhibits ?? []).flat();
+    assert.equal(new Set(groups).size,groups.length);
+    assert.ok(groups.every(species => map.species.includes(species)));
+    const residents = map.species.map(species=>({key:species,species,map:map.id}));
+    for (const animal of residents) {
+      const group = map.sharedExhibits?.find(g=>g.includes(animal.species)) ?? [animal.species];
+      assert.deepEqual(exhibitNeighbors(animal,[...residents,{...animal,map:'home'}],map),residents.filter(c=>group.includes(c.species)));
+    }
+  }
+  const birch = maps.find(m=>m.id==='map-birch');
+  assert.deepEqual(new Set(birch.sharedExhibits[0]),new Set(['beaver','moose','woodpecker']));
+  assert.equal(maps.find(m=>m.id==='map-fjord').sharedExhibits,undefined);
+});
 
 test('each collectible has a quiz identity and a four-frame transparent movement strip', async () => {
   assert.equal(new Set(catalog.map(item => item.id)).size, 20);

@@ -1,6 +1,12 @@
 export const HABITATS = ['Woodland', 'Coast', 'Wetlands', 'Grassland'];
 
-// Each map is a visitor route through separate species exhibits.
+// A reserve can have several exhibits. Only explicitly grouped species share a scene.
+export function exhibitNeighbors(featured, residents, map) {
+  if (!featured.key) return [featured];
+  const species = map?.sharedExhibits?.find(group => group.includes(featured.species)) ?? [featured.species];
+  return residents.filter(animal => animal.map === featured.map && species.includes(animal.species));
+}
+
 export function rateZoo(residents, maps = []) {
   const routes = new Map();
   const regions = new Set();

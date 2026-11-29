@@ -1,7 +1,7 @@
 import { ANIMAL_DATABASE } from '../js/animal-data.js';
 import { VOICE_LIBRARY } from '../js/voice-manifest.js';
 import { Habitat } from './habitat.js';
-import { HABITATS, rateZoo, exhibitResidents, visitorForecast, destinations, backdrop, loadInventory } from './exhibits.js';
+import { HABITATS, rateZoo, exhibitResidents, exhibitNeighbors, visitorForecast, destinations, backdrop, loadInventory } from './exhibits.js';
 import { zooWallet } from './wallet.js';
 
 const names = new Map(ANIMAL_DATABASE.map(animal => [animal.id, animal]));
@@ -223,18 +223,19 @@ export class YourZoo {
     const featured = guest ?? residents.find(item => item.key === this.selected) ?? residents[0];
     const map = this.maps.find(m => m.id === featured.map && this.owned.has(m.id) && m.species.includes(featured.id));
     const exhibitName = map?.name ?? this.habitat + ' trail';
-    const pen = guest ? [guest] : residents.filter(item => item.species === featured.species && item.map === featured.map);
+    const pen = exhibitNeighbors(featured, residents, map);
     // Frame a small group so even a large collection keeps individually tappable residents.
     const groupSize = 4;
     const start = Math.floor(pen.indexOf(featured) / groupSize) * groupSize;
     const inView = pen.slice(start, start + groupSize);
+    const mixed = inView.some(animal => animal.species !== featured.species);
     const selectable = guest ? [...residents, guest] : residents;
     this.content.innerHTML = `<div class="habitat-visit">
       <div class="habitat-window">
-        <div class="exhibit-heading"><div class="habitat-sign"><span>${featured.name} exhibit</span><h3>${exhibitName}</h3></div>
+        <div class="exhibit-heading"><div class="habitat-sign"><span>${mixed ? 'Shared ' + this.habitat.toLowerCase() + ' exhibit' : featured.name + ' exhibit'}</span><h3>${exhibitName}</h3></div>
           <button class="motion-control" type="button" data-pause>${this.paused ? 'Play motion' : 'Pause motion'}</button>
         </div>
-        <div class="habitat-stage" role="group" aria-label="${featured.name} habitat" data-land="${this.habitat.toLowerCase()}"></div>
+        <div class="habitat-stage" role="group" aria-label="${mixed ? exhibitName + ' animals' : featured.name + ' habitat'}" data-land="${this.habitat.toLowerCase()}"></div>
       </div>
       <div class="keeper-panel">
         <label class="exhibit-picker">Exhibit
