@@ -260,6 +260,20 @@ test('release build inspects both bundle modules and enforces the base size limi
 const fixedAnimalBundleEntries = [
   'game_assets/assets/Games/Animal Champion/index.html',
   'game_assets/assets/Games/Animal Champion/zoo/catalog.json',
+  'game_assets/assets/Games/Animal Champion/zoo/exhibits.js',
+  'game_assets/assets/Games/Animal Champion/zoo/maps.json',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-ice.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-grass.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-marsh.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/home-steppe.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-birch.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-fjord.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-lagoon.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-meadow.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-aurora.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-eelgrass.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-kopje.webp',
+  'game_assets/assets/Games/Animal Champion/zoo/art/reserve-steppe.webp',
   'game_assets/assets/Games/Animal Champion/zoo/wallet.js',
   'game_assets/assets/Games/Animal Champion/zoo/habitat.js',
   'game_assets/assets/Games/Animal Champion/zoo/zoo.js',
@@ -299,8 +313,8 @@ const requiredAnimalBundleEntries = [
 ];
 
 test('Android bundle inspector accepts a complete exact Animal Champion archive', async () => {
-  assert.equal(requiredAnimalBundleEntries.length, 484);
-  assert.equal(new Set(requiredAnimalBundleEntries).size, 484);
+  assert.equal(requiredAnimalBundleEntries.length, 498);
+  assert.equal(new Set(requiredAnimalBundleEntries).size, 498);
 
   const archivePath = await createSyntheticAnimalBundle(requiredAnimalBundleEntries);
   const { stdout } = await runAnimalBundleInspector(archivePath);

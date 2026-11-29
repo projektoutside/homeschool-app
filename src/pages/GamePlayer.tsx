@@ -10,7 +10,8 @@ import { useZoomLock } from '../hooks/useZoomLock';
 import { useManagerConfig } from '../hooks/useManagerConfig';
 import { supabase } from '../lib/supabase';
 import { getGameHostPolicy } from '../utils/gameHostPolicy';
-import { loadWordShopPrices, loadZooPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
+import { loadWordShopPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
+import { openZooCatalog } from '../utils/zooShop';
 import { teardownIframeElement, teardownIframeElementWhenDisconnected } from '../utils/iframeLifecycle';
 import { GAME_STAMINA_COST, getSecondsUntilNextRecharge } from '../utils/stamina';
 import { resumeIframeRuntime, syncIframeSoundSettings } from '../utils/iframeRuntime';
@@ -371,6 +372,7 @@ const GamePlayer: React.FC = () => {
                 orientation?: unknown;
                 requestId?: unknown;
                 itemId?: unknown;
+                mapId?: unknown;
                 command?: Record<string, unknown>;
                 userId?: unknown;
             } | null;
@@ -480,7 +482,8 @@ const GamePlayer: React.FC = () => {
                 && (!zooRequest || (user?.id && message.userId === user.id)) && event.origin === window.location.origin
                 && typeof message.requestId === 'string' && message.requestId.length <= 80
                 && message.sessionId === pointsSessionId
-                && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string'))) {
+                && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string')
+                    || (zooRequest && message.action === 'place' && typeof message.itemId === 'string' && typeof message.mapId === 'string'))) {
                 const frame = iframeRef.current;
                 const source = frame?.contentWindow;
                 const requestId = message.requestId;
@@ -488,6 +491,7 @@ const GamePlayer: React.FC = () => {
                 const shopGame = zooRequest ? ANIMAL_CHAMPION_GAME_ID : WORD_PUZZLE_GAME_ID;
                 const shopSession = zooRequest ? 'your-zoo-v1' : WORD_SHOP_SESSION;
                 const itemId = typeof message.itemId === 'string' ? message.itemId : '';
+                const mapId = typeof message.mapId === 'string' ? message.mapId : '';
                 const reply = (result: object) => {
                     if (frame?.isConnected && source !== null && source === iframeRef.current?.contentWindow) {
                         source?.postMessage({ type: zooRequest ? 'ANIMAL_ZOO_RESULT' : WORD_SHOP_RESULT, requestId, userId: requestUserId, sessionId: pointsSessionId, ...result }, event.origin);
@@ -498,7 +502,39 @@ const GamePlayer: React.FC = () => {
                         reply({ accepted: false, reason: 'wallet_sync' });
                         return;
                     }
-                    const prices = await (zooRequest ? loadZooPrices(frame.src) : loadWordShopPrices(frame.src));
+                    const zoo = zooRequest ? await openZooCatalog(frame.src) : null;
+                    const prices = zoo?.prices ?? await loadWordShopPrices(frame.src);
+                    if (zoo && (message.action !== 'buy' || zoo.maps.some(map => map.id === itemId))) {
+                        const owned = await listPointPurchases(shopGame, shopSession);
+                        if (message.action === 'list' || message.action === 'place') {
+                            const moving = message.action === 'place';
+                            if (moving && !zoo.canPlace(owned, itemId, mapId, zoo.maps)) {
+                                reply({accepted:false, reason:'invalid'});
+                                return;
+                            }
+                            let placements;
+                            if (isGuest) {
+                                const result = await zoo.localPlacements(requestUserId, owned, zoo.maps,
+                                    moving ? itemId : undefined, moving ? mapId : undefined);
+                                if (!result.accepted) throw Error('Placement unavailable');
+                                placements = result.placements;
+                            } else {
+                                if (!supabase) throw Error('Profile offline');
+                                const {data, error} = await supabase.rpc('animal_zoo_placements', {
+                                    p_animal: moving ? itemId : null, p_map: moving ? mapId : null,
+                                });
+                                if (error) throw error;
+                                placements = data;
+                            }
+                            reply({accepted:true, totalPoints, owned:owned.filter(id => prices.has(id)), placements});
+                            return;
+                        }
+                        const map = zoo.maps.find(entry => entry.id === itemId);
+                        if (map && !owned.includes(itemId) && zoo.attendance(zoo.animals.filter(a => owned.includes(a.id))) < map.threshold) {
+                            reply({accepted:false, reason:'visitor_gate'});
+                            return;
+                        }
+                    }
                     if (message.action === 'list') {
                         const owned = await listPointPurchases(shopGame, shopSession);
                         reply({ accepted: true, totalPoints, owned: owned.filter((id) => prices.has(id)) });
@@ -511,7 +547,7 @@ const GamePlayer: React.FC = () => {
                     }
                     const result = await purchasePointItem({
                         gameId: shopGame, sessionId: shopSession, eventId: itemId,
-                        points: price, label: zooRequest ? 'Zoo adoption' : 'Word Shop purchase',
+                        points: price, label: zooRequest ? (itemId.startsWith('map-') ? 'Zoo map' : 'Zoo adoption') : 'Word Shop purchase',
                     });
                     reply({ ...result, itemId });
                 })().catch(() => reply({ accepted: false, reason: 'wallet_sync' }));

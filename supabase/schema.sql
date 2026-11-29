@@ -389,6 +389,71 @@ create policy "Users can read own points events"
 drop policy if exists "Users can insert own points events" on public.user_points_events;
 revoke insert, update, delete on public.user_points_events from public, anon, authenticated;
 
+-- Keep this points catalog in parity with the two packaged zoo catalogs.
+create or replace function public.animal_zoo_catalog()
+returns table (id text, habitat text, visitors integer, price integer, threshold integer, species text[])
+language sql immutable set search_path = '' as $$
+  values
+    ('beaver', 'Woodland', 3, 20, 0, null::text[]),
+    ('raccoon', 'Woodland', 3, 30, 0, null::text[]),
+    ('skunk', 'Woodland', 3, 20, 0, null::text[]),
+    ('moose', 'Woodland', 7, 80, 0, null::text[]),
+    ('woodpecker', 'Woodland', 7, 50, 0, null::text[]),
+    ('puffin', 'Coast', 7, 50, 0, null::text[]),
+    ('sea-otter', 'Coast', 7, 70, 0, null::text[]),
+    ('lobster', 'Coast', 7, 50, 0, null::text[]),
+    ('seahorse', 'Coast', 14, 100, 0, null::text[]),
+    ('walrus', 'Coast', 14, 120, 0, null::text[]),
+    ('swan', 'Wetlands', 3, 30, 0, null::text[]),
+    ('heron', 'Wetlands', 7, 50, 0, null::text[]),
+    ('shoebill', 'Wetlands', 14, 120, 0, null::text[]),
+    ('kingfisher', 'Wetlands', 14, 100, 0, null::text[]),
+    ('dragonfly', 'Wetlands', 7, 40, 0, null::text[]),
+    ('butterfly', 'Grassland', 3, 10, 0, null::text[]),
+    ('bee', 'Grassland', 3, 10, 0, null::text[]),
+    ('ladybug', 'Grassland', 3, 10, 0, null::text[]),
+    ('saiga', 'Grassland', 14, 120, 0, null::text[]),
+    ('secretary-bird', 'Grassland', 14, 110, 0, null::text[]),
+    ('map-birch', 'Woodland', 0, 40, 12, array['beaver','raccoon','skunk','moose','woodpecker']),
+    ('map-fjord', 'Coast', 0, 65, 38, array['puffin','sea-otter','lobster']),
+    ('map-lagoon', 'Wetlands', 0, 80, 55, array['swan','heron','shoebill','kingfisher','dragonfly']),
+    ('map-meadow', 'Grassland', 0, 50, 22, array['bee','butterfly','ladybug']),
+    ('map-aurora', 'Coast', 0, 110, 105, array['walrus']),
+    ('map-eelgrass', 'Coast', 0, 90, 80, array['seahorse','lobster']),
+    ('map-kopje', 'Grassland', 0, 130, 135, array['secretary-bird']),
+    ('map-steppe', 'Grassland', 0, 150, 160, array['saiga'])
+$$;
+
+-- The animal's purchase row also holds its current map. Older rows use their home exhibit.
+create or replace function public.animal_zoo_placements(p_animal text default null, p_map text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  player uuid := auth.uid();
+  placements jsonb;
+begin
+  if player is null then raise exception 'Not authenticated'; end if;
+  if p_animal is not null or p_map is not null then
+    if p_map is null or not exists (select 1 from public.animal_zoo_catalog() where id = p_animal and visitors > 0)
+       or (p_map <> 'home' and not exists (
+         select 1 from public.animal_zoo_catalog() m join public.user_points_events e on e.event_id = m.id
+         where m.id = p_map and p_animal = any(m.species) and e.user_id = player and e.points = -m.price
+           and e.game_id = 'animal-champion' and e.session_id = 'your-zoo-v1'
+       )) then raise exception 'Invalid zoo placement'; end if;
+    update public.user_points_events
+       set metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('zoo_map', p_map)
+     where user_id = player and game_id = 'animal-champion' and session_id = 'your-zoo-v1'
+       and event_id = p_animal and points < 0;
+    if not found then raise exception 'Animal not owned'; end if;
+  end if;
+  select coalesce(jsonb_object_agg(event_id, metadata->>'zoo_map'), '{}'::jsonb) into placements
+    from public.user_points_events where user_id = player and game_id = 'animal-champion'
+      and session_id = 'your-zoo-v1' and points < 0 and metadata ? 'zoo_map';
+  return placements;
+end;
+$$;
+revoke all on function public.animal_zoo_placements(text,text) from public, anon;
+grant execute on function public.animal_zoo_placements(text,text) to authenticated;
+
 create or replace function public.apply_game_points_event(
   p_game_id text,
   p_session_id text,
@@ -418,20 +483,21 @@ begin
   end if;
 
   if trim(p_game_id) = 'animal-champion' and trim(p_session_id) = 'your-zoo-v1' then
-    if p_points is distinct from (case
-      when trim(p_event_id) in ('butterfly', 'bee', 'ladybug') then -10
-      when trim(p_event_id) in ('beaver', 'skunk') then -20
-      when trim(p_event_id) in ('raccoon', 'swan') then -30
-      when trim(p_event_id) in ('dragonfly') then -40
-      when trim(p_event_id) in ('woodpecker', 'puffin', 'lobster', 'heron') then -50
-      when trim(p_event_id) in ('sea-otter') then -70
-      when trim(p_event_id) in ('moose') then -80
-      when trim(p_event_id) in ('seahorse', 'kingfisher') then -100
-      when trim(p_event_id) in ('secretary-bird') then -110
-      when trim(p_event_id) in ('walrus', 'shoebill', 'saiga') then -120
-      else 0 end) or coalesce(p_points, 0) >= 0 then
+    if not exists (select 1 from public.animal_zoo_catalog() where id = trim(p_event_id) and p_points = -price) then
       raise exception 'Invalid zoo adoption price or animal';
     end if;
+    if exists (
+      select 1 from public.animal_zoo_catalog() m where m.id = trim(p_event_id) and m.threshold > 0
+        and m.threshold > (
+          select coalesce(sum(daily + case when n >= 5 then 20 when n >= 3 then 8 else 0 end), 0)
+          from (
+            select sum(a.visitors) as daily, count(*) as n
+            from public.animal_zoo_catalog() a join public.user_points_events e on e.event_id = a.id
+            where a.visitors > 0 and e.user_id = current_user_id and e.game_id = 'animal-champion'
+              and e.session_id = 'your-zoo-v1' and e.points = -a.price group by a.habitat
+          ) regions
+        )
+    ) then raise exception 'Zoo visitor milestone required'; end if;
   end if;
 
   if coalesce(trim(p_game_id), '') = '' then

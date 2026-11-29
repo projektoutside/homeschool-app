@@ -1,5 +1,7 @@
-// The standalone zoo keeps earnings and adoptions in one serialized transaction.
-function localTransaction(change, mode = 'readwrite') {
+import { attendance, canPlace, loadInventory } from './exhibits.js';
+
+// Read and write each local zoo using one IndexedDB transaction.
+function localTransaction(change, mode = 'readwrite', key = 'standalone') {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('animal-champion-zoo', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('wallet');
@@ -8,12 +10,12 @@ function localTransaction(change, mode = 'readwrite') {
       const db = request.result;
       const tx = db.transaction('wallet', mode);
       const store = tx.objectStore('wallet');
-      const read = store.get('standalone');
+      const read = store.get(key);
       let result;
       read.onsuccess = () => {
         const state = read.result ?? { totalPoints: 0, owned: [] };
         result = change(state);
-        if (mode === 'readwrite' && result.accepted) store.put(state, 'standalone');
+        if (mode === 'readwrite' && result.accepted) store.put(state, key);
       };
       tx.oncomplete = () => { db.close(); resolve(result); };
       tx.onabort = () => { db.close(); reject(tx.error ?? Error('Storage unavailable')); };
@@ -26,15 +28,39 @@ export const earnStandalonePoints = (points) => localTransaction((state) => {
   return { accepted: true };
 });
 
-export function zooWallet(action, item) {
-  if (window.parent === window) return localTransaction((state) => {
-    if (action === 'buy' && !state.owned.includes(item.id)) {
-      if (state.totalPoints < item.price) return { ...state, accepted: false, reason: 'insufficient_points' };
-      state.totalPoints -= item.price;
-      state.owned.push(item.id);
+export function localPlacements(profile, owned, maps, animal, map) {
+  return localTransaction(state => {
+    state.placements ??= {};
+    if (animal) {
+      if (!canPlace(owned, animal, map, maps)) return {accepted:false, reason:'invalid'};
+      state.placements[animal] = map;
     }
-    return { ...state, accepted: true };
-  }, action === 'list' ? 'readonly' : 'readwrite');
+    return {accepted:true, placements:state.placements};
+  }, animal ? 'readwrite' : 'readonly', 'placements/' + profile);
+}
+
+export async function zooWallet(action, item, mapId) {
+  if (window.parent === window) {
+    const {animals, maps} = await loadInventory();
+    return localTransaction(state => {
+      state.placements ??= {};
+      if (action === 'place') {
+        if (!canPlace(state.owned, item.id, mapId, maps)) return {accepted:false, reason:'invalid'};
+        state.placements[item.id] = mapId;
+      } else if (action === 'buy' && !state.owned.includes(item.id)) {
+        const entry = [...animals, ...maps].find(candidate => candidate.id === item.id);
+        if (!entry) return {accepted:false, reason:'invalid'};
+        if (entry.threshold > attendance(animals.filter(a => state.owned.includes(a.id)))) {
+          return {...state, accepted:false, reason:'visitor_gate'};
+        }
+        if (state.totalPoints < entry.price) return {...state, accepted:false, reason:'insufficient_points'};
+        state.totalPoints -= entry.price;
+        state.owned.push(entry.id);
+      }
+      return {...state, accepted:true};
+    }, action === 'list' ? 'readonly' : 'readwrite');
+  }
+
 
   const bridge = window.LAHSPointsBridge;
   const ctx = bridge?.getState();
@@ -63,6 +89,6 @@ export function zooWallet(action, item) {
     const timer = setTimeout(() => finish(reject, Error('The wallet timed out. Reload your zoo to check your points.')), 8000);
     window.addEventListener('message', receive);
     parent.postMessage({ type: 'ANIMAL_ZOO_REQUEST', gameId: 'animal-champion', action, itemId: item?.id,
-      userId: ctx.userId, sessionId: ctx.sessionId, requestId }, location.origin);
+      mapId, userId: ctx.userId, sessionId: ctx.sessionId, requestId }, location.origin);
   });
 }

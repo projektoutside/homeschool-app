@@ -9,10 +9,6 @@ export function loadWordShopPrices(frameSource: string): Promise<Map<string, num
   return loadPrices(new URL('phonics-shop-catalog.json', frameSource), ITEM_PATTERN);
 }
 
-export function loadZooPrices(frameSource: string): Promise<Map<string, number>> {
-  return loadPrices(new URL('zoo/catalog.json', frameSource), /^[a-z]+(?:-[a-z]+)*$/);
-}
-
 function loadPrices(url: URL, itemPattern: RegExp): Promise<Map<string, number>> {
   if (url.origin !== window.location.origin) return Promise.reject(new Error('Unexpected shop origin'));
 

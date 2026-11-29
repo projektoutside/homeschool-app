@@ -97,3 +97,66 @@
 @media(max-width:640px) and (orientation:landscape) {
  .zoo-body {grid-template-rows:auto auto minmax(0,1fr) auto;} .zoo-habitats {grid-area:2/1;justify-self:start;}
 }
+.habitat-window { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(135px,1fr); background:#173a30; }
+.exhibit-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.22rem .65rem; color:var(--paper); }
+.exhibit-heading .habitat-sign,.exhibit-heading .motion-control { position:static; }
+.exhibit-heading .habitat-sign { border:0; background:transparent; padding:.2rem; }
+.exhibit-heading h3 { font-size:clamp(1rem,1.7vw,1.65rem); }
+.exhibit-heading .motion-control { flex:none; }
+.habitat-stage { min-height:135px; background-size:cover; }
+.zoo .zoo-creature { transform:translate(-50%,-50%); border:0; box-shadow:none; touch-action:manipulation; }
+.exhibit-picker { width:100%; font-size:.85rem; font-weight:bold; }
+.exhibit-picker select { display:block; width:100%; min-height:44px; font:inherit; color:var(--forest); background:#fffaea; border:1px solid #9d936f; border-radius:.4rem; padding:.4rem; }
+.keeper-panel { justify-content:safe center; }
+.keeper-actions { display:flex; flex-wrap:wrap; gap:.3rem; }
+.keeper-actions button:not(.zoo-action),.map-placements button { color:var(--forest); background:#e5dbbf; }
+.map-shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(245px,100%),1fr)); gap:.75rem; align-items:start; }
+.map-card img { aspect-ratio:2 / 1; }
+.map-card p { margin:.35rem 0 .7rem; line-height:1.4; }
+.map-placements > div { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem; border-top:1px solid #d1c4a4; padding:.3rem 0; }
+.map-placements strong { flex:1; } .map-placements button { width:auto; font-size:.88rem; }
+.zoo-navigation,.zoo-habitats { flex-wrap:wrap; }
+@media(max-width:900px) {
+  .zoo-body { grid-template-rows:auto auto minmax(0,1fr) auto; }
+  .zoo-habitats {grid-area:2/1; justify-self:start;}
+}
+@media(max-width:800px) and (orientation:portrait) {
+  .habitat-visit { grid-template-rows:minmax(210px,1fr) auto; min-height:min(520px,100%); }
+  .keeper-panel { display:flex; flex-direction:column; align-items:stretch; max-height:32dvh; gap:.35rem; justify-content:start; }
+  .exhibit-picker {display:flex; align-items:center; gap:.65rem;} .exhibit-picker select {width:auto; flex:1;}
+}
+@media(max-height:550px) and (orientation:landscape) {
+  .zoo-header {min-height:48px;} .habitat-visit { min-height:218px; }
+  .keeper-panel {justify-content:start;}
+  .zoo-body { grid-template-rows:auto minmax(0,1fr) auto; }
+  .zoo-navigation,.zoo-habitats {grid-area:auto;}
+  .zoo-body {grid-template-columns:auto 1fr; }
+  .zoo-habitats { justify-self:end; }
+  .zoo-content,.zoo-status {grid-column:1 / -1;}
+}
+@media(max-width:700px) and (orientation:landscape) {
+  .zoo-body {grid-template:auto auto minmax(0,1fr) auto / minmax(0,1fr);}
+  .zoo-habitats {justify-self:start;}
+}
+@media(max-width:380px) {
+  .zoo-stats {gap:.15rem;} .zoo-stats div {display:block;}
+  .zoo-body {padding-inline:.3rem;} .zoo-navigation,.zoo-habitats {gap:0;}
+  .zoo-habitats button,.zoo-navigation button {padding-inline:.4rem;}
+}
+@media(min-width:1700px) {
+  .zoo-body {width:min(94vw,2200px);}
+  .map-shelf {grid-template-columns:repeat(auto-fill,minmax(330px,1fr));}
+}
+html:has(#zooScreen:not([hidden])) {min-width:0;}
+.zoo-stats { flex-wrap:wrap; }
+.zoo-stats div {min-width:0;}
+@media(max-width:320px) {
+  .zoo-header {padding-right:3rem;}
+  .zoo-header h2 {font-size:1.8rem;}
+  .zoo-stats {margin-right:-2rem;}
+  .zoo-navigation button,.zoo-habitats button {font-size:.88rem;}
+}
+@media(max-width:720px) and (orientation:landscape) {
+  .habitat-visit {grid-template-columns:minmax(0,1.8fr) minmax(145px,1fr);}
+}
+@media(prefers-reduced-motion:reduce) { .gather-marker {animation:none;} }
