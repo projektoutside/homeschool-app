@@ -1,6 +1,7 @@
 .expedition-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: .55rem; }
 .expedition-actions .secondary-action { color: var(--gold-300); border-color: var(--gold-300); }
 .zoo {
+  color-scheme: light;
   --forest: #132f24; --paper: #faf1db; --ink: #21372b; --brass: #efc56d;
   height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--paper);
   color: var(--ink); overflow: auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
