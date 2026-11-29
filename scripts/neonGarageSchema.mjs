@@ -21,7 +21,7 @@ export async function neonGarageSchema() {
     .replaceAll(/references auth\.users\s*\(id\)/g, 'references wallet_private.players(id)')
     .replaceAll(/\banon\b/g, 'anonymous')
     .replaceAll('auth.uid()', '(auth.user_id())::uuid');
-  assert.equal((sql.match(/references wallet_private\.players/g) ?? []).length, 3);
+  assert.equal((sql.match(/references wallet_private\.players/g) ?? []).length, 4);
   assert.doesNotMatch(sql, /auth\.users|auth\.uid\(/);
   return `begin;
 set local lock_timeout = '5s';
