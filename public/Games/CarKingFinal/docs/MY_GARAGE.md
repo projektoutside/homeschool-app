@@ -10,7 +10,9 @@ The standalone game uses a persistent device wallet. The embedded guest uses the
 
 ## Account provisioning
 
-For a hosted installation apply the current `supabase/schema.sql` followed by `supabase/car-king-garage.sql` through the normal database release process. Both are repeatable. The first reserves the garage ledger namespace. The second creates the private profile table and authenticated RPC. The RPC serializes each user's profile and wallet, determines prices and opponent timing, checks vehicle and part ownership, and settles debit, ownership and rewards in the same transaction. Never deploy a client-supplied result or price as an account transaction.
+Homeschool Hub uses its existing Supabase sign-in and Neon Free for the shared wallet and garage. Enable the Neon Data API with the Hub issuer's public JWKS URL and the `authenticated` audience. Leave blanket public-schema grants off. Generate the migration with `node scripts/neonGarageSchema.mjs`, run the output as the database owner, then refresh the Data API schema cache. Set the Pages repository variable `VITE_NEON_POINTS_API_URL` to the HTTPS Data API endpoint ending in `/rest/v1`. The client sends the signed-in player's access token. The private player table stores only their existing UUID. When fulfilling a verified account erasure, remove that UUID from `wallet_private.players` to cascade deletion of their wallet, ledger and garage.
+
+For an installation hosting both auth and game data on Supabase, leave the Neon URL unset and apply `supabase/schema.sql` followed by `supabase/car-king-garage.sql`. Both backends use the same transaction functions. The server sets prices, checks ownership and settles purchases and race rewards atomically.
 
 ## Art and layout
 

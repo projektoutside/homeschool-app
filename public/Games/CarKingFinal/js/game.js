@@ -3605,7 +3605,7 @@ class CarGuessingGame {
     }
 }
 
-// Start the game when window loads
-window.addEventListener('load', () => {
+// Make the title controls interactive as soon as the markup is ready.
+window.addEventListener('DOMContentLoaded', () => {
     window.game = new CarGuessingGame();
-});
+}, { once: true });

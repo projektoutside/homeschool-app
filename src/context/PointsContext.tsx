@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { pointsApiUrl, pointsDatabaseFor } from '../lib/pointsDatabase';
 import {
   type PointsAwardInput,
   type PointsAwardResult,
@@ -104,7 +104,7 @@ const buildPointsCacheKey = (userId: string): string => {
 
 const buildPointsSyncDisabledKey = (userId: string): string => {
   // Recheck the provisioned wallet in tabs that previously saw a missing schema.
-  return `lahs.user-points-sync-disabled.garage-v1:${userId}`;
+  return `lahs.user-points-sync-disabled.${pointsApiUrl || 'garage-v1'}:${userId}`;
 };
 
 const isGuestUserId = (userId: string): boolean => userId === GUEST_USER_ID;
@@ -288,6 +288,7 @@ const buildPointsResult = (
 
 export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isGuest, user } = useAuth();
+  const wallet = useMemo(() => pointsDatabaseFor(isGuest ? undefined : user?.id), [isGuest, user?.id]);
   const [serverTotalPoints, setServerTotalPoints] = useState(0);
   const [pendingEvents, setPendingEvents] = useState<PendingPointEvent[]>([]);
   const [loading, setLoading] = useState(false);
@@ -300,8 +301,8 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => { activeUserId.current = user?.id; }, [user?.id]);
 
   const canSyncPoints = useCallback(() => Boolean(
-    REMOTE_POINTS_SYNC_ENABLED && !isGuest && supabase && isSupabaseConfigured && !pointsSyncUnavailableRef.current
-  ), [isGuest]);
+    REMOTE_POINTS_SYNC_ENABLED && !isGuest && wallet && !pointsSyncUnavailableRef.current
+  ), [isGuest, wallet]);
 
   const getCurrentTotalPoints = useCallback(() => {
     return normalizeStoredPointTotal(serverTotalRef.current + getPendingPointsTotal(pendingEventsRef.current));
@@ -331,14 +332,14 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (user?.id) {
       writePointsSyncDisabled(user.id, true);
     }
-    console.warn('Points sync is unavailable for this session because the Supabase points schema is missing.', {
+    console.warn('Points sync is unavailable for this session because the points schema is missing.', {
       reason,
       error,
     });
   }, [user?.id]);
 
     const flushPendingEvents = useCallback(async () => {
-        const client = supabase;
+        const client = wallet;
         if (
             flushInProgressRef.current
             || pointsSyncUnavailableRef.current
@@ -346,7 +347,6 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             || isGuest
             || !user?.id
             || !client
-            || !isSupabaseConfigured
         ) {
             return;
         }
@@ -365,6 +365,7 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           p_occurred_at: nextEvent.occurredAt,
         });
 
+        if (activeUserId.current !== user.id) return;
         if (error) {
           if (isMissingPointsSchemaError(error)) {
             disablePointsSync('apply_game_points_event', error);
@@ -398,10 +399,10 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } finally {
       flushInProgressRef.current = false;
     }
-    }, [commitState, disablePointsSync, isGuest, user?.id]);
+    }, [commitState, disablePointsSync, isGuest, user?.id, wallet]);
 
     useEffect(() => {
-        const client = supabase;
+        const client = wallet;
         if (!user?.id) {
             pointsSyncUnavailableRef.current = false;
             seenEventKeysRef.current.clear();
@@ -417,7 +418,7 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
     commitState(cachedState.serverTotalPoints, cachedState.pendingEvents);
 
-        if (isGuest || !REMOTE_POINTS_SYNC_ENABLED || !client || !isSupabaseConfigured || pointsSyncUnavailableRef.current) {
+        if (isGuest || !REMOTE_POINTS_SYNC_ENABLED || !client || pointsSyncUnavailableRef.current) {
             setLoading(false);
             return;
         }
@@ -460,11 +461,11 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       cancelled = true;
     };
-  }, [commitState, disablePointsSync, flushPendingEvents, isGuest, user?.id]);
+  }, [commitState, disablePointsSync, flushPendingEvents, isGuest, user?.id, wallet]);
 
     useEffect(() => {
-        const client = supabase;
-        if (isGuest || !REMOTE_POINTS_SYNC_ENABLED || !user?.id || !client || !isSupabaseConfigured) {
+        const client = wallet;
+        if (isGuest || !REMOTE_POINTS_SYNC_ENABLED || !user?.id || !client) {
             return;
         }
 
@@ -485,7 +486,7 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [flushPendingEvents, isGuest, user?.id]);
+  }, [flushPendingEvents, isGuest, user?.id, wallet]);
 
   const commitPointDelta = useCallback(async (input: PointsAwardInput, spending: boolean): Promise<PointsAwardResult> => {
     const gameId = typeof input.gameId === 'string' ? input.gameId.trim() : '';
@@ -546,17 +547,17 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const listPointPurchases = useCallback(async (gameId: string, sessionId: string): Promise<string[]> => {
     if (!user?.id) return [];
-    if (!canSyncPoints() || !supabase) {
+    if (!canSyncPoints() || !wallet) {
       return readCachedPointsState(user.id).pendingEvents
         .filter((event) => event.gameId === gameId && event.sessionId === sessionId && event.points < 0)
         .map((event) => event.eventId);
     }
 
-    const { data, error } = await supabase.from('user_points_events')
+    const { data, error } = await wallet.from('user_points_events')
       .select('event_id').eq('user_id', user.id).eq('game_id', gameId).eq('session_id', sessionId).lt('points', 0);
     if (error) throw error;
     return (data ?? []).map((entry) => String(entry.event_id));
-  }, [canSyncPoints, user?.id]);
+  }, [canSyncPoints, user?.id, wallet]);
 
   const purchasePointItem = useCallback(async (input: PointsAwardInput): Promise<PointsAwardResult> => {
     const { gameId, sessionId, eventId } = input;
@@ -567,7 +568,7 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     return withPointLedger(user.id, async () => {
       if (activeUserId.current !== user.id) return buildPointsResult(false, 0, 'not_authenticated');
-      if (!canSyncPoints() || !supabase) {
+      if (!canSyncPoints() || !wallet) {
         const cache = readCachedPointsState(user.id);
         const balance = normalizeStoredPointTotal(cache.serverTotalPoints + getPendingPointsTotal(cache.pendingEvents));
         if (cache.pendingEvents.some((event) => event.gameId === gameId && event.sessionId === sessionId
@@ -590,7 +591,7 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       flushInProgressRef.current = true;
       try {
-        const { data, error } = await supabase.rpc(APPLY_GAME_POINTS_RPC, {
+        const { data, error } = await wallet.rpc(APPLY_GAME_POINTS_RPC, {
           p_game_id: gameId, p_session_id: sessionId, p_event_id: eventId, p_points: -price,
           p_metadata: { kind: 'cosmetic' }, p_occurred_at: new Date().toISOString(),
         });
@@ -606,7 +607,7 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         flushInProgressRef.current = false;
       }
     });
-  }, [canSyncPoints, commitState, flushPendingEvents, getCurrentTotalPoints, listPointPurchases, user?.id]);
+  }, [canSyncPoints, commitState, flushPendingEvents, getCurrentTotalPoints, listPointPurchases, user?.id, wallet]);
 
   const garageCommand = useCallback(async (command: Record<string, unknown>, frameUrl: string) => {
     const id = user?.id;
@@ -627,18 +628,18 @@ export const PointsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return result;
     }
     return withPointLedger(id, async () => {
-      if (!canSyncPoints() || !supabase) throw Error('Connect to your account to open its garage.');
+      if (!canSyncPoints() || !wallet) throw Error('Connect to your account to open its garage.');
       await flushPendingEvents();
       if (activeUserId.current !== id || pendingEventsRef.current.length || flushInProgressRef.current) throw Error('Wallet is syncing. Try again.');
       flushInProgressRef.current = true;
       try {
-        const {data,error} = await supabase.rpc('car_king_garage', {p_command: command});
+        const {data,error} = await wallet.rpc('car_king_garage', {p_command: command});
         if (error || !data || activeUserId.current !== id) throw Error(error?.code === 'P0001' ? error.message : 'Account garage unavailable. Try again when connected.');
         commitState(normalizeStoredPointTotal(data.balance), pendingEventsRef.current);
         return data;
       } finally { flushInProgressRef.current = false; }
     });
-  }, [canSyncPoints, commitState, flushPendingEvents, isGuest, user?.id]);
+  }, [canSyncPoints, commitState, flushPendingEvents, isGuest, user?.id, wallet]);
 
   const totalPoints = useMemo(() => {
     return normalizeStoredPointTotal(serverTotalPoints + getPendingPointsTotal(pendingEvents));

@@ -61,6 +61,7 @@ jobs:
           # Settings -> Secrets and variables -> Actions -> New repository secret
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_NEON_POINTS_API_URL: ${{ vars.VITE_NEON_POINTS_API_URL }}
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact
