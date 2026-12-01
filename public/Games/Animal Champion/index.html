@@ -86,11 +86,30 @@
           <button type="button" data-view="adopt" aria-pressed="false">Adopt animals</button>
           <button type="button" data-view="inventory" aria-pressed="false">Inventory</button>
           <button type="button" data-view="maps" aria-pressed="false">Maps</button>
+          <button type="button" id="zooTourOpen" aria-haspopup="dialog">Zoo guide</button>
         </nav>
         <div id="zooHabitats" class="zoo-habitats" role="group" aria-label="Choose a habitat"></div>
         <div id="zooContent" class="zoo-content"></div>
         <p id="zooStatus" class="zoo-status" role="status" aria-live="polite"></p>
       </div>
+      <dialog id="zooTour" class="zoo-tour" aria-labelledby="tourHeading" aria-describedby="tourCaption">
+        <div class="tour-scenery" aria-hidden="true"><span></span></div>
+        <div class="tour-page">
+          <div class="tour-top"><small id="tourProgress"></small><button type="button" data-tour="close">Close</button></div>
+          <h3 id="tourHeading" tabindex="-1"></h3>
+          <p id="tourCaption"></p>
+          <div class="tour-listen">
+            <button type="button" data-tour="replay">Listen again</button>
+            <button type="button" data-tour="sound" aria-label="Guide voice"></button>
+          </div>
+          <p class="tour-feedback" role="status"></p>
+          <div class="tour-navigation">
+            <button type="button" data-tour="back">Back</button>
+            <button type="button" class="zoo-action" data-tour="next">Next</button>
+          </div>
+          <button type="button" class="tour-try" data-tour="try"></button>
+        </div>
+      </dialog>
     </section>
 
     <section id="countdownScreen" class="screen screen--centered" aria-live="assertive" tabindex="-1" hidden>

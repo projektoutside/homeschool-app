@@ -10,7 +10,7 @@
     "similarityBoost": 0.75,
     "outputFormat": "MP3 44.1 kHz (128kbps)"
   },
-  "clipCount": 199,
+  "clipCount": 206,
   "clips": [
     {
       "id": "menu-01",
@@ -1603,6 +1603,62 @@
       "script": "[playfully] It is a zebra! Every zebra has its own one-of-a-kind stripe pattern.",
       "bytes": 97732,
       "sha256": "50b02b2a26338bba16826364d5dd1d60398f0a9aee4b189110fec896b50c736a"
+    },
+    {
+      "id": "zoo-tour-01",
+      "path": "assets/audio/voice/zoo-tour/zoo-tour-01.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] Welcome, zookeeper! Start in Animal Champion and guess animals to earn points. Guess a zoo animal correctly once, and you can adopt that kind when it has a home.",
+      "bytes": 186452,
+      "sha256": "0a6d6100eb02357eeb7d9122b8e5052103d79cd9e721d0ce5e0ab815e6f648e8"
+    },
+    {
+      "id": "zoo-tour-02",
+      "path": "assets/audio/voice/zoo-tour/zoo-tour-02.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] In Your Zoo, tap Adopt animals. Pick a habitat and look at the price. Want two bees? Choose two, then tap Buy. Both bees wait in your inventory.",
+      "bytes": 180183,
+      "sha256": "a2253599032349a48483093273807d1db34c02e2406e9666dac247ec105973cb"
+    },
+    {
+      "id": "zoo-tour-03",
+      "path": "assets/audio/voice/zoo-tour/zoo-tour-03.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] Tap Inventory and open the bee card. Pick a home from the list, then tap Place permanently. Each bee has its own number. Once you place it, it stays there.",
+      "bytes": 192722,
+      "sha256": "3472b067132d63f40a87641bed72739295ccc0c2f504805babe6db53f9a7da28"
+    },
+    {
+      "id": "zoo-tour-04",
+      "path": "assets/audio/voice/zoo-tour/zoo-tour-04.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] Tap Visit habitats and choose Woodland. In Birch Hollow, a woodpecker can fly above a moose! Tap either animal to say hello, or call it closer.",
+      "bytes": 167226,
+      "sha256": "d47109bd20dbfd76e82a7567fb44ab1c65e5013d7a550ec6a5300f084fb5f698"
+    },
+    {
+      "id": "zoo-tour-05",
+      "path": "assets/audio/voice/zoo-tour/zoo-tour-05.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] Watch Visitors per day. It changes as crowds come and go. Place different kinds of animals in your exhibits to draw more visitors. Tap Zoo rating to see why.",
+      "bytes": 186870,
+      "sha256": "478ee64cecb34269df495c21cd81f2c38b9855123df7a704bcc8c14b15f72dd1"
+    },
+    {
+      "id": "zoo-tour-06",
+      "path": "assets/audio/voice/zoo-tour/zoo-tour-06.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] Tap Maps to see the visitor goals. Reach twelve visitors a day and Birch Hollow opens for free! It stays open, even when fewer people come.",
+      "bytes": 167226,
+      "sha256": "6d4d5153f4bf18106be845136d9ceb6227d30f7a9f762360ae8a4544df931d2d"
+    },
+    {
+      "id": "zoo-tour-07",
+      "path": "assets/audio/voice/zoo-tour/zoo-tour-07.mp3",
+      "persona": "warm-coach",
+      "script": "[warmly] In Inventory, tap Remove an animal and choose its number. Keep animal cancels. If you confirm, that animal leaves for good. You get half its price back in points.",
+      "bytes": 186452,
+      "sha256": "936030c3d72c9149af6690d035abb62d6ab3d2fe9e3275d24c1c139fc3f307c0"
     }
   ]
 }

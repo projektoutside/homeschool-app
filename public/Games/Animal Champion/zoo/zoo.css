@@ -118,7 +118,7 @@
 .map-placements > div { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem; border-top:1px solid #d1c4a4; padding:.3rem 0; }
 .map-placements strong { flex:1; } .map-placements button { width:auto; font-size:.88rem; }
 .zoo-navigation,.zoo-habitats { flex-wrap:wrap; }
-@media(max-width:900px) {
+@media(max-width:1150px) {
   .zoo-body { grid-template-rows:auto auto minmax(0,1fr) auto; }
   .zoo-habitats {grid-area:2/1; justify-self:start;}
 }
@@ -199,3 +199,33 @@ html:has(#zooScreen:not([hidden])) {min-width:0;}
 .zoo-confirm h3 {margin:0;font: bold 1.65rem/1.15 Georgia,serif;}
 .zoo-confirm p {line-height:1.5;margin:.7rem 0 1rem;}
 .zoo-confirm button {flex:1 1 auto;}
+
+.zoo-navigation #zooTourOpen { background:#eadfbd; border:1px solid #ae9769; }
+.zoo-tour {
+  box-sizing:border-box; width:min(29rem,calc(100% - 1.5rem)); max-height:92vh; max-height:92dvh;
+  margin:auto; padding:0; overflow:auto; overscroll-behavior:contain;
+  color:var(--ink); background:var(--paper); border:2px solid #a78b54; border-radius:.85rem;
+  box-shadow:0 1rem 4rem #10251b60; text-align:left;
+}
+.zoo-tour::backdrop { background:#0a1816b8; }
+.tour-scenery { height:clamp(5rem,18dvh,9.5rem); background-position:center 68%; background-size:cover; }
+.tour-scenery span { display:block; height:100%; aspect-ratio:1; margin-inline:auto; background-size:400% 100%; background-repeat:no-repeat; }
+.tour-page { padding:.65rem clamp(.8rem,3vw,1.5rem) 1rem; }
+.tour-top,.tour-listen,.tour-navigation { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.tour-top { justify-content:space-between; }
+.tour-top small { text-transform:uppercase; color:#476240; }
+.tour-page h3 { margin:.35rem 0; font:bold clamp(1.45rem,4vw,2rem)/1.1 Georgia,serif; }
+#tourCaption { margin:.65rem 0 .9rem; font-size:1.08rem; line-height:1.5; }
+.zoo-tour button:not(.zoo-action) { background:#e6ddc2; color:var(--forest); border:1px solid #ac9c74; }
+.zoo-tour button:disabled { opacity:.55; }
+.tour-navigation { margin-top:.75rem; border-top:1px solid #ccbea0; padding-top:.75rem; }
+.tour-navigation button { flex:1; }
+.zoo-tour .tour-try { margin-top:.45rem; width:100%; }
+.tour-feedback { margin:.35rem 0; }
+.tour-feedback:empty { display:none; }
+@media (max-height:500px) and (min-width:530px) {
+  .zoo-tour { width:min(41rem,calc(100% - 1.5rem)); }
+  .zoo-tour[open] { display:grid; grid-template-columns:22% minmax(0,1fr); }
+  .tour-scenery { height:auto; display:flex; align-items:center; background-position:40% center; }
+  .tour-scenery span { width:100%; height:auto; }
+}

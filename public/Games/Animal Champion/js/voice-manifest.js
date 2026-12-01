@@ -17,6 +17,15 @@ export const VOICE_GENERATION_PROFILE = Object.freeze({
 });
 
 export const VOICE_LIBRARY = Object.freeze({
+  zooTour: numberedPool('zoo-tour', [
+    ['warm-coach', "[warmly] Welcome, zookeeper! Start in Animal Champion and guess animals to earn points. Guess a zoo animal correctly once, and you can adopt that kind when it has a home."],
+    ['warm-coach', "[warmly] In Your Zoo, tap Adopt animals. Pick a habitat and look at the price. Want two bees? Choose two, then tap Buy. Both bees wait in your inventory."],
+    ['warm-coach', "[warmly] Tap Inventory and open the bee card. Pick a home from the list, then tap Place permanently. Each bee has its own number. Once you place it, it stays there."],
+    ['warm-coach', "[warmly] Tap Visit habitats and choose Woodland. In Birch Hollow, a woodpecker can fly above a moose! Tap either animal to say hello, or call it closer."],
+    ['warm-coach', "[warmly] Watch Visitors per day. It changes as crowds come and go. Place different kinds of animals in your exhibits to draw more visitors. Tap Zoo rating to see why."],
+    ['warm-coach', "[warmly] Tap Maps to see the visitor goals. Reach twelve visitors a day and Birch Hollow opens for free! It stays open, even when fewer people come."],
+    ['warm-coach', "[warmly] In Inventory, tap Remove an animal and choose its number. Keep animal cancels. If you confirm, that animal leaves for good. You get half its price back in points."],
+  ]),
   menu: numberedPool('menu', [
     ['bubbly-host', '[cheerfully] Welcome, wildlife champion! Pick your expedition and let the animal adventure begin!'],
     ['curious-naturalist', '[warmly] The wild is calling. Sharpen those eyes, trust your instincts, and choose your challenge!'],
@@ -259,6 +268,7 @@ export const flattenVoiceLibrary = (library = VOICE_LIBRARY) => Object.freeze([
   ...library.timeout,
   ...Object.values(library.gameOver).flat(),
   ...Object.values(library.animals),
+  ...library.zooTour,
 ]);
 
 export const ALL_VOICE_CLIPS = flattenVoiceLibrary();
