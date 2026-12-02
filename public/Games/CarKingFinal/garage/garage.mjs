@@ -125,6 +125,7 @@ function closeGarage() {
     cleanup();
     screening = null;
     busy = false;
+    dialog.removeAttribute('aria-busy');
     dialog.close();
     dialog.replaceChildren();
     opener?.focus();
@@ -134,7 +135,6 @@ function quiz() {
     closeGarage();
     if (window.game?.currentScreen !== 'startScreen') {
         window.game?.resetGame();
-        window.game?.showStartScreen();
     }
     const start = document.getElementById('startScreen');
     start.classList.add('menu-revealed');
@@ -150,16 +150,9 @@ async function sync(actionName, data = {}, next) {
     const ticket = epoch;
     busy = true;
     dialog.setAttribute('aria-busy', 'true');
+    let result;
     try {
-        const result = await garageAction(actionName, data);
-        if (ticket !== epoch || !dialog.open) return;
-        state = result.state;
-        balance = result.balance;
-        clockOffset = result.now ? result.now - Date.now() : 0;
-        alertText = '';
-        confirm = null;
-        if (next) next();
-        else render();
+        result = await garageAction(actionName, data);
     } catch (e) {
         if (ticket !== epoch || !dialog.open) return;
         alertText = e.message || 'Garage unavailable';
@@ -167,12 +160,21 @@ async function sync(actionName, data = {}, next) {
         if (view === 'racing') view = 'race';
         if (state) render();
         else fallback();
+        return;
     } finally {
         if (ticket === epoch) {
             busy = false;
             dialog.removeAttribute('aria-busy');
         }
     }
+    if (ticket !== epoch || !dialog.open) return;
+    state = result.state;
+    balance = result.balance;
+    clockOffset = result.now ? result.now - Date.now() : 0;
+    alertText = '';
+    confirm = null;
+    if (next) next();
+    else render();
 }
 function fallback() {
     dialog.innerHTML =
@@ -197,6 +199,7 @@ async function openGarage(event) {
     alertText = '';
     confirm = null;
     cleanup();
+    window.game?.cancelPendingStart();
     window.game?.stopMenuMusic();
     dialog.showModal();
     fallback();
