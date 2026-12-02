@@ -56,8 +56,8 @@ test('Animal Champion legacy document and every selected asset are launchable', 
     await access(path.join(gameRoot, relativePath));
   }
 
-  assert.equal(ALL_VOICE_CLIPS.length, 199);
-  assert.equal(new Set(ALL_VOICE_CLIPS.map(({ path: voicePath }) => voicePath)).size, 199);
+  assert.equal(ALL_VOICE_CLIPS.length, 206);
+  assert.equal(new Set(ALL_VOICE_CLIPS.map(({ path: voicePath }) => voicePath)).size, 206);
   for (const { path: voicePath } of ALL_VOICE_CLIPS) {
     await access(path.join(gameRoot, voicePath));
   }

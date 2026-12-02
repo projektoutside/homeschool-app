@@ -189,8 +189,8 @@ test('Android relative base path does not become a React Router basename', async
 test('Android release version advances beyond the published internal test', async () => {
   const appBuild = await readSource('android/app/build.gradle');
 
-  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 23);
-  assert.match(appBuild, /versionName\s+"1\.0\.23"/);
+  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 24);
+  assert.match(appBuild, /versionName\s+"1\.0\.24"/);
 });
 
 test('Android release disables the unavailable paid cloud backend', async () => {
@@ -249,7 +249,7 @@ test('release build inspects both bundle modules and enforces the base size limi
   assert.match(inspector, /animal-champion-128\.webp/);
   assert.match(inspector, /shared\/lahsPointsBridge\.js/);
   assert.match(inspector, /expectedAnimalImageCount\s*=\s*240/);
-  assert.match(inspector, /expectedAnimalVoiceCount\s*=\s*199/);
+  assert.match(inspector, /expectedAnimalVoiceCount\s*=\s*206/);
   assert.match(inspector, /StringComparer.*Ordinal/);
   assert.match(inspector, /bundletool-all-\*\.jar/);
   assert.match(inspector, /dist:on-demand/);
@@ -261,6 +261,7 @@ const fixedAnimalBundleEntries = [
   'game_assets/assets/Games/Animal Champion/index.html',
   'game_assets/assets/Games/Animal Champion/zoo/catalog.json',
   'game_assets/assets/Games/Animal Champion/zoo/exhibits.js',
+  'game_assets/assets/Games/Animal Champion/zoo/tour.js',
   'game_assets/assets/Games/Animal Champion/zoo/maps.json',
   'game_assets/assets/Games/Animal Champion/zoo/art/home-ice.webp',
   'game_assets/assets/Games/Animal Champion/zoo/art/home-grass.webp',
@@ -313,8 +314,8 @@ const requiredAnimalBundleEntries = [
 ];
 
 test('Android bundle inspector accepts a complete exact Animal Champion archive', async () => {
-  assert.equal(requiredAnimalBundleEntries.length, 498);
-  assert.equal(new Set(requiredAnimalBundleEntries).size, 498);
+  assert.equal(requiredAnimalBundleEntries.length, 506);
+  assert.equal(new Set(requiredAnimalBundleEntries).size, 506);
 
   const archivePath = await createSyntheticAnimalBundle(requiredAnimalBundleEntries);
   const { stdout } = await runAnimalBundleInspector(archivePath);

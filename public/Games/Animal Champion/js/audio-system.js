@@ -196,9 +196,10 @@ export class AnimalChampionAudio {
         watchdog = null;
       };
       const armWatchdog = () => {
-        if (settled || this.currentAudio !== audio) return;
+        if (settled || this.currentAudio !== audio || this.pausedForVisibility) return;
         clearWatchdog();
-        watchdog = this.window.setTimeout?.(() => finish(false), CLIP_WATCHDOG_MS) ?? null;
+        const remainingMs = Number.isFinite(audio.duration) ? (audio.duration - audio.currentTime) * 1000 : 0;
+        watchdog = this.window.setTimeout?.(() => finish(false), CLIP_WATCHDOG_MS + Math.max(0, remainingMs)) ?? null;
       };
       const finish = (completed) => {
         if (settled) return;
@@ -213,6 +214,10 @@ export class AnimalChampionAudio {
         }
         audio.onended = null;
         audio.onerror = null;
+        audio.onplaying = null;
+        if (!completed && !audio.paused) {
+          try { audio.pause(); } catch { /* The media element may already be unavailable. */ }
+        }
         resolve(completed && token === this.playbackToken);
       };
 
@@ -232,6 +237,7 @@ export class AnimalChampionAudio {
       this.currentResumeWatchdog = armWatchdog;
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
+      audio.onplaying = armWatchdog;
       armWatchdog();
       try {
         const playback = audio.play();

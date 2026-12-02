@@ -1,6 +1,7 @@
 import { ANIMAL_DATABASE } from '../js/animal-data.js';
 import { VOICE_LIBRARY } from '../js/voice-manifest.js';
 import { Habitat } from './habitat.js';
+import { ZooTour } from './tour.js';
 import { HABITATS, rateZoo, exhibitResidents, exhibitNeighbors, visitorForecast, destinations, backdrop, loadInventory } from './exhibits.js';
 import { zooWallet } from './wallet.js';
 
@@ -10,7 +11,7 @@ const number = new Intl.NumberFormat();
 const fact = (id) => VOICE_LIBRARY.animals[id].script.replace(/^\[[^\]]+\]\s*/, '');
 
 export class YourZoo {
-  constructor(screen, audio) {
+  constructor(screen, audio, toggleSound) {
     this.screen = screen;
     this.audio = audio;
     this.content = screen.querySelector('#zooContent');
@@ -26,6 +27,7 @@ export class YourZoo {
     screen.querySelector('#zooHabitats').innerHTML = HABITATS.map(name =>
       '<button type="button" data-habitat="' + name + '">' + name + '</button>').join('');
     this.events = new AbortController();
+    this.tour = new ZooTour(this, toggleSound);
     screen.addEventListener('change', event => {
       if (!event.target.matches('[data-quantity]')) return;
       const buy = event.target.parentElement.parentElement.querySelector('[data-buy]');
@@ -80,6 +82,7 @@ export class YourZoo {
   }
 
   close() {
+    this.tour.close();
     this.epoch++;
     this.ready = false;
     clearInterval(this.crowdTimer);
@@ -291,6 +294,7 @@ export class YourZoo {
     if (!button || !this.screen.contains(button) || button.id === 'zooBack') return;
     const data = button.dataset;
     if ('reload' in data) { this.open(); return; }
+    if (button.id === 'zooTourOpen') { this.tour.open(); return; }
     if (!this.ready || this.busy) return;
     if ('removeMode' in data) {
       this.removing = !this.removing;

@@ -42,6 +42,16 @@ async function main() {
     await page.locator('#zooOpen').click();
     for (const [width,height] of sizes) {
       await page.setViewportSize({width,height});
+      await page.getByRole('button',{name:'Zoo guide',exact:true}).click();
+      const guide = page.getByRole('dialog',{name:'Earn your first points'});
+      await guide.waitFor();
+      const guideFits = await guide.evaluate(dialog => {
+        const box = dialog.getBoundingClientRect();
+        return box.left >= 0 && box.top >= 0 && box.right <= innerWidth + 1 &&
+          box.bottom <= innerHeight + 1 && dialog.scrollWidth <= dialog.clientWidth + 1;
+      });
+      assert.ok(guideFits, 'Zoo guide fits '+engine+' '+width+'x'+height);
+      await guide.getByRole('button',{name:'Close',exact:true}).click();
       await page.locator('.zoo-navigation [data-view=visit]').click();
       await page.locator('[data-habitat=Woodland]').click();
       await page.getByLabel('Choose an animal exhibit').selectOption({label:'Moose #1'});

@@ -31,7 +31,8 @@ test('voice manifest is a complete ElevenLabs Animal Champion MP3 contract', () 
     similarityBoost: 0.75,
     outputFormat: 'MP3 44.1 kHz (128kbps)',
   });
-  assert.equal(ALL_VOICE_CLIPS.length, 199);
+  assert.equal(ALL_VOICE_CLIPS.length, 206);
+  assert.equal(VOICE_LIBRARY.zooTour.length, 7);
   assert.equal(VOICE_LIBRARY.menu.length, 6);
   assert.equal(VOICE_LIBRARY.start.length, 5);
   assert.equal(VOICE_LIBRARY.prompt.length, 24);
@@ -74,7 +75,7 @@ test('voice manifest is a complete ElevenLabs Animal Champion MP3 contract', () 
   }
 });
 
-test('all 199 selected voice clips exist and contain MP3 data', async () => {
+test('all 206 selected voice clips exist and contain MP3 data', async () => {
   await Promise.all(ALL_VOICE_CLIPS.map(async ({ id, path }) => {
     const url = new URL(path, gameRoot);
     const details = await stat(url);
@@ -93,7 +94,7 @@ test('voice ledger records the exact generation script and SHA-256 for every MP3
   ), 'utf8'));
   assert.equal(ledger.schemaVersion, 1);
   assert.deepEqual(ledger.profile, VOICE_GENERATION_PROFILE);
-  assert.equal(ledger.clipCount, 199);
+  assert.equal(ledger.clipCount, 206);
   assert.deepEqual(ledger.clips.map(({ id }) => id), ALL_VOICE_CLIPS.map(({ id }) => id));
   await Promise.all(ledger.clips.map(async (entry, index) => {
     const expected = ALL_VOICE_CLIPS[index];
@@ -197,6 +198,31 @@ test('disabling narration cancels an active clip and settles its playback promis
   audio.setEnabled(false);
   assert.equal(await playback, false);
   assert.equal(active.paused, true);
+});
+
+test('a guide clip gets its full speaking time after loading and stops if playback stalls', async () => {
+  class TourAudio extends FakeAudio {
+    play() {
+      this.duration = 14;
+      this.currentTime = 0;
+      this.paused = false;
+      this.onplaying?.();
+      return Promise.resolve();
+    }
+  }
+  let timeout;
+  let delay;
+  const audio = new AnimalChampionAudio({ window: {
+    Audio: TourAudio,
+    setTimeout: (fn, ms) => { timeout = fn; delay = ms; return 1; },
+    clearTimeout: () => {},
+  } });
+  const playback = audio.playSequence([VOICE_LIBRARY.zooTour[0]]);
+  assert.ok(delay > 14000);
+  const clip = audio.currentAudio;
+  timeout();
+  assert.equal(await playback, false);
+  assert.equal(clip.paused, true);
 });
 
 test('visibility pauses both playback and its watchdog, then resumes them together', async () => {

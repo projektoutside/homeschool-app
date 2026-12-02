@@ -185,7 +185,7 @@ export class AnimalChampionController {
     );
     const zooScreen = this.document.getElementById('zooScreen');
     if (zooScreen) {
-      this.zoo = new YourZoo(zooScreen, this.audio);
+      this.zoo = new YourZoo(zooScreen, this.audio, () => this.toggleSound());
       this.document.getElementById('zooOpen').addEventListener('click', () => {
         this.invalidateRun();
         this.phase = 'zoo';

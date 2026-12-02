@@ -10,7 +10,7 @@ $resolvedBundlePath = (Resolve-Path -LiteralPath $BundlePath).Path
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $expectedAnimalImageCount = 240
-$expectedAnimalVoiceCount = 199
+$expectedAnimalVoiceCount = 206
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $animalDataPath = Join-Path $repoRoot 'public\Games\Animal Champion\js\animal-data.js'
 $animalVoiceLedgerPath = Join-Path $repoRoot 'public\Games\Animal Champion\assets\audio\voice\voice-ledger.json'
@@ -46,6 +46,7 @@ $requiredAnimalEntries = @(
     'game_assets/assets/Games/Animal Champion/index.html',
     'game_assets/assets/Games/Animal Champion/zoo/catalog.json',
     'game_assets/assets/Games/Animal Champion/zoo/exhibits.js',
+    'game_assets/assets/Games/Animal Champion/zoo/tour.js',
     'game_assets/assets/Games/Animal Champion/zoo/maps.json',
     'game_assets/assets/Games/Animal Champion/zoo/art/home-ice.webp',
     'game_assets/assets/Games/Animal Champion/zoo/art/home-grass.webp',
