@@ -52,7 +52,9 @@ test('speech alternatives keep their prefix when a recognizer splits an animal n
 function createCarFeedbackHarness() {
   const timers = [], feedback = [], transitions = [];
   let now = 0;
+  const scoreboard = { scoreValue: {}, streakValue: {} };
   const context = {
+    document: { getElementById: id => scoreboard[id] },
     window: { addEventListener() {} }, console,
     performance: { now: () => now },
     setTimeout(callback, ms) { timers.push({ callback, ms }); return timers.length; },
@@ -61,13 +63,13 @@ function createCarFeedbackHarness() {
   const game = Object.create(context.Controller.prototype);
   Object.assign(game, {
     currentCar: { name: 'Mercedes-Benz G Class', voice: 'car.mp3' },
-    currentQuestionToken: 1, isGameRunning: true,
+    currentQuestionToken: 1, isGameRunning: true, score: 20, streak: 2,
     stopListening() { this.currentQuestionToken += 1; },
     showFeedback(...args) { feedback.push(args); },
     loadNextCar() { transitions.push('next-car'); },
     gameOver() { transitions.push('game-over'); },
   });
-  return { game, timers, feedback, transitions, setNow: (value) => { now = value; } };
+  return { game, timers, feedback, transitions, scoreboard, setNow: (value) => { now = value; } };
 }
 
 test('Car King advances a correct answer with unavailable audio and ignores a stale celebration', async () => {
@@ -93,6 +95,8 @@ test('Car King reveals mistakes for a readable interval with muted or failed nar
       ? { playWrongSequence: () => Promise.resolve() }
       : { playWrongSequence: () => Promise.reject(new Error('audio unavailable')) };
     harness.game.handleIncorrectGuess('wrong car');
+    assert.equal(harness.scoreboard.streakValue.textContent, 0);
+    assert.equal(harness.scoreboard.scoreValue.textContent, 20);
     assert.deepEqual(harness.feedback[0], ['Not quite. The correct answer is Mercedes-Benz G Class.', 'incorrect']);
     assert.equal(harness.transitions.length, 0);
     await new Promise(setImmediate);
