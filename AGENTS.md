@@ -9,6 +9,7 @@
 - Keep primary screens within the viewport without unnecessary page scrolling; reorganize before shrinking and preserve readable text, usable controls, and complete content.
 - Allow accessible contained scrolling when required for long content, keyboards, expanded panels, small screens, or zoom; document exceptions and verify responsive layouts without horizontal page overflow.
 - For 3D changes, protect render loop stability, object hierarchy, and performance.
+- For Xio props, wings, equipped concept images, Blender authoring or summon catalog additions, follow [the Xio asset workflow](docs/xio/README.md) before starting. Show the isolated and equipped concepts and wait for the user's approval of that item and revision before modeling or publishing.
 
 ## Working sequence
 - Verify this checkout's absolute path, branch, status, applicable instructions, and build target before editing. Keep other homeschool checkouts and unrelated changes untouched.

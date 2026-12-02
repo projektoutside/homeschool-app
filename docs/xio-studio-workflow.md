@@ -1,5 +1,7 @@
 # Fit, swap and rehearse a Xio prop
 
+For new character assets, start with the [Xio concept approval, Blender and summon workflow](xio/README.md). This page covers Studio controls.
+
 Run `npm run dev` in the project and open `/HomePageAPP/character-creator.html` on the local address Vite prints. On a phone or tablet, **Stage** shows Xio, **Create** contains the import and editing tools, and **Library** holds the catalog. A successful load takes you to Stage.
 
 You can also open `public/HomePageAPP/character-creator.html` directly to generate and rehearse wings. Studio loads Three.js from a CDN in both modes, so a fresh browser needs a network connection. File-open mode can ask you to link the props folder to read built-in GLBs.
