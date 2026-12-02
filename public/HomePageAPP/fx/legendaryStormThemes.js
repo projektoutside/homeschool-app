@@ -453,3 +453,18 @@ export function buildMysteryRevealProfiles({
         })
     });
 }
+
+export const XIO_REVEAL_PROFILES = buildMysteryRevealProfiles({ flightDurationScale: 0.86, settleDurationScale: 0.82 });
+
+export function sampleXioReveal(profile, elapsed, reducedMotion = false) {
+    const introProgress = reducedMotion ? 1 : Math.min(1, Math.max(0, elapsed / profile.introDuration));
+    const settleProgress = reducedMotion ? 1 : Math.min(1, Math.max(0, (elapsed - profile.introDuration) / profile.settleDuration));
+    const introEase = 1 - (1 - introProgress) ** 3;
+    // Meet the settle curve at its peak with zero velocity on both sides.
+    const settleEase = settleProgress ** 2 * (3 - 2 * settleProgress);
+    const scale = introProgress < 1
+        ? profile.startScale + (profile.overshootScale - profile.startScale) * introEase
+        : profile.overshootScale + (1 - profile.overshootScale) * settleEase;
+    const lift = (1 - introEase) * profile.introLift + Math.sin(introEase * Math.PI) * 0.03;
+    return { introProgress, introEase, settleProgress, scale, lift, sweep: (1 - introEase) * profile.cameraSweep };
+}

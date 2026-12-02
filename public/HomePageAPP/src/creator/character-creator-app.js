@@ -14,6 +14,7 @@ const [
   generatorConfigModule,
   generatorCoreModule,
   generatedWingRuntimeModule,
+  { XIO_REVEAL_PROFILES, sampleXioReveal },
 ] = await Promise.all([
   import('https://esm.sh/three@0.160.0'),
   import('https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js'),
@@ -29,10 +30,12 @@ const [
   import('../generator/random-prop-generator-config.js'),
   import('../generator/random-prop-generator-core.js'),
   import('../runtime/xio-generated-wing-props.js'),
+  import('../../fx/legendaryStormThemes.js'),
 ]);
 
 const {
   createXioCharacter,
+  advanceXioWingPhases, sampleXioWingPose,
   XIO_DEFAULT_SVG_DATA,
   XIO_EYE_APPEARANCE_PRESETS,
   XIO_MATERIAL_PRESETS,
@@ -52,6 +55,7 @@ const {
   deriveHomepageCatalogFromLegacy,
   mergeHomepageCatalogWithFallback,
   normalizeHomepagePropKey,
+  createUniqueHomepagePropKey,
   persistHomepageCatalogSnapshot,
   persistHomepageLegacyPinnedMysteryRewardKey,
   persistHomepageMysteryTestLaunchToken,
@@ -102,6 +106,24 @@ const {
 } = generatedWingRuntimeModule;
 
 const $ = (id) => document.getElementById(id);
+const studioApp = document.querySelector('.creator-app');
+const panelButtons = Array.from(document.querySelectorAll('[data-panel-target]'));
+const compactStudio = window.matchMedia('(max-width: 1180px)');
+
+function showStudioPanel(panel) {
+  const previousPanel = $('studio-' + studioApp.dataset.panel);
+  const needsFocus = compactStudio.matches && previousPanel?.contains(document.activeElement);
+  studioApp.dataset.panel = panel;
+  for (const button of panelButtons) {
+    const selected = button.dataset.panelTarget === panel;
+    button.setAttribute('aria-pressed', String(selected));
+    if (selected && needsFocus) button.focus({ preventScroll: true });
+  }
+}
+for (const button of panelButtons) {
+  button.addEventListener('click', () => showStudioPanel(button.dataset.panelTarget));
+}
+
 const creatorCanvas = $('creator-canvas');
 const stageShell = $('stage-shell');
 const dropOverlay = $('drop-overlay');
@@ -356,6 +378,7 @@ function withCatalogFallback(snapshot) {
   });
 }
 
+let draftLoadRevision = 0;
 const state = {
   snapshot: withCatalogFallback(readHomepageCatalogSnapshot()),
   publishEnabled: false,
@@ -1045,12 +1068,14 @@ async function generateRandomWingDraftToStage() {
   if (randomGeneratorIsBusy) {
     return;
   }
+  const revision = ++draftLoadRevision;
   setRandomGeneratorBusy(true);
   setRandomGeneratorStatus('Synthesizing a coherent XiO-ready wing recipe...', { tone: 'info' });
   try {
     const formState = readRandomGeneratorFormState();
     const baseReferenceOptions = getRandomGeneratorBaseReferenceOptions();
     const templateReference = await resolveRandomGeneratorTemplateReference(formState, baseReferenceOptions);
+    if (revision !== draftLoadRevision) return;
     const generation = generateRandomWingDraft(formState, {
       existingProps: getProps(),
       baseReferenceOptions,
@@ -1088,6 +1113,8 @@ async function generateRandomWingDraftToStage() {
     }, {
       announceMessage: `Generated ${generation.draftRecord.label} and staged it on XiO.`,
     });
+    closeRandomGeneratorModal({ restoreFocus: false });
+    revealButton.focus({ preventScroll: true });
     renderGeneratedStageCard();
     setRandomGeneratorStatus(
       formState.fitMode === 'copyWingTemplate' && templateReference?.label
@@ -1814,6 +1841,8 @@ function releaseDraftObjectUrl() {
 }
 
 function clearDraftTemplateSources({ releaseObjectUrl = false } = {}) {
+  ++draftLoadRevision;
+  stopRehearsal();
   if (releaseObjectUrl) {
     releaseDraftObjectUrl();
   }
@@ -2174,6 +2203,9 @@ function renderWorkspaceState() {
   const hasLiveStageProp = Boolean(state.stageSelection && selectedProp) && !isCreatorOnlyPropRecord(selectedProp);
   const hasDraftStageProp = Boolean(state.stageSelection) && !selectedProp;
   const localBlobDraft = isBlobBackedLocalDraft(draftProp);
+  const reuseFit = $('reuse-import-fit');
+  reuseFit.disabled = !state.draftTemplateRoot && !state.draftTemplatePair;
+  if (reuseFit.disabled) reuseFit.checked = false;
 
   const draftOriginLabel = selectedProp
     ? (isCreatorOnlyPropRecord(selectedProp) ? 'XiO standard asset' : 'Live inventory')
@@ -2859,6 +2891,66 @@ const xio = createXioCharacter({
   svgData: XIO_DEFAULT_SVG_DATA,
 });
 
+const revealRig = new THREE.Group();
+scene.add(revealRig);
+revealRig.add(xio.stuntRig);
+const revealButton = $('rehearse-reveal-button');
+const revealMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+let rehearsal = null;
+
+function stopRehearsal() {
+  if (!rehearsal) return;
+  for (const { wing, rotation, position } of rehearsal.restPose) {
+    wing.rotation.copy(rotation);
+    wing.position.copy(position);
+  }
+  revealRig.scale.setScalar(1);
+  revealRig.position.y = 0;
+  revealRig.rotation.y = 0;
+  rehearsal = null;
+  transformControls.visible = Boolean(state.stageSelection) && !state.motionPreviewEnabled;
+  revealButton.textContent = 'Rehearse Reveal';
+  revealButton.setAttribute('aria-pressed', 'false');
+}
+
+revealButton.addEventListener('click', () => {
+  if (rehearsal) {
+    stopRehearsal();
+    return;
+  }
+  const prop = ensureDraftProp();
+  const profile = XIO_REVEAL_PROFILES[propRaritySelect.value] || XIO_REVEAL_PROFILES.rare;
+  const restPose = [xio.leftWingGroup, xio.rightWingGroup].map((wing) => ({
+    wing, rotation: wing.rotation.clone(), position: wing.position.clone(),
+  }));
+  rehearsal = { elapsed: 0, profile, motion: resolveWingMotionProfiles(getDraftWingMotionPreview(prop)), restPose };
+  transformControls.visible = false;
+  revealButton.textContent = 'Stop Rehearsal';
+  revealButton.setAttribute('aria-pressed', 'true');
+  log(`Rehearsing ${prop.label || 'XiO'} locally.`);
+});
+
+function updateRehearsal(dt) {
+  const { elapsed, profile, motion } = rehearsal;
+  const pose = sampleXioReveal(profile, elapsed, revealMotionPreference.matches);
+  revealRig.scale.setScalar(pose.scale);
+  revealRig.position.y = pose.lift;
+  revealRig.rotation.y = pose.sweep * 1.45;
+  if (pose.settleProgress === 1) {
+    stopRehearsal();
+    log('Reveal rehearsal complete.');
+    return;
+  }
+  const wingFrame = { leftPhase: elapsed * motion.left.flapHz * 2 * Math.PI, rightPhase: elapsed * motion.right.flapHz * 2 * Math.PI, amplitude: 0.47, feather: 0.14, sweep: 0.07 };
+  const left = sampleXioWingPose(motion.left, 'left', wingFrame);
+  const right = sampleXioWingPose(motion.right, 'right', wingFrame);
+  applyWingGroupPoseDetailed({
+    leftZ: left.z, rightZ: right.z, leftX: left.x, rightX: right.x, leftY: left.y, rightY: right.y,
+    shoulderShift: (motion.left.shoulderSpread + motion.right.shoulderSpread) / 2,
+  });
+  rehearsal.elapsed += dt;
+}
+
 const draftStage = {
   singlePivot: null,
   leftPivot: null,
@@ -2877,7 +2969,7 @@ const CREATOR_PREVIEW_MOTION = Object.freeze({
 });
 const previewMotionState = {
   elapsed: 0,
-  phase: 0,
+  phase: 0, leftPhase: 0, rightPhase: 0,
   y: 0.12,
   yVel: 0,
   pitch: 0,
@@ -2949,29 +3041,9 @@ function applyPreviewMotionPoseFromCurrentState({ eyeDt = 1 / 60 } = {}) {
 
   const baseWingFeather = 0.07 + (upstroke * 0.2);
   const baseWingSweep = 0.03 + (downstroke * 0.09) - (upstroke * 0.025);
-  const sampleWingPose = (profile, side) => {
-    const direction = profile.direction === 'reverse' ? -1 : 1;
-    const phase = (previewMotionState.phase * direction) + profile.phaseOffset;
-    const sideStroke = Math.sin(phase);
-    const strokeHarmonic = Math.sin((phase * 2) - 0.35) * 0.12;
-    const flap = sideStroke * wingAmplitude * profile.amplitude;
-    const pitch = baseWingFeather + profile.pitch + (sideStroke * 0.03 * profile.featherTwist) + (strokeHarmonic * 0.25);
-    const sweep = (baseWingSweep * profile.sweep) + (profile.shoulderSpread * 0.08);
-    return side === 'left'
-      ? {
-        z: flap + strokeHarmonic - 0.2,
-        x: pitch,
-        y: sweep,
-      }
-      : {
-        z: -flap - strokeHarmonic + 0.2,
-        x: pitch,
-        y: -sweep,
-      };
-  };
-
-  const leftPose = sampleWingPose(leftMotion, 'left');
-  const rightPose = sampleWingPose(rightMotion, 'right');
+  const wingFrame = { leftPhase: previewMotionState.leftPhase, rightPhase: previewMotionState.rightPhase, amplitude: wingAmplitude, feather: baseWingFeather, sweep: baseWingSweep };
+  const leftPose = sampleXioWingPose(leftMotion, 'left', wingFrame);
+  const rightPose = sampleXioWingPose(rightMotion, 'right', wingFrame);
   const shoulderShift = Math.max(-0.6, Math.min(1.1, (leftMotion.shoulderSpread + rightMotion.shoulderSpread) * 0.5));
   applyWingGroupPoseDetailed({
     leftZ: leftPose.z,
@@ -3005,6 +3077,8 @@ function applyPreviewMotionPoseFromCurrentState({ eyeDt = 1 / 60 } = {}) {
 function resetPreviewMotionPose() {
   previewMotionState.elapsed = 0;
   previewMotionState.phase = 0;
+  previewMotionState.leftPhase = 0;
+  previewMotionState.rightPhase = 0;
   previewMotionState.y = 0.12;
   previewMotionState.yVel = 0;
   previewMotionState.pitch = 0;
@@ -3030,10 +3104,8 @@ function updatePreviewMotion(dt) {
   previewMotionState.elapsed += dt;
   const t = previewMotionState.elapsed;
   const cursorY = Math.cos(t * 0.32 + 0.45) * 0.18;
-  const flapDirection = masterMotion.direction === 'reverse' ? -1 : 1;
-  const flapHz = masterMotion.flapHz
-    + Math.sin(t * 0.42) * CREATOR_PREVIEW_MOTION.flapHzVariance;
-  previewMotionState.phase += Math.PI * 2 * flapHz * dt * flapDirection;
+  const rateOffset = Math.sin(t * 0.42) * CREATOR_PREVIEW_MOTION.flapHzVariance;
+  advanceXioWingPhases(previewMotionState, masterMotion, wingMotion.left, wingMotion.right, wingMotion.linked, rateOffset, dt);
 
   const stroke = Math.sin(previewMotionState.phase);
   const strokeVelNorm = Math.cos(previewMotionState.phase);
@@ -3378,11 +3450,12 @@ async function cancelActiveEditSession() {
 
   const baselineProp = deepCopyProp(state.editSession.baselineProp);
   const label = baselineProp.label || 'current prop';
-  await hydrateDraftFromPropRecord(baselineProp, {
+  const restored = await hydrateDraftFromPropRecord(baselineProp, {
     announce: false,
     resetView: false,
     preserveEditSession: true,
   });
+  if (!restored) return;
   clearEditSession();
   resetDraftHistory();
   renderAll();
@@ -4183,8 +4256,7 @@ function rebuildDraftStage() {
 }
 
 async function setDraftAssetFromUrl(assetUrl, sourceLabel, draftProp = ensureDraftProp(), { autoFitToSlot = false } = {}) {
-  const draftLoadPlan = await buildDraftLoadPlanFromDirectAsset(assetUrl, sourceLabel, draftProp, { autoFitToSlot });
-  commitDraftLoadPlan(draftLoadPlan, {
+  return loadDraft(() => buildDraftLoadPlanFromDirectAsset(assetUrl, sourceLabel, draftProp, { autoFitToSlot }), {
     resetView: false,
     announceMessage: `Loaded ${sourceLabel}.`,
   });
@@ -4312,12 +4384,31 @@ function buildDraftLoadPlanBase(draftProp, {
   };
 }
 
+async function loadDraft(buildPlan, options) {
+  const revision = ++draftLoadRevision;
+  let plan;
+  try {
+    plan = await buildPlan();
+  } catch (error) {
+    if (revision !== draftLoadRevision) return false;
+    throw error;
+  }
+  if (revision !== draftLoadRevision) {
+    if (plan.draftObjectUrl) URL.revokeObjectURL(plan.draftObjectUrl);
+    return false;
+  }
+  commitDraftLoadPlan(plan, options);
+  return true;
+}
+
 function commitDraftLoadPlan(draftLoadPlan, {
   preserveEditSession = false,
   resetView = true,
   disableTurntable = false,
   announceMessage = null,
 } = {}) {
+  ++draftLoadRevision;
+  stopRehearsal();
   const previousObjectUrl = state.draftObjectUrl;
   if (!preserveEditSession) {
     clearEditSession();
@@ -4362,6 +4453,7 @@ function commitDraftLoadPlan(draftLoadPlan, {
     URL.revokeObjectURL(previousObjectUrl);
   }
 
+  showStudioPanel('stage');
   renderAll();
   if (resetView) {
     presentCurrentLoadInStage({ disableTurntable });
@@ -4744,16 +4836,23 @@ async function buildDraftLoadPlanFromUpload(file) {
     throw createCreatorLoadError('Only .glb files can be dropped into the XiO creator.', 'invalid-file');
   }
 
-  const nextDraftProp = state.selectedLivePropKey
+  const reuseFit = $('reuse-import-fit').checked && !$('reuse-import-fit').disabled;
+  const nextDraftProp = state.selectedLivePropKey && !reuseFit
     ? createEmptyDraftProp(state.draftCategoryKey)
     : deepCopyProp(ensureDraftProp());
   const derivedLabel = file.name.replace(/\.[^.]+$/, '');
   nextDraftProp.label = derivedLabel;
-  nextDraftProp.key = slugify(derivedLabel);
+  nextDraftProp.key = createUniqueHomepagePropKey(derivedLabel, getProps());
   nextDraftProp.storagePath = null;
-  nextDraftProp.preview = {
-    wingMotion: clonePreviewData(DEFAULT_WING_MOTION_PREVIEW),
-  };
+  if (reuseFit) {
+    // A GLB variant keeps its fitted geometry settings but uses the imported mesh.
+    nextDraftProp.preview = {
+      wingMotion: clonePreviewData(nextDraftProp.preview?.wingMotion || DEFAULT_WING_MOTION_PREVIEW),
+      wingAuthoring: clonePreviewData(nextDraftProp.preview?.wingAuthoring || null),
+    };
+  } else {
+    nextDraftProp.preview = { wingMotion: clonePreviewData(DEFAULT_WING_MOTION_PREVIEW) };
+  }
   delete nextDraftProp.creatorOnly;
 
   let runtimeAssetUrl = null;
@@ -4771,7 +4870,7 @@ async function buildDraftLoadPlanFromUpload(file) {
         draftCategoryKey: nextDraftProp.categoryKey,
         draftObjectUrl: runtimeObjectUrl,
         draftLocalFile: file,
-        autoFitToSlot: true,
+        autoFitToSlot: !reuseFit,
       }),
       ...templateState,
       draftTemplateSourceRoot: templateState.draftTemplateRoot || null,
@@ -5053,12 +5152,10 @@ async function uploadCurrentFile(file) {
   if (state.motionPreviewEnabled) {
     setMotionPreviewEnabled(false, { silent: true });
   }
-  const draftLoadPlan = await buildDraftLoadPlanFromUpload(file);
-  commitDraftLoadPlan(draftLoadPlan, {
+  return loadDraft(() => buildDraftLoadPlanFromUpload(file), {
     disableTurntable: true,
     announceMessage: `Loaded ${file.name} into the XiO workspace.`,
   });
-  return true;
 }
 
 async function publishDraftProp({ archive = false } = {}) {
@@ -5069,6 +5166,14 @@ async function publishDraftProp({ archive = false } = {}) {
   }
   if (isCreatorOnlyPropRecord(draftProp)) {
     throw new Error('Built-in XiO wing states cannot be published as new props.');
+  }
+  if (!draftProp.label) throw new Error('Prop name is required before publishing.');
+  if (!draftProp.key) draftProp.key = slugify(draftProp.label);
+  if (!draftProp.key) throw new Error('Prop key could not be generated.');
+  const key = normalizeHomepagePropKey(draftProp.key);
+  const editingKey = state.editSession.baselineProp?.key || state.selectedLivePropKey;
+  if (getProps().some((prop) => prop.key !== editingKey && normalizeHomepagePropKey(prop.key) === key)) {
+    throw new Error('That prop key is already in the library. Give this variant a unique key before saving.');
   }
   if (isBlobBackedLocalDraft(draftProp)) {
     throw new Error('Standalone local draft saves cannot persist dropped GLB files after refresh. Open the manager route to publish this asset.');
@@ -5093,9 +5198,6 @@ async function publishDraftProp({ archive = false } = {}) {
       throw new Error(`${message} The GLB is still loaded locally in the stage, but it was not uploaded to the live game yet.`);
     }
   }
-  if (!draftProp.label) throw new Error('Prop name is required before publishing.');
-  if (!draftProp.key) draftProp.key = slugify(draftProp.label);
-  if (!draftProp.key) throw new Error('Prop key could not be generated.');
   if (archive) {
     draftProp.active = false;
     draftProp.mysteryBoxEnabled = false;
@@ -5427,8 +5529,7 @@ async function hydrateDraftFromPropRecord(propRecord, {
   resetView = true,
   preserveEditSession = false,
 } = {}) {
-  const draftLoadPlan = await buildDraftLoadPlanFromPropRecord(propRecord);
-  commitDraftLoadPlan(draftLoadPlan, {
+  return loadDraft(() => buildDraftLoadPlanFromPropRecord(propRecord), {
     preserveEditSession,
     resetView,
     announceMessage: announce ? `Equipped ${propRecord.label} on XiO.` : null,
@@ -5439,8 +5540,7 @@ async function loadLiveProp(propKey, options = {}) {
   const propRecord = getProps().find((entry) => entry.key === propKey);
   if (!propRecord) return false;
   try {
-    await hydrateDraftFromPropRecord(propRecord, options);
-    return true;
+    return await hydrateDraftFromPropRecord(propRecord, options);
   } catch (error) {
     const fallbackMessage = `Unable to load ${propRecord.label} on XiO.`;
     if (error?.code === 'link-required') {
@@ -5502,12 +5602,13 @@ window.parent.postMessage({ type: HOMEPAGE_CREATOR_READY }, BRIDGE_TARGET_ORIGIN
 function resizeRenderer() {
   const width = stageShell.clientWidth;
   const height = stageShell.clientHeight;
+  if (!width || !height) return;
   renderer.setSize(width, height, false);
   camera.aspect = width / Math.max(height, 1);
   camera.updateProjectionMatrix();
 }
 
-new ResizeObserver(() => resizeRenderer()).observe(stageShell);
+new ResizeObserver(() => requestAnimationFrame(resizeRenderer)).observe(stageShell);
 resizeRenderer();
 let stageDragDepth = 0;
 
@@ -5596,7 +5697,7 @@ $('clear-stage-button').addEventListener('click', () => {
 $('duplicate-prop-button').addEventListener('click', () => {
   clearEditSession();
   const draftProp = deepCopyProp(ensureDraftProp());
-  draftProp.key = draftProp.key ? `${draftProp.key}-copy` : '';
+  draftProp.key = draftProp.key ? createUniqueHomepagePropKey(`${draftProp.key}-copy`, getProps()) : '';
   draftProp.label = draftProp.label ? `${draftProp.label} Copy` : '';
   delete draftProp.creatorOnly;
   state.draftProp = draftProp;
@@ -5923,10 +6024,6 @@ $('glb-upload-input').addEventListener('change', async (event) => {
   if (!file) return;
   try {
     await uploadCurrentFile(file);
-    const draftProp = ensureDraftProp();
-    if (!draftProp.label) draftProp.label = file.name.replace(/\.[^.]+$/, '');
-    if (!draftProp.key) draftProp.key = slugify(draftProp.label);
-    renderAll();
   } catch (error) {
     log(error instanceof Error ? error.message : 'Unable to upload GLB.');
   } finally {
@@ -6013,12 +6110,7 @@ stageShell.addEventListener('drop', (event) => {
     log('Drop a .glb file directly into the XiO stage to preview it.');
     return;
   }
-  void uploadCurrentFile(file).then(() => {
-    const draftProp = ensureDraftProp();
-    if (!draftProp.label) draftProp.label = file.name.replace(/\.[^.]+$/, '');
-    if (!draftProp.key) draftProp.key = slugify(draftProp.label);
-    renderAll();
-  }).catch((error) => {
+  void uploadCurrentFile(file).catch((error) => {
     log(error instanceof Error ? error.message : 'Unable to upload dropped GLB.');
   });
 });
@@ -6141,8 +6233,11 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (document.hidden || (compactStudio.matches && studioApp.dataset.panel !== 'stage')) return;
   orbitControls.update();
-  if (state.motionPreviewEnabled) {
+  if (rehearsal) {
+    updateRehearsal(dt);
+  } else if (state.motionPreviewEnabled) {
     updatePreviewMotion(dt);
   } else {
     if (state.turntableEnabled && performance.now() >= state.turntablePauseUntilMs) {
@@ -6159,11 +6254,6 @@ animate();
   const workspaceLogElement = document.getElementById('workspace-log');
   if (workspaceLogElement) {
     const message = error instanceof Error ? error.message : 'Unknown initialization failure.';
-    workspaceLogElement.innerHTML = `
-      <article class="workspace-log__entry">
-        <span class="workspace-log__time">Boot Failure</span>
-        <p class="workspace-log__message">${escapeHtml(message)}</p>
-      </article>
-    `;
+    workspaceLogElement.textContent = `Creator could not start. ${message}`;
   }
 });

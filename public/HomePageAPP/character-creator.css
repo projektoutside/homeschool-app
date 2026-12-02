@@ -1882,7 +1882,8 @@ textarea {
 }
 
 #creator-canvas {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 1;
   width: 100%;
   height: 100%;
@@ -2237,30 +2238,43 @@ textarea {
   }
 }
 
-@media (max-width: 1180px) {
-  body {
-    overflow: auto;
-  }
+.studio-panels { display: none; }
 
+@media (max-width: 1180px) {
+  .studio-panels {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+  }
+  .studio-panels button { min-height: 44px; }
+  .studio-panels [aria-pressed="true"] {
+    color: #fff;
+    background: #254e79;
+    border-color: var(--accent);
+  }
   .creator-app {
-    height: auto;
-    min-height: 100vh;
-    grid-template-columns: 1fr;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: none;
   }
-
-  .creator-panel,
-  .creator-stage {
-    overflow: visible;
+  .creator-app > .creator-panel,
+  .creator-app > .creator-stage {
+    display: none;
+    grid-area: 2 / 1;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-
-  .creator-stage {
-    order: -1;
-  }
-
-  .stage-shell {
-    min-height: 54vh;
-  }
+  .creator-app[data-panel="stage"] > .creator-stage { display: grid; }
+  .creator-app[data-panel="create"] > .creator-panel--left,
+  .creator-app[data-panel="library"] > .creator-panel--right { display: flex; }
+  .creator-stage { grid-template-rows: auto minmax(13rem, 1fr) auto; }
+  .creator-stage .stage-shell { min-height: 0; }
+  .creator-panel > * { flex-shrink: 0; }
 
   .catalog-toolbar,
   .toggle-row,
@@ -2399,14 +2413,14 @@ textarea {
   }
 
   .stage-toolbar__group--primary {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.3rem;
   }
 
   .stage-toolbar__group--primary > button {
-    min-height: 2.2rem;
-    padding: 0.36rem 0.2rem;
-    font-size: 0.68rem;
+    min-height: 44px;
+    padding: 0.35rem;
+    font-size: 0.78rem;
   }
 
   .creator-confirm__actions,

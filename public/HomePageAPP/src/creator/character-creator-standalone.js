@@ -42,7 +42,12 @@
     XIO_EYE_APPEARANCE_PRESETS: () => XIO_EYE_APPEARANCE_PRESETS,
     XIO_MATERIAL_PRESETS: () => XIO_MATERIAL_PRESETS,
     XIO_SLOT_DEFINITIONS: () => XIO_SLOT_DEFINITIONS,
-    createXioCharacter: () => createXioCharacter
+    advanceXioWingPhases: () => advanceXioWingPhases,
+    createXioBodyRig: () => createXioBodyRig,
+    createXioCharacter: () => createXioCharacter,
+    createXioEquipmentSlots: () => createXioEquipmentSlots,
+    createXioWingRig: () => createXioWingRig,
+    sampleXioWingPose: () => sampleXioWingPose
   });
   function createSoftHaloSprite(THREE, { size = 10, inner = "rgba(75, 225, 255, 0.42)", mid = "rgba(65, 180, 255, 0.2)", outer = "rgba(20, 90, 180, 0)" } = {}) {
     const glowCanvas = document.createElement("canvas");
@@ -107,14 +112,7 @@
     mesh.scale.set(scale, scale, scale);
     return mesh;
   }
-  function createXioCharacter({
-    THREE,
-    SVGLoader,
-    scene,
-    svgData = XIO_DEFAULT_SVG_DATA,
-    scale = 0.1,
-    baseCreatureScale = 0.45
-  }) {
+  function createXioBodyRig({ THREE, scene, svgData, scale, baseCreatureScale }) {
     const stuntRig = new THREE.Group();
     scene.add(stuntRig);
     const creatureGroup = new THREE.Group();
@@ -136,6 +134,80 @@
     );
     bodyMesh.userData.previewRole = "body";
     creatureGroup.add(bodyMesh);
+    return { stuntRig, creatureGroup, materialBody, bodyMesh };
+  }
+  function createXioWingRig({ THREE, SVGLoader, creatureGroup, svgData, scale }) {
+    const leftWingGroup = new THREE.Group();
+    leftWingGroup.position.set(-1.05, 0.95, -0.1);
+    leftWingGroup.userData.basePosition = leftWingGroup.position.clone();
+    creatureGroup.add(leftWingGroup);
+    const rightWingGroup = new THREE.Group();
+    rightWingGroup.position.set(1.05, 0.95, -0.1);
+    rightWingGroup.userData.basePosition = rightWingGroup.position.clone();
+    creatureGroup.add(rightWingGroup);
+    const leftWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingLeft, "left", scale);
+    leftWingBaseMesh.userData.previewWingBase = "left";
+    leftWingGroup.add(leftWingBaseMesh);
+    const rightWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingRight, "right", scale);
+    rightWingBaseMesh.userData.previewWingBase = "right";
+    rightWingGroup.add(rightWingBaseMesh);
+    return { leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh };
+  }
+  function createXioEquipmentSlots({ THREE, creatureGroup, leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh }) {
+    const propsRig = new THREE.Group();
+    creatureGroup.add(propsRig);
+    const slotAnchors = {};
+    Object.values(XIO_SLOT_DEFINITIONS).forEach((slotDefinition) => {
+      if (slotDefinition.mode === "paired") {
+        slotAnchors[slotDefinition.key] = {
+          left: leftWingGroup,
+          right: rightWingGroup,
+          baseLeft: leftWingBaseMesh,
+          baseRight: rightWingBaseMesh
+        };
+        return;
+      }
+      if (slotDefinition.mode === "appearance") {
+        slotAnchors[slotDefinition.key] = { anchor: null };
+        return;
+      }
+      const anchor = new THREE.Group();
+      const position = slotDefinition.position || [0, 0, 0];
+      const rotation = slotDefinition.rotation || [0, 0, 0];
+      anchor.position.set(position[0], position[1], position[2]);
+      anchor.rotation.set(rotation[0], rotation[1], rotation[2]);
+      propsRig.add(anchor);
+      slotAnchors[slotDefinition.key] = { anchor };
+    });
+    return { propsRig, slotAnchors };
+  }
+  function advanceXioWingPhases(clock, master, left, right, linked, rateOffset, dt) {
+    const step = 2 * Math.PI * dt;
+    clock.phase += (master.flapHz + rateOffset) * step;
+    clock.leftPhase = linked ? clock.phase : clock.leftPhase + (left.flapHz + rateOffset) * step;
+    clock.rightPhase = linked ? clock.phase : clock.rightPhase + (right.flapHz + rateOffset) * step;
+  }
+  function sampleXioWingPose(profile, side, { leftPhase, rightPhase, amplitude, feather, sweep, lift = 0, hardFlap = 0 }) {
+    const sign = side === "left" ? 1 : -1;
+    const phase = side === "left" ? leftPhase : rightPhase;
+    const angle = phase * (profile.direction === "reverse" ? -1 : 1) + profile.phaseOffset;
+    const stroke = Math.sin(angle);
+    const harmonic = Math.sin(angle * 2 - 0.35) * 0.12;
+    return {
+      x: feather + profile.pitch + stroke * 0.03 * profile.featherTwist + harmonic * 0.25 + lift,
+      y: sign * (sweep * profile.sweep + profile.shoulderSpread * 0.08),
+      z: sign * (stroke * amplitude * profile.amplitude + harmonic - 0.2 + hardFlap)
+    };
+  }
+  function createXioCharacter({
+    THREE,
+    SVGLoader,
+    scene,
+    svgData = XIO_DEFAULT_SVG_DATA,
+    scale = 0.1,
+    baseCreatureScale = 0.45
+  }) {
+    const { stuntRig, creatureGroup, materialBody, bodyMesh } = createXioBodyRig({ THREE, scene, svgData, scale, baseCreatureScale });
     const haloCore = createSoftHaloSprite(THREE, {
       size: 11,
       inner: "rgba(90, 236, 255, 0.42)",
@@ -152,20 +224,7 @@
     });
     haloWide.position.set(0, 0.15, -2.4);
     creatureGroup.add(haloWide);
-    const leftWingGroup = new THREE.Group();
-    leftWingGroup.position.set(-1.05, 0.95, -0.1);
-    leftWingGroup.userData.basePosition = leftWingGroup.position.clone();
-    creatureGroup.add(leftWingGroup);
-    const rightWingGroup = new THREE.Group();
-    rightWingGroup.position.set(1.05, 0.95, -0.1);
-    rightWingGroup.userData.basePosition = rightWingGroup.position.clone();
-    creatureGroup.add(rightWingGroup);
-    const leftWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingLeft, "left", scale);
-    leftWingBaseMesh.userData.previewWingBase = "left";
-    leftWingGroup.add(leftWingBaseMesh);
-    const rightWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingRight, "right", scale);
-    rightWingBaseMesh.userData.previewWingBase = "right";
-    rightWingGroup.add(rightWingBaseMesh);
+    const { leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh } = createXioWingRig({ THREE, SVGLoader, creatureGroup, svgData, scale });
     const leftEye = new ReferenceEye(THREE, scale);
     leftEye.group.userData.previewEyeSide = "left";
     const leftEyeGroup = new THREE.Group();
@@ -222,31 +281,7 @@
     );
     mouthGlow.position.set(0, 0, 0.05);
     mouthGroup.add(mouthGlow);
-    const propsRig = new THREE.Group();
-    creatureGroup.add(propsRig);
-    const slotAnchors = {};
-    Object.values(XIO_SLOT_DEFINITIONS).forEach((slotDefinition) => {
-      if (slotDefinition.mode === "paired") {
-        slotAnchors[slotDefinition.key] = {
-          left: leftWingGroup,
-          right: rightWingGroup,
-          baseLeft: leftWingBaseMesh,
-          baseRight: rightWingBaseMesh
-        };
-        return;
-      }
-      if (slotDefinition.mode === "appearance") {
-        slotAnchors[slotDefinition.key] = { anchor: null };
-        return;
-      }
-      const anchor = new THREE.Group();
-      const position = slotDefinition.position || [0, 0, 0];
-      const rotation = slotDefinition.rotation || [0, 0, 0];
-      anchor.position.set(position[0], position[1], position[2]);
-      anchor.rotation.set(rotation[0], rotation[1], rotation[2]);
-      propsRig.add(anchor);
-      slotAnchors[slotDefinition.key] = { anchor };
-    });
+    const { propsRig, slotAnchors } = createXioEquipmentSlots({ THREE, creatureGroup, leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh });
     const applyEyeAppearancePreset = (presetKey = "default") => {
       const preset = XIO_EYE_APPEARANCE_PRESETS[presetKey] || XIO_EYE_APPEARANCE_PRESETS.default;
       leftEye.setAppearance(preset);
@@ -520,6 +555,7 @@
     clearHomepageMysteryTestSession: () => clearHomepageMysteryTestSession,
     clearHomepagePendingSummonRecovery: () => clearHomepagePendingSummonRecovery,
     consumeHomepageMysteryTestLaunchToken: () => consumeHomepageMysteryTestLaunchToken,
+    createUniqueHomepagePropKey: () => createUniqueHomepagePropKey,
     deriveHomepageCatalogFromLegacy: () => deriveHomepageCatalogFromLegacy,
     getActiveHomepageCatalog: () => getActiveHomepageCatalog,
     mergeHomepageCatalogWithFallback: () => mergeHomepageCatalogWithFallback,
@@ -541,6 +577,17 @@
     readHomepageMysteryTestSession: () => readHomepageMysteryTestSession,
     readHomepagePendingSummonRecovery: () => readHomepagePendingSummonRecovery
   });
+  function createUniqueHomepagePropKey(label, existingProps) {
+    const base = normalizeHomepagePropKey(label) || "prop";
+    const props = Array.isArray(existingProps) ? existingProps : [];
+    const keys = new Set(props.map((prop) => normalizeHomepagePropKey(prop == null ? void 0 : prop.key)));
+    let candidate = base;
+    for (let number = 2; keys.has(candidate); number++) {
+      const suffix = `-${number}`;
+      candidate = base.slice(0, 80 - suffix.length) + suffix;
+    }
+    return candidate;
+  }
   var HOMEPAGE_CATALOG_STORAGE_KEY, HOMEPAGE_MYSTERY_TEST_REWARD_STORAGE_KEY, HOMEPAGE_MYSTERY_TEST_OVERRIDE_STORAGE_KEY, HOMEPAGE_MYSTERY_TEST_LAUNCH_STORAGE_KEY, HOMEPAGE_MYSTERY_TEST_SESSION_STORAGE_KEY, HOMEPAGE_PENDING_SUMMON_RECOVERY_STORAGE_KEY, HOMEPAGE_CREATOR_READY, HOMEPAGE_CATALOG_SYNC, HOMEPAGE_PROP_UPLOAD_REQUEST, HOMEPAGE_PROP_SAVE_REQUEST, HOMEPAGE_PROP_SAVE_RESULT, HOMEPAGE_OPEN_MYSTERY_TEST_REQUEST, HOMEPAGE_RARITIES, CATEGORY_KEY_ALIASES, normalizeTuple, normalizeTags, normalizeCategoryKey, normalizeHomepagePropKey, buildHomepageMysteryTestOverride, createHomepageMysteryTestLaunchId, buildHomepageMysteryTestSession, buildHomepagePendingSummonRecovery, mysteryTestOverrideMatchesPropKey, readHomepageLegacyPinnedMysteryRewardKey, persistHomepageLegacyPinnedMysteryRewardKey, clearHomepageLegacyPinnedMysteryRewardKey, readHomepageMysteryTestOverride, persistHomepageMysteryTestOverride, clearHomepageMysteryTestOverride, readHomepageMysteryTestSession, persistHomepageMysteryTestSession, clearHomepageMysteryTestSession, readHomepagePendingSummonRecovery, persistHomepagePendingSummonRecovery, clearHomepagePendingSummonRecovery, buildHomepageMysteryTestLaunchToken, persistHomepageMysteryTestLaunchToken, consumeHomepageMysteryTestLaunchToken, normalizeHomepageCategory, normalizeHomepageAttachment, normalizeHomepageRarity, HOMEPAGE_SYSTEM_PROP_OVERRIDES, normalizeHomepageProp, buildHomepageCatalogSnapshot, persistHomepageCatalogSnapshot, readHomepageCatalogSnapshot, deriveHomepageCatalogFromLegacy, mergeHomepageCatalogWithFallback, getActiveHomepageCatalog;
   var init_homepage_live_catalog = __esm({
     "public/HomePageAPP/src/runtime/homepage-live-catalog.js"() {
@@ -922,33 +969,33 @@
             mirrorMode: "single"
           })
         }),
-      xiostandardbodygear: Object.freeze({
-        label: "Ruby One",
-        assetUrl: "./Images/PROPS/BodyGear/RubyOne/redrubyarmor.glb",
-        rarity: "legendaryLight",
-        mysteryBoxEnabled: true,
-        active: true,
-        tags: Object.freeze(["body-gear", "torso", "ruby-one", "starter"]),
-        description: "Ruby One is the default XiO body gear baseline for calibrating torso GLBs and locking future body gear fits.",
-        attachment: Object.freeze({
-          position: Object.freeze([0, -4, -2]),
-          rotation: Object.freeze([0, 0, 0]),
-          scale: Object.freeze([5.7, 5.7, 5.7]),
-          mirrorMode: "single"
+        xiostandardbodygear: Object.freeze({
+          label: "Ruby One",
+          assetUrl: "./Images/PROPS/BodyGear/RubyOne/redrubyarmor.glb",
+          rarity: "legendaryLight",
+          mysteryBoxEnabled: true,
+          active: true,
+          tags: Object.freeze(["body-gear", "torso", "ruby-one", "starter"]),
+          description: "Ruby One is the default XiO body gear baseline for calibrating torso GLBs and locking future body gear fits.",
+          attachment: Object.freeze({
+            position: Object.freeze([0, -4, -2]),
+            rotation: Object.freeze([0, 0, 0]),
+            scale: Object.freeze([5.7, 5.7, 5.7]),
+            mirrorMode: "single"
+          })
+        }),
+        "optimized-glb-visual-safe-q95": Object.freeze({
+          label: "Execution Wings",
+          assetUrl: "./Images/PROPS/Wings/ExecutionWings/ExecutionWings.glb"
+        }),
+        "7d757ac9af9739c111859cdb10bb9794-opt-2048": Object.freeze({
+          label: "Honeycomb Blooms",
+          assetUrl: "./Images/PROPS/Wings/HoneycombBloomsSaved/HoneycombBloomsSaved.glb"
+        }),
+        xiostandardcrowncopy: Object.freeze({
+          label: "XiO Standard Crown Copy",
+          assetUrl: "./Images/PROPS/Headwear/XiOStandardCrown/XiOStandardCrown.glb"
         })
-      }),
-      "optimized-glb-visual-safe-q95": Object.freeze({
-        label: "Execution Wings",
-        assetUrl: "./Images/PROPS/Wings/ExecutionWings/ExecutionWings.glb"
-      }),
-      "7d757ac9af9739c111859cdb10bb9794-opt-2048": Object.freeze({
-        label: "Honeycomb Blooms",
-        assetUrl: "./Images/PROPS/Wings/HoneycombBloomsSaved/HoneycombBloomsSaved.glb"
-      }),
-      xiostandardcrowncopy: Object.freeze({
-        label: "XiO Standard Crown Copy",
-        assetUrl: "./Images/PROPS/Headwear/XiOStandardCrown/XiOStandardCrown.glb"
-      })
       });
       normalizeHomepageProp = (raw) => {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -2095,8 +2142,11 @@
           if (!sceneRoot) {
             throw new Error(`${label} did not contain a scene root.`);
           }
-          const templateRoot = cloneSceneGraph(sceneRoot);
-          centerObjectAtOrigin(THREE, templateRoot);
+          const templateRoot = prepareSceneRootForSocketAttachment({
+            THREE,
+            root: sceneRoot,
+            targetSize: AUTHORING_GLTF_SOCKET_TARGET_SIZE
+          }) || cloneSceneGraph(sceneRoot);
           return {
             sourceTemplateRoot: templateRoot,
             sourceTemplatePair: null
@@ -2111,12 +2161,18 @@
             sourceTemplateRoot: loadState.sourceTemplateRoot,
             sourceTemplatePair: loadState.sourceTemplatePair
           };
+        }).catch((error) => {
+          loadState.promise = null;
+          throw error;
         });
       }
       return loadState.promise;
     };
     const ensurePresentedTemplateState = async () => {
       const sourceTemplateState = await ensureSourceTemplateState();
+      if (loadState.presentedTemplateRoot || loadState.presentedTemplatePair) {
+        return { draftTemplateRoot: loadState.presentedTemplateRoot, draftTemplatePair: loadState.presentedTemplatePair };
+      }
       const sourceTemplateRoot = (sourceTemplateState == null ? void 0 : sourceTemplateState.sourceTemplateRoot) || null;
       const sourceTemplatePair = (sourceTemplateState == null ? void 0 : sourceTemplateState.sourceTemplatePair) || null;
       if (slotKey !== "wingSet") {
@@ -2244,10 +2300,11 @@
       return group;
     };
   }
-  var glbSceneSourceCache, DEFAULT_WING_AUTHORING_PREVIEW, DEFAULT_WING_MOTION_CHANNEL, DEFAULT_WING_MOTION_PREVIEW;
+  var glbSceneSourceCache, AUTHORING_GLTF_SOCKET_TARGET_SIZE, DEFAULT_WING_AUTHORING_PREVIEW, DEFAULT_WING_MOTION_CHANNEL, DEFAULT_WING_MOTION_PREVIEW;
   var init_homepage_gltf_props = __esm({
     "public/HomePageAPP/src/runtime/homepage-gltf-props.js"() {
       glbSceneSourceCache = /* @__PURE__ */ new Map();
+      AUTHORING_GLTF_SOCKET_TARGET_SIZE = 2.2;
       DEFAULT_WING_AUTHORING_PREVIEW = Object.freeze({
         mode: "originalPair",
         sourceSide: "left",
@@ -2414,6 +2471,16 @@
           rotation: [0.02, 0.045, -0.015],
           scale: [6.3, 6.3, 6.3],
           fit: { yOffsetRatio: 1.18, zOffsetRatio: 0.028, distanceMultiplier: 1.36 }
+        }),
+        "optimized-glb-visual-safe-q95": createWingAttachment({
+          position: [0.7011, -1.3938, 0],
+          rotation: [0, 0, 0],
+          scale: [24.4479, 24.4479, 24.4479]
+        }),
+        "7d757ac9af9739c111859cdb10bb9794-opt-2048": createWingAttachment({
+          position: [0.5911, -0.1454, -0.0317],
+          rotation: [0, 0, 0],
+          scale: [22.5242, 22.5242, 4.9638]
         })
       });
       SINGLE_ATTACHMENTS = Object.freeze({
@@ -2426,6 +2493,11 @@
           position: [0, -4, -2],
           rotation: [0, 0, 0],
           scale: [5.7, 5.7, 5.7]
+        }),
+        "xioStandardCrown-copy": createSingleAttachment({
+          position: [0, 1.2, -0.8],
+          rotation: [0, 0, 0],
+          scale: [2.7, 2.7, 2.7]
         })
       });
       PROP_CATALOG = Object.freeze([
@@ -2616,33 +2688,28 @@
           prewarmPriority: 4,
           factoryId: "makeExecutionWingsProp",
           assetUrl: "./Images/PROPS/Wings/ExecutionWings/ExecutionWings.glb",
-          attachment: {
-            position: [0.7011, -1.3938, 0],
-            rotation: [0, 0, 0],
-            scale: [24.4479, 24.4479, 24.4479],
-            mirrorMode: "paired"
-          },
-          preview: {
-            wingMotion: {
-              master: {
+          attachment: WING_ATTACHMENTS["optimized-glb-visual-safe-q95"],
+          preview: Object.freeze({
+            wingMotion: Object.freeze({
+              master: Object.freeze({
                 pitch: 0,
                 sweep: 1.1,
                 flapHz: 0.85,
                 amplitude: 0.8,
                 direction: "normal",
-                phaseOffset: -1.6e-3,
+                phaseOffset: -16e-4,
                 featherTwist: 1,
                 shoulderSpread: 0
-              }
-            },
-            wingAuthoring: {
+              })
+            }),
+            wingAuthoring: Object.freeze({
               mode: "isolatedHalf",
               sourceSide: "left",
               trimMargin: 0.02,
               splitOffset: 0,
               mirrorToBoth: true
-            }
-          },
+            })
+          }),
           rarity: "legendaryLight",
           mysteryBoxEnabled: true,
           active: true
@@ -2654,33 +2721,28 @@
           prewarmPriority: 4,
           factoryId: "makeHoneycombBloomsSavedProp",
           assetUrl: "./Images/PROPS/Wings/HoneycombBloomsSaved/HoneycombBloomsSaved.glb",
-          attachment: {
-            position: [0.5911, -0.1454, -0.0317],
-            rotation: [0, 0, 0],
-            scale: [22.5242, 22.5242, 4.9638],
-            mirrorMode: "paired"
-          },
-          preview: {
-            wingMotion: {
-              master: {
+          attachment: WING_ATTACHMENTS["7d757ac9af9739c111859cdb10bb9794-opt-2048"],
+          preview: Object.freeze({
+            wingMotion: Object.freeze({
+              master: Object.freeze({
                 pitch: 0,
                 sweep: 1.2,
                 flapHz: 0.85,
                 amplitude: 0.85,
                 direction: "normal",
-                phaseOffset: -1.6e-3,
+                phaseOffset: -16e-4,
                 featherTwist: 1,
                 shoulderSpread: 0
-              }
-            },
-            wingAuthoring: {
+              })
+            }),
+            wingAuthoring: Object.freeze({
               mode: "isolatedHalf",
               sourceSide: "left",
               trimMargin: 0.02,
               splitOffset: 0,
               mirrorToBoth: true
-            }
-          },
+            })
+          }),
           rarity: "legendaryDark",
           mysteryBoxEnabled: false,
           active: true
@@ -2692,12 +2754,7 @@
           prewarmPriority: 4,
           factoryId: "makeXioStandardCrownCopyProp",
           assetUrl: "./Images/PROPS/Headwear/XiOStandardCrown/XiOStandardCrown.glb",
-          attachment: {
-            position: [0, 1.2, -0.8],
-            rotation: [0, 0, 0],
-            scale: [2.7, 2.7, 2.7],
-            mirrorMode: "single"
-          },
+          attachment: SINGLE_ATTACHMENTS["xioStandardCrown-copy"],
           rarity: "legendaryLight",
           mysteryBoxEnabled: true,
           active: true,
@@ -6761,8 +6818,7 @@
     const themeDescriptor = buildThemeDescriptor(rng, themeConfig.value);
     const structureDescriptor = buildStructureDescriptor(rng, structureFamily.id);
     const label = `${themeDescriptor} ${structureDescriptor} Wings`;
-    const existingKeys = createExistingKeySet(existingProps);
-    const key = buildUniqueKey(label, existingKeys);
+    const key = createUniqueHomepagePropKey(label, existingProps);
     const summary = buildSummaryObject({
       categoryOption,
       rarityOption,
@@ -6849,10 +6905,11 @@
       coherenceReport
     };
   }
-  var DEFAULT_THEME_VALUE, DEFAULT_RARITY_VALUE, DEFAULT_CATEGORY_VALUE, DEFAULT_THEME_MODE, DEFAULT_DETAIL_DENSITY, DEFAULT_COLOR_HARMONY, DEFAULT_FIT_MODE, DETAIL_DENSITY_SCALE, COLOR_HARMONY_TO_PALETTE_FAMILY, STRUCTURE_NAME_LIBRARY, THEME_NAME_LIBRARY, isPlainObject, cloneJson, clamp, lerp, normalizeValue, normalizeSlug, hashString, createSeed, mulberry32, pickRandom, resolveThemeOption, resolveThemeConfig, resolveCategoryOption, resolveRarityProfile, resolveFitTemplateProfile, resolveMaterialFamily, resolveStructureFamily, hasReferenceGuidedFitMode, averageAttachmentScale, resolveTemplateReferenceGeneratedRecipe, resolveTemplateReferenceMetrics, resolveTemplateReferenceStructureFamily, clampToRange, getReferenceTemplateLabel, clampScaleToEnvelope, deriveSafeFitAttachment, normalizeGeneratedPalette, normalizeStructureRecipe, normalizeOrnamentRecipe, normalizeDisplaySummary, normalizeRequestedTheme, createExistingKeySet, buildUniqueKey, buildThemeDescriptor, buildStructureDescriptor, resolvePaletteFamily, resolveGeneratedTheme, resolveBaseReference, resolveMaterialFamilyForRecipe, resolveStructureFamilyForRecipe, resolveDetailDensity, computeCountFromRange, buildStructureRecipe, buildOrnamentRecipe, buildWingMotionPreview, buildSummaryObject, validateHexPalette;
+  var DEFAULT_THEME_VALUE, DEFAULT_RARITY_VALUE, DEFAULT_CATEGORY_VALUE, DEFAULT_THEME_MODE, DEFAULT_DETAIL_DENSITY, DEFAULT_COLOR_HARMONY, DEFAULT_FIT_MODE, DETAIL_DENSITY_SCALE, COLOR_HARMONY_TO_PALETTE_FAMILY, STRUCTURE_NAME_LIBRARY, THEME_NAME_LIBRARY, isPlainObject, cloneJson, clamp, lerp, normalizeValue, normalizeSlug, hashString, createSeed, mulberry32, pickRandom, resolveThemeOption, resolveThemeConfig, resolveCategoryOption, resolveRarityProfile, resolveFitTemplateProfile, resolveMaterialFamily, resolveStructureFamily, hasReferenceGuidedFitMode, averageAttachmentScale, resolveTemplateReferenceGeneratedRecipe, resolveTemplateReferenceMetrics, resolveTemplateReferenceStructureFamily, clampToRange, getReferenceTemplateLabel, clampScaleToEnvelope, deriveSafeFitAttachment, normalizeGeneratedPalette, normalizeStructureRecipe, normalizeOrnamentRecipe, normalizeDisplaySummary, normalizeRequestedTheme, buildThemeDescriptor, buildStructureDescriptor, resolvePaletteFamily, resolveGeneratedTheme, resolveBaseReference, resolveMaterialFamilyForRecipe, resolveStructureFamilyForRecipe, resolveDetailDensity, computeCountFromRange, buildStructureRecipe, buildOrnamentRecipe, buildWingMotionPreview, buildSummaryObject, validateHexPalette;
   var init_random_prop_generator_core = __esm({
     "public/HomePageAPP/src/generator/random-prop-generator-core.js"() {
       init_random_prop_generator_config();
+      init_homepage_live_catalog();
       DEFAULT_THEME_VALUE = "royal";
       DEFAULT_RARITY_VALUE = "rare";
       DEFAULT_CATEGORY_VALUE = "wingSet";
@@ -7140,23 +7197,6 @@
       normalizeRequestedTheme = (value) => {
         const resolved = resolveThemeOption(value);
         return resolved ? resolved.value : "";
-      };
-      createExistingKeySet = (existingProps) => {
-        const values = Array.isArray(existingProps) ? existingProps : [];
-        return new Set(
-          values.map((entry) => normalizeSlug(typeof (entry == null ? void 0 : entry.key) === "string" ? entry.key : "")).filter(Boolean)
-        );
-      };
-      buildUniqueKey = (label, existingKeys) => {
-        const baseKey = normalizeSlug(label) || "generated-wing-prop";
-        if (!existingKeys.has(baseKey)) {
-          return baseKey;
-        }
-        let suffix = 2;
-        while (existingKeys.has(`${baseKey}-${suffix}`)) {
-          suffix += 1;
-        }
-        return `${baseKey}-${suffix}`;
       };
       buildThemeDescriptor = (rng, themeValue) => pickRandom(rng, THEME_NAME_LIBRARY[themeValue] || [getGeneratorOptionLabel(GENERATOR_THEME_OPTIONS, themeValue, "Generated")], "Generated");
       buildStructureDescriptor = (rng, structureFamilyId) => pickRandom(rng, STRUCTURE_NAME_LIBRARY[structureFamilyId] || ["Wing"], "Wing");
@@ -8629,9 +8669,486 @@
     }
   });
 
+  // public/HomePageAPP/fx/legendaryStormThemes.js
+  var legendaryStormThemes_exports = {};
+  __export(legendaryStormThemes_exports, {
+    HOMEPAGE_LEGENDARY_STORM_THEMES: () => HOMEPAGE_LEGENDARY_STORM_THEMES,
+    HOMEPAGE_MYSTERY_BOX_RARITY_THEMES: () => HOMEPAGE_MYSTERY_BOX_RARITY_THEMES,
+    XIO_REVEAL_PROFILES: () => XIO_REVEAL_PROFILES,
+    buildMysteryRevealProfiles: () => buildMysteryRevealProfiles,
+    sampleXioReveal: () => sampleXioReveal
+  });
+  function scaleMysteryRevealDuration(baseSeconds, scale = 1) {
+    return Number((baseSeconds * scale).toFixed(3));
+  }
+  function buildMysteryRevealProfiles({
+    flightDurationScale = 1,
+    settleDurationScale = 1
+  } = {}) {
+    return Object.freeze({
+      common: Object.freeze({
+        introDuration: scaleMysteryRevealDuration(0.82, flightDurationScale),
+        settleDuration: scaleMysteryRevealDuration(0.5, settleDurationScale),
+        startScale: 0.72,
+        overshootScale: 1.03,
+        burstStrength: 0.58,
+        auroraStrength: 0.54,
+        ringStrength: 0.62,
+        sparkleStrength: 0.54,
+        cameraSweep: 0.08,
+        cameraPitchLift: 0.03,
+        idleSpin: 0.18,
+        introLift: 0.12,
+        keyIntensity: 0.72,
+        rimIntensity: 0.38,
+        accentIntensity: 0.3
+      }),
+      rare: Object.freeze({
+        introDuration: scaleMysteryRevealDuration(1, flightDurationScale),
+        settleDuration: scaleMysteryRevealDuration(0.58, settleDurationScale),
+        startScale: 0.68,
+        overshootScale: 1.06,
+        burstStrength: 0.8,
+        auroraStrength: 0.8,
+        ringStrength: 0.86,
+        sparkleStrength: 0.86,
+        cameraSweep: 0.15,
+        cameraPitchLift: 0.045,
+        idleSpin: 0.22,
+        introLift: 0.17,
+        keyIntensity: 0.96,
+        rimIntensity: 0.5,
+        accentIntensity: 0.44
+      }),
+      legendary: Object.freeze({
+        introDuration: scaleMysteryRevealDuration(1.24, flightDurationScale),
+        settleDuration: scaleMysteryRevealDuration(0.74, settleDurationScale),
+        startScale: 0.58,
+        overshootScale: 1.09,
+        burstStrength: 1.08,
+        auroraStrength: 1.04,
+        ringStrength: 1.06,
+        sparkleStrength: 1,
+        cameraSweep: 0.2,
+        cameraPitchLift: 0.055,
+        idleSpin: 0.28,
+        introLift: 0.22,
+        keyIntensity: 1.18,
+        rimIntensity: 0.68,
+        accentIntensity: 0.58
+      }),
+      legendaryLight: Object.freeze({
+        introDuration: scaleMysteryRevealDuration(1.28, flightDurationScale),
+        settleDuration: scaleMysteryRevealDuration(0.76, settleDurationScale),
+        startScale: 0.56,
+        overshootScale: 1.1,
+        burstStrength: 1.1,
+        auroraStrength: 1.08,
+        ringStrength: 1.04,
+        sparkleStrength: 1,
+        cameraSweep: 0.24,
+        cameraPitchLift: 0.06,
+        idleSpin: 0.3,
+        introLift: 0.24,
+        keyIntensity: 1.22,
+        rimIntensity: 0.72,
+        accentIntensity: 0.62
+      }),
+      legendaryDark: Object.freeze({
+        introDuration: scaleMysteryRevealDuration(1.3, flightDurationScale),
+        settleDuration: scaleMysteryRevealDuration(0.78, settleDurationScale),
+        startScale: 0.56,
+        overshootScale: 1.08,
+        burstStrength: 1.02,
+        auroraStrength: 0.98,
+        ringStrength: 1.02,
+        sparkleStrength: 0.94,
+        cameraSweep: 0.23,
+        cameraPitchLift: 0.045,
+        idleSpin: 0.26,
+        introLift: 0.2,
+        keyIntensity: 1.16,
+        rimIntensity: 0.72,
+        accentIntensity: 0.56
+      })
+    });
+  }
+  function sampleXioReveal(profile, elapsed, reducedMotion = false) {
+    const introProgress = reducedMotion ? 1 : Math.min(1, Math.max(0, elapsed / profile.introDuration));
+    const settleProgress = reducedMotion ? 1 : Math.min(1, Math.max(0, (elapsed - profile.introDuration) / profile.settleDuration));
+    const introEase = 1 - (1 - introProgress) ** 3;
+    const settleEase = settleProgress ** 2 * (3 - 2 * settleProgress);
+    const scale = introProgress < 1 ? profile.startScale + (profile.overshootScale - profile.startScale) * introEase : profile.overshootScale + (1 - profile.overshootScale) * settleEase;
+    const lift = (1 - introEase) * profile.introLift + Math.sin(introEase * Math.PI) * 0.03;
+    return { introProgress, introEase, settleProgress, scale, lift, sweep: (1 - introEase) * profile.cameraSweep };
+  }
+  var HOMEPAGE_MYSTERY_BOX_RARITY_THEMES, HOMEPAGE_LEGENDARY_STORM_THEMES, XIO_REVEAL_PROFILES;
+  var init_legendaryStormThemes = __esm({
+    "public/HomePageAPP/fx/legendaryStormThemes.js"() {
+      HOMEPAGE_MYSTERY_BOX_RARITY_THEMES = Object.freeze({
+        common: Object.freeze({
+          key: "common",
+          label: "Common",
+          shellColor: 3777882,
+          shellEmissive: 1193506,
+          panelColor: 8185525,
+          panelEmissive: 2389588,
+          trimColor: 13103249,
+          trimEmissive: 5599274,
+          steelColor: 14153442,
+          steelEmissive: 2055226,
+          seamColor: 13041634,
+          seamEmissive: 8257474,
+          runeColor: 15400900,
+          runeEmissive: 13301901,
+          gemColor: 15138804,
+          gemEmissive: 11730904,
+          dustColor: 13631460,
+          dustSize: 0.102,
+          innerLightColor: 10354627,
+          innerLightBaseIntensity: 1.18,
+          innerLightBaseDistance: 6.5,
+          innerLightAmbient: 0.34,
+          innerLightEnergyBoost: 1.08,
+          innerLightPulseBoost: 0.2,
+          innerLightDistanceBoost: 1.18,
+          glowEnergyScale: 0.98,
+          pulseSpeedScale: 0.96,
+          previewBackdropStart: "rgba(7, 19, 14, 0.98)",
+          previewBackdropEnd: "rgba(12, 33, 26, 0.94)",
+          previewBackdropGlow: "rgba(132, 255, 195, 0.16)",
+          previewWorldTint: "rgba(120, 234, 176, 0.11)",
+          sparkles: null
+        }),
+        rare: Object.freeze({
+          key: "rare",
+          label: "Rare",
+          shellColor: 3040199,
+          shellEmissive: 1060729,
+          panelColor: 3856348,
+          panelEmissive: 876424,
+          trimColor: 15911791,
+          trimEmissive: 7160077,
+          steelColor: 11190750,
+          steelEmissive: 1455192,
+          seamColor: 10286847,
+          seamEmissive: 9434111,
+          runeColor: 16759029,
+          runeEmissive: 16752364,
+          gemColor: 11926015,
+          gemEmissive: 9237247,
+          dustColor: 12316415,
+          dustSize: 0.1,
+          innerLightColor: 12253439,
+          innerLightBaseIntensity: 1.15,
+          innerLightBaseDistance: 6.4,
+          innerLightAmbient: 0.32,
+          innerLightEnergyBoost: 1.15,
+          innerLightPulseBoost: 0.18,
+          innerLightDistanceBoost: 1.2,
+          glowEnergyScale: 1,
+          pulseSpeedScale: 1,
+          previewBackdropStart: "rgba(6, 13, 31, 0.98)",
+          previewBackdropEnd: "rgba(7, 22, 48, 0.94)",
+          previewBackdropGlow: "rgba(85, 197, 255, 0.18)",
+          previewWorldTint: "rgba(98, 210, 255, 0.12)",
+          sparkles: null
+        }),
+        legendary: Object.freeze({
+          key: "legendary",
+          label: "Legendary",
+          shellColor: 12948006,
+          shellEmissive: 7094536,
+          panelColor: 16768114,
+          panelEmissive: 10841623,
+          trimColor: 16773296,
+          trimEmissive: 12156702,
+          steelColor: 16180649,
+          steelEmissive: 7558685,
+          seamColor: 16775384,
+          seamEmissive: 16773035,
+          runeColor: 16774351,
+          runeEmissive: 16773302,
+          gemColor: 16775133,
+          gemEmissive: 16773816,
+          dustColor: 16773067,
+          dustSize: 0.112,
+          innerLightColor: 16768130,
+          innerLightBaseIntensity: 1.42,
+          innerLightBaseDistance: 7.35,
+          innerLightAmbient: 0.42,
+          innerLightEnergyBoost: 1.34,
+          innerLightPulseBoost: 0.28,
+          innerLightDistanceBoost: 1.42,
+          glowEnergyScale: 1.18,
+          pulseSpeedScale: 1.12,
+          previewBackdropStart: "rgba(20, 13, 4, 0.98)",
+          previewBackdropEnd: "rgba(40, 24, 6, 0.94)",
+          previewBackdropGlow: "rgba(255, 210, 111, 0.2)",
+          previewWorldTint: "rgba(255, 218, 143, 0.12)",
+          sparkles: Object.freeze({
+            style: "orbit",
+            count: 10,
+            color: 16774363,
+            textureTint: 16775662,
+            scaleMin: 0.18,
+            scaleMax: 0.33,
+            orbitRadiusMin: 0.78,
+            orbitRadiusMax: 1.42,
+            heightMin: 0.16,
+            heightMax: 1.52,
+            bobMin: 0.04,
+            bobMax: 0.12,
+            opacityMin: 0.22,
+            opacityMax: 0.5
+          })
+        }),
+        legendaryLight: Object.freeze({
+          key: "legendaryLight",
+          label: "Legendary Light",
+          shellColor: 15330806,
+          shellEmissive: 2765635,
+          panelColor: 15006719,
+          panelEmissive: 3107718,
+          trimColor: 16770756,
+          trimEmissive: 9071690,
+          steelColor: 16383487,
+          steelEmissive: 4810873,
+          seamColor: 16777215,
+          seamEmissive: 12114920,
+          runeColor: 16772087,
+          runeEmissive: 14136778,
+          gemColor: 15137791,
+          gemEmissive: 8508908,
+          dustColor: 16318207,
+          dustSize: 0.12,
+          innerLightColor: 16513023,
+          innerLightBaseIntensity: 1.36,
+          innerLightBaseDistance: 7.6,
+          innerLightAmbient: 0.32,
+          innerLightEnergyBoost: 0.78,
+          innerLightPulseBoost: 0.16,
+          innerLightDistanceBoost: 0.92,
+          innerLightDecay: 1.48,
+          glowEnergyScale: 0.82,
+          pulseSpeedScale: 1.08,
+          ornamentStyle: "light",
+          accentMetalColor: 16775146,
+          accentMetalEmissive: 9204831,
+          accentGlassColor: 16055807,
+          accentGlassEmissive: 10344424,
+          haloCoreSize: 6.2,
+          haloCoreOpacity: 0.26,
+          haloCoreInner: "rgba(255, 251, 244, 0.88)",
+          haloCoreMid: "rgba(215, 244, 255, 0.28)",
+          haloCoreOuter: "rgba(186, 232, 255, 0)",
+          haloWideSize: 9.8,
+          haloWideOpacity: 0.14,
+          haloWideInner: "rgba(255, 248, 239, 0.34)",
+          haloWideMid: "rgba(188, 233, 255, 0.16)",
+          haloWideOuter: "rgba(160, 215, 255, 0)",
+          previewBackdropStart: "rgba(6, 14, 28, 0.98)",
+          previewBackdropEnd: "rgba(17, 31, 57, 0.94)",
+          previewBackdropGlow: "rgba(199, 240, 255, 0.28)",
+          previewWorldTint: "rgba(205, 235, 255, 0.16)",
+          sparkles: Object.freeze({
+            style: "halo",
+            count: 15,
+            color: 16776434,
+            textureTint: 16776696,
+            scaleMin: 0.18,
+            scaleMax: 0.3,
+            orbitRadiusMin: 0.92,
+            orbitRadiusMax: 1.56,
+            heightMin: 0.54,
+            heightMax: 1.94,
+            bobMin: 0.05,
+            bobMax: 0.13,
+            opacityMin: 0.2,
+            opacityMax: 0.52
+          })
+        }),
+        legendaryDark: Object.freeze({
+          key: "legendaryDark",
+          label: "Legendary Dark",
+          shellColor: 7147801,
+          shellEmissive: 2360586,
+          panelColor: 12001072,
+          panelEmissive: 6031637,
+          trimColor: 15773800,
+          trimEmissive: 9650194,
+          steelColor: 5973288,
+          steelEmissive: 2886158,
+          seamColor: 16748384,
+          seamEmissive: 16738877,
+          runeColor: 16761504,
+          runeEmissive: 16747362,
+          gemColor: 16753274,
+          gemEmissive: 16743503,
+          dustColor: 16756863,
+          dustSize: 0.118,
+          innerLightColor: 16741447,
+          innerLightBaseIntensity: 2.35,
+          innerLightBaseDistance: 11.1,
+          innerLightAmbient: 0.82,
+          innerLightEnergyBoost: 2.22,
+          innerLightPulseBoost: 0.38,
+          innerLightDistanceBoost: 2.46,
+          innerLightDecay: 1.42,
+          glowEnergyScale: 1.46,
+          pulseSpeedScale: 1.14,
+          ornamentStyle: "dark",
+          accentMetalColor: 11159335,
+          accentMetalEmissive: 5968649,
+          accentGlassColor: 16753526,
+          accentGlassEmissive: 16739650,
+          haloCoreSize: 5.9,
+          haloCoreOpacity: 0.42,
+          haloCoreInner: "rgba(255, 214, 190, 0.86)",
+          haloCoreMid: "rgba(255, 131, 82, 0.38)",
+          haloCoreOuter: "rgba(255, 109, 66, 0)",
+          haloWideSize: 9.1,
+          haloWideOpacity: 0.24,
+          haloWideInner: "rgba(255, 186, 147, 0.44)",
+          haloWideMid: "rgba(255, 118, 70, 0.22)",
+          haloWideOuter: "rgba(255, 109, 66, 0)",
+          previewBackdropStart: "rgba(14, 5, 8, 0.98)",
+          previewBackdropEnd: "rgba(40, 10, 14, 0.94)",
+          previewBackdropGlow: "rgba(255, 122, 70, 0.2)",
+          previewWorldTint: "rgba(255, 121, 76, 0.12)",
+          sparkles: Object.freeze({
+            style: "ember",
+            count: 13,
+            color: 16764594,
+            textureTint: 16773606,
+            scaleMin: 0.16,
+            scaleMax: 0.28,
+            orbitRadiusMin: 0.62,
+            orbitRadiusMax: 1.18,
+            heightMin: 0.12,
+            heightMax: 1.32,
+            bobMin: 0.03,
+            bobMax: 0.09,
+            opacityMin: 0.2,
+            opacityMax: 0.48
+          })
+        })
+      });
+      HOMEPAGE_LEGENDARY_STORM_THEMES = Object.freeze({
+        legendaryLight: Object.freeze({
+          overlayAccentA: "rgba(255, 246, 233, 0.97)",
+          overlayAccentB: "rgba(142, 230, 255, 0.9)",
+          overlayCloudColor: "rgba(15, 28, 52, 0.94)",
+          overlayMistColor: "rgba(214, 231, 250, 0.68)",
+          overlayVeilStart: "rgba(4, 10, 22, 0.14)",
+          overlayVeilEnd: "rgba(6, 16, 30, 0.9)",
+          overlayCoronaColor: "rgba(255, 241, 222, 0.48)",
+          overlayHaloColor: "rgba(170, 232, 255, 0.68)",
+          overlayCloudSheetColor: "rgba(240, 246, 255, 0.76)",
+          overlayGroundSpillColor: "rgba(174, 222, 245, 0.52)",
+          ambientColor: 14149887,
+          ambientIntensity: 0.42,
+          hemiSkyColor: 12048895,
+          hemiGroundColor: 2437691,
+          hemiIntensity: 0.45,
+          sunColor: 13229311,
+          sunIntensity: 0.18,
+          fillColor: 8697035,
+          fillIntensity: 0.36,
+          petRimColor: 14350079,
+          petRimIntensity: 4.9,
+          skyTopColor: 1583433,
+          skyMidColor: 2572131,
+          skyBottomColor: 3426399,
+          skyLightColor: 15004671,
+          skyLightIntensity: 0.28,
+          strikeColor: 16645887,
+          strikeIntensity: 6.8,
+          fogColor: 1581874,
+          exposure: 0.84,
+          landingExposureCap: 0.94,
+          idleExposureCap: 0.88,
+          impactBloomGain: 1.28,
+          returnStrokeGain: 1.12,
+          cloudContrastGain: 1.12,
+          groundSpillGain: 0.92,
+          lingeringMistFloor: 0.05,
+          lingeringGroundGlow: 0.16,
+          ambientSparkRate: 1.24,
+          previewStormBlend: 0.6,
+          fogOverlayMaxOpacity: 0.32,
+          fogOverlayDensity: 0.98,
+          fogOverlayBrightness: 1,
+          occludedLightningCap: 0.2,
+          occludedLightningRate: 0.88,
+          occludedLightningPersistenceGain: 0.72,
+          previewPanelGlow: "rgba(196, 239, 255, 0.28)",
+          previewPanelShadow: "rgba(5, 18, 39, 0.6)",
+          godRayColor: "rgba(255, 241, 219, 0.84)",
+          godRayIntensityScale: 1.26,
+          vortexParticleColor: "rgba(231, 246, 255, 0.92)"
+        }),
+        legendaryDark: Object.freeze({
+          overlayAccentA: "rgba(255, 226, 205, 0.95)",
+          overlayAccentB: "rgba(255, 122, 74, 0.88)",
+          overlayCloudColor: "rgba(25, 7, 12, 0.96)",
+          overlayMistColor: "rgba(210, 168, 154, 0.44)",
+          overlayVeilStart: "rgba(13, 3, 7, 0.18)",
+          overlayVeilEnd: "rgba(18, 5, 8, 0.92)",
+          overlayCoronaColor: "rgba(255, 214, 191, 0.46)",
+          overlayHaloColor: "rgba(255, 171, 126, 0.68)",
+          overlayCloudSheetColor: "rgba(255, 229, 213, 0.86)",
+          overlayGroundSpillColor: "rgba(255, 164, 116, 0.76)",
+          ambientColor: 8079940,
+          ambientIntensity: 0.36,
+          hemiSkyColor: 9262418,
+          hemiGroundColor: 1575952,
+          hemiIntensity: 0.42,
+          sunColor: 11890007,
+          sunIntensity: 0.15,
+          fillColor: 8992805,
+          fillIntensity: 0.34,
+          petRimColor: 16751987,
+          petRimIntensity: 5.2,
+          skyTopColor: 1443595,
+          skyMidColor: 2755860,
+          skyBottomColor: 3939104,
+          skyLightColor: 16762788,
+          skyLightIntensity: 0.25,
+          strikeColor: 16773606,
+          strikeIntensity: 6.2,
+          fogColor: 1838354,
+          exposure: 0.8,
+          landingExposureCap: 0.92,
+          idleExposureCap: 0.82,
+          impactBloomGain: 1.42,
+          returnStrokeGain: 1.24,
+          cloudContrastGain: 1.18,
+          groundSpillGain: 1.24,
+          lingeringMistFloor: 0.045,
+          lingeringGroundGlow: 0.26,
+          ambientSparkRate: 1.28,
+          previewStormBlend: 0.54,
+          fogOverlayMaxOpacity: 0.48,
+          fogOverlayDensity: 1.12,
+          fogOverlayBrightness: 0.9,
+          occludedLightningCap: 0.28,
+          occludedLightningRate: 0.96,
+          occludedLightningPersistenceGain: 0.84,
+          previewPanelGlow: "rgba(255, 136, 94, 0.2)",
+          previewPanelShadow: "rgba(30, 6, 9, 0.72)",
+          godRayColor: "rgba(255, 178, 108, 0.82)",
+          godRayIntensityScale: 1.4,
+          vortexParticleColor: "rgba(255, 197, 144, 0.9)"
+        })
+      });
+      XIO_REVEAL_PROFILES = buildMysteryRevealProfiles({ flightDurationScale: 0.86, settleDurationScale: 0.82 });
+    }
+  });
+
   // public/HomePageAPP/src/creator/character-creator-app.js
   (async () => {
-    var _a, _b;
+    var _a, _b, _c;
     const [
       THREE,
       { OrbitControls },
@@ -8646,7 +9163,8 @@
       wingPreviewModule,
       generatorConfigModule,
       generatorCoreModule,
-      generatedWingRuntimeModule
+      generatedWingRuntimeModule,
+      { XIO_REVEAL_PROFILES: XIO_REVEAL_PROFILES2, sampleXioReveal: sampleXioReveal2 }
     ] = await Promise.all([
       import("https://esm.sh/three@0.160.0"),
       import("https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js"),
@@ -8661,10 +9179,13 @@
       Promise.resolve().then(() => (init_xio_live_wing_previews(), xio_live_wing_previews_exports)),
       Promise.resolve().then(() => (init_random_prop_generator_config(), random_prop_generator_config_exports)),
       Promise.resolve().then(() => (init_random_prop_generator_core(), random_prop_generator_core_exports)),
-      Promise.resolve().then(() => (init_xio_generated_wing_props(), xio_generated_wing_props_exports))
+      Promise.resolve().then(() => (init_xio_generated_wing_props(), xio_generated_wing_props_exports)),
+      Promise.resolve().then(() => (init_legendaryStormThemes(), legendaryStormThemes_exports))
     ]);
     const {
       createXioCharacter: createXioCharacter2,
+      advanceXioWingPhases: advanceXioWingPhases2,
+      sampleXioWingPose: sampleXioWingPose2,
       XIO_DEFAULT_SVG_DATA: XIO_DEFAULT_SVG_DATA2,
       XIO_EYE_APPEARANCE_PRESETS: XIO_EYE_APPEARANCE_PRESETS2,
       XIO_MATERIAL_PRESETS: XIO_MATERIAL_PRESETS2,
@@ -8684,6 +9205,7 @@
       deriveHomepageCatalogFromLegacy: deriveHomepageCatalogFromLegacy2,
       mergeHomepageCatalogWithFallback: mergeHomepageCatalogWithFallback2,
       normalizeHomepagePropKey: normalizeHomepagePropKey2,
+      createUniqueHomepagePropKey: createUniqueHomepagePropKey2,
       persistHomepageCatalogSnapshot: persistHomepageCatalogSnapshot2,
       persistHomepageLegacyPinnedMysteryRewardKey: persistHomepageLegacyPinnedMysteryRewardKey2,
       persistHomepageMysteryTestLaunchToken: persistHomepageMysteryTestLaunchToken2,
@@ -8733,6 +9255,22 @@
       buildGeneratedWingPreview: buildGeneratedWingPreview2
     } = generatedWingRuntimeModule;
     const $ = (id) => document.getElementById(id);
+    const studioApp = document.querySelector(".creator-app");
+    const panelButtons = Array.from(document.querySelectorAll("[data-panel-target]"));
+    const compactStudio = window.matchMedia("(max-width: 1180px)");
+    function showStudioPanel(panel) {
+      const previousPanel = $("studio-" + studioApp.dataset.panel);
+      const needsFocus = compactStudio.matches && (previousPanel == null ? void 0 : previousPanel.contains(document.activeElement));
+      studioApp.dataset.panel = panel;
+      for (const button of panelButtons) {
+        const selected = button.dataset.panelTarget === panel;
+        button.setAttribute("aria-pressed", String(selected));
+        if (selected && needsFocus) button.focus({ preventScroll: true });
+      }
+    }
+    for (const button of panelButtons) {
+      button.addEventListener("click", () => showStudioPanel(button.dataset.panelTarget));
+    }
     const creatorCanvas = $("creator-canvas");
     const stageShell = $("stage-shell");
     const dropOverlay = $("drop-overlay");
@@ -8981,6 +9519,7 @@
         fallbackPropCatalog: propCatalogModule.PROP_CATALOG
       });
     }
+    let draftLoadRevision = 0;
     const state = {
       snapshot: withCatalogFallback(readHomepageCatalogSnapshot2()),
       publishEnabled: false,
@@ -9046,8 +9585,8 @@
       }
       workspaceLog.innerHTML = visibleEntries.map((entry) => `
     <article class="workspace-log__entry">
-      <span class="workspace-log__time">${escapeHtml2(entry.time)}</span>
-      <p class="workspace-log__message">${escapeHtml2(entry.message)}</p>
+      <span class="workspace-log__time">${escapeHtml(entry.time)}</span>
+      <p class="workspace-log__message">${escapeHtml(entry.message)}</p>
     </article>
   `).join("");
     }
@@ -9063,7 +9602,7 @@
       renderWorkspaceLog();
     };
     const slugify = (value) => value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-    const escapeHtml2 = (value) => String(value != null ? value : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const escapeHtml = (value) => String(value != null ? value : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     renderWorkspaceLog();
     function hideCreatorNotice() {
       if (creatorNoticeTimeoutId) {
@@ -9432,31 +9971,31 @@
     }
     function populateRandomGeneratorOptions() {
       if (randomGeneratorCategorySelect) {
-        randomGeneratorCategorySelect.innerHTML = GENERATOR_CATEGORY_OPTIONS2.map((entry) => `<option value="${escapeHtml2(entry.value)}"${entry.enabled ? "" : " disabled"}>${escapeHtml2(entry.label)}${entry.enabled ? "" : " (Coming Soon)"}</option>`).join("");
+        randomGeneratorCategorySelect.innerHTML = GENERATOR_CATEGORY_OPTIONS2.map((entry) => `<option value="${escapeHtml(entry.value)}"${entry.enabled ? "" : " disabled"}>${escapeHtml(entry.label)}${entry.enabled ? "" : " (Coming Soon)"}</option>`).join("");
         randomGeneratorCategorySelect.value = "wingSet";
       }
       if (randomGeneratorRaritySelect) {
-        randomGeneratorRaritySelect.innerHTML = GENERATOR_RARITY_OPTIONS2.map((entry) => `<option value="${escapeHtml2(entry.value)}">${escapeHtml2(entry.label)}</option>`).join("");
+        randomGeneratorRaritySelect.innerHTML = GENERATOR_RARITY_OPTIONS2.map((entry) => `<option value="${escapeHtml(entry.value)}">${escapeHtml(entry.label)}</option>`).join("");
         randomGeneratorRaritySelect.value = "rare";
       }
       if (randomGeneratorThemeModeSelect) {
-        randomGeneratorThemeModeSelect.innerHTML = GENERATOR_THEME_MODE_OPTIONS2.map((entry) => `<option value="${escapeHtml2(entry.value)}">${escapeHtml2(entry.label)}</option>`).join("");
+        randomGeneratorThemeModeSelect.innerHTML = GENERATOR_THEME_MODE_OPTIONS2.map((entry) => `<option value="${escapeHtml(entry.value)}">${escapeHtml(entry.label)}</option>`).join("");
         randomGeneratorThemeModeSelect.value = "fullyRandom";
       }
       if (randomGeneratorDetailDensitySelect) {
-        randomGeneratorDetailDensitySelect.innerHTML = GENERATOR_DETAIL_DENSITY_OPTIONS2.map((entry) => `<option value="${escapeHtml2(entry.value)}">${escapeHtml2(entry.label)}</option>`).join("");
+        randomGeneratorDetailDensitySelect.innerHTML = GENERATOR_DETAIL_DENSITY_OPTIONS2.map((entry) => `<option value="${escapeHtml(entry.value)}">${escapeHtml(entry.label)}</option>`).join("");
         randomGeneratorDetailDensitySelect.value = "autoByRarity";
       }
       if (randomGeneratorColorHarmonySelect) {
-        randomGeneratorColorHarmonySelect.innerHTML = GENERATOR_COLOR_HARMONY_OPTIONS2.map((entry) => `<option value="${escapeHtml2(entry.value)}">${escapeHtml2(entry.label)}</option>`).join("");
+        randomGeneratorColorHarmonySelect.innerHTML = GENERATOR_COLOR_HARMONY_OPTIONS2.map((entry) => `<option value="${escapeHtml(entry.value)}">${escapeHtml(entry.label)}</option>`).join("");
         randomGeneratorColorHarmonySelect.value = "auto";
       }
       if (randomGeneratorFitModeSelect) {
-        randomGeneratorFitModeSelect.innerHTML = GENERATOR_FIT_MODE_OPTIONS2.map((entry) => `<option value="${escapeHtml2(entry.value)}">${escapeHtml2(entry.label)}</option>`).join("");
+        randomGeneratorFitModeSelect.innerHTML = GENERATOR_FIT_MODE_OPTIONS2.map((entry) => `<option value="${escapeHtml(entry.value)}">${escapeHtml(entry.label)}</option>`).join("");
         randomGeneratorFitModeSelect.value = "useMasterTemplate";
       }
       if (randomGeneratorThemeSuggestions) {
-        randomGeneratorThemeSuggestions.innerHTML = GENERATOR_THEME_OPTIONS2.map((entry) => `<option value="${escapeHtml2(entry.label)}"></option>`).join("");
+        randomGeneratorThemeSuggestions.innerHTML = GENERATOR_THEME_OPTIONS2.map((entry) => `<option value="${escapeHtml(entry.label)}"></option>`).join("");
       }
     }
     function populateRandomGeneratorBaseReferences() {
@@ -9469,7 +10008,7 @@
         '<option value="">Auto Select</option>',
         ...references.map((entry) => {
           const sourceLabel = entry.sourceKind === "generated" ? "Generated" : entry.sourceKind === "glb" ? "GLB" : "Template";
-          return `<option value="${escapeHtml2(entry.key)}">${escapeHtml2(`${entry.label} \xB7 ${sourceLabel}`)}</option>`;
+          return `<option value="${escapeHtml(entry.key)}">${escapeHtml(`${entry.label} \xB7 ${sourceLabel}`)}</option>`;
         })
       ].join("");
       randomGeneratorBaseReferenceSelect.value = references.some((entry) => entry.key === previousValue) ? previousValue : "";
@@ -9560,12 +10099,14 @@
       if (randomGeneratorIsBusy) {
         return;
       }
+      const revision = ++draftLoadRevision;
       setRandomGeneratorBusy(true);
       setRandomGeneratorStatus("Synthesizing a coherent XiO-ready wing recipe...", { tone: "info" });
       try {
         const formState = readRandomGeneratorFormState();
         const baseReferenceOptions = getRandomGeneratorBaseReferenceOptions();
         const templateReference = await resolveRandomGeneratorTemplateReference(formState, baseReferenceOptions);
+        if (revision !== draftLoadRevision) return;
         const generation = generateRandomWingDraft2(formState, {
           existingProps: getProps(),
           baseReferenceOptions,
@@ -9603,6 +10144,8 @@
         }, {
           announceMessage: `Generated ${generation.draftRecord.label} and staged it on XiO.`
         });
+        closeRandomGeneratorModal({ restoreFocus: false });
+        revealButton.focus({ preventScroll: true });
         renderGeneratedStageCard();
         setRandomGeneratorStatus(
           formState.fitMode === "copyWingTemplate" && (templateReference == null ? void 0 : templateReference.label) ? `${generation.draftRecord.label} is staged on XiO as a derivative build from ${templateReference.label}.` : `${generation.draftRecord.label} is staged on XiO and ready for testing or live save.`,
@@ -9624,7 +10167,7 @@
       }
     }
     function launchMysteryBoxTest() {
-      var _a2, _b2, _c, _d, _e, _f;
+      var _a2, _b2, _c2, _d, _e, _f;
       if (window.parent && window.parent !== window) {
         window.parent.postMessage({ type: HOMEPAGE_OPEN_MYSTERY_TEST_REQUEST2 }, BRIDGE_TARGET_ORIGIN);
         return;
@@ -9633,7 +10176,7 @@
       const existingOverride = readHomepageMysteryTestOverride2();
       const launchToken = buildHomepageMysteryTestLaunchToken2({
         propKey: (_b2 = (_a2 = existingSession == null ? void 0 : existingSession.propKey) != null ? _a2 : existingOverride == null ? void 0 : existingOverride.propKey) != null ? _b2 : readHomepageLegacyPinnedMysteryRewardKey2(),
-        snapshotUpdatedAt: (_f = (_e = (_c = existingSession == null ? void 0 : existingSession.snapshotUpdatedAt) != null ? _c : existingOverride == null ? void 0 : existingOverride.snapshotUpdatedAt) != null ? _e : (_d = state.snapshot) == null ? void 0 : _d.updatedAt) != null ? _f : null
+        snapshotUpdatedAt: (_f = (_e = (_c2 = existingSession == null ? void 0 : existingSession.snapshotUpdatedAt) != null ? _c2 : existingOverride == null ? void 0 : existingOverride.snapshotUpdatedAt) != null ? _e : (_d = state.snapshot) == null ? void 0 : _d.updatedAt) != null ? _f : null
       });
       persistHomepageMysteryTestLaunchToken2(launchToken);
       const homePagePath = "./index.html";
@@ -9981,7 +10524,7 @@
       wingSet: 4.9,
       headWear: 5.95,
       faceAccessory: 1.2,
-        bodyAccessory: 12.54,
+      bodyAccessory: 12.54,
       heldProp: 1.75
     });
     const HEADWEAR_ROTATION_CANDIDATES = Object.freeze([
@@ -10283,6 +10826,8 @@
       state.draftObjectUrl = null;
     }
     function clearDraftTemplateSources({ releaseObjectUrl = false } = {}) {
+      ++draftLoadRevision;
+      stopRehearsal();
       if (releaseObjectUrl) {
         releaseDraftObjectUrl();
       }
@@ -10313,13 +10858,13 @@
       return Boolean(state.stageSelection) && (!selectedProp || !isCreatorOnlyPropRecord(selectedProp));
     }
     function getSlotAnchorDepth(categoryKey = ensureDraftProp().categoryKey) {
-      var _a2, _b2, _c, _d, _e, _f;
+      var _a2, _b2, _c2, _d, _e, _f;
       const category = getCategoryByKey(categoryKey) || getDraftCategoryRecord();
       if (!category) {
         return 0;
       }
       if (category.slotKey === "wingSet") {
-        return Number((_c = (_b2 = (_a2 = xio.slotAnchors.wingSet) == null ? void 0 : _a2.right) == null ? void 0 : _b2.position) == null ? void 0 : _c.z) || 0;
+        return Number((_c2 = (_b2 = (_a2 = xio.slotAnchors.wingSet) == null ? void 0 : _a2.right) == null ? void 0 : _b2.position) == null ? void 0 : _c2.z) || 0;
       }
       return Number((_f = (_e = (_d = xio.slotAnchors[category.slotKey]) == null ? void 0 : _d.anchor) == null ? void 0 : _e.position) == null ? void 0 : _f.z) || 0;
     }
@@ -10355,7 +10900,7 @@
       });
     }
     function getPropAssetAvailability(propRecord) {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       if (!propRecord) {
         return { status: PROP_ASSET_STATUS.appearanceOnly, label: "Appearance only", tone: "muted" };
       }
@@ -10372,7 +10917,7 @@
         return { status: PROP_ASSET_STATUS.proxyReady, label: "Built in / proxy-ready", tone: "info" };
       }
       if (!propRecord.assetUrl) {
-        if ((_c = propRecord.preview) == null ? void 0 : _c.kind) {
+        if ((_c2 = propRecord.preview) == null ? void 0 : _c2.kind) {
           return { status: PROP_ASSET_STATUS.proxyReady, label: "Built in / proxy-ready", tone: "info" };
         }
         return { status: PROP_ASSET_STATUS.appearanceOnly, label: "Appearance only", tone: "muted" };
@@ -10599,7 +11144,7 @@
       xio.rightWingBaseMesh.visible = !shouldHide;
     }
     function renderWorkspaceState() {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       const draftProp = ensureDraftProp();
       const selectedProp = getSelectedLiveProp();
       const category = getDraftCategoryRecord();
@@ -10607,6 +11152,9 @@
       const hasLiveStageProp = Boolean(state.stageSelection && selectedProp) && !isCreatorOnlyPropRecord(selectedProp);
       const hasDraftStageProp = Boolean(state.stageSelection) && !selectedProp;
       const localBlobDraft = isBlobBackedLocalDraft(draftProp);
+      const reuseFit = $("reuse-import-fit");
+      reuseFit.disabled = !state.draftTemplateRoot && !state.draftTemplatePair;
+      if (reuseFit.disabled) reuseFit.checked = false;
       const draftOriginLabel = selectedProp ? isCreatorOnlyPropRecord(selectedProp) ? "XiO standard asset" : "Live inventory" : localBlobDraft ? "Local upload" : isGeneratedPropPreview2(draftProp.preview) ? "Generated stage" : draftProp.assetUrl ? state.publishEnabled ? "Uploaded draft asset" : "Draft asset reference" : draftProp.eyePreset || draftProp.materialPreset || draftProp.label ? "Workspace draft" : "Fresh draft";
       draftOriginChip.textContent = draftOriginLabel;
       draftSourceInline.textContent = state.draftSourceLabel || "No GLB loaded";
@@ -10630,7 +11178,7 @@
         stageHintLabel.textContent = "Local draft is loaded on XiO. Use the transform section or drag the gizmo directly to refine placement.";
       } else if (selectedProp) {
         setSelectionLabel(`Equipped: ${selectedProp.label}`);
-        stageHintLabel.textContent = ((_c = selectedProp.preview) == null ? void 0 : _c.kind) === "xioNoWingProxy" ? "XiO is now in a clean no-wings state. Drop a GLB or equip another wing set when you are ready." : isCreatorOnlyPropRecord(selectedProp) ? "XiO signature wings are active. Equip another prop to edit transforms." : "Live prop equipped. Use Focus Prop for inspection or Edit Prop for transform tools.";
+        stageHintLabel.textContent = ((_c2 = selectedProp.preview) == null ? void 0 : _c2.kind) === "xioNoWingProxy" ? "XiO is now in a clean no-wings state. Drop a GLB or equip another wing set when you are ready." : isCreatorOnlyPropRecord(selectedProp) ? "XiO signature wings are active. Equip another prop to edit transforms." : "Live prop equipped. Use Focus Prop for inspection or Edit Prop for transform tools.";
       } else {
         setSelectionLabel("Draft Mode");
         stageHintLabel.textContent = "";
@@ -10735,7 +11283,7 @@
       });
     }
     function renderWingAuthoringControls() {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       const draftProp = ensureDraftProp();
       const category = getDraftCategoryRecord();
       const isWingDraft = (category == null ? void 0 : category.slotKey) === "wingSet";
@@ -10749,7 +11297,7 @@
       const authoringPreview = getDraftWingAuthoringPreview(draftProp);
       const usingPairSource = Boolean(((_a2 = state.draftTemplateSourcePair) == null ? void 0 : _a2.left) && ((_b2 = state.draftTemplateSourcePair) == null ? void 0 : _b2.right));
       const sourceLabel = authoringPreview.mode === "isolatedHalf" ? `${authoringPreview.sourceSide === "right" ? "Right" : "Left"} half isolated` : usingPairSource ? "Original pair source" : "Original GLB";
-      const mirrorLabel = authoringPreview.mode === "isolatedHalf" ? authoringPreview.mirrorToBoth ? "Mirrored to both wings" : `${authoringPreview.sourceSide === "right" ? "Right" : "Left"} wing only` : ((_c = draftProp.attachment) == null ? void 0 : _c.mirrorMode) === "paired" ? "Original mirrored pair" : "Original single wing";
+      const mirrorLabel = authoringPreview.mode === "isolatedHalf" ? authoringPreview.mirrorToBoth ? "Mirrored to both wings" : `${authoringPreview.sourceSide === "right" ? "Right" : "Left"} wing only` : ((_c2 = draftProp.attachment) == null ? void 0 : _c2.mirrorMode) === "paired" ? "Original mirrored pair" : "Original single wing";
       wingAuthoringSourceLabel.textContent = sourceLabel;
       wingAuthoringModeLabel.textContent = mirrorLabel;
       wingAutoIsolateButton.disabled = !canUseWingAuthoring;
@@ -11143,6 +11691,69 @@
       scene,
       svgData: XIO_DEFAULT_SVG_DATA2
     });
+    const revealRig = new THREE.Group();
+    scene.add(revealRig);
+    revealRig.add(xio.stuntRig);
+    const revealButton = $("rehearse-reveal-button");
+    const revealMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let rehearsal = null;
+    function stopRehearsal() {
+      if (!rehearsal) return;
+      for (const { wing, rotation, position } of rehearsal.restPose) {
+        wing.rotation.copy(rotation);
+        wing.position.copy(position);
+      }
+      revealRig.scale.setScalar(1);
+      revealRig.position.y = 0;
+      revealRig.rotation.y = 0;
+      rehearsal = null;
+      transformControls.visible = Boolean(state.stageSelection) && !state.motionPreviewEnabled;
+      revealButton.textContent = "Rehearse Reveal";
+      revealButton.setAttribute("aria-pressed", "false");
+    }
+    revealButton.addEventListener("click", () => {
+      if (rehearsal) {
+        stopRehearsal();
+        return;
+      }
+      const prop = ensureDraftProp();
+      const profile = XIO_REVEAL_PROFILES2[propRaritySelect.value] || XIO_REVEAL_PROFILES2.rare;
+      const restPose = [xio.leftWingGroup, xio.rightWingGroup].map((wing) => ({
+        wing,
+        rotation: wing.rotation.clone(),
+        position: wing.position.clone()
+      }));
+      rehearsal = { elapsed: 0, profile, motion: resolveWingMotionProfiles2(getDraftWingMotionPreview(prop)), restPose };
+      transformControls.visible = false;
+      revealButton.textContent = "Stop Rehearsal";
+      revealButton.setAttribute("aria-pressed", "true");
+      log(`Rehearsing ${prop.label || "XiO"} locally.`);
+    });
+    function updateRehearsal(dt) {
+      const { elapsed, profile, motion } = rehearsal;
+      const pose = sampleXioReveal2(profile, elapsed, revealMotionPreference.matches);
+      revealRig.scale.setScalar(pose.scale);
+      revealRig.position.y = pose.lift;
+      revealRig.rotation.y = pose.sweep * 1.45;
+      if (pose.settleProgress === 1) {
+        stopRehearsal();
+        log("Reveal rehearsal complete.");
+        return;
+      }
+      const wingFrame = { leftPhase: elapsed * motion.left.flapHz * 2 * Math.PI, rightPhase: elapsed * motion.right.flapHz * 2 * Math.PI, amplitude: 0.47, feather: 0.14, sweep: 0.07 };
+      const left = sampleXioWingPose2(motion.left, "left", wingFrame);
+      const right = sampleXioWingPose2(motion.right, "right", wingFrame);
+      applyWingGroupPoseDetailed({
+        leftZ: left.z,
+        rightZ: right.z,
+        leftX: left.x,
+        rightX: right.x,
+        leftY: left.y,
+        rightY: right.y,
+        shoulderShift: (motion.left.shoulderSpread + motion.right.shoulderSpread) / 2
+      });
+      rehearsal.elapsed += dt;
+    }
     const draftStage = {
       singlePivot: null,
       leftPivot: null,
@@ -11162,6 +11773,8 @@
     const previewMotionState = {
       elapsed: 0,
       phase: 0,
+      leftPhase: 0,
+      rightPhase: 0,
       y: 0.12,
       yVel: 0,
       pitch: 0,
@@ -11228,26 +11841,9 @@
       xio.creatureGroup.rotation.y += (cursorX * 0.14 - xio.creatureGroup.rotation.y) * CREATOR_PREVIEW_MOTION.headFollowAlpha;
       const baseWingFeather = 0.07 + upstroke * 0.2;
       const baseWingSweep = 0.03 + downstroke * 0.09 - upstroke * 0.025;
-      const sampleWingPose = (profile, side) => {
-        const direction = profile.direction === "reverse" ? -1 : 1;
-        const phase = previewMotionState.phase * direction + profile.phaseOffset;
-        const sideStroke = Math.sin(phase);
-        const strokeHarmonic = Math.sin(phase * 2 - 0.35) * 0.12;
-        const flap = sideStroke * wingAmplitude * profile.amplitude;
-        const pitch = baseWingFeather + profile.pitch + sideStroke * 0.03 * profile.featherTwist + strokeHarmonic * 0.25;
-        const sweep = baseWingSweep * profile.sweep + profile.shoulderSpread * 0.08;
-        return side === "left" ? {
-          z: flap + strokeHarmonic - 0.2,
-          x: pitch,
-          y: sweep
-        } : {
-          z: -flap - strokeHarmonic + 0.2,
-          x: pitch,
-          y: -sweep
-        };
-      };
-      const leftPose = sampleWingPose(leftMotion, "left");
-      const rightPose = sampleWingPose(rightMotion, "right");
+      const wingFrame = { leftPhase: previewMotionState.leftPhase, rightPhase: previewMotionState.rightPhase, amplitude: wingAmplitude, feather: baseWingFeather, sweep: baseWingSweep };
+      const leftPose = sampleXioWingPose2(leftMotion, "left", wingFrame);
+      const rightPose = sampleXioWingPose2(rightMotion, "right", wingFrame);
       const shoulderShift = Math.max(-0.6, Math.min(1.1, (leftMotion.shoulderSpread + rightMotion.shoulderSpread) * 0.5));
       applyWingGroupPoseDetailed({
         leftZ: leftPose.z,
@@ -11277,6 +11873,8 @@
     function resetPreviewMotionPose() {
       previewMotionState.elapsed = 0;
       previewMotionState.phase = 0;
+      previewMotionState.leftPhase = 0;
+      previewMotionState.rightPhase = 0;
       previewMotionState.y = 0.12;
       previewMotionState.yVel = 0;
       previewMotionState.pitch = 0;
@@ -11301,9 +11899,8 @@
       previewMotionState.elapsed += dt;
       const t = previewMotionState.elapsed;
       const cursorY = Math.cos(t * 0.32 + 0.45) * 0.18;
-      const flapDirection = masterMotion.direction === "reverse" ? -1 : 1;
-      const flapHz = masterMotion.flapHz + Math.sin(t * 0.42) * CREATOR_PREVIEW_MOTION.flapHzVariance;
-      previewMotionState.phase += Math.PI * 2 * flapHz * dt * flapDirection;
+      const rateOffset = Math.sin(t * 0.42) * CREATOR_PREVIEW_MOTION.flapHzVariance;
+      advanceXioWingPhases2(previewMotionState, masterMotion, wingMotion.left, wingMotion.right, wingMotion.linked, rateOffset, dt);
       const stroke = Math.sin(previewMotionState.phase);
       const strokeVelNorm = Math.cos(previewMotionState.phase);
       const aeroRaw = 0.5 + 0.5 * strokeVelNorm;
@@ -11434,7 +12031,7 @@
       return captureAttachmentFromPivot(state.stageSelection) || captureAttachmentFromPivot(draftStage.singlePivot) || captureAttachmentFromPivot(draftStage.leftPivot) || captureAttachmentFromPivot(draftStage.rightPivot) || ensureDraftProp().attachment;
     }
     function syncBothWingsAnimationPreview() {
-      var _a2, _b2, _c, _d, _e;
+      var _a2, _b2, _c2, _d, _e;
       const draftProp = ensureDraftProp();
       const category = getDraftCategoryRecord();
       const selectedProp = getSelectedLiveProp();
@@ -11463,7 +12060,7 @@
         log("Synced XiO Signature Glow Wings on both wings.");
         return true;
       }
-      if (!state.draftTemplateRoot && !((_c = state.draftTemplatePair) == null ? void 0 : _c.left) && !((_d = state.draftTemplatePair) == null ? void 0 : _d.right)) {
+      if (!state.draftTemplateRoot && !((_c2 = state.draftTemplatePair) == null ? void 0 : _c2.left) && !((_d = state.draftTemplatePair) == null ? void 0 : _d.right)) {
         log("Load or drop a wing prop into the XiO stage before syncing both wings.");
         renderAll();
         return false;
@@ -11491,7 +12088,7 @@
       return true;
     }
     function syncOneWingAnimationPreview() {
-      var _a2, _b2, _c, _d, _e;
+      var _a2, _b2, _c2, _d, _e;
       const draftProp = ensureDraftProp();
       const category = getDraftCategoryRecord();
       const selectedProp = getSelectedLiveProp();
@@ -11516,7 +12113,7 @@
       if (!state.stageSelection && (state.draftTemplateRoot || ((_a2 = state.draftTemplatePair) == null ? void 0 : _a2.left) || ((_b2 = state.draftTemplatePair) == null ? void 0 : _b2.right))) {
         rebuildDraftStage();
       }
-      if (!state.draftTemplateRoot && !((_c = state.draftTemplatePair) == null ? void 0 : _c.left) && !((_d = state.draftTemplatePair) == null ? void 0 : _d.right)) {
+      if (!state.draftTemplateRoot && !((_c2 = state.draftTemplatePair) == null ? void 0 : _c2.left) && !((_d = state.draftTemplatePair) == null ? void 0 : _d.right)) {
         log("Load or drop a wing prop into the XiO stage before syncing one wing.");
         renderAll();
         return false;
@@ -11604,11 +12201,12 @@
       }
       const baselineProp = deepCopyProp(state.editSession.baselineProp);
       const label = baselineProp.label || "current prop";
-      await hydrateDraftFromPropRecord(baselineProp, {
+      const restored = await hydrateDraftFromPropRecord(baselineProp, {
         announce: false,
         resetView: false,
         preserveEditSession: true
       });
+      if (!restored) return;
       clearEditSession();
       resetDraftHistory();
       renderAll();
@@ -11775,7 +12373,7 @@
       );
     }
     function autoLockDraftPlacementToSlot({ commitHistoryStep = true, silent = false } = {}) {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       const draftProp = ensureDraftProp();
       const category = getDraftCategoryRecord();
       if (!canAutoLockCurrentDraft(draftProp, category)) {
@@ -11831,7 +12429,7 @@
       }
       renderAll();
       if (!silent) {
-        const label = ((_c = getSelectedLiveProp()) == null ? void 0 : _c.label) || draftProp.label || "current prop";
+        const label = ((_c2 = getSelectedLiveProp()) == null ? void 0 : _c2.label) || draftProp.label || "current prop";
         log(`Auto-locked ${label} to XiO\u2019s ${slotKey === "headWear" ? "headwear" : category.label} slot and staged it for final tuning.`);
       }
       return true;
@@ -11906,7 +12504,7 @@
       };
     }
     function inferCurrentSingleWingPreviewSide() {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       const previewSide = normalizeWingPreviewSide((_a2 = state.wingSyncPreview) == null ? void 0 : _a2.side, null);
       if (previewSide === "left" || previewSide === "right") {
         return previewSide;
@@ -11920,7 +12518,7 @@
       if (((_b2 = draftStage.singlePivot) == null ? void 0 : _b2.parent) === xio.slotAnchors.wingSet.left) {
         return "left";
       }
-      if (((_c = draftStage.singlePivot) == null ? void 0 : _c.parent) === xio.slotAnchors.wingSet.right) {
+      if (((_c2 = draftStage.singlePivot) == null ? void 0 : _c2.parent) === xio.slotAnchors.wingSet.right) {
         const bounds = new THREE.Box3().setFromObject(draftStage.singlePivot);
         if (!bounds.isEmpty()) {
           const center = new THREE.Vector3();
@@ -12147,7 +12745,7 @@
       return true;
     }
     function toggleDraftPlacementDepth() {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       if (!hasEditableStageProp()) {
         log("Equip a live or draft prop first, then use the front or behind toggle.");
         return;
@@ -12166,14 +12764,14 @@
       rebuildDraftStage();
       commitDraftHistoryStep();
       renderAll();
-      const label = ((_c = getSelectedLiveProp()) == null ? void 0 : _c.label) || draftProp.label || "current prop";
+      const label = ((_c2 = getSelectedLiveProp()) == null ? void 0 : _c2.label) || draftProp.label || "current prop";
       log(`Placed ${label} ${nextAbsoluteDepth >= 0 ? "in front of" : "behind"} XiO.`);
     }
     function clearDraftStage() {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       if ((_a2 = draftStage.singlePivot) == null ? void 0 : _a2.parent) draftStage.singlePivot.parent.remove(draftStage.singlePivot);
       if ((_b2 = draftStage.leftPivot) == null ? void 0 : _b2.parent) draftStage.leftPivot.parent.remove(draftStage.leftPivot);
-      if ((_c = draftStage.rightPivot) == null ? void 0 : _c.parent) draftStage.rightPivot.parent.remove(draftStage.rightPivot);
+      if ((_c2 = draftStage.rightPivot) == null ? void 0 : _c2.parent) draftStage.rightPivot.parent.remove(draftStage.rightPivot);
       draftStage.singlePivot = null;
       draftStage.leftPivot = null;
       draftStage.rightPivot = null;
@@ -12189,7 +12787,7 @@
       return normalizeSingleWingAttachmentForSide(draftProp.attachment, side);
     }
     function updateDraftFromSelection() {
-      var _a2, _b2, _c, _d;
+      var _a2, _b2, _c2, _d;
       const draftProp = ensureDraftProp();
       const category = getDraftCategoryRecord();
       const effectiveWingPreviewMode = getEffectiveWingSyncPreviewMode(draftProp, category);
@@ -12242,7 +12840,7 @@
           }
         }
         setWingSyncPreviewState(effectiveWingPreviewMode || "both", selectedSide);
-        if ((_c = draftStage.leftPivot) == null ? void 0 : _c.children[0]) {
+        if ((_c2 = draftStage.leftPivot) == null ? void 0 : _c2.children[0]) {
           draftStage.leftPivot.children[0].scale.x = Math.abs(draftStage.leftPivot.children[0].scale.x);
         }
         if ((_d = draftStage.rightPivot) == null ? void 0 : _d.children[0]) {
@@ -12318,8 +12916,7 @@
       renderWorkspaceState();
     }
     async function setDraftAssetFromUrl(assetUrl, sourceLabel, draftProp = ensureDraftProp(), { autoFitToSlot = false } = {}) {
-      const draftLoadPlan = await buildDraftLoadPlanFromDirectAsset(assetUrl, sourceLabel, draftProp, { autoFitToSlot });
-      commitDraftLoadPlan(draftLoadPlan, {
+      return loadDraft(() => buildDraftLoadPlanFromDirectAsset(assetUrl, sourceLabel, draftProp, { autoFitToSlot }), {
         resetView: false,
         announceMessage: `Loaded ${sourceLabel}.`
       });
@@ -12428,13 +13025,31 @@
         autoFitToSlot
       };
     }
+    async function loadDraft(buildPlan, options) {
+      const revision = ++draftLoadRevision;
+      let plan;
+      try {
+        plan = await buildPlan();
+      } catch (error) {
+        if (revision !== draftLoadRevision) return false;
+        throw error;
+      }
+      if (revision !== draftLoadRevision) {
+        if (plan.draftObjectUrl) URL.revokeObjectURL(plan.draftObjectUrl);
+        return false;
+      }
+      commitDraftLoadPlan(plan, options);
+      return true;
+    }
     function commitDraftLoadPlan(draftLoadPlan, {
       preserveEditSession = false,
       resetView = true,
       disableTurntable = false,
       announceMessage = null
     } = {}) {
-      var _a2, _b2, _c, _d, _e;
+      var _a2, _b2, _c2, _d, _e;
+      ++draftLoadRevision;
+      stopRehearsal();
       const previousObjectUrl = state.draftObjectUrl;
       if (!preserveEditSession) {
         clearEditSession();
@@ -12449,7 +13064,7 @@
       state.draftSourceLabel = draftLoadPlan.draftSourceLabel || "No GLB loaded";
       state.draftObjectUrl = draftLoadPlan.draftObjectUrl || null;
       state.draftLocalFile = draftLoadPlan.draftLocalFile || null;
-      if (((_c = state.draftProp) == null ? void 0 : _c.preview) && Object.hasOwn(state.draftProp.preview, "singleWingSide")) {
+      if (((_c2 = state.draftProp) == null ? void 0 : _c2.preview) && Object.hasOwn(state.draftProp.preview, "singleWingSide")) {
         delete state.draftProp.preview.singleWingSide;
       }
       if (!((_e = (_d = state.draftProp) == null ? void 0 : _d.preview) == null ? void 0 : _e.wingMotion)) {
@@ -12473,6 +13088,7 @@
       if (previousObjectUrl && previousObjectUrl !== state.draftObjectUrl) {
         URL.revokeObjectURL(previousObjectUrl);
       }
+      showStudioPanel("stage");
       renderAll();
       if (resetView) {
         presentCurrentLoadInStage({ disableTurntable });
@@ -12821,20 +13437,27 @@
       };
     }
     async function buildDraftLoadPlanFromUpload(file) {
+      var _a2, _b2;
       if (!file) {
         throw createCreatorLoadError("Choose a .glb file first.", "missing-file");
       }
       if (!/\.glb$/i.test(file.name) && file.type !== "model/gltf-binary") {
         throw createCreatorLoadError("Only .glb files can be dropped into the XiO creator.", "invalid-file");
       }
-      const nextDraftProp = state.selectedLivePropKey ? createEmptyDraftProp(state.draftCategoryKey) : deepCopyProp(ensureDraftProp());
+      const reuseFit = $("reuse-import-fit").checked && !$("reuse-import-fit").disabled;
+      const nextDraftProp = state.selectedLivePropKey && !reuseFit ? createEmptyDraftProp(state.draftCategoryKey) : deepCopyProp(ensureDraftProp());
       const derivedLabel = file.name.replace(/\.[^.]+$/, "");
       nextDraftProp.label = derivedLabel;
-      nextDraftProp.key = slugify(derivedLabel);
+      nextDraftProp.key = createUniqueHomepagePropKey2(derivedLabel, getProps());
       nextDraftProp.storagePath = null;
-      nextDraftProp.preview = {
-        wingMotion: clonePreviewData(DEFAULT_WING_MOTION_PREVIEW2)
-      };
+      if (reuseFit) {
+        nextDraftProp.preview = {
+          wingMotion: clonePreviewData(((_a2 = nextDraftProp.preview) == null ? void 0 : _a2.wingMotion) || DEFAULT_WING_MOTION_PREVIEW2),
+          wingAuthoring: clonePreviewData(((_b2 = nextDraftProp.preview) == null ? void 0 : _b2.wingAuthoring) || null)
+        };
+      } else {
+        nextDraftProp.preview = { wingMotion: clonePreviewData(DEFAULT_WING_MOTION_PREVIEW2) };
+      }
       delete nextDraftProp.creatorOnly;
       let runtimeAssetUrl = null;
       let runtimeObjectUrl = null;
@@ -12850,7 +13473,7 @@
             draftCategoryKey: nextDraftProp.categoryKey,
             draftObjectUrl: runtimeObjectUrl,
             draftLocalFile: file,
-            autoFitToSlot: true
+            autoFitToSlot: !reuseFit
           }),
           ...templateState,
           draftTemplateSourceRoot: templateState.draftTemplateRoot || null,
@@ -12875,26 +13498,26 @@
       liveCategoryList.innerHTML = categories.length ? categories.map((category) => `
       <article
         class="list-card list-card--interactive${state.liveCategoryFilter === category.key || state.liveCategoryFilter === "all" && state.draftCategoryKey === category.key ? " is-selected" : ""}"
-        data-category-card="${escapeHtml2(category.key)}"
+        data-category-card="${escapeHtml(category.key)}"
         tabindex="0"
         role="button"
-        aria-label="Focus ${escapeHtml2(category.label)} category"
+        aria-label="Focus ${escapeHtml(category.label)} category"
       >
         <div class="list-card__header">
           <div class="list-card__title">
             <div class="list-card__eyebrow">Category</div>
-            <h4>${escapeHtml2(category.label)}</h4>
+            <h4>${escapeHtml(category.label)}</h4>
           </div>
-          <span class="meta-pill">${escapeHtml2(categoryCounts.get(category.key) || 0)} live</span>
+          <span class="meta-pill">${escapeHtml(categoryCounts.get(category.key) || 0)} live</span>
         </div>
         <div class="category-card__stats">
           <div class="category-card__stat">
             <span class="category-card__stat-label">Slot</span>
-            <strong class="category-card__stat-value">${escapeHtml2(getSlotLabel(category.slotKey))}</strong>
+            <strong class="category-card__stat-value">${escapeHtml(getSlotLabel(category.slotKey))}</strong>
           </div>
           <div class="category-card__stat">
             <span class="category-card__stat-label">Equip Limit</span>
-            <strong class="category-card__stat-value">${escapeHtml2(category.equipLimit)}</strong>
+            <strong class="category-card__stat-value">${escapeHtml(category.equipLimit)}</strong>
           </div>
         </div>
         <div class="list-card__meta">
@@ -12907,40 +13530,40 @@
     `).join("") : '<div class="list-card"><p class="list-card__description">No live categories yet.</p></div>';
       livePropList.innerHTML = filteredProps.length ? filteredProps.map((prop) => {
         const category = getCategoryByKey(prop.categoryKey);
-        const description = prop.description ? `<p class="list-card__description">${escapeHtml2(prop.description)}</p>` : "";
+        const description = prop.description ? `<p class="list-card__description">${escapeHtml(prop.description)}</p>` : "";
         const canEdit = !isCreatorOnlyPropRecord(prop);
         const assetAvailability = getPropAssetAvailability(prop);
-        const assetBadgeToneClass = assetAvailability.tone ? ` meta-pill--${escapeHtml2(assetAvailability.tone)}` : "";
+        const assetBadgeToneClass = assetAvailability.tone ? ` meta-pill--${escapeHtml(assetAvailability.tone)}` : "";
         return `
       <article
         class="list-card list-card--interactive${state.selectedLivePropKey === prop.key ? " is-selected" : ""}"
-        data-load-prop="${escapeHtml2(prop.key)}"
+        data-load-prop="${escapeHtml(prop.key)}"
         tabindex="0"
-        aria-label="Equip ${escapeHtml2(prop.label)} on XiO"
+        aria-label="Equip ${escapeHtml(prop.label)} on XiO"
       >
         <div class="list-card__header">
           <div class="list-card__title">
-            <div class="list-card__eyebrow">${escapeHtml2((category == null ? void 0 : category.label) || prop.categoryKey)}</div>
-            <button type="button" class="list-card__title-button" data-load-prop="${escapeHtml2(prop.key)}">
-              <span class="list-card__title-text">${escapeHtml2(prop.label)}</span>
+            <div class="list-card__eyebrow">${escapeHtml((category == null ? void 0 : category.label) || prop.categoryKey)}</div>
+            <button type="button" class="list-card__title-button" data-load-prop="${escapeHtml(prop.key)}">
+              <span class="list-card__title-text">${escapeHtml(prop.label)}</span>
             </button>
           </div>
           <div class="list-card__header-actions">
-            <span class="meta-pill">${escapeHtml2(prop.rarity)}</span>
-            ${canEdit ? `<button type="button" class="list-card__delete" data-delete-prop="${escapeHtml2(prop.key)}" aria-label="Permanently delete ${escapeHtml2(prop.label)}" title="Permanently delete ${escapeHtml2(prop.label)}">\xD7</button>` : ""}
+            <span class="meta-pill">${escapeHtml(prop.rarity)}</span>
+            ${canEdit ? `<button type="button" class="list-card__delete" data-delete-prop="${escapeHtml(prop.key)}" aria-label="Permanently delete ${escapeHtml(prop.label)}" title="Permanently delete ${escapeHtml(prop.label)}">\xD7</button>` : ""}
           </div>
         </div>
         ${description}
         <div class="list-card__meta">
           <span class="meta-pill">${isCreatorOnlyPropRecord(prop) ? "Built in" : "Live"}</span>
           <span class="meta-pill">${prop.mysteryBoxEnabled ? "Mystery Box" : "Direct only"}</span>
-          <span class="meta-pill${assetBadgeToneClass}">${escapeHtml2(getPropAssetBadge(prop))}</span>
+          <span class="meta-pill${assetBadgeToneClass}">${escapeHtml(getPropAssetBadge(prop))}</span>
         </div>
         <div class="list-card__actions">
-          <button type="button" class="primary-button" data-load-prop="${escapeHtml2(prop.key)}">
-            ${escapeHtml2(getLivePropEquipLabel(prop))}
+          <button type="button" class="primary-button" data-load-prop="${escapeHtml(prop.key)}">
+            ${escapeHtml(getLivePropEquipLabel(prop))}
           </button>
-          ${canEdit ? `<button type="button" class="ghost-button" data-edit-prop="${escapeHtml2(prop.key)}">Edit Prop</button>` : ""}
+          ${canEdit ? `<button type="button" class="ghost-button" data-edit-prop="${escapeHtml(prop.key)}">Edit Prop</button>` : ""}
         </div>
       </article>
     `;
@@ -12967,7 +13590,7 @@
       }
     }
     function applyDraftFromInputs() {
-      var _a2, _b2, _c, _d, _e;
+      var _a2, _b2, _c2, _d, _e;
       const draftProp = ensureDraftProp();
       const previousCategoryKey = draftProp.categoryKey;
       const previousMirrorMode = ((_a2 = draftProp.attachment) == null ? void 0 : _a2.mirrorMode) || "single";
@@ -12985,7 +13608,7 @@
       if (draftProp.categoryKey !== "wingSet" && draftProp.preview && Object.hasOwn(draftProp.preview, "generated")) {
         delete draftProp.preview.generated;
       }
-      if (draftProp.categoryKey === "wingSet" && ((_d = (_c = draftProp.preview) == null ? void 0 : _c.wingAuthoring) == null ? void 0 : _d.mode) === "isolatedHalf") {
+      if (draftProp.categoryKey === "wingSet" && ((_d = (_c2 = draftProp.preview) == null ? void 0 : _c2.wingAuthoring) == null ? void 0 : _d.mode) === "isolatedHalf") {
         setDraftWingAuthoringPreview({
           ...getDraftWingAuthoringPreview(draftProp),
           mirrorToBoth: propMirrorToggle.checked
@@ -13101,15 +13724,13 @@
       if (state.motionPreviewEnabled) {
         setMotionPreviewEnabled(false, { silent: true });
       }
-      const draftLoadPlan = await buildDraftLoadPlanFromUpload(file);
-      commitDraftLoadPlan(draftLoadPlan, {
+      return loadDraft(() => buildDraftLoadPlanFromUpload(file), {
         disableTurntable: true,
         announceMessage: `Loaded ${file.name} into the XiO workspace.`
       });
-      return true;
     }
     async function publishDraftProp({ archive = false } = {}) {
-      var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+      var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
       applyDraftFromInputs();
       const draftProp = ensureDraftProp();
       if (draftProp.preview && Object.hasOwn(draftProp.preview, "singleWingSide")) {
@@ -13117,6 +13738,14 @@
       }
       if (isCreatorOnlyPropRecord(draftProp)) {
         throw new Error("Built-in XiO wing states cannot be published as new props.");
+      }
+      if (!draftProp.label) throw new Error("Prop name is required before publishing.");
+      if (!draftProp.key) draftProp.key = slugify(draftProp.label);
+      if (!draftProp.key) throw new Error("Prop key could not be generated.");
+      const key = normalizeHomepagePropKey2(draftProp.key);
+      const editingKey = ((_a2 = state.editSession.baselineProp) == null ? void 0 : _a2.key) || state.selectedLivePropKey;
+      if (getProps().some((prop) => prop.key !== editingKey && normalizeHomepagePropKey2(prop.key) === key)) {
+        throw new Error("That prop key is already in the library. Give this variant a unique key before saving.");
       }
       if (isBlobBackedLocalDraft(draftProp)) {
         throw new Error("Standalone local draft saves cannot persist dropped GLB files after refresh. Open the manager route to publish this asset.");
@@ -13129,17 +13758,14 @@
           const uploadResponse = await sendHostRequest(HOMEPAGE_PROP_UPLOAD_REQUEST2, {
             file: state.draftLocalFile
           });
-          draftProp.assetUrl = ((_a2 = uploadResponse == null ? void 0 : uploadResponse.data) == null ? void 0 : _a2.assetUrl) || draftProp.assetUrl;
-          draftProp.storagePath = ((_b2 = uploadResponse == null ? void 0 : uploadResponse.data) == null ? void 0 : _b2.storagePath) || null;
+          draftProp.assetUrl = ((_b2 = uploadResponse == null ? void 0 : uploadResponse.data) == null ? void 0 : _b2.assetUrl) || draftProp.assetUrl;
+          draftProp.storagePath = ((_c2 = uploadResponse == null ? void 0 : uploadResponse.data) == null ? void 0 : _c2.storagePath) || null;
           state.draftSourceLabel = state.draftLocalFile.name;
         } catch (error) {
           const message = error instanceof Error ? error.message : "Unable to upload the dropped GLB for live publishing.";
           throw new Error(`${message} The GLB is still loaded locally in the stage, but it was not uploaded to the live game yet.`);
         }
       }
-      if (!draftProp.label) throw new Error("Prop name is required before publishing.");
-      if (!draftProp.key) draftProp.key = slugify(draftProp.label);
-      if (!draftProp.key) throw new Error("Prop key could not be generated.");
       if (archive) {
         draftProp.active = false;
         draftProp.mysteryBoxEnabled = false;
@@ -13149,7 +13775,7 @@
       }
       const shouldPinMysteryTestReward = !archive && draftProp.active !== false && draftProp.mysteryBoxEnabled === true;
       draftProp.archived = archive;
-      const baselineKey = ((_c = state.editSession.baselineProp) == null ? void 0 : _c.key) || null;
+      const baselineKey = ((_d = state.editSession.baselineProp) == null ? void 0 : _d.key) || null;
       const selectedLiveKey = state.selectedLivePropKey && state.selectedLivePropKey !== draftProp.key ? state.selectedLivePropKey : null;
       const previousKey = baselineKey && baselineKey !== draftProp.key ? baselineKey : selectedLiveKey;
       let saveResponse = null;
@@ -13160,8 +13786,8 @@
           previousKey
         });
       }
-      const persistedPropKey = typeof ((_d = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _d.persistedPropKey) === "string" && saveResponse.data.persistedPropKey.trim().length > 0 ? saveResponse.data.persistedPropKey.trim() : draftProp.key;
-      const authoritativeSnapshot = ((_e = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _e.snapshot) ? withCatalogFallback(saveResponse.data.snapshot) : null;
+      const persistedPropKey = typeof ((_e = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _e.persistedPropKey) === "string" && saveResponse.data.persistedPropKey.trim().length > 0 ? saveResponse.data.persistedPropKey.trim() : draftProp.key;
+      const authoritativeSnapshot = ((_f = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _f.snapshot) ? withCatalogFallback(saveResponse.data.snapshot) : null;
       const nextSnapshot = authoritativeSnapshot || upsertProp(state.snapshot, deepCopyProp(draftProp), previousKey);
       const resolvedPersistedPropKey = resolveSnapshotPropKey(nextSnapshot, draftProp, persistedPropKey);
       if (resolvedPersistedPropKey) {
@@ -13177,8 +13803,8 @@
         console.info("[XiO Creator] Live prop save completed.", {
           draftPropKey: ensureDraftProp().key,
           persistedPropKey: resolvedPersistedPropKey,
-          snapshotUpdatedAt: (_i = (_h = authoritativeSnapshot == null ? void 0 : authoritativeSnapshot.updatedAt) != null ? _h : (_g = (_f = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _f.snapshot) == null ? void 0 : _g.updatedAt) != null ? _i : null,
-          mysteryTestOverride: (_k = (_j = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _j.mysteryTestOverride) != null ? _k : null
+          snapshotUpdatedAt: (_j = (_i = authoritativeSnapshot == null ? void 0 : authoritativeSnapshot.updatedAt) != null ? _i : (_h = (_g = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _g.snapshot) == null ? void 0 : _h.updatedAt) != null ? _j : null,
+          mysteryTestOverride: (_l = (_k = saveResponse == null ? void 0 : saveResponse.data) == null ? void 0 : _k.mysteryTestOverride) != null ? _l : null
         });
       }
       log(`${archive ? "Archived" : state.publishEnabled ? "Published" : "Saved"} ${draftProp.label} ${state.publishEnabled ? "to the live game" : "to local draft storage"}.`);
@@ -13214,11 +13840,11 @@
       if (!archive && shouldPinMysteryTestReward) {
         const localMysteryTestState = persistStandaloneMysteryTestReward(
           ensureDraftProp().key,
-          (_l = nextSnapshot == null ? void 0 : nextSnapshot.updatedAt) != null ? _l : null
+          (_m = nextSnapshot == null ? void 0 : nextSnapshot.updatedAt) != null ? _m : null
         );
         console.info("[XiO Creator] Local prop save pinned for mystery-box testing.", {
           draftPropKey: ensureDraftProp().key,
-          snapshotUpdatedAt: (_m = nextSnapshot == null ? void 0 : nextSnapshot.updatedAt) != null ? _m : null,
+          snapshotUpdatedAt: (_n = nextSnapshot == null ? void 0 : nextSnapshot.updatedAt) != null ? _n : null,
           mysteryTestOverride: localMysteryTestState.override,
           mysteryTestSession: localMysteryTestState.session
         });
@@ -13432,8 +14058,7 @@
       resetView = true,
       preserveEditSession = false
     } = {}) {
-      const draftLoadPlan = await buildDraftLoadPlanFromPropRecord(propRecord);
-      commitDraftLoadPlan(draftLoadPlan, {
+      return loadDraft(() => buildDraftLoadPlanFromPropRecord(propRecord), {
         preserveEditSession,
         resetView,
         announceMessage: announce ? `Equipped ${propRecord.label} on XiO.` : null
@@ -13443,8 +14068,7 @@
       const propRecord = getProps().find((entry) => entry.key === propKey);
       if (!propRecord) return false;
       try {
-        await hydrateDraftFromPropRecord(propRecord, options);
-        return true;
+        return await hydrateDraftFromPropRecord(propRecord, options);
       } catch (error) {
         const fallbackMessage = `Unable to load ${propRecord.label} on XiO.`;
         if ((error == null ? void 0 : error.code) === "link-required") {
@@ -13472,7 +14096,7 @@
       void loadLiveProp(choice.key);
     }
     window.addEventListener("message", (event) => {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c2;
       if (event.origin !== window.location.origin) return;
       if (!event.data || typeof event.data !== "object") return;
       if (event.data.type === HOMEPAGE_CATALOG_SYNC2) {
@@ -13481,7 +14105,7 @@
           persistHomepageCatalogSnapshot2(state.snapshot);
         }
         state.publishEnabled = ((_b2 = event.data.payload) == null ? void 0 : _b2.publishEnabled) === true;
-        state.publishReason = ((_c = event.data.payload) == null ? void 0 : _c.reason) || null;
+        state.publishReason = ((_c2 = event.data.payload) == null ? void 0 : _c2.reason) || null;
         updatePublishStatus();
         renderAll();
         return;
@@ -13501,11 +14125,12 @@
     function resizeRenderer() {
       const width = stageShell.clientWidth;
       const height = stageShell.clientHeight;
+      if (!width || !height) return;
       renderer.setSize(width, height, false);
       camera.aspect = width / Math.max(height, 1);
       camera.updateProjectionMatrix();
     }
-    new ResizeObserver(() => resizeRenderer()).observe(stageShell);
+    new ResizeObserver(() => requestAnimationFrame(resizeRenderer)).observe(stageShell);
     resizeRenderer();
     let stageDragDepth = 0;
     creatorCanvas.addEventListener("click", (event) => {
@@ -13594,7 +14219,7 @@
     $("duplicate-prop-button").addEventListener("click", () => {
       clearEditSession();
       const draftProp = deepCopyProp(ensureDraftProp());
-      draftProp.key = draftProp.key ? `${draftProp.key}-copy` : "";
+      draftProp.key = draftProp.key ? createUniqueHomepagePropKey2(`${draftProp.key}-copy`, getProps()) : "";
       draftProp.label = draftProp.label ? `${draftProp.label} Copy` : "";
       delete draftProp.creatorOnly;
       state.draftProp = draftProp;
@@ -13606,7 +14231,7 @@
     });
     $("random-wings-button").addEventListener("click", () => loadRandomPropFromCategory("wingSet"));
     $("random-crown-button").addEventListener("click", () => loadRandomPropFromCategory("headWear"));
-    $("random-body-gear-button") == null ? void 0 : $("random-body-gear-button").addEventListener("click", () => loadRandomPropFromCategory("bodyAccessory"));
+    (_c = $("random-body-gear-button")) == null ? void 0 : _c.addEventListener("click", () => loadRandomPropFromCategory("bodyAccessory"));
     randomPropGeneratorButton == null ? void 0 : randomPropGeneratorButton.addEventListener("click", () => {
       openRandomGeneratorModal();
     });
@@ -13925,10 +14550,6 @@
       if (!file) return;
       try {
         await uploadCurrentFile(file);
-        const draftProp = ensureDraftProp();
-        if (!draftProp.label) draftProp.label = file.name.replace(/\.[^.]+$/, "");
-        if (!draftProp.key) draftProp.key = slugify(draftProp.label);
-        renderAll();
       } catch (error) {
         log(error instanceof Error ? error.message : "Unable to upload GLB.");
       } finally {
@@ -14002,12 +14623,7 @@
         log("Drop a .glb file directly into the XiO stage to preview it.");
         return;
       }
-      void uploadCurrentFile(file).then(() => {
-        const draftProp = ensureDraftProp();
-        if (!draftProp.label) draftProp.label = file.name.replace(/\.[^.]+$/, "");
-        if (!draftProp.key) draftProp.key = slugify(draftProp.label);
-        renderAll();
-      }).catch((error) => {
+      void uploadCurrentFile(file).catch((error) => {
         log(error instanceof Error ? error.message : "Unable to upload dropped GLB.");
       });
     });
@@ -14119,8 +14735,11 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
+      if (document.hidden || compactStudio.matches && studioApp.dataset.panel !== "stage") return;
       orbitControls.update();
-      if (state.motionPreviewEnabled) {
+      if (rehearsal) {
+        updateRehearsal(dt);
+      } else if (state.motionPreviewEnabled) {
         updatePreviewMotion(dt);
       } else {
         if (state.turntableEnabled && performance.now() >= state.turntablePauseUntilMs) {
@@ -14137,12 +14756,7 @@
     const workspaceLogElement = document.getElementById("workspace-log");
     if (workspaceLogElement) {
       const message = error instanceof Error ? error.message : "Unknown initialization failure.";
-      workspaceLogElement.innerHTML = `
-      <article class="workspace-log__entry">
-        <span class="workspace-log__time">Boot Failure</span>
-        <p class="workspace-log__message">${escapeHtml(message)}</p>
-      </article>
-    `;
+      workspaceLogElement.textContent = `Creator could not start. ${message}`;
     }
   });
 })();

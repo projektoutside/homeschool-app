@@ -70,7 +70,7 @@ npm ci
 python -m pip install -r scripts/requirements-ci.txt
 ```
 
-Run `npm run check` for the repository checks and production build. Use `npm run check:xio` to check built-in character props, or pass a draft GLB with `npm run check:xio -- "path/to/wing.glb"`. The [engineering review and Xio workflow](docs/engineering-review-and-xio-workflow.md) covers fitting, previewing and testing a summon.
+Run `npm run check` for the repository checks and production build. Use `npm run check:xio` to check built-in character props, or pass a draft GLB with `npm run check:xio -- "path/to/wing.glb"`. To create wings, swap a mesh and rehearse a summon locally, follow the [Xio Studio workflow](docs/xio-studio-workflow.md). See also the [engineering review](docs/engineering-review-and-xio-workflow.md).
 
 ### Configure environment variables
 

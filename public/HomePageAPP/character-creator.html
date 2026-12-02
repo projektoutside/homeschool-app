@@ -8,11 +8,16 @@
     rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%234c1d95'/%3E%3Ccircle cx='23' cy='30' r='6.5' fill='white'/%3E%3Ccircle cx='41' cy='30' r='6.5' fill='white'/%3E%3Ccircle cx='24' cy='31' r='2.8' fill='%230b1220'/%3E%3Ccircle cx='40' cy='31' r='2.8' fill='%230b1220'/%3E%3C/svg%3E"
   />
-    <link rel="stylesheet" href="./character-creator.css?v=2026-03-25-44" />
+    <link rel="stylesheet" href="./character-creator.css?v=2026-12-02-1" />
 </head>
 <body>
-  <div class="creator-app">
-    <aside class="creator-panel creator-panel--left">
+  <div class="creator-app" data-panel="stage">
+    <nav class="studio-panels" aria-label="Studio workspace">
+      <button type="button" class="ghost-button" data-panel-target="stage" aria-controls="studio-stage" aria-pressed="true">Stage</button>
+      <button type="button" class="ghost-button" data-panel-target="create" aria-controls="studio-create" aria-pressed="false">Create</button>
+      <button type="button" class="ghost-button" data-panel-target="library" aria-controls="studio-library" aria-pressed="false">Library</button>
+    </nav>
+    <aside id="studio-create" class="creator-panel creator-panel--left">
       <div class="panel-block panel-block--hero panel-dock-header">
         <div class="panel-block__heading panel-block__heading--hero">
           <div class="panel-header-main">
@@ -46,6 +51,7 @@
             <span class="upload-zone__title">Drop or Select GLB</span>
             <span class="upload-zone__copy">Loads directly into the XiO stage for instant inspection.</span>
           </label>
+          <label class="toggle-field"><input type="checkbox" id="reuse-import-fit" disabled /> Reuse current fit and wing motion on import</label>
           <button type="button" class="primary-button primary-button--generator" id="random-prop-generator-button">
             <span class="primary-button__title">Random Prop Generator</span>
             <span class="primary-button__subtitle">Stage a coherent XiO-ready wing recipe with rarity, theme, fit, and palette logic.</span>
@@ -491,11 +497,12 @@
       </details>
     </aside>
 
-    <main class="creator-stage">
+    <main id="studio-stage" class="creator-stage">
       <div class="stage-toolbar">
         <div class="stage-toolbar__group stage-toolbar__group--primary">
           <button type="button" class="ghost-button" id="fit-view-button">Fit XiO</button>
           <button type="button" class="ghost-button" id="toggle-preview-motion-button">Play Preview</button>
+          <button type="button" class="ghost-button" id="rehearse-reveal-button" aria-pressed="false">Rehearse Reveal</button>
           <button type="button" class="ghost-button" id="auto-lock-fit-button">Auto Lock / Auto Fit</button>
           <button type="button" class="ghost-button" id="sync-both-wings-button">Sync Both Wings</button>
           <button type="button" class="ghost-button" id="sync-one-wing-button">Sync One Wing</button>
@@ -590,7 +597,7 @@
       </div>
     </main>
 
-    <aside class="creator-panel creator-panel--right">
+    <aside id="studio-library" class="creator-panel creator-panel--right">
       <div class="panel-block panel-block--compact panel-block--inventory">
         <div class="block-header">
           <div>
@@ -792,7 +799,7 @@
   </aside>
 
   <script>
-      const creatorAssetVersion = '2026-03-25-44';
+      const creatorAssetVersion = '2026-12-02-1';
     const creatorScript = document.createElement('script');
     const creatorScriptPath = window.location.protocol === 'file:'
       ? './src/creator/character-creator-standalone.js'

@@ -4486,10 +4486,13 @@
             updateLegendaryStormDirector
         } from './fx/legendaryStormDirector.js';
         import {
-            buildMysteryRevealProfiles,
+            XIO_REVEAL_PROFILES as MYSTERY_REVEAL_PROFILES, sampleXioReveal,
             HOMEPAGE_LEGENDARY_STORM_THEMES,
             HOMEPAGE_MYSTERY_BOX_RARITY_THEMES
         } from './fx/legendaryStormThemes.js';
+        import {
+            XIO_DEFAULT_SVG_DATA as SVG_DATA, createXioBodyRig, createXioEquipmentSlots, createXioWingRig, advanceXioWingPhases, sampleXioWingPose
+        } from './src/runtime/xio-character.js';
         import { createGeneratedProceduralWingPropFactory } from './src/runtime/xio-generated-wing-props.js';
         let createLegacyInventoryAndPropDefinitions = null;
         let buildRuntimePropDefinitions = null;
@@ -4553,12 +4556,6 @@
         }
 
         // --- CONSTANTS ---
-        const SVG_DATA = {
-            viewBox: { x: 0, y: 0, w: 200, h: 200 },
-            body: { cx: 100, cy: 100, r: 28 },
-            wingRight: "M110,90 Q170,40 200,70 Q160,120 115,100",
-            wingLeft: "M90,90 Q30,40 0,70 Q40,120 85,100"
-        };
         const SCALE = 0.1;
         const EQUIP_GLOW_PULSE_DURATION_SEC = 2.2;
         const EQUIP_PROP_REVEAL_AT_PEAK_PROGRESS = 0.5;
@@ -4966,28 +4963,8 @@
         }
 
         // --- CREATURE OBJECTS ---
-        const stuntRig = new THREE.Group();
-        scene.add(stuntRig);
-        const creatureGroup = new THREE.Group();
         const BASE_CREATURE_SCALE = 0.45;
-        creatureGroup.scale.setScalar(BASE_CREATURE_SCALE);
-        stuntRig.add(creatureGroup);
-
-        const geometryBody = new THREE.SphereGeometry(SVG_DATA.body.r * SCALE, 64, 64);
-        const materialBody = new THREE.MeshPhysicalMaterial({
-            color: 0x4b2aa8,
-            emissive: 0x13002b,
-            emissiveIntensity: 0.45,
-            roughness: 0.42,
-            metalness: 0.03,
-            clearcoat: 0.32,
-            clearcoatRoughness: 0.62,
-            reflectivity: 0.18
-        });
-        const bodyMesh = new THREE.Mesh(geometryBody, materialBody);
-        bodyMesh.userData = bodyMesh.userData || {};
-        bodyMesh.userData.previewRole = 'body';
-        creatureGroup.add(bodyMesh);
+        const { stuntRig, creatureGroup, materialBody, bodyMesh } = createXioBodyRig({ THREE, scene, svgData: SVG_DATA, scale: SCALE, baseCreatureScale: BASE_CREATURE_SCALE });
 
         const haloCore = createSoftHaloSprite({
             size: 11,
@@ -5115,64 +5092,7 @@
         contactShadowSoft.position.z = -0.01;
         shadowAnchor.add(contactShadowSoft);
 
-        function createWingMesh(pathStr, layerName) {
-            const loader = new SVGLoader();
-            const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path d="${pathStr}" /></svg>`;
-            const data = loader.parse(svgMarkup);
-            const shapePath = data.paths[0];
-            const shapes = shapePath.toShapes(true);
-            const extrudeSettings = { steps: 2, depth: 1.2, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.25, bevelSegments: 4, curveSegments: 24 };
-
-            const geometry = new THREE.ExtrudeGeometry(shapes, extrudeSettings);
-            let pivotX = layerName === 'right' ? 110 : 90;
-            const pivotY = 90;
-            geometry.translate(-pivotX, -pivotY, 0);
-            geometry.rotateX(Math.PI);
-
-            const faceMat = new THREE.MeshPhysicalMaterial({
-                color: 0x72ffff,
-                emissive: 0x13cfff,
-                emissiveIntensity: 0.28,
-                transmission: 0.7,
-                opacity: 0.34,
-                transparent: true,
-                roughness: 0.5,
-                metalness: 0.0,
-                side: THREE.DoubleSide
-            });
-
-            const edgeMat = new THREE.MeshStandardMaterial({
-                color: 0x4cf7ff,
-                emissive: 0x4cf7ff,
-                emissiveIntensity: 1.8,
-                roughness: 0.5,
-                metalness: 0.0
-            });
-
-            const mesh = new THREE.Mesh(geometry, [faceMat, edgeMat]);
-            mesh.scale.set(SCALE, SCALE, SCALE);
-            return mesh;
-        }
-
-        const leftWingGroup = new THREE.Group();
-        leftWingGroup.position.set(-1.05, 0.95, -0.1);
-        creatureGroup.add(leftWingGroup);
-        const leftWingBaseMesh = createWingMesh(SVG_DATA.wingLeft, 'left');
-        leftWingBaseMesh.userData = leftWingBaseMesh.userData || {};
-        leftWingBaseMesh.userData.previewWingBase = 'left';
-        leftWingGroup.add(leftWingBaseMesh);
-        leftWingGroup.userData = leftWingGroup.userData || {};
-        leftWingGroup.userData.basePosition = leftWingGroup.position.clone();
-
-        const rightWingGroup = new THREE.Group();
-        rightWingGroup.position.set(1.05, 0.95, -0.1);
-        creatureGroup.add(rightWingGroup);
-        const rightWingBaseMesh = createWingMesh(SVG_DATA.wingRight, 'right');
-        rightWingBaseMesh.userData = rightWingBaseMesh.userData || {};
-        rightWingBaseMesh.userData.previewWingBase = 'right';
-        rightWingGroup.add(rightWingBaseMesh);
-        rightWingGroup.userData = rightWingGroup.userData || {};
-        rightWingGroup.userData.basePosition = rightWingGroup.position.clone();
+        const { leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh } = createXioWingRig({ THREE, SVGLoader, creatureGroup, svgData: SVG_DATA, scale: SCALE });
 
         const WING_CLEARANCE_GUARD = Object.freeze({
             gapRatio: 0.065,
@@ -5603,33 +5523,7 @@
         grassGroup.visible = false;
 
         // --- EQUIPPABLE PROPS ---
-        const propsRig = new THREE.Group();
-        propsRig.position.set(0, 0, 0);
-        creatureGroup.add(propsRig);
-
-        const slotAnchors = {
-            wingSet: {
-                left: leftWingGroup,
-                right: rightWingGroup,
-                baseLeft: leftWingBaseMesh,
-                baseRight: rightWingBaseMesh
-            }
-        };
-
-        function createSingleSlotAnchor(slotKey, position, rotation = [0, 0, 0]) {
-            const anchor = new THREE.Group();
-            anchor.position.set(position[0], position[1], position[2]);
-            anchor.rotation.set(rotation[0], rotation[1], rotation[2]);
-            propsRig.add(anchor);
-            slotAnchors[slotKey] = { anchor };
-            return anchor;
-        }
-
-        createSingleSlotAnchor('headWear', [0, 1.5, 1.65]);
-        createSingleSlotAnchor('faceAccessory', [0, 0.32, 2.7]);
-        createSingleSlotAnchor('bodyAccessory', [0, 0.2, 2.05]);
-        createSingleSlotAnchor('heldProp', [1.5, -0.55, 1.85], [0.28, -0.6, -0.16]);
-        slotAnchors.eyeStyle = { anchor: null };
+        const { propsRig, slotAnchors } = createXioEquipmentSlots({ THREE, creatureGroup, leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh });
 
         function makeOmegaMembraneMaps() {
             const size = 1024;
@@ -11120,13 +11014,7 @@
         const MYSTERY_REVEAL_CACHE_STORE_NAME = 'stills';
 const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
         const MYSTERY_REVEAL_PRIMARY_TITLE = 'Mystery Reveal';
-        const MYSTERY_REVEAL_FLIGHT_DURATION_SCALE = 0.86;
-        const MYSTERY_REVEAL_SETTLE_DURATION_SCALE = 0.82;
         const MYSTERY_REVEAL_HANDOFF_DURATION_SCALE = 0.86;
-        const MYSTERY_REVEAL_PROFILES = buildMysteryRevealProfiles({
-            flightDurationScale: MYSTERY_REVEAL_FLIGHT_DURATION_SCALE,
-            settleDurationScale: MYSTERY_REVEAL_SETTLE_DURATION_SCALE
-        });
         const ITEM_THUMB_IMAGE_BY_PROP = Object.freeze({
             alphaWings: './Images/PROPS/Thumbnails/alphaWings.png',
             rainbowWings: './Images/PROPS/Thumbnails/rainbowWings.png',
@@ -21081,12 +20969,16 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             syncMysterySummonDecisionUiState();
         }
 
+        let revealRequestId = 0;
+
         async function openMysteryRewardRevealPreview(propKey, label = 'Unknown item', prebuiltPreview = null, options = {}) {
             if (!(mysteryRewardRevealState.active && mysteryRewardRevealState.propKey === propKey)) {
                 primeMysteryRewardRevealShell(propKey, label, options);
             } else {
                 mysteryRewardRevealState.startedAtMs = performance.now();
             }
+            const requestId = ++revealRequestId;
+            const isCurrent = () => requestId === revealRequestId && mysteryRewardRevealState.active && mysteryRewardRevealState.propKey === propKey;
             const forceStillFallback = Boolean(options?.forceStillFallback);
             const previewResult = await openPropPreviewSafely(
                 propKey,
@@ -21099,7 +20991,7 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
                 }
             );
 
-            if (!mysteryRewardRevealState.active || mysteryRewardRevealState.propKey !== propKey) {
+            if (!isCurrent()) {
                 return previewResult || null;
             }
 
@@ -21108,7 +21000,9 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
                     minOpaquePixels: 36,
                     minOpaqueRatio: 0.004
                 });
+                if (!isCurrent()) return null;
                 if (visibilityCheck.visible) {
+                    mysteryRewardRevealState.startedAtMs = performance.now();
                     mysteryRewardRevealState.mode = 'live3d';
                     mysteryRewardRevealState.usingFallbackStill = false;
                     mysteryRewardRevealState.baseObjectScale = previewState.placedScale || previewState.object.scale.x || 1;
@@ -21132,14 +21026,13 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
                 });
             }
 
-            mysteryRewardRevealState.mode = 'fallbackStill';
             mysteryRewardRevealState.usingFallbackStill = true;
             const stillUrl = await getMysteryRevealStillImageUrl(
                 propKey,
                 prebuiltPreview,
                 options?.previewMetadata || mysteryRewardRevealState.previewMetadata || null
             );
-            if (!mysteryRewardRevealState.active || mysteryRewardRevealState.propKey !== propKey) {
+            if (!isCurrent()) {
                 return previewResult || null;
             }
             if (previewState.object) {
@@ -21148,6 +21041,8 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             }
             previewState.hasStandaloneMesh = false;
             previewState.hasStablePlacement = false;
+            mysteryRewardRevealState.startedAtMs = performance.now();
+            mysteryRewardRevealState.mode = 'fallbackStill';
             if (stillUrl) {
                 mysteryRewardRevealState.fallbackStillUrl = stillUrl;
                 showMysteryRevealStillImage(stillUrl, label);
@@ -21542,6 +21437,8 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             };
         }
 
+        const revealMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+
         function updateMysteryRewardRevealPresentation(dt, t) {
             if (!mysteryRewardRevealState.active || previewState.presentation !== 'mystery') {
                 return;
@@ -21554,14 +21451,16 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
                 ? getLegendaryStormTheme(rarity)
                 : null;
             const elapsedSec = Math.max(0, (performance.now() - mysteryRewardRevealState.startedAtMs) / 1000);
-            const introProgress = THREE.MathUtils.clamp(elapsedSec / Math.max(0.2, profile.introDuration), 0, 1);
-            const settleProgress = THREE.MathUtils.clamp(
-                Math.max(0, elapsedSec - profile.introDuration) / Math.max(0.18, profile.settleDuration),
-                0,
-                1
-            );
-            const introEase = 1 - Math.pow(1 - introProgress, 3);
-            const settleEase = 1 - Math.pow(1 - settleProgress, 3);
+            if (mysteryRewardRevealState.mode === 'loading') {
+                // A stalled model request should never trap a player in the reward panel.
+                if (!mysteryRewardRevealState.actionsUnlocked && elapsedSec >= 8) {
+                    unlockMysteryRewardRevealActions();
+                    setPreviewFallbackMessage('The preview is still loading. You can keep your reward now.');
+                }
+                return;
+            }
+            const reducedMotion = revealMotionPreference.matches;
+            const { introProgress, introEase, settleProgress, scale, lift, sweep } = sampleXioReveal(profile, elapsedSec, reducedMotion);
             const burstStrength = Math.max(0, (1 - introProgress * 1.1) * profile.burstStrength);
             const activeStormHandoff = Boolean(
                 legendaryStormState.active &&
@@ -21632,21 +21531,17 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             previewRevealAccent.intensity = profile.accentIntensity * (0.18 + auroraStrength * 0.82) + stormEnergy * 0.34;
 
             if (mysteryRewardRevealState.mode === 'live3d' && previewState.object) {
-                const preScale = THREE.MathUtils.lerp(profile.startScale, 1, introEase);
-                const overshoot = THREE.MathUtils.lerp(profile.overshootScale, 1, settleEase);
-                const scaleMultiplier = introProgress < 1 ? preScale : overshoot;
-                const lift = (1 - introEase) * profile.introLift + Math.sin(introEase * Math.PI) * 0.03;
                 previewState.object.position.copy(mysteryRewardRevealState.baseObjectPosition);
                 previewState.object.position.y += lift + stormEnergy * 0.03;
-                previewState.object.scale.setScalar(mysteryRewardRevealState.baseObjectScale * scaleMultiplier);
-                const sweepOffset = (1 - introEase) * profile.cameraSweep;
-                const idleDrift = mysteryRewardRevealState.revealSettled
+                previewState.object.scale.setScalar(mysteryRewardRevealState.baseObjectScale * scale);
+                const sweepOffset = sweep;
+                const idleDrift = !reducedMotion && mysteryRewardRevealState.revealSettled
                     ? Math.sin(t * 0.42 + 0.18) * 0.03
                     : 0;
                 previewState.objectRotateY =
                     previewState.defaultObjectRotateY +
                     sweepOffset * (1.45 + stormBlend * 0.18) +
-                    (mysteryRewardRevealState.revealSettled ? elapsedSec * profile.idleSpin : 0);
+                    (!reducedMotion && mysteryRewardRevealState.revealSettled ? Math.max(0, elapsedSec - profile.introDuration - profile.settleDuration) * profile.idleSpin : 0);
                 previewState.orbitYaw = mysteryRewardRevealState.baseOrbitYaw - sweepOffset - stormBlend * 0.05 + idleDrift;
                 previewState.orbitPitch = mysteryRewardRevealState.baseOrbitPitch + (1 - introEase) * profile.cameraPitchLift + stormEnergy * 0.015;
                 previewState.cameraDistance = mysteryRewardRevealState.baseCameraDistance * (1 + (1 - introEase) * 0.1 - stormBlend * 0.03);
@@ -21655,7 +21550,7 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
 
             if (!mysteryRewardRevealState.revealSettled) {
                 const settleThreshold = profile.introDuration + (profile.settleDuration * 0.68);
-                if (elapsedSec >= settleThreshold) {
+                if (reducedMotion || elapsedSec >= settleThreshold) {
                     unlockMysteryRewardRevealActions();
                 }
             }
@@ -25472,6 +25367,9 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             if (!didPullEnough) {
                 resetMysterySignSlingshotState('idle');
                 noteMysterySignInteractionEnd();
+                if (shouldRequestMysteryDeviceTiltPermissionOnTap()) {
+                    void ensureMysteryDeviceTiltPermission({ userGesture: true });
+                }
                 return false;
             }
             mysterySignSlingshotState.active = false;
@@ -27170,7 +27068,7 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
         let elapsed = 0;
         const cursor = { x: 0, y: 0 };
         const flightState = {
-            phase: 0,
+            phase: 0, leftPhase: 0, rightPhase: 0,
             y: 0.12,
             yVel: 0,
             pitch: 0,
@@ -29066,33 +28964,16 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
         window.addEventListener('pointerdown', async (e) => {
             if (e.target && e.target.closest && e.target.closest('#ui-overlay')) return;
             if (e.target && e.target.closest && (e.target.closest('#prop-preview-panel') || e.target.closest('#prop-preview-overlay'))) return;
-            const canRequestTiltPermission =
-                (e.button === undefined || e.button === 0) &&
-                shouldRequestMysteryDeviceTiltPermissionOnTap();
-            const isMysteryScrollTap = canRequestTiltPermission &&
-                isPointOnMysteryScrollSign(e.clientX, e.clientY) &&
-                Number.isFinite(e.pointerId);
-            if (canRequestTiltPermission) {
-                const permissionGranted = await ensureMysteryDeviceTiltPermission({ userGesture: true });
-                if (isMysteryScrollTap) {
-                    if (!permissionGranted) {
-                        return;
-                    }
-                    // Reserve the first direct scroll tap for the iOS sensor permission flow.
-                    return;
-                }
-            }
-            if (
-                (e.button === undefined || e.button === 0) &&
-                isPointOnMysteryScrollSign(e.clientX, e.clientY) &&
-                Number.isFinite(e.pointerId)
-            ) {
+            const primaryPointer = (e.button === undefined || e.button === 0) && Number.isFinite(e.pointerId);
+            if (primaryPointer && isPointOnMysteryScrollSign(e.clientX, e.clientY)) {
                 e.preventDefault();
-                if (beginMysterySignSlingshot(e.pointerId, e.clientY)) {
-                    return;
-                }
+                beginMysterySignSlingshot(e.pointerId, e.clientY);
+                return;
             }
             if (handleMysteryBoxPointerDown(e.clientX, e.clientY, e.pointerId)) return;
+            if (primaryPointer && shouldRequestMysteryDeviceTiltPermissionOnTap()) {
+                await ensureMysteryDeviceTiltPermission({ userGesture: true });
+            }
             if (!intersectsCharacterAt(e.clientX, e.clientY)) return;
             holdInput.active = true;
             holdInput.pointerId = e.pointerId ?? null;
@@ -29672,9 +29553,9 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             const rightWingMotion = activeWingMotion?.right || masterWingMotion;
 
             // Wing-driven flight model with spring damping to keep physically plausible hover.
-            const flapHz = masterWingMotion.flapHz + stuntSim.flapHzAdd + Math.sin(t * 0.42) * FLIGHT_TUNING.flapHzVariance;
-            const flapOmega = Math.PI * 2 * flapHz;
-            flightState.phase += flapOmega * dt * (masterWingMotion.direction === 'reverse' ? -1 : 1);
+            const rateOffset = stuntSim.flapHzAdd + Math.sin(t * 0.42) * FLIGHT_TUNING.flapHzVariance;
+            advanceXioWingPhases(flightState, masterWingMotion, leftWingMotion, rightWingMotion,
+                activeWingMotion?.linked !== false, rateOffset, dt);
             const stroke = Math.sin(flightState.phase);
             const strokeVelNorm = Math.cos(flightState.phase);
             const aeroRaw = 0.5 + 0.5 * strokeVelNorm;
@@ -29728,28 +29609,12 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             const baseWingAmplitude = wingAmplitude * emotion.wingAmpMul * stuntSim.wingAmpMul * (mysteryFlightFx.wingBoost ?? 1);
             const baseWingFeather = 0.07 + upstroke * 0.2 + emotion.wingFeatherAdd;
             const baseWingSweep = 0.03 + downstroke * 0.09 - upstroke * 0.025 + emotion.wingSweepAdd;
-            const sampleWingPose = (profile, side) => {
-                const direction = profile.direction === 'reverse' ? -1 : 1;
-                const phase = flightState.phase * direction + profile.phaseOffset;
-                const sideStroke = Math.sin(phase);
-                const strokeHarmonic = Math.sin(phase * 2 - 0.35) * 0.12;
-                const flap = sideStroke * baseWingAmplitude * profile.amplitude;
-                const rotationX = baseWingFeather + profile.pitch + sideStroke * 0.03 * profile.featherTwist + strokeHarmonic * 0.25 + (mysteryFlightFx.wingLift ?? 0);
-                const sweep = baseWingSweep * profile.sweep + profile.shoulderSpread * 0.08;
-                return side === 'left'
-                    ? {
-                        z: flap + strokeHarmonic - 0.2 + (mysteryFlightFx.hardFlap ?? 0),
-                        x: rotationX,
-                        y: sweep
-                    }
-                    : {
-                        z: -flap - strokeHarmonic + 0.2 - (mysteryFlightFx.hardFlap ?? 0),
-                        x: rotationX,
-                        y: -sweep
-                    };
+            const wingFrame = {
+                leftPhase: flightState.leftPhase, rightPhase: flightState.rightPhase, amplitude: baseWingAmplitude, feather: baseWingFeather, sweep: baseWingSweep,
+                lift: mysteryFlightFx.wingLift ?? 0, hardFlap: mysteryFlightFx.hardFlap ?? 0
             };
-            const leftWingPose = sampleWingPose(leftWingMotion, 'left');
-            const rightWingPose = sampleWingPose(rightWingMotion, 'right');
+            const leftWingPose = sampleXioWingPose(leftWingMotion, 'left', wingFrame);
+            const rightWingPose = sampleXioWingPose(rightWingMotion, 'right', wingFrame);
             const authoredShoulderShift = (leftWingMotion.shoulderSpread + rightWingMotion.shoulderSpread) * 0.5;
             applyWingGroupPoseDetailed({
                 leftZ: leftWingPose.z,
