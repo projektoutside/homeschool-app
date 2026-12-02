@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$EnableCloudSignIn)
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -26,6 +26,15 @@ try {
     $env:LAHS_UPLOAD_KEY_PASSWORD = $plainPassword
     $env:BASE_PATH = './'
     $env:VITE_SUPABASE_DISABLED = 'true'
+    if ($EnableCloudSignIn) {
+        if (-not ($env:VITE_SUPABASE_URL -and $env:VITE_SUPABASE_ANON_KEY -and $env:VITE_NEON_POINTS_API_URL)) {
+            throw 'A connected release needs the Hub public sign-in configuration and wallet endpoint.'
+        }
+        # Only a publishable or legacy anonymous client key may enter a distributed bundle.
+        node --input-type=module -e "const k=process.env.VITE_SUPABASE_ANON_KEY;const role=k.startsWith('sb_publishable_')?'anon':JSON.parse(Buffer.from(k.split('.')[1],'base64url')).role;if(role!=='anon')process.exit(1)"
+        if ($LASTEXITCODE -ne 0) { throw 'Expected a public authentication client key.' }
+        $env:VITE_SUPABASE_DISABLED = 'false'
+    }
 
     Push-Location $repoRoot
     try {

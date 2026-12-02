@@ -422,7 +422,7 @@ function workbench() {
                     '</option>',
             )
             .join('') +
-        '</select></label><div class="ck-choices' + (rims ? ' ck-rim-shelf' : '') + '">' +
+        '</select></label><div data-work-slot="' + esc(selectedSlot) + '" class="ck-choices' + (rims ? ' ck-rim-shelf' : '') + '">' +
         [{ id: 'stock', name: stockNames[selectedSlot] }, ...choices]
             .map(
                 (p) =>
@@ -712,7 +712,7 @@ function render() {
         (view === 'garage' ? 'close' : 'garage') +
         '" aria-label="' +
         (view === 'garage' ? 'Back to Car King' : 'Back to My Garage') +
-        '">‹</button><strong>CAR KING</strong><span>' +
+        '"></button><strong>CAR KING</strong><span>' +
         label +
         '</span><b>' +
         pts(balance) +

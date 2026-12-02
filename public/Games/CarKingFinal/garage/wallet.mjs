@@ -29,7 +29,7 @@ window.addEventListener('message', (event) => {
     else entry.resolve(event.data.result);
 });
 export async function garageAction(action, data = {}) {
-    const command = { action, id: uid(), ...data };
+    const command = { action, id: uid(), ...data, catalogRevision: '2' };
     if (standalone) return localGarage(localKey, await loadCatalog(), command);
     const bridge = window.LAHSPointsBridge,
         ctx = bridge?.getState();

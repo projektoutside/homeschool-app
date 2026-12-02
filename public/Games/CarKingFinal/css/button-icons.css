@@ -1,0 +1,87 @@
+#garageBtn,
+#garageResultsBtn,
+[data-do="choose"] { --ck-icon: 0% 0%; }
+.menu-click,
+#startBtn,
+[data-do="quiz"] { --ck-icon: 14.28571% 0%; }
+#stripBtn,
+[data-do="race"],
+[data-do="startRace"],
+[data-do="resumeOfficial"],
+[data-do="cupRace"] { --ck-icon: 28.57143% 0%; }
+#spotterBtn,
+[data-do="inspect"] { --ck-icon: 42.85714% 0%; }
+#settingsBtn,
+#micPermissionOpenSettingsBtn,
+#micPreferenceManageBtn { --ck-icon: 57.14286% 0%; }
+#gameModeBtn,
+[data-do="openCups"] { --ck-icon: 71.42857% 0%; }
+#gameModeBtn[data-mode="continuous"] { --ck-icon: 71.42857% 100%; }
+[data-do="market"],
+[data-do="cupShop"],
+[data-market-name] { --ck-icon: 85.71429% 0%; }
+[data-do="custom"],
+[data-work-slot="paint"] [data-do="preview"],
+[data-work-slot="finish"] [data-do="preview"] { --ck-icon: 100% 0%; }
+[data-do="install"],
+[data-do="suggest"],
+[data-work-slot="stance"] [data-do="preview"] { --ck-icon: 0% 33.33333%; }
+[data-do="buyCar"],
+[data-do="confirmBuy"] { --ck-icon: 14.28571% 33.33333%; }
+#submitGuess,
+#showMicNamesBtn[data-ready="true"] { --ck-icon: 28.57143% 33.33333%; }
+.ck-back,
+[data-do="close"] { --ck-icon: 42.85714% 33.33333%; }
+#playAgainBtn,
+#newGameBtn,
+#micPermissionRetryBtn,
+[data-do="retry"],
+[data-do="replay"] { --ck-icon: 57.14286% 33.33333%; }
+#micBtn,
+#testMicBtn,
+#showMicNamesBtn,
+[data-mode="voice"] { --ck-icon: 71.42857% 33.33333%; }
+#soundToggle { --ck-icon: 85.71429% 33.33333%; }
+#soundToggle.muted { --ck-icon: 100% 33.33333%; }
+#micSessionOnlyBtn { --ck-icon: 0% 66.66667%; }
+[data-do="pinGoal"],
+[data-do="seeGoal"] { --ck-icon: 14.28571% 66.66667%; }
+.choice-btn,
+[data-mode="choice"] { --ck-icon: 42.85714% 66.66667%; }
+[data-do="results"] { --ck-icon: 57.14286% 66.66667%; }
+#testMicBtn[data-testing="true"] { --ck-icon: 71.42857% 66.66667%; }
+[data-do="exhibition"] { --ck-icon: 85.71429% 66.66667%; }
+[data-do="ghost"] { --ck-icon: 100% 66.66667%; }
+[data-work-slot="tires"] [data-do="preview"] { --ck-icon: 0% 100%; }
+[data-work-slot="wing"] [data-do="preview"],
+[data-work-slot="bumper"] [data-do="preview"],
+[data-work-slot="skirts"] [data-do="preview"] { --ck-icon: 14.28571% 100%; }
+[data-do="tune"],
+[data-work-slot="engine"] [data-do="preview"],
+[data-work-slot="weight"] [data-do="preview"],
+[data-work-slot="turbo"] [data-do="preview"],
+[data-work-slot="gearbox"] [data-do="preview"] { --ck-icon: 28.57143% 100%; }
+#closeSettingsBtn { --ck-icon: 42.85714% 100%; }
+#mainMenuBtn { --ck-icon: 57.14286% 100%; }
+#micPermissionCloseBtn,
+[data-do="cancel"] { --ck-icon: 85.71429% 100%; }
+#micAlwaysOnBtn { --ck-icon: 100% 100%; }
+/* Car, cup and rim selectors already display their own identifying artwork. */
+:where(button, .menu-click, .setting-option):not([data-do="pick"], [data-do="cup"], .ck-rim-shelf button)::before {
+    content: "";
+    display: inline-block;
+    width: 1.45em;
+    height: 1.45em;
+    flex: 0 0 auto;
+    vertical-align: middle;
+    margin-inline-end: .35em;
+    background: url("../assets/button-icons.svg") var(--ck-icon, 28.57143% 66.66667%) / 800% 400% no-repeat;
+    pointer-events: none;
+}
+:where(#soundToggle, #micBtn, .ck-back)::before { margin-inline-end: 0; }
+#ck-garage .ck-back::before { width: 24px; height: 24px; margin: 0; }
+#startScreen .menu-btn::before { width: clamp(20px, 2.4vw, 32px); height: clamp(20px, 2.4vw, 32px); }
+.setting-option { font: inherit; color: inherit; }
+@media (forced-colors: active) { #soundToggle::before, #micBtn::before, .ck-back::before { forced-color-adjust: none; } }
+
+.settings-overlay .settings-modal { box-sizing: border-box; max-height: 96%; overflow-y: auto; overscroll-behavior: contain; }

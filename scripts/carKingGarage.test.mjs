@@ -197,7 +197,7 @@ test('authenticated garage transactions own prices, results and wallet changes i
         const cmd = async (action, extra = {}) =>
             (
                 await db.query('select public.car_king_garage($1::jsonb) as r', [
-                    JSON.stringify({ action, id: 'garage-test-01', carId: 'prius', ...extra }),
+                    JSON.stringify({ action, catalogRevision: '2', id: 'garage-test-01', carId: 'prius', ...extra }),
                 ])
             ).rows[0].r;
         await assert.rejects(cmd('buy', { price: 0 }), /Insufficient/);
@@ -292,6 +292,7 @@ test('authenticated garage transactions own prices, results and wallet changes i
         const bought = await cmd('buy', { carId: corolla.id });
         assert.equal(bought.balance, returningBalance - corolla.price);
         assert.ok(bought.state.owned.includes(corolla.id));
+        await assert.rejects(cmd('state', { catalogRevision: '' }), /updated Homeschool Hub/);
         assert.deepEqual(bought.state.records, returningGarage.records);
         const rim = catalog.parts.find(p => p.id === 'rim-rally-six');
         const order = { carId: corolla.id, partId: rim.id };

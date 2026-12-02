@@ -18,6 +18,7 @@
     },
     {
       "id": "corolla",
+      "since": 2,
       "year": 2022,
       "name": "Toyota Corolla",
       "trim": "LE",
@@ -66,6 +67,7 @@
     },
     {
       "id": "escape",
+      "since": 2,
       "year": 2022,
       "name": "Ford Escape",
       "trim": "SE · 1.5L",
@@ -82,6 +84,7 @@
     },
     {
       "id": "equinox",
+      "since": 2,
       "year": 2022,
       "name": "Chevrolet Equinox",
       "trim": "LT",
@@ -98,6 +101,7 @@
     },
     {
       "id": "rav4",
+      "since": 2,
       "year": 2021,
       "name": "Toyota RAV4",
       "trim": "XLE",
@@ -114,6 +118,7 @@
     },
     {
       "id": "crv",
+      "since": 2,
       "year": 2021,
       "name": "Honda CR-V",
       "trim": "EX",
@@ -130,6 +135,7 @@
     },
     {
       "id": "tucson",
+      "since": 2,
       "year": 2022,
       "name": "Hyundai Tucson",
       "trim": "SEL",
@@ -162,6 +168,7 @@
     },
     {
       "id": "rogue",
+      "since": 2,
       "year": 2022,
       "name": "Nissan Rogue",
       "trim": "SV",
@@ -178,6 +185,7 @@
     },
     {
       "id": "accord",
+      "since": 2,
       "year": 2022,
       "name": "Honda Accord",
       "trim": "Sport 1.5T",
@@ -194,6 +202,7 @@
     },
     {
       "id": "outback",
+      "since": 2,
       "year": 2022,
       "name": "Subaru Outback",
       "trim": "Premium",
@@ -210,6 +219,7 @@
     },
     {
       "id": "sienna",
+      "since": 2,
       "year": 2022,
       "name": "Toyota Sienna",
       "trim": "LE",
@@ -242,6 +252,7 @@
     },
     {
       "id": "highlander",
+      "since": 2,
       "year": 2022,
       "name": "Toyota Highlander",
       "trim": "XLE",
@@ -258,6 +269,7 @@
     },
     {
       "id": "fourrunner",
+      "since": 2,
       "year": 2022,
       "name": "Toyota 4Runner",
       "trim": "SR5",
@@ -290,6 +302,7 @@
     },
     {
       "id": "tahoe",
+      "since": 2,
       "year": 2022,
       "name": "Chevrolet Tahoe",
       "trim": "LT · 5.3L",
@@ -306,6 +319,7 @@
     },
     {
       "id": "silverado",
+      "since": 2,
       "year": 2021,
       "name": "Chevrolet Silverado 1500",
       "trim": "LT Crew Cab · 5.3L",
@@ -402,6 +416,7 @@
     },
     {
       "id": "mustang",
+      "since": 2,
       "year": 2022,
       "name": "Ford Mustang",
       "trim": "GT Fastback · 6MT",

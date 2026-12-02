@@ -40,14 +40,13 @@
             </div>
 
             <div class="menu-click" role="button" tabindex="0" aria-label="Open Car King menu">
-                Click Anywhere to Start
+                Tap to open
                 <span class="menu-click-sheen"></span>
             </div>
 
             <div class="menu-panel" aria-hidden="true">
                 <div class="panel-drift"></div>
-                <button id="gameModeBtn" class="menu-btn secondary" style="margin-bottom: 0.5rem;">Mode: Challenger
-                    🏆</button>
+                <button id="gameModeBtn" class="menu-btn secondary" style="margin-bottom: 0.5rem;">Mode: Challenger</button>
                 <div class="ck-menu-pair">
                     <button id="startBtn" class="menu-btn primary">Start Game</button>
                     <button id="spotterBtn" class="menu-btn secondary" type="button">Spotter Sprint</button>
@@ -66,12 +65,8 @@
         <div class="settings-modal">
             <h2 class="settings-title">Game Settings</h2>
             <div class="settings-options">
-                <div class="setting-option selected" data-mode="voice">
-                    🎤 Voice (Microphone)
-                </div>
-                <div class="setting-option" data-mode="choice">
-                    🔘 Multiple Choices
-                </div>
+                <button class="setting-option selected" type="button" data-mode="voice">Say the answer</button>
+                <button class="setting-option" type="button" data-mode="choice">Pick an answer</button>
 
                 <!-- NEW MICROPHONE CONFIG -->
                 <div class="mic-config-section" id="micConfigSection">
@@ -99,7 +94,7 @@
 
                     <div class="mic-test-wrapper">
                         <button id="testMicBtn" class="test-mic-btn">
-                            <span class="btn-icon">🎙️</span> Test Check
+                            Test microphone
                         </button>
                         <div id="testVisualizer" class="test-visualizer">
                             <div class="test-bar"></div>
@@ -177,7 +172,7 @@
                     🔥 <span id="streakValue">0</span>
                 </span>
             </div>
-            <button id="newGameBtn" class="new-game-btn">🔄 New Game</button>
+            <button id="newGameBtn" class="new-game-btn">New Game</button>
         </div>
 
         <div class="game-content">
@@ -201,7 +196,7 @@
                     <div class="input-group">
                         <input type="text" id="guessInput" class="guess-input" placeholder="Say the car name..."
                             maxlength="50" readonly>
-                        <button id="micBtn" class="mic-btn hidden" title="Speak Answer">🎤</button>
+                        <button id="micBtn" class="mic-btn hidden" title="Speak Answer" aria-label="Speak your answer"></button>
                     </div>
 
                     <!-- NEW MIC STATUS INDICATOR -->
@@ -216,7 +211,7 @@
                     <!-- NEW LIVE TRANSCRIPT -->
                     <div id="liveTranscript" class="live-transcript hidden"></div>
 
-                    <button id="submitGuess" class="submit-btn">✨ Submit Guess! ✨</button>
+                    <button id="submitGuess" class="submit-btn">Check my answer</button>
                 </div>
 
                 <!-- MULTIPLE CHOICE SECTION -->
@@ -261,7 +256,7 @@
 
     <!-- Sound Controls -->
     <div class="sound-controls">
-        <button id="soundToggle" class="sound-btn">🔊</button>
+        <button id="soundToggle" class="sound-btn" aria-label="Game sound" aria-pressed="true"></button>
     </div>
 
     <!-- Audio Elements -->
@@ -276,6 +271,7 @@
     <script src="js/game.js"></script>
     <dialog id="ck-garage" aria-label="My Garage"></dialog>
     <link rel="stylesheet" href="garage/garage.css">
+    <link rel="stylesheet" href="css/button-icons.css">
     <script type="module" src="garage/garage.mjs"></script>
 </body>
 

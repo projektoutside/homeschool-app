@@ -189,15 +189,18 @@ test('Android relative base path does not become a React Router basename', async
 test('Android release version advances beyond the published internal test', async () => {
   const appBuild = await readSource('android/app/build.gradle');
 
-  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 24);
-  assert.match(appBuild, /versionName\s+"1\.0\.24"/);
+  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 25);
+  assert.match(appBuild, /versionName\s+"1\.0\.25"/);
 });
 
-test('Android release disables the unavailable paid cloud backend', async () => {
+test('Android supports an offline build and a connected build using the shared Hub wallet', async () => {
   const releaseScript = await readFile(new URL('./Build-AndroidRelease.ps1', import.meta.url), 'utf8');
   const supabaseClient = await readFile(new URL('../src/lib/supabase.ts', import.meta.url), 'utf8');
 
   assert.match(releaseScript, /VITE_SUPABASE_DISABLED\s*=\s*'true'/);
+  assert.match(releaseScript, /if \(\$EnableCloudSignIn\)/);
+  assert.match(releaseScript, /VITE_NEON_POINTS_API_URL/);
+  assert.match(releaseScript, /VITE_SUPABASE_DISABLED\s*=\s*'false'/);
   assert.match(supabaseClient, /VITE_SUPABASE_DISABLED/);
 });
 
