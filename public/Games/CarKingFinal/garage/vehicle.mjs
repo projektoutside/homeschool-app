@@ -88,7 +88,11 @@ function part(parent, src, x, y, w, h, cls = '') {
     parent.append(im);
     return im;
 }
-export function vehicle(car, rig, build = {}) {
+export const rimImage = (car, part, axle = 0) => art(part ? part.art || part.id : car.id + '/rim' + axle);
+
+export function vehicle(car, rig, build, catalog) {
+    const rim = catalog.parts.find(p => p.slot === 'rims' && p.id === build?.rims);
+    build ??= {};
     const node = document.createElement('div');
     node.className = 'ck-car';
     node.setAttribute('role', 'img');
@@ -106,8 +110,7 @@ export function vehicle(car, rig, build = {}) {
             2 * r + 1,
             build.tires ? 'ck-track-tire' : '',
         );
-        const wheel = build.rims ? (build.rims === 'bronze' ? 'bronze' : 'graphite') : car.id + '/rim' + i;
-        part(node, art(wheel), x - rr, y - rr, 2 * rr + 1, 2 * rr + 1, 'ck-rim');
+        part(node, rimImage(car, rim, i), x - rr, y - rr, 2 * rr + 1, 2 * rr + 1, 'ck-rim');
     }
     const body = document.createElement('div');
     body.className = 'ck-body';

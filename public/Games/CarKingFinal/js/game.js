@@ -1306,9 +1306,12 @@ class CarGuessingGame {
         }
 
         settingOptions.forEach(option => {
+            option.setAttribute('aria-pressed', String(option.classList.contains('selected')));
             option.addEventListener('click', () => {
-                settingOptions.forEach(opt => opt.classList.remove('selected'));
-                option.classList.add('selected');
+                settingOptions.forEach(opt => {
+                    opt.classList.toggle('selected', opt === option);
+                    opt.setAttribute('aria-pressed', String(opt === option));
+                });
                 this.inputMode = option.dataset.mode;
                 console.log(`Mode switched to: ${this.inputMode}`);
             });
@@ -1371,10 +1374,12 @@ class CarGuessingGame {
                 e.stopPropagation(); // Prevent bubbling issues
                 if (this.gameMode === 'challenger') {
                     this.gameMode = 'continuous';
-                    gameModeBtn.textContent = 'Mode: Continuous ♾️';
+                    gameModeBtn.dataset.mode = 'continuous';
+                    gameModeBtn.textContent = 'Mode: Continuous';
                 } else {
                     this.gameMode = 'challenger';
-                    gameModeBtn.textContent = 'Mode: Challenger 🏆';
+                    gameModeBtn.dataset.mode = 'challenger';
+                    gameModeBtn.textContent = 'Mode: Challenger';
                 }
                 console.log(`Game Mode toggled to: ${this.gameMode}`);
             });
@@ -1845,7 +1850,7 @@ class CarGuessingGame {
 
         const isSecureContext = window.isSecureContext && window.location.protocol !== 'file:';
         if (!isSecureContext) {
-            showNamesBtn.textContent = 'Turn On Microphone';
+            showNamesBtn.dataset.ready = 'false';            showNamesBtn.textContent = 'Turn On Microphone';
             showNamesBtn.disabled = false;
             micConfigSection.classList.remove('mic-status-ok');
             micConfigSection.classList.add('mic-status-error');
@@ -2159,7 +2164,7 @@ class CarGuessingGame {
                     micSelect.add(opt);
                     setStatus('Microphone permission needed on this device.', false);
                     if (showNamesBtn) {
-                        showNamesBtn.textContent = 'Turn On Microphone';
+                        showNamesBtn.dataset.ready = 'false';                        showNamesBtn.textContent = 'Turn On Microphone';
                         showNamesBtn.disabled = false;
                         showNamesBtn.style.opacity = '1';
                     }
@@ -2235,7 +2240,7 @@ class CarGuessingGame {
                 }
 
                 if (showNamesBtn) {
-                    showNamesBtn.innerHTML = '✅ Microphone Ready';
+                    showNamesBtn.dataset.ready = 'true';                    showNamesBtn.textContent = 'Microphone ready';
                     showNamesBtn.disabled = true;
                     showNamesBtn.style.opacity = '1';
                     showNamesBtn.style.background = 'var(--success)';
@@ -2253,7 +2258,7 @@ class CarGuessingGame {
                 }
 
                 if (showNamesBtn) {
-                    showNamesBtn.innerHTML = '✅ Microphone Ready';
+                    showNamesBtn.dataset.ready = 'true';                    showNamesBtn.textContent = 'Microphone ready';
                     showNamesBtn.disabled = true;
                     showNamesBtn.style.opacity = '1';
                     showNamesBtn.style.background = 'var(--success)';
@@ -2263,7 +2268,7 @@ class CarGuessingGame {
             } else {
                 setStatus('Microphone access needed.', false);
                 if (showNamesBtn) {
-                    showNamesBtn.textContent = 'Turn On Microphone';
+                    showNamesBtn.dataset.ready = 'false';                    showNamesBtn.textContent = 'Turn On Microphone';
                     showNamesBtn.disabled = false;
                     showNamesBtn.style.opacity = '1';
                 }
@@ -2291,7 +2296,8 @@ class CarGuessingGame {
 
             this.isTestingMic = true;
             testBtn.classList.add('testing');
-            testBtn.innerHTML = '<span class="btn-icon">⏹️</span> Stop Test';
+            testBtn.dataset.testing = 'true';
+            testBtn.textContent = 'Stop test';
             status.textContent = "Speak now! Watch the bars move...";
             visualizer.classList.add('active');
 
@@ -2362,7 +2368,8 @@ class CarGuessingGame {
 
         if (testBtn) {
             testBtn.classList.remove('testing');
-            testBtn.innerHTML = '<span class="btn-icon">🎙️</span> Test Check';
+            testBtn.dataset.testing = 'false';
+            testBtn.textContent = 'Test microphone';
         }
         if (visualizer) visualizer.classList.remove('active');
         if (status) status.textContent = "Click to test if your mic is working";
@@ -2676,7 +2683,7 @@ class CarGuessingGame {
         const soundBtn = document.getElementById('soundToggle');
 
         if (this.soundEnabled) {
-            soundBtn.textContent = '🔊';
+            soundBtn.setAttribute('aria-pressed', 'true');
             soundBtn.classList.remove('muted');
             if (this.voiceSystem) {
                 this.voiceSystem.setEnabled(true);
@@ -2686,7 +2693,7 @@ class CarGuessingGame {
                 this.playMenuMusic();
             }
         } else {
-            soundBtn.textContent = '🔇';
+            soundBtn.setAttribute('aria-pressed', 'false');
             soundBtn.classList.add('muted');
             if (this.voiceSystem) {
                 this.voiceSystem.setEnabled(false);
@@ -3539,6 +3546,14 @@ class CarGuessingGame {
             row.append(heading, fact, inspect);
             panel.append(row);
         }
+        const links = [...panel.querySelectorAll('[data-market-name]')];
+        import('../garage/model.mjs').then(async ({ loadCatalog, performance }) => {
+            const { cars } = await loadCatalog();
+            for (const link of links) {
+                const car = cars.find(c => c.name === link.dataset.marketName && c.year === Number(link.dataset.marketYear));
+                if (car) link.textContent = 'See in marketplace · Stock ¼ mile est. ' + performance(car).et.toFixed(2) + ' s';
+            }
+        }).catch(() => { /* Keep the shopping links usable if catalog loading is interrupted. */ });
     }
 
     resetGame() {

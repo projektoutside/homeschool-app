@@ -1,6 +1,6 @@
 # My Garage
 
-Open **My Garage** from Car King's title screen or round results. Correct quiz answers earn 10 wallet points. The 2023 Prius costs 120. The marketplace contains 12 everyday cars, four sport cars and 12 supercars from model years 2010–2023. Select **Save for this car** to track the remaining points and number of correct guesses from the garage. Buying the car clears the goal. Purchased cars and parts stay in the collection. Reinstalling an owned part or returning to the factory setup is free.
+Open **My Garage** from Car King's title screen or round results. Correct quiz answers earn 10 wallet points. The 2023 Prius costs 120. The marketplace contains 23 everyday cars, five sport cars and six supercars from model years 2010–2023. Select **Save for this car** to track the remaining points and number of correct guesses from the garage. Buying the car clears the goal. Previously purchased cars, including retired models, keep their parts, records and championship eligibility. Reinstalling an owned part or returning to the factory setup is free.
 
 The MX-5 Miata Club, WRX Premium, 370Z Sport and GR Supra 3.0 bridge the gap between everyday cars and supercars, from 730 to 1,390 points. New color choices start at 30 points. Lightweight panels are the first weight upgrade at 100 points. Competition panels, close-ratio gears and charge cooling provide further gains on compatible cars. The workbench previews the expected quarter-mile time before purchase.
 
@@ -43,6 +43,10 @@ The eight new showroom profiles use the existing quiz families’ recordings. Th
 - Supercars. [Nissan GT-R press kit](https://usa.nissannews.com/en-US/releases/2020-nissan-gt-r-press-kit) · [Audi R8 V10 Coupé specifications](https://uploads.audi-mediacenter.com/system/production/car_motorizations/335/file_de/824cd6b831b620f3969a43e61549348b22b8d6e6/Technische_Daten_Audi_R8V10_Coupe_419kW.pdf)
 
 ## Art and layout
+
+Choose **Customize → Rims** to browse wheel faces, preview them on both axles and buy a set for the selected car. The rim inventory scrolls inside the parts panel. Factory wheels and previously purchased sets can be reinstalled for free. Rim styles are cosmetic.
+
+Quarter-mile estimates use the same performance calculation as the race. The shop shows stock times for cars you can buy and installed times for cars you own. Upgrade previews show the proposed time before you spend points. The timing slip compares the estimated and measured runs for both lanes using the builds that raced.
 
 The scoped `AGENTS.md` and `garage/style-lock.json` govern new art. The catalog scrolls inside its own inventory region. The parts panel and timeslip scroll on short or zoomed screens to keep controls and complete values reachable. Tools use the same vehicle renderer for collection, workshop, staging and racing. Reduced motion preserves the written countdown and timing display while holding the camera and wheels still.
 

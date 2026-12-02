@@ -17,6 +17,23 @@
       "rarity": "Common"
     },
     {
+      "id": "corolla",
+      "since": 2,
+      "year": 2022,
+      "name": "Toyota Corolla",
+      "trim": "LE",
+      "engine": "Petrol",
+      "hp": 139,
+      "torque": 126,
+      "weight": 2955,
+      "drive": "FWD",
+      "sixty": 9.7,
+      "et": 17.3,
+      "price": 130,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
       "id": "cube",
       "year": 2010,
       "name": "Nissan Cube",
@@ -49,18 +66,87 @@
       "rarity": "Common"
     },
     {
-      "id": "cactus",
-      "year": 2015,
-      "name": "Citroën C4 Cactus",
-      "trim": "PureTech 110",
-      "engine": "Turbo",
-      "hp": 108,
-      "torque": 151,
-      "weight": 2255,
+      "id": "escape",
+      "since": 2,
+      "year": 2022,
+      "name": "Ford Escape",
+      "trim": "SE · 1.5L",
+      "engine": "Turbo petrol",
+      "hp": 181,
+      "torque": 190,
+      "weight": 3474,
+      "drive": "AWD",
+      "sixty": 8.4,
+      "et": 16.4,
+      "price": 185,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "equinox",
+      "since": 2,
+      "year": 2022,
+      "name": "Chevrolet Equinox",
+      "trim": "LT",
+      "engine": "Turbo petrol",
+      "hp": 170,
+      "torque": 203,
+      "weight": 3325,
       "drive": "FWD",
-      "sixty": 9.4,
-      "et": 16.8,
+      "sixty": 8.8,
+      "et": 16.7,
+      "price": 195,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "rav4",
+      "since": 2,
+      "year": 2021,
+      "name": "Toyota RAV4",
+      "trim": "XLE",
+      "engine": "Petrol",
+      "hp": 203,
+      "torque": 184,
+      "weight": 3490,
+      "drive": "AWD",
+      "sixty": 8.1,
+      "et": 16.2,
+      "price": 215,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "crv",
+      "since": 2,
+      "year": 2021,
+      "name": "Honda CR-V",
+      "trim": "EX",
+      "engine": "Turbo petrol",
+      "hp": 190,
+      "torque": 179,
+      "weight": 3455,
+      "drive": "AWD",
+      "sixty": 7.8,
+      "et": 16.1,
       "price": 220,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "tucson",
+      "since": 2,
+      "year": 2022,
+      "name": "Hyundai Tucson",
+      "trim": "SEL",
+      "engine": "Petrol",
+      "hp": 187,
+      "torque": 178,
+      "weight": 3550,
+      "drive": "AWD",
+      "sixty": 8.8,
+      "et": 16.7,
+      "price": 235,
       "class": "Everyday",
       "rarity": "Common"
     },
@@ -81,36 +167,72 @@
       "rarity": "Common"
     },
     {
-      "id": "zoe",
-      "year": 2020,
-      "name": "Renault Zoe",
-      "trim": "R135",
-      "engine": "Electric",
-      "hp": 134,
-      "torque": 181,
-      "weight": 3315,
-      "drive": "FWD",
-      "sixty": 9.4,
-      "et": 16.9,
-      "price": 270,
+      "id": "rogue",
+      "since": 2,
+      "year": 2022,
+      "name": "Nissan Rogue",
+      "trim": "SV",
+      "engine": "Turbo petrol",
+      "hp": 201,
+      "torque": 225,
+      "weight": 3577,
+      "drive": "AWD",
+      "sixty": 7.8,
+      "et": 16.1,
+      "price": 245,
       "class": "Everyday",
-      "rarity": "Uncommon"
+      "rarity": "Common"
     },
     {
-      "id": "e208",
-      "year": 2020,
-      "name": "Peugeot e-208",
-      "trim": "GT Line",
-      "engine": "Electric",
-      "hp": 134,
+      "id": "accord",
+      "since": 2,
+      "year": 2022,
+      "name": "Honda Accord",
+      "trim": "Sport 1.5T",
+      "engine": "Turbo petrol",
+      "hp": 192,
       "torque": 192,
-      "weight": 3208,
+      "weight": 3223,
       "drive": "FWD",
-      "sixty": 8.1,
-      "et": 16.5,
-      "price": 320,
+      "sixty": 7.2,
+      "et": 15.6,
+      "price": 265,
       "class": "Everyday",
-      "rarity": "Uncommon"
+      "rarity": "Common"
+    },
+    {
+      "id": "outback",
+      "since": 2,
+      "year": 2022,
+      "name": "Subaru Outback",
+      "trim": "Premium",
+      "engine": "Petrol",
+      "hp": 182,
+      "torque": 176,
+      "weight": 3650,
+      "drive": "AWD",
+      "sixty": 8.7,
+      "et": 16.6,
+      "price": 295,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "sienna",
+      "since": 2,
+      "year": 2022,
+      "name": "Toyota Sienna",
+      "trim": "LE",
+      "engine": "Hybrid",
+      "hp": 245,
+      "torque": 176,
+      "weight": 4610,
+      "drive": "FWD",
+      "sixty": 7.7,
+      "et": 16,
+      "price": 305,
+      "class": "Everyday",
+      "rarity": "Common"
     },
     {
       "id": "cx5",
@@ -129,6 +251,40 @@
       "rarity": "Uncommon"
     },
     {
+      "id": "highlander",
+      "since": 2,
+      "year": 2022,
+      "name": "Toyota Highlander",
+      "trim": "XLE",
+      "engine": "Petrol",
+      "hp": 295,
+      "torque": 263,
+      "weight": 4370,
+      "drive": "AWD",
+      "sixty": 7,
+      "et": 15.4,
+      "price": 385,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "fourrunner",
+      "since": 2,
+      "year": 2022,
+      "name": "Toyota 4Runner",
+      "trim": "SR5",
+      "engine": "Petrol",
+      "hp": 270,
+      "torque": 278,
+      "weight": 4675,
+      "drive": "4WD",
+      "sixty": 7.7,
+      "et": 16.1,
+      "price": 425,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
       "id": "flex",
       "year": 2014,
       "name": "Ford Flex",
@@ -143,6 +299,40 @@
       "price": 450,
       "class": "Everyday",
       "rarity": "Uncommon"
+    },
+    {
+      "id": "tahoe",
+      "since": 2,
+      "year": 2022,
+      "name": "Chevrolet Tahoe",
+      "trim": "LT · 5.3L",
+      "engine": "Petrol",
+      "hp": 355,
+      "torque": 383,
+      "weight": 5661,
+      "drive": "4WD",
+      "sixty": 7.5,
+      "et": 15.8,
+      "price": 470,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "silverado",
+      "since": 2,
+      "year": 2021,
+      "name": "Chevrolet Silverado 1500",
+      "trim": "LT Crew Cab · 5.3L",
+      "engine": "Petrol",
+      "hp": 355,
+      "torque": 383,
+      "weight": 4990,
+      "drive": "4WD",
+      "sixty": 6.6,
+      "et": 15,
+      "price": 485,
+      "class": "Everyday",
+      "rarity": "Common"
     },
     {
       "id": "odyssey",
@@ -223,6 +413,23 @@
       "price": 910,
       "class": "Sport",
       "rarity": "Uncommon"
+    },
+    {
+      "id": "mustang",
+      "since": 2,
+      "year": 2022,
+      "name": "Ford Mustang",
+      "trim": "GT Fastback · 6MT",
+      "engine": "Petrol",
+      "hp": 450,
+      "torque": 410,
+      "weight": 3730,
+      "drive": "RWD",
+      "sixty": 4.6,
+      "et": 12.9,
+      "price": 1040,
+      "class": "Sport",
+      "rarity": "Rare"
     },
     {
       "id": "370z",
@@ -337,38 +544,6 @@
       "rarity": "Rare"
     },
     {
-      "id": "huayra",
-      "year": 2014,
-      "name": "Pagani Huayra",
-      "trim": "C9",
-      "engine": "Turbo",
-      "hp": 720,
-      "torque": 738,
-      "weight": 3200,
-      "drive": "RWD",
-      "sixty": 3,
-      "et": 10.5,
-      "price": 3960,
-      "class": "Supercar",
-      "rarity": "Legendary"
-    },
-    {
-      "id": "lykan",
-      "year": 2015,
-      "name": "W Motors Lykan HyperSport",
-      "trim": "Flat-six",
-      "engine": "Turbo",
-      "hp": 780,
-      "torque": 708,
-      "weight": 3042,
-      "drive": "RWD",
-      "sixty": 2.8,
-      "et": 10.3,
-      "price": 4220,
-      "class": "Supercar",
-      "rarity": "Legendary"
-    },
-    {
       "id": "p1",
       "year": 2015,
       "name": "McLaren P1",
@@ -381,70 +556,6 @@
       "sixty": 2.6,
       "et": 9.8,
       "price": 4650,
-      "class": "Supercar",
-      "rarity": "Legendary"
-    },
-    {
-      "id": "zenvo",
-      "year": 2019,
-      "name": "Zenvo TSR-S",
-      "trim": "Twin-supercharged V8",
-      "engine": "Supercharged",
-      "hp": 1177,
-      "torque": 811,
-      "weight": 3296,
-      "drive": "RWD",
-      "sixty": 2.8,
-      "et": 9.9,
-      "price": 4900,
-      "class": "Supercar",
-      "rarity": "Legendary"
-    },
-    {
-      "id": "regera",
-      "year": 2020,
-      "name": "Koenigsegg Regera",
-      "trim": "Direct Drive",
-      "engine": "Turbo hybrid",
-      "hp": 1500,
-      "torque": 1475,
-      "weight": 3505,
-      "drive": "RWD",
-      "sixty": 2.7,
-      "et": 9.5,
-      "price": 5600,
-      "class": "Supercar",
-      "rarity": "Legendary"
-    },
-    {
-      "id": "battista",
-      "year": 2022,
-      "name": "Pininfarina Battista",
-      "trim": "Quad motor",
-      "engine": "Electric",
-      "hp": 1874,
-      "torque": 1696,
-      "weight": 4550,
-      "drive": "AWD",
-      "sixty": 1.9,
-      "et": 8.8,
-      "price": 6200,
-      "class": "Supercar",
-      "rarity": "Legendary"
-    },
-    {
-      "id": "nevera",
-      "year": 2022,
-      "name": "Rimac Nevera",
-      "trim": "Quad motor",
-      "engine": "Electric",
-      "hp": 1914,
-      "torque": 1741,
-      "weight": 4740,
-      "drive": "AWD",
-      "sixty": 1.8,
-      "et": 8.6,
-      "price": 6600,
       "class": "Supercar",
       "rarity": "Legendary"
     }
@@ -484,7 +595,140 @@
       "id": "alloy",
       "name": "Graphite alloy",
       "slot": "rims",
-      "price": 140
+      "price": 140,
+      "art": "graphite"
+    },
+    {
+      "id": "rim-rally-six",
+      "name": "Rally Six",
+      "slot": "rims",
+      "price": 65
+    },
+    {
+      "id": "rim-street-star",
+      "name": "Street Star",
+      "slot": "rims",
+      "price": 80
+    },
+    {
+      "id": "rim-split-y",
+      "name": "Split Y",
+      "slot": "rims",
+      "price": 100
+    },
+    {
+      "id": "rim-turbo-fan",
+      "name": "Turbo Fan",
+      "slot": "rims",
+      "price": 120
+    },
+    {
+      "id": "rim-drag-slot",
+      "name": "Drag Slot",
+      "slot": "rims",
+      "price": 135
+    },
+    {
+      "id": "rim-apex-twin",
+      "name": "Apex Twin",
+      "slot": "rims",
+      "price": 155
+    },
+    {
+      "id": "rim-rally-disc",
+      "name": "Rally Disc",
+      "slot": "rims",
+      "price": 175
+    },
+    {
+      "id": "rim-gold-mesh",
+      "name": "Gold Basketweave",
+      "slot": "rims",
+      "price": 200
+    },
+    {
+      "id": "rim-tri-blade",
+      "name": "Tri-Blade",
+      "slot": "rims",
+      "price": 210
+    },
+    {
+      "id": "rim-track-web",
+      "name": "Track Web",
+      "slot": "rims",
+      "price": 225
+    },
+    {
+      "id": "rim-monoblock",
+      "name": "Monoblock Ten",
+      "slot": "rims",
+      "price": 245
+    },
+    {
+      "id": "rim-mag-center",
+      "name": "Magnesium Centerlock",
+      "slot": "rims",
+      "price": 275
+    },
+    {
+      "id": "rim-black-rally-cross",
+      "name": "Black Rally Cross",
+      "slot": "rims",
+      "price": 60
+    },
+    {
+      "id": "rim-black-street-five",
+      "name": "Black Street Five",
+      "slot": "rims",
+      "price": 80
+    },
+    {
+      "id": "rim-black-dial",
+      "name": "Black Phone Dial",
+      "slot": "rims",
+      "price": 100
+    },
+    {
+      "id": "rim-black-switchback",
+      "name": "Black Switchback",
+      "slot": "rims",
+      "price": 120
+    },
+    {
+      "id": "rim-black-fork",
+      "name": "Black Tuning Fork",
+      "slot": "rims",
+      "price": 145
+    },
+    {
+      "id": "rim-black-beadlock",
+      "name": "Black Beadlock",
+      "slot": "rims",
+      "price": 165
+    },
+    {
+      "id": "rim-black-vortex",
+      "name": "Black Vortex",
+      "slot": "rims",
+      "price": 185
+    },
+    {
+      "id": "rim-black-diamond",
+      "name": "Black Diamond Mesh",
+      "slot": "rims",
+      "price": 205
+    },
+    {
+      "id": "rim-black-aero",
+      "name": "Black Aero Disc",
+      "slot": "rims",
+      "price": 230
+    },
+    {
+      "id": "rim-black-spider",
+      "name": "Black Spider",
+      "slot": "rims",
+      "price": 260
     },
     {
       "id": "sport",
@@ -596,22 +840,283 @@
     }
   ],
   "cups": [
-    {"id":"home","name":"Hometown Cup","venue":"Sunset Raceway","art":"track","class":"Everyday","targets":[103,100,98],"prizes":[0,40,80,140]},
-    {"id":"harbor","name":"Harbor Invitational","venue":"Port Azure","art":"harbor","class":"Sport","targets":[101,99,97],"prizes":[0,80,160,280]},
-    {"id":"alpine","name":"Alpine Crown","venue":"Summit Airfield","art":"alpine","class":"Supercar","targets":[100,98,96],"prizes":[0,150,300,500]}
+    {
+      "id": "home",
+      "name": "Hometown Cup",
+      "venue": "Sunset Raceway",
+      "art": "track",
+      "class": "Everyday",
+      "targets": [
+        103,
+        100,
+        98
+      ],
+      "prizes": [
+        0,
+        40,
+        80,
+        140
+      ]
+    },
+    {
+      "id": "harbor",
+      "name": "Harbor Invitational",
+      "venue": "Port Azure",
+      "art": "harbor",
+      "class": "Sport",
+      "targets": [
+        101,
+        99,
+        97
+      ],
+      "prizes": [
+        0,
+        80,
+        160,
+        280
+      ]
+    },
+    {
+      "id": "alpine",
+      "name": "Alpine Crown",
+      "venue": "Summit Airfield",
+      "art": "alpine",
+      "class": "Supercar",
+      "targets": [
+        100,
+        98,
+        96
+      ],
+      "prizes": [
+        0,
+        150,
+        300,
+        500
+      ]
+    }
   ],
   "licenses": [
-    {"name":"Rookie","rep":0,"prize":0},
-    {"name":"Club","rep":8,"prize":100},
-    {"name":"Regional","rep":24,"prize":240},
-    {"name":"Pro","rep":56,"prize":600}
+    {
+      "name": "Rookie",
+      "rep": 0,
+      "prize": 0
+    },
+    {
+      "name": "Club",
+      "rep": 8,
+      "prize": 100
+    },
+    {
+      "name": "Regional",
+      "rep": 24,
+      "prize": 240
+    },
+    {
+      "name": "Pro",
+      "rep": 56,
+      "prize": 600
+    }
   ],
   "drivers": [
-    {"id":"vee","name":"Vee Park","style":"Quick at the tree","rtMs":-50,"etMs":25,"launchFactor":0.96,"paint":"lagoon"},
-    {"id":"kit","name":"Kit Vega","style":"Late charge","rtMs":35,"etMs":-65,"launchFactor":1.07,"paint":"graphite"},
-    {"id":"jo","name":"Jo Ellis","style":"Smooth launch","rtMs":-18,"etMs":-12,"launchFactor":0.93,"paint":"ivory"},
-    {"id":"sol","name":"Sol Reyes","style":"Top-end specialist","rtMs":28,"etMs":-48,"launchFactor":1.055,"paint":"lagoon"},
-    {"id":"ren","name":"Ren Cole","style":"Sharp reaction","rtMs":-62,"etMs":38,"launchFactor":0.98,"paint":"graphite"},
-    {"id":"nia","name":"Nia Bell","style":"Clean shifts","rtMs":5,"etMs":-40,"launchFactor":1.015,"paint":"ivory"}
+    {
+      "id": "vee",
+      "name": "Vee Park",
+      "style": "Quick at the tree",
+      "rtMs": -50,
+      "etMs": 25,
+      "launchFactor": 0.96,
+      "paint": "lagoon"
+    },
+    {
+      "id": "kit",
+      "name": "Kit Vega",
+      "style": "Late charge",
+      "rtMs": 35,
+      "etMs": -65,
+      "launchFactor": 1.07,
+      "paint": "graphite"
+    },
+    {
+      "id": "jo",
+      "name": "Jo Ellis",
+      "style": "Smooth launch",
+      "rtMs": -18,
+      "etMs": -12,
+      "launchFactor": 0.93,
+      "paint": "ivory"
+    },
+    {
+      "id": "sol",
+      "name": "Sol Reyes",
+      "style": "Top-end specialist",
+      "rtMs": 28,
+      "etMs": -48,
+      "launchFactor": 1.055,
+      "paint": "lagoon"
+    },
+    {
+      "id": "ren",
+      "name": "Ren Cole",
+      "style": "Sharp reaction",
+      "rtMs": -62,
+      "etMs": 38,
+      "launchFactor": 0.98,
+      "paint": "graphite"
+    },
+    {
+      "id": "nia",
+      "name": "Nia Bell",
+      "style": "Clean shifts",
+      "rtMs": 5,
+      "etMs": -40,
+      "launchFactor": 1.015,
+      "paint": "ivory"
+    }
+  ],
+  "retiredCars": [
+    {
+      "id": "cactus",
+      "year": 2015,
+      "name": "Citroën C4 Cactus",
+      "trim": "PureTech 110",
+      "engine": "Turbo",
+      "hp": 108,
+      "torque": 151,
+      "weight": 2255,
+      "drive": "FWD",
+      "sixty": 9.4,
+      "et": 16.8,
+      "price": 220,
+      "class": "Everyday",
+      "rarity": "Common"
+    },
+    {
+      "id": "zoe",
+      "year": 2020,
+      "name": "Renault Zoe",
+      "trim": "R135",
+      "engine": "Electric",
+      "hp": 134,
+      "torque": 181,
+      "weight": 3315,
+      "drive": "FWD",
+      "sixty": 9.4,
+      "et": 16.9,
+      "price": 270,
+      "class": "Everyday",
+      "rarity": "Uncommon"
+    },
+    {
+      "id": "e208",
+      "year": 2020,
+      "name": "Peugeot e-208",
+      "trim": "GT Line",
+      "engine": "Electric",
+      "hp": 134,
+      "torque": 192,
+      "weight": 3208,
+      "drive": "FWD",
+      "sixty": 8.1,
+      "et": 16.5,
+      "price": 320,
+      "class": "Everyday",
+      "rarity": "Uncommon"
+    },
+    {
+      "id": "huayra",
+      "year": 2014,
+      "name": "Pagani Huayra",
+      "trim": "C9",
+      "engine": "Turbo",
+      "hp": 720,
+      "torque": 738,
+      "weight": 3200,
+      "drive": "RWD",
+      "sixty": 3,
+      "et": 10.5,
+      "price": 3960,
+      "class": "Supercar",
+      "rarity": "Legendary"
+    },
+    {
+      "id": "lykan",
+      "year": 2015,
+      "name": "W Motors Lykan HyperSport",
+      "trim": "Flat-six",
+      "engine": "Turbo",
+      "hp": 780,
+      "torque": 708,
+      "weight": 3042,
+      "drive": "RWD",
+      "sixty": 2.8,
+      "et": 10.3,
+      "price": 4220,
+      "class": "Supercar",
+      "rarity": "Legendary"
+    },
+    {
+      "id": "zenvo",
+      "year": 2019,
+      "name": "Zenvo TSR-S",
+      "trim": "Twin-supercharged V8",
+      "engine": "Supercharged",
+      "hp": 1177,
+      "torque": 811,
+      "weight": 3296,
+      "drive": "RWD",
+      "sixty": 2.8,
+      "et": 9.9,
+      "price": 4900,
+      "class": "Supercar",
+      "rarity": "Legendary"
+    },
+    {
+      "id": "regera",
+      "year": 2020,
+      "name": "Koenigsegg Regera",
+      "trim": "Direct Drive",
+      "engine": "Turbo hybrid",
+      "hp": 1500,
+      "torque": 1475,
+      "weight": 3505,
+      "drive": "RWD",
+      "sixty": 2.7,
+      "et": 9.5,
+      "price": 5600,
+      "class": "Supercar",
+      "rarity": "Legendary"
+    },
+    {
+      "id": "battista",
+      "year": 2022,
+      "name": "Pininfarina Battista",
+      "trim": "Quad motor",
+      "engine": "Electric",
+      "hp": 1874,
+      "torque": 1696,
+      "weight": 4550,
+      "drive": "AWD",
+      "sixty": 1.9,
+      "et": 8.8,
+      "price": 6200,
+      "class": "Supercar",
+      "rarity": "Legendary"
+    },
+    {
+      "id": "nevera",
+      "year": 2022,
+      "name": "Rimac Nevera",
+      "trim": "Quad motor",
+      "engine": "Electric",
+      "hp": 1914,
+      "torque": 1741,
+      "weight": 4740,
+      "drive": "AWD",
+      "sixty": 1.8,
+      "et": 8.6,
+      "price": 6600,
+      "class": "Supercar",
+      "rarity": "Legendary"
+    }
   ]
 }
