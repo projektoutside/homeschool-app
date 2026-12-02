@@ -29,15 +29,8 @@ if ([IO.Path]::GetFullPath($packAssetsRoot) -ne $expectedPackRoot) {
 New-Item -ItemType Directory -Path $packAssetsRoot -Force | Out-Null
 $resolvedPackRoot = (Resolve-Path -LiteralPath $packAssetsRoot).Path
 if ($resolvedPackRoot -ne $expectedPackRoot) { throw 'Unexpected asset-pack destination.' }
-Get-ChildItem -LiteralPath $packAssetsRoot -Force |
-    Where-Object { $_.Name -ne '.gitkeep' } |
-    ForEach-Object {
-        if ($_.LinkType -or -not $_.FullName.StartsWith($resolvedPackRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
-            throw 'Refusing to delete an asset-pack path outside its verified destination.'
-        }
-        Remove-Item -LiteralPath $_.FullName -Recurse -Force
-    }
-
+# A previous run may already have moved some of these sources into the pack.
+# Validate the complete incoming copy before clearing any staged assets.
 $sizes = [ordered]@{}
 foreach ($directory in $assetDirectories) {
     $sourcePath = Join-Path $resolvedBaseAssetsRoot $directory
@@ -54,6 +47,20 @@ foreach ($directory in $assetDirectories) {
     }
     $sizeBytes = (Get-ChildItem -LiteralPath $sourcePath -Recurse -File | Measure-Object Length -Sum).Sum
     $sizes[$directory] = [long]$sizeBytes
+}
+
+$previousAssets = Get-ChildItem -LiteralPath $packAssetsRoot -Force | Where-Object { $_.Name -ne '.gitkeep' }
+foreach ($item in $previousAssets) {
+    if ($item.LinkType -or -not $item.FullName.StartsWith($resolvedPackRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Refusing to delete an asset-pack path outside its verified destination.'
+    }
+}
+foreach ($item in $previousAssets) {
+    Remove-Item -LiteralPath $item.FullName -Recurse -Force
+}
+
+foreach ($directory in $assetDirectories) {
+    $sourcePath = Join-Path $resolvedBaseAssetsRoot $directory
     Move-Item -LiteralPath $sourcePath -Destination $packAssetsRoot
 }
 
