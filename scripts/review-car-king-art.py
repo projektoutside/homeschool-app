@@ -54,7 +54,7 @@ lock = {
     'reference': checksum(art/'approved-reference.webp'),
     'registration': hashlib.sha256((root/'rigs.json').read_text(encoding='utf-8').encode('utf-8')).hexdigest(),
     'sharedArt': {p.name: checksum(p) for p in sorted(art.glob('*.webp'))},
-    'cars': {car['id']: verify_car(car) for car in catalog['cars']},
+    'cars': {car['id']: verify_car(car) for car in catalog['cars'] + catalog.get('retiredCars', [])},
 }
 if args.candidate:
     print(json.dumps(lock, indent=2, ensure_ascii=False))

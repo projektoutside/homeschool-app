@@ -1,4 +1,4 @@
-import { compatible, finishAt, lane, licenseFor, loadCatalog, nextHeat, performance, startRace } from './model.mjs';
+import { compatible, findCar, finishAt, lane, licenseFor, loadCatalog, nextHeat, performance, startRace } from './model.mjs';
 import { garageAction } from './wallet.mjs';
 import { vehicle } from './vehicle.mjs';
 import { animateRace, splitTimes } from './race.mjs';
@@ -70,8 +70,9 @@ let catalog,
     opener,
     userStamp = '',
     alertText = '';
-const carById = (id) => catalog.cars.find((c) => c.id === id);
+const carById = (id) => findCar(catalog, id);
 const owns = (id, part) => state.owned.includes(part ? id + '.' + part : id);
+const collectionCars = () => [...catalog.cars, ...(catalog.retiredCars || []).filter(c => owns(c.id))];
 const current = () => carById(focusCar) || carById(state.selected) || catalog.cars[0];
 const installed = () => state.builds[current().id] || {};
 function demoBuild() {
@@ -247,7 +248,7 @@ function bay(c, cl = '') {
     );
 }
 function savingsGoal() {
-    const goal = carById(state.goal);
+    const goal = catalog.cars.find(c => c.id === state.goal);
     if (!goal || owns(goal.id)) return '';
     const gap = Math.max(0, goal.price - balance);
     return '<section class="ck-license" aria-label="Savings goal"><div><strong>' +
@@ -266,7 +267,8 @@ function timeTrial(car) {
     return earned + next.name + ' at ' + (Math.round(car.et * next.factor * 1000) / 1000).toFixed(3) + ' s';
 }
 function garage() {
-    const list = catalog.cars.filter((c) => owns(c.id));
+    const collection = collectionCars();
+    const list = collection.filter((c) => owns(c.id));
     if (!list.length)
         return (
             '<div class="ck-layout"><section class="ck-key"><div>' +
@@ -283,7 +285,7 @@ function garage() {
         '<div class="ck-layout">' +
         bay(current()) +
         '<section class="ck-panel">' +
-        title('My Garage · ' + list.length + ' of ' + catalog.cars.length, 'Collection') +
+        title('My Garage · ' + list.length + ' of ' + collection.length, 'Collection') +
         action('market', 'Shop for Cars', true) +
         savingsGoal() +
         picker(list) +
@@ -309,11 +311,7 @@ function market() {
         has = owns(c.id);
     return (
         '<div class="ck-layout">' +
-        (c.id === 'e208'
-            ? '<div class="ck-forecourt"><div class="ck-stage-title">' +
-              title('2020 / Electric hatchback', 'Peugeot e-208') +
-              '</div></div>'
-            : bay(c, 'ck-market-bay')) +
+        bay(c, 'ck-market-bay') +
         '<section class="ck-panel">' +
         title('Marketplace', 'Shop for Cars') +
         '<label class="ck-field">Vehicle class<select id="ck-filter">' +
@@ -468,7 +466,7 @@ const medals = ['Unranked', 'Bronze', 'Silver', 'Gold'];
 function openCup(id) {
     const cup = catalog.cups.find(item => item.id === id) || catalog.cups[0];
     cupId = cup.id;
-    const candidates = catalog.cars.filter(c => c.class === cup.class);
+    const candidates = collectionCars().filter(c => c.class === cup.class);
     const car = candidates.find(c => c.id === state.selected && owns(c.id)) ||
         candidates.find(c => owns(c.id)) || candidates[0];
     browse('cups', car.id);
@@ -479,7 +477,7 @@ function cups() {
     const heats = progress?.heats || [];
     const index = nextHeat(cup, progress);
     const c = current();
-    const entries = catalog.cars.filter(item => item.class === cup.class && owns(item.id));
+    const entries = collectionCars().filter(item => item.class === cup.class && owns(item.id));
     const target = (Math.round(c.et * 10 * cup.targets[index]) / 1000).toFixed(3);
     const tickets = catalog.cups.map(item => {
         const rank = state.cups?.[item.id]?.best || 0;

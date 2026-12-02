@@ -8,14 +8,23 @@ const load = (path, encoding) => readFile(new URL(path, game), encoding);
 const json = async (path) => JSON.parse(await load(path, 'utf8'));
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 test('all dated quiz models use reviewed artwork, wheel anchors and the approved visual direction', async () => {
-    const [{ cars }, rigs, lock] = await Promise.all(
+    const [{ cars, retiredCars = [] }, rigs, lock] = await Promise.all(
         ['catalog', 'rigs', 'style-lock'].map((name) => json('garage/' + name + '.json')),
     );
     const ctx = { window: {} };
     runInNewContext(await load('js/car-data.js', 'utf8'), ctx);
     const quiz = [];
     for (const entry of ctx.window.CAR_DATABASE) {
-        if (entry.modelYear) quiz.push(entry);
+        if (entry.modelYear) {
+            quiz.push(entry);
+            assert.ok((await load(entry.voice)).length > 0, entry.name);
+            const image = entry.images[0];
+            if (image.startsWith('garage/quiz/')) {
+                const car = cars.find(c => c.year === entry.modelYear && c.name === entry.name);
+                assert.equal(image, 'garage/quiz/' + car.id + '.webp');
+                assert.equal(digest(await load(image)), lock.cars[car.id].quiz);
+            }
+        }
         if (entry.garageVariant) {
             const variant = entry.garageVariant;
             const car = cars.find((c) => c.year === variant.modelYear && c.name === variant.name);
@@ -39,7 +48,8 @@ test('all dated quiz models use reviewed artwork, wheel anchors and the approved
         lock.registration,
         digest((await load('garage/rigs.json', 'utf8')).replaceAll('\r\n', '\n')),
     );
-    assert.deepEqual(Object.keys(rigs).sort(), cars.map((c) => c.id).sort());
+    const allCars = [...cars, ...retiredCars];
+    assert.deepEqual(Object.keys(rigs).sort(), allCars.map((c) => c.id).sort());
     assert.deepEqual(Object.keys(lock.cars).sort(), Object.keys(rigs).sort());
     async function verifyFiles(prefix, expected) {
         const names = (await readdir(new URL(prefix, game))).filter((n) => n.endsWith('.webp')).sort();
@@ -52,7 +62,7 @@ test('all dated quiz models use reviewed artwork, wheel anchors and the approved
             );
     }
     await verifyFiles('garage/art/', lock.sharedArt);
-    for (const car of cars) {
+    for (const car of allCars) {
         const record = lock.cars[car.id];
         assert.equal(record.year, car.year);
         assert.equal(record.model, car.name);

@@ -1,5 +1,5 @@
 import { vehicle } from './vehicle.mjs';
-import { finishAt } from './model.mjs';
+import { findCar, finishAt } from './model.mjs';
 
 export function position(lane, car, now, start) {
     const duration = lane.et / 1000,
@@ -61,7 +61,7 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
         [near, r.player],
         [far, r.rival],
     ]) {
-        const car = catalog.cars.find((c) => c.id === lane.car);
+        const car = findCar(catalog, lane.car);
         anchor.append(vehicle(car, rigs[car.id], lane.build));
     }
     const lights = scene.querySelector('.ck-lights'),
@@ -113,8 +113,8 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
         finished = false,
         lastLabel = '',
         lastHud = 0;
-    const car = catalog.cars.find((c) => c.id === r.player.car),
-        rival = catalog.cars.find((c) => c.id === r.rival.car);
+    const car = findCar(catalog, r.player.car),
+        rival = findCar(catalog, r.rival.car);
     const splits = splitTimes(r.player, car);
     const driver = catalog.drivers.find((d) => d.id === r.driver);
     const rivalName = r.ghost ? 'Your ghost' : driver?.name || 'Rival';

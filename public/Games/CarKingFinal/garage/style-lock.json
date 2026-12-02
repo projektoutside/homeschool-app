@@ -1,7 +1,7 @@
 {
   "direction": "approved-anime-realism-v1",
   "reference": "88e3839c067fe99d1839b2b3303601bbcd2ced3d16b7ebb641fe373890d95745",
-  "registration": "3e52db26564782d9ad32ef320dc61250a22e4f03d7938df968cba1153350b50e",
+  "registration": "c1eb8202a5ffb9bc1e1e0bc62e02263ad1a87cb835b8de1eb3d5c12f46dce53d",
   "sharedArt": {
     "alpine-road.webp": "99716f3809a884a828cca6f2be3948d5af07a7d1f195472a51116e5c93c055ab",
     "alpine-sky.webp": "d2402ee053da7151d2ed637e07ee9e97e895b42edeb953db9dcb63736dbf0138",
@@ -409,6 +409,216 @@
         "tire0.webp": "fe27efac1d9127d6a8fbfe2f006842525f31380248f3cd7e4db97b444a207bc7",
         "tire1.webp": "0639c2e77f803b25c15ec19692f6fb63fa0f2b375c41403c26bb24b2ccfeed7d"
       }
+    },
+    "corolla": {
+      "year": 2022,
+      "model": "Toyota Corolla",
+      "files": {
+        "body.webp": "fb443fa999fdf02b4e582c29ec75133caefbcc5d410f133446f1fba96e99b282",
+        "paint.webp": "9935057a315a11e684b045284857bba7da0089ea4de72bd432b01db5b864834d",
+        "rim0.webp": "b1395659a335c151829777ee1608b7bffc8c5b7e236b485bacdc33760997a081",
+        "rim1.webp": "8f5d106822d6ecc61a1a9d9b3766af82fa48aba7597e95ae4dd4f13a0d98c9f9",
+        "stock.webp": "5eca5f2a06dd0a517a2dbf7027ace12a52a3c7732e555c4cd42c3b71b41ca641",
+        "tire0.webp": "e611a6419b0abe0a78d0214f6ba2c1709b494d65fdd79fdd0c1544ef87ed6c7d",
+        "tire1.webp": "e803317595ef196ea6013890f331e47d8962e88f415d7a3e1c9f6b26363b7335"
+      },
+      "quiz": "ff2afe020226346f47601aea32dd70616cccbc59b989eb929d4845dfbc70c3a7"
+    },
+    "escape": {
+      "year": 2022,
+      "model": "Ford Escape",
+      "files": {
+        "body.webp": "55072eabe9dfddf1de646d7a15339d4d4118854202424c7668867702b0e88172",
+        "paint.webp": "8229e666b9f4ca070cd71f01c03e428d0d18cda63fa0fce88c9d1ee01e14f83c",
+        "rim0.webp": "ac6e3acfb869335185e15857aac1628d80ba02a745c1afe661393fee0b3f7900",
+        "rim1.webp": "01e6f42fdafb0d138cd2c2488c6f8811919cff243e95b0c11412a3c074b5b50d",
+        "stock.webp": "0b350d28a15bdb40927696868cc6bc7bc9938b3f78e4a1bd3b454f8a6ef67abd",
+        "tire0.webp": "80aa53632aff1c929327ae01882242a45bed0fb80a44b74adf9d250289edf280",
+        "tire1.webp": "31799dcf1fb0c5a9cdae25e5b691107679315702d4e1e41c624f66cecebc9888"
+      },
+      "quiz": "a58fa291fd88ac4aed17ccd4739a5d8e97e6e5742d7276d5d6b1e311666d126a"
+    },
+    "equinox": {
+      "year": 2022,
+      "model": "Chevrolet Equinox",
+      "files": {
+        "body.webp": "a6f9129ea867ace7ef0e8a21b4acc2b845b9fd90d09f279cffcd20dbb37f4133",
+        "paint.webp": "0490bce2262f5ed01093b4524841adedd1e52b9ee01a9e8208cf64b8d57910b1",
+        "rim0.webp": "8720db8b216147b4a552b0ff099b8d70caa572d369f9cc6a05a7b8cfeafa199a",
+        "rim1.webp": "6f00b786c344b80b7092da749e5bd16aa2bdc138ff901d4e9b47b20b06fba1f4",
+        "stock.webp": "11e71a4fe28eab96069a93a3f63d17e11c7c1f0df41113a549cc6fee213c0263",
+        "tire0.webp": "01586dadc933db864f521c3c5a00e21866eda80fc9bbcde92c640773f9dded44",
+        "tire1.webp": "758a0405931562085feab9e7a9673d752536006492ca74e78773eeccf4f612a5"
+      },
+      "quiz": "e6d0a9c7da04f14c2eac987278f7bb979d7a8af52b77e05d89c4e60ca85308d9"
+    },
+    "rav4": {
+      "year": 2021,
+      "model": "Toyota RAV4",
+      "files": {
+        "body.webp": "10bb9e8794d53bd59c929f8b047ae6984fae59afc1e7e6c4c9fbb55736bfd6c2",
+        "paint.webp": "3160ef64e0328c11b4490cdb3de857e7c424bd22428284d95bf183b8edbdddd8",
+        "rim0.webp": "bf6c0d9747fae00ec9676d32afac536a914593b78ea00b73b2cf371f4cc1ee20",
+        "rim1.webp": "f0d3c7907c0aa854767ef08bff50c68bca885e8ca0cd2d85e1f4f1fd2eb62a50",
+        "stock.webp": "2f9adc9771e04e51cca4a52ed06d6eadf8c7afebc751e2a01e62fc09cb7a6481",
+        "tire0.webp": "7ddc9e94ca80ff8c570c5039f3cec7d97b4eef69994ac800702698abc48a4520",
+        "tire1.webp": "c84310a9d5e601e871b515a102233bd084cde12d289c941313977eb128c6658a"
+      },
+      "quiz": "7d00d4375183a700bf7fd82a99c64b1f14dcbc627640a47ba0be9b0a81e2aedc"
+    },
+    "crv": {
+      "year": 2021,
+      "model": "Honda CR-V",
+      "files": {
+        "body.webp": "d21284e8e07b978cdd166b5cf99244ea932e4c0ed3b87f801d2ccdac66cff45b",
+        "paint.webp": "04d5c02bf427e71ff99cbd1070d2b4a4f4676f7c0cfbc00f8c515c8d1fae9eb0",
+        "rim0.webp": "9215b98b8b990e9189211bd7145db206c786045bd757f295d534b43a8bf39ad0",
+        "rim1.webp": "9825920f54f6bd9b3beb5bfb4167f9a712cc975a47fd5161f8813b1405880c12",
+        "stock.webp": "6c7c26a72328580f33e2a3e5006b4122745a33f7e429252f21703c74d8618037",
+        "tire0.webp": "a98bd4fa110610e7bfaa32a158807ecb56a0785abe292887f0bde06b2504b778",
+        "tire1.webp": "bc1ab6ef04d9abb3240553b6fcef07961a078c27395c4d8277b5c2b0070a1b1a"
+      },
+      "quiz": "ab671687bc93b39a04e3af2ed73e85c9b77713167a16aad07cfb356717ba7970"
+    },
+    "tucson": {
+      "year": 2022,
+      "model": "Hyundai Tucson",
+      "files": {
+        "body.webp": "a55b33e8e9fc5ca3d224aa8e7dc551e0ae362d02582c7a9bc58e9cdbbe592983",
+        "paint.webp": "b7772915b842adb0861331b46e0aaa3a2222fdaad9f2c07971ad2f50ceb94fa0",
+        "rim0.webp": "4f3116626cbbee344260a6c349be4f6a4aaa47a4c59b3aa4707a1a7106847d85",
+        "rim1.webp": "9926a41d61d3be0963bf885fbc79e93758dc6c01be5824bfb9ac286dd137c35f",
+        "stock.webp": "a47c2f7e4925a0968cb2c006174780af94e75afaae85c0dd88d7b775c98508f8",
+        "tire0.webp": "89d13e11d81ee9bfc7630596cae8e19d9489982209508330474e6bf87053194b",
+        "tire1.webp": "ba7f04db891560af370f68f78316eccb4bc7f9a79a74e44c0863061d123e80f6"
+      },
+      "quiz": "36ec03d7658541c0fa82fa046023b79edee41b2d9d8650b3aedfb65c8cd8eb93"
+    },
+    "rogue": {
+      "year": 2022,
+      "model": "Nissan Rogue",
+      "files": {
+        "body.webp": "44f8a413fc844f1e44721f6709cc8135ab92157b4be2b35f30ff22fe0a22635c",
+        "paint.webp": "5b18980b19f5513c93cc71dcd4bf91563e2fb3ee2db56f45c380c1445c984104",
+        "rim0.webp": "e61e058423444e0f674257f8019dc9c855b393f3772edc659933b70c5e079bdf",
+        "rim1.webp": "a936de6153b808008a227d5a148fdcf10d584fba624b5af6e8d4ae575f563bbe",
+        "stock.webp": "461a410f8ab00fd0e263f6b8c9baedc3f75c8e4ed984d711b94f6073d7cfa1f1",
+        "tire0.webp": "150ac6d1392699e7eaad97760e8d40305ba96a2fd627aff754868aa76ca3f5d1",
+        "tire1.webp": "c6a44bdb3a6f1d54ee13321acae8c4c7c35ced8d924986dc14e134bb227a6530"
+      },
+      "quiz": "a86e53b49758e51e0665d2d595a617ebdf9cce6889edd54d19f70ee45dc01129"
+    },
+    "accord": {
+      "year": 2022,
+      "model": "Honda Accord",
+      "files": {
+        "body.webp": "6a3a184a0d033e9ca99655b8aab9005a9b3eee1154b55f4ace49181a873834c7",
+        "paint.webp": "48110c74f86e5b1ceed270d12c0e01142da2d4f3942312c9e94ee57612d32a16",
+        "rim0.webp": "a1bfbc70b9beb6b42df20765386497773d6f5713cb20407798f633b28b96e74f",
+        "rim1.webp": "45726496b397f920385ac537e3f7bb344ef0b23c4b15a8020b15c0f6bc8c84bf",
+        "stock.webp": "087209223db5db347b7aafbab75e67701be076cbed5ddf0e84dac4aff787fd55",
+        "tire0.webp": "9d0f73d60e975e231054c2f1fd92578485faaa1f895c77520f5782a1a92a1a56",
+        "tire1.webp": "d07c68d0e2a42bae10d3fb5c8b800a3921e3e6219d56da5eed91b622983f643d"
+      },
+      "quiz": "db52b37823e8b582983abfea865900bcf64e586e0f2359aa2d44152da5a3f42a"
+    },
+    "outback": {
+      "year": 2022,
+      "model": "Subaru Outback",
+      "files": {
+        "body.webp": "8fbb8f62ee6eb6ae96570e889ab9fbc5f3e284c6422cbef0c71f034f49c5b1f5",
+        "paint.webp": "7056eb9b452eb6be52a0085963a29549889743bae4be3b608524f78f2921b2ea",
+        "rim0.webp": "73362631bea3979c02c791b26998bc5df76e63d362350af8e13ebebd699cb731",
+        "rim1.webp": "ce23ac4171e32a951cd228fd0d0159a1145bf7e2188f77df32eb8976f4afbc78",
+        "stock.webp": "b21ab168320b7e94f676a28abc6e23f760541c1765bfb010e4d9235d862c9635",
+        "tire0.webp": "417b111877cc76b0360932491f30913bd875cc1393313c12e8acded5d07421b4",
+        "tire1.webp": "845b1c8b91e8ac78a1e9ece251764042c116fb3fdb36b294fba65ba6cff23768"
+      },
+      "quiz": "d63f6aa2085feb83c211b7c782d36ca6b9ae421f8518f825a607bedcb87f4d33"
+    },
+    "sienna": {
+      "year": 2022,
+      "model": "Toyota Sienna",
+      "files": {
+        "body.webp": "b47489b197baa36412c0c74c33dbdbc5c391eb9d0a04b7cc273a68a3821d7ce6",
+        "paint.webp": "9b0a40b1d5800256f5b602900f2a438d01f911fcfa463f620a79fde065da9066",
+        "rim0.webp": "1228cbdca3f655f9f208e95a535d25e1ea81f2fd8e62d5e200c1dd21264222eb",
+        "rim1.webp": "294320aeaf8864d630c31046ca0d94d009596ac474e1901e71cd8127792b34d8",
+        "stock.webp": "d65dfac5db2efbecb13d8b61af6c6a6f098289ede34d10e1d2e1f5e612e4d6a7",
+        "tire0.webp": "6184a40bd47a2496300976a23882cba4b0b292be11ef43d8ff5b50e4c01890d5",
+        "tire1.webp": "bcd9ee2cb30015897d94ae755fc5effa97b7a843684eb5c386f84f846712d06c"
+      },
+      "quiz": "6d3cc4c20b2470f03c0e420fb87d8bea255cc04d4d45d5cf084ae89ec8861833"
+    },
+    "highlander": {
+      "year": 2022,
+      "model": "Toyota Highlander",
+      "files": {
+        "body.webp": "e3a1dc4ecec562c8975069e4672e092b9e43ee3cbc712e2275af280eec6b5b0b",
+        "paint.webp": "c7370cba87399cf203f8b8dc6a901670bc44e07138ea4d8a93cfd79b665fe0d4",
+        "rim0.webp": "7d2b9771155d7952064425fe6d430dc6d4f5c657505df6ec7165fd58b3b25d27",
+        "rim1.webp": "0defdc2200d3bf9d2fed9051e6201c8b518a968f99bb7fd9b99596732daf66fb",
+        "stock.webp": "1b2c3913edb197ea610dfc5cc34f536fca8b35fa5a341e6505f63abb41fbaed2",
+        "tire0.webp": "6f63865ec82a2a011f979d45ea26e9111f08e111273a8ca0b174f74815434db9",
+        "tire1.webp": "7330f7cc2d0d52a720e8a92fb8f224dac9759a7d1dbb12b71a655e12b95790da"
+      },
+      "quiz": "cea9b53e56495d624d9b5930bbb830edacbde3ebf5c1c1b13c045c7b667ae71e"
+    },
+    "fourrunner": {
+      "year": 2022,
+      "model": "Toyota 4Runner",
+      "files": {
+        "body.webp": "828aea99970d7ac657e24e2b1426383ca87ec97307c8bab499d09dc1e180c3e5",
+        "paint.webp": "85afc2bcb2c09efedfc225d36b834dc6240f770600609d140d461cbbecf63c64",
+        "rim0.webp": "6bf97698387971d8c172b5dfefb63f8d1c1c5bb1e8cf683d9472a4a3cd5e1439",
+        "rim1.webp": "cae2e5cbf3acf3c3b236914a5333c8cf49d9ced0271205a0fe2a04772b6c59db",
+        "stock.webp": "843403898b59a76ffa05b7f72fcf52b2c9ffa0a824f831607747758bdd263c01",
+        "tire0.webp": "3e1ef01d849e76e0961035c3f04da4ea77988e8d5c9dbebe96d4b0fd48616dcc",
+        "tire1.webp": "cc842eddd92f5d1c1fefb893a8cc39f6b2729fddebdeb27fef74089e4ebe7c2e"
+      },
+      "quiz": "c6f92dcac2a5217ea010ba94eda1ed4d596e4768f6fcb859f30d424448e9b818"
+    },
+    "tahoe": {
+      "year": 2022,
+      "model": "Chevrolet Tahoe",
+      "files": {
+        "body.webp": "61bba7d3b3f0dda5986c494ec60e06a282f6d08ed6cfb98442ccd89f217df2b0",
+        "paint.webp": "992a8928ff2299b5f1cde91ee4cd0443f9221c01d3a6e39ec6ca33a099785e54",
+        "rim0.webp": "5231add5121fb263107b8508cff209baf076b91e0b50dffaf3e0686ea907b913",
+        "rim1.webp": "aeed9353266b9f83223adcb08bc710e9c836a67188a08cac652e190eed8d45a0",
+        "stock.webp": "d586ee6f2e73d2d5d65b645dcd92c62de4b99cb317e0e9dad9aaf8adc0dfccb9",
+        "tire0.webp": "3ee532ba71d14760d1355ebf30ffea98183d158002eb6469a40d2cff868cd2af",
+        "tire1.webp": "d7080efe6f7b7a2045dd9e692b537e6f52a07b90cd3ae407d1ede60147f9bcad"
+      },
+      "quiz": "e384697b86865770036bbfd47a795da54bb63033a8fb1a872b4ff582a11834f3"
+    },
+    "silverado": {
+      "year": 2021,
+      "model": "Chevrolet Silverado 1500",
+      "files": {
+        "body.webp": "284f665e349e94d8e2dd8cde0f3baba8e07ece6f5fec797fb76f7f662f4c8a2f",
+        "paint.webp": "6cb9bcbcbf691f764e536be19f50854747037a3b029c9ed76afb07648bbb3928",
+        "rim0.webp": "04b0478103577dda2023e175e793849716dea60b2db571ed3257e359d2c27f4d",
+        "rim1.webp": "9f2bfdca3a518dc6bce394ef62418cf539b018b0641d77469c511a7e63637ccb",
+        "stock.webp": "e3b9c6ff8d04608776a34fde98f23aac11d1d3dcc69619ea07623f9dea55ffa1",
+        "tire0.webp": "47b936460c0d9b3ba0f018f7e876a4f0a36886cb8d09b09d18a5d3c44ba7374c",
+        "tire1.webp": "301e1e7e9626115b0a37d04a1784e404e0512ad93545c8c78bbffcbb9e91af6e"
+      },
+      "quiz": "8d8e8210431d5c88afe03d9343a7c7b665e5d69aebbb85c7033d1e85069ae79d"
+    },
+    "mustang": {
+      "year": 2022,
+      "model": "Ford Mustang",
+      "files": {
+        "body.webp": "644ce5d0eea53aa0e21cf4384e8c0259628502718487bfb8b8e96f514cda38a3",
+        "paint.webp": "08d7b2ead6cc2c594656bbb954287c00d70f24bceab3736cdecb07713a86b941",
+        "rim0.webp": "49474cebcdfe2e7f9c978b3d541ed48478226eb335081dc27495b4d8bf568ccb",
+        "rim1.webp": "cbffe7911e4a54eb40c2410656790418b547cc2801b10949fda93752b7dbf76d",
+        "stock.webp": "0cf627e757ce51d8ed15ae13d5847b3a4cfb1cacc996f65c4eed787e78ed2321",
+        "tire0.webp": "3eb1c4bd553a99988649730bf9f5da8c1ae747949e6b565baf8545d80c87ccea",
+        "tire1.webp": "b0cc48d59723dd00cb83278ce6f2fd2877ae573a3e7b91ce905c900fbb9fbd1c"
+      },
+      "quiz": "c7ac65b2fd45d7cd818424b458626b6754f9af481ada93477f912df11731a5fd"
     }
   }
 }

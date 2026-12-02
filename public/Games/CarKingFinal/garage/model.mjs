@@ -22,10 +22,14 @@ export function loadCatalog() {
         });
     return catalogPromise;
 }
+// Saved races can reference a retired opponent even when the player never owned it.
+export function findCar(catalog, id) {
+    return catalog.cars.find(c => c.id === id) || catalog.retiredCars?.find(c => c.id === id);
+}
 export function compatible(car, part) {
     if (part.slot === 'turbo') return car.engine.includes('Turbo');
     if (part.slot === 'gearbox')
-        return car.engine !== 'Electric' && car.id !== 'regera' && car.id !== 'prius';
+        return car.engine !== 'Electric' && !['regera', 'prius', 'sienna'].includes(car.id);
     return true;
 }
 export function performance(car, build = {}) {
@@ -35,7 +39,7 @@ export function performance(car, build = {}) {
     const torque = Math.round((car.torque * hp) / car.hp);
     const weightFactor = build.weight === 'raceweight' ? 0.953 : build.weight === 'lightweight' ? 0.982 : 1;
     const mass = Math.round(car.weight * weightFactor) + (build.wing ? 6 : 0) + (build.bumper ? 3 : 0) + (build.skirts ? 4 : 0);
-    const stockGrip = car.drive === 'AWD' ? 1.09 : car.drive === 'FWD' ? 0.98 : 1.02;
+    const stockGrip = ['AWD', '4WD'].includes(car.drive) ? 1.09 : car.drive === 'FWD' ? 0.98 : 1.02;
     const grip = stockGrip +
         (build.tires === 'slick' ? 0.14 : build.tires ? 0.085 : 0) +
         (build.stance ? 0.024 : 0);
@@ -107,7 +111,8 @@ export function transact(
     random = Math.random,
 ) {
     const s = structuredClone(state);
-    const car = catalog.cars.find((c) => c.id === carId);
+    const available = catalog.cars.find((c) => c.id === carId);
+    const car = available || (s.owned.includes(carId) && catalog.retiredCars?.find((c) => c.id === carId));
     const part = catalog.parts.find((p) => p.id === partId);
     let delta = 0;
     if (action === 'state') return { state: s, balance, delta };

@@ -1,6 +1,6 @@
 # My Garage
 
-Open **My Garage** from Car King's title screen or round results. Correct quiz answers earn 10 wallet points. The 2023 Prius costs 120. The marketplace contains 12 everyday cars, four sport cars and 12 supercars from model years 2010–2023. Select **Save for this car** to track the remaining points and number of correct guesses from the garage. Buying the car clears the goal. Purchased cars and parts stay in the collection. Reinstalling an owned part or returning to the factory setup is free.
+Open **My Garage** from Car King's title screen or round results. Correct quiz answers earn 10 wallet points. The 2023 Prius costs 120. The marketplace contains 23 everyday cars, five sport cars and six supercars from model years 2010–2023. Select **Save for this car** to track the remaining points and number of correct guesses from the garage. Buying the car clears the goal. Previously purchased cars, including retired models, keep their parts, records and championship eligibility. Reinstalling an owned part or returning to the factory setup is free.
 
 The MX-5 Miata Club, WRX Premium, 370Z Sport and GR Supra 3.0 bridge the gap between everyday cars and supercars, from 730 to 1,390 points. New color choices start at 30 points. Lightweight panels are the first weight upgrade at 100 points. Competition panels, close-ratio gears and charge cooling provide further gains on compatible cars. The workbench previews the expected quarter-mile time before purchase.
 

@@ -267,6 +267,32 @@ test('authenticated garage transactions own prices, results and wallet changes i
             if (result.state.last.prize === 100) prizes++;
         }
         assert.equal(prizes, 1);
+        // A retired car stays usable on an existing save, including its pending races.
+        const returningGarage = { ...initialGarage(), owned: ['zoe', 'zoe.lagoon'], selected: 'zoe',
+            builds: { zoe: { paint: 'lagoon' } }, records: { zoe: 16123 } };
+        await assert.rejects(cmd('buy', { carId: 'zoe' }), /Unknown car/);
+        assert.throws(() => transact(catalog, initialGarage(), 9999, { action: 'buy', carId: 'zoe' }), /Unknown car/);
+        await db.exec('reset role');
+        await db.query('update public.car_king_garages set state=$1 where user_id=$2', [
+            JSON.stringify(returningGarage), '00000000-0000-4000-8000-000000000011',
+        ]);
+        await db.exec('set role authenticated');
+        const legacyCommand = { action: 'race', carId: 'zoe', id: 'returning-owner', cupId: 'home' };
+        const localRace = transact(catalog, returningGarage, 500, legacyCommand).state;
+        const cloudRace = (await cmd('race', legacyCommand)).state;
+        const activeIds = new Set(catalog.cars.map(car => car.id));
+        for (const state of [localRace, cloudRace]) {
+            assert.deepEqual(state.records, returningGarage.records);
+            assert.equal(state.race.player.car, 'zoe');
+            assert.equal(state.race.player.build.paint, 'lagoon');
+            assert.ok(activeIds.has(state.race.rival.car));
+        }
+        const returningBalance = (await cmd('state')).balance;
+        const corolla = catalog.cars.find(car => car.id === 'corolla');
+        const bought = await cmd('buy', { carId: corolla.id });
+        assert.equal(bought.balance, returningBalance - corolla.price);
+        assert.ok(bought.state.owned.includes(corolla.id));
+        assert.deepEqual(bought.state.records, returningGarage.records);
         await db.exec("set request.jwt.claim.sub='00000000-0000-4000-8000-000000000012'");
         assert.deepEqual((await cmd('state')).state.owned, []);
         await assert.rejects(db.query('select * from public.car_king_garages'), /permission denied/);

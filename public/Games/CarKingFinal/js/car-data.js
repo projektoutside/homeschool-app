@@ -122,13 +122,6 @@ window.CAR_DATABASE = [
         funFact: "The Evo is a legendary rally racing car!"
     },
     {
-        name: "Lotus",
-        images: ["assets/cars/Lotus/lotus1.jpg", "assets/cars/Lotus/lotus2.jpg", "assets/cars/Lotus/lotus3.jpg"],
-        voice: "assets/cars/Lotus/Lotus.mp3",
-        keywords: ["lotus", "elise", "lo-tus", "e-lise"],
-        funFact: "Lotus cars are super light and handle like go-karts!"
-    },
-    {
         name: "Maserati",
         images: ["assets/cars/Masarati/Masarati.png"],
         voice: "assets/cars/Masarati/Masarati.mp3",
@@ -328,15 +321,6 @@ window.CAR_DATABASE = [
         funFact: "The Nissan Z cars have been famous sports cars for 50 years!"
     },
     {
-        name: "Toyota Celica",
-        images: ["assets/cars/ToyotaCelica/ToyotaCelica1.avif", "assets/cars/ToyotaCelica/ToyotaCelica2.webp", "assets/cars/ToyotaCelica/ToyotaCelica3.jpg", "assets/cars/ToyotaCelica/ToyotaCelica4.jpeg"],
-        voice: "assets/cars/ToyotaCelica/ToyotaCelica.mp3",
-        actualWords: ["Toyota Celica", "Celica"],
-        contextualPhrases: ["Toyota Celica", "Celica", "Toyota sports car"],
-        keywords: ["celica", "toyota", "to-yo-ta", "ce-li-ca"],
-        funFact: "The Toyota Celica was a champion inside rally racing!"
-    },
-    {
         name: "Toyota Prius",
         modelYear: 2023,
         category: "everyday",
@@ -405,36 +389,6 @@ window.CAR_DATABASE = [
         funFact: "The CX-5 has a rear hatch that opens upward to reach the cargo area."
     },
     {
-        name: "Citroën C4 Cactus",
-        modelYear: 2015,
-        category: "everyday",
-        images: ["assets/cars/CitroenC4Cactus/2015-CitroenC4Cactus.webp"],
-        voice: "assets/cars/CitroenC4Cactus/2015-CitroenC4Cactus.mp3",
-        actualWords: ["C4 Cactus", "Cactus"],
-        speechAliases: ["citroen c4 cactus", "c four cactus", "see four cactus"],
-        funFact: "The rubbery Airbump panels on its doors help protect them from little bumps."
-    },
-    {
-        name: "Peugeot e-208",
-        modelYear: 2020,
-        category: "everyday",
-        images: ["assets/cars/Peugeote208/2020-Peugeote208.webp"],
-        voice: "assets/cars/Peugeote208/2020-Peugeote208.mp3",
-        actualWords: ["e-208", "208"],
-        speechAliases: ["e two oh eight", "two oh eight", "e two zero eight"],
-        funFact: "The e-208 runs on electricity stored in a battery."
-    },
-    {
-        name: "Renault Zoe",
-        modelYear: 2020,
-        category: "everyday",
-        images: ["assets/cars/RenaultZoe/2020-RenaultZoe.webp"],
-        voice: "assets/cars/RenaultZoe/2020-RenaultZoe.mp3",
-        actualWords: ["Zoe"],
-        speechAliases: ["zoey", "reno zoe"],
-        funFact: "The Zoe's charging socket hides behind the big Renault badge on its nose."
-    },
-    {
         name: "McLaren P1",
         modelYear: 2015,
         category: "supercar",
@@ -475,63 +429,153 @@ window.CAR_DATABASE = [
         funFact: "Air can flow through the open spaces between the GT's cabin and rear fenders."
     },
     {
-        name: "Pininfarina Battista",
+        name: "Toyota Corolla",
         modelYear: 2022,
-        category: "supercar",
-        images: ["assets/cars/PininfarinaBattista/2022-PininfarinaBattista.webp"],
-        voice: "assets/cars/PininfarinaBattista/2022-PininfarinaBattista.mp3",
-        actualWords: ["Battista"],
-        speechAliases: ["batista", "automobili pininfarina battista"],
-        funFact: "The Battista has four electric motors, one for each wheel."
+        category: "everyday",
+        images: ["garage/quiz/corolla.webp"],
+        voice: "assets/cars/us-roster/corolla.mp3",
+        actualWords: ["Corolla"],
+        speechAliases: ["Corolla"],
+        funFact: "The Corolla sedan has a separate trunk behind its back seats."
     },
     {
-        name: "Pagani Huayra",
-        modelYear: 2014,
-        category: "supercar",
-        images: ["assets/cars/PaganiHuayra/2014-PaganiHuayra.webp"],
-        voice: "assets/cars/PaganiHuayra/2014-PaganiHuayra.mp3",
-        actualWords: ["Huayra"],
-        speechAliases: ["why ra", "wai ra", "huaira"],
-        funFact: "The Huayra has four movable flaps that help guide air over its body."
+        name: "Toyota RAV4",
+        modelYear: 2021,
+        category: "everyday",
+        images: ["garage/quiz/rav4.webp"],
+        voice: "assets/cars/us-roster/rav4.mp3",
+        actualWords: ["RAV4"],
+        speechAliases: ["RAV four", "rav four"],
+        funFact: "Look for the angular black trim around the wheels of this RAV4."
     },
     {
-        name: "Koenigsegg Regera",
-        modelYear: 2020,
-        category: "supercar",
-        images: ["assets/cars/KoenigseggRegera/2020-KoenigseggRegera.webp"],
-        voice: "assets/cars/KoenigseggRegera/2020-KoenigseggRegera.mp3",
-        actualWords: ["Regera"],
-        speechAliases: ["re gear ah"],
-        funFact: "The Regera uses a direct drive system in place of a traditional gearbox."
-    },
-    {
-        name: "W Motors Lykan HyperSport",
-        modelYear: 2015,
-        category: "supercar",
-        images: ["assets/cars/WMotorsLykanHyperSport/2015-WMotorsLykanHyperSport.webp"],
-        voice: "assets/cars/WMotorsLykanHyperSport/2015-WMotorsLykanHyperSport.mp3",
-        actualWords: ["Lykan HyperSport", "Lykan"],
-        speechAliases: ["lycan hypersport", "lycan", "lykan hyper sport"],
-        funFact: "The Lykan HyperSport can have diamonds in its headlights."
-    },
-    {
-        name: "Zenvo TSR-S",
-        modelYear: 2019,
-        category: "supercar",
-        images: ["assets/cars/ZenvoTSRS/2019-ZenvoTSRS.webp"],
-        voice: "assets/cars/ZenvoTSRS/2019-ZenvoTSRS.mp3",
-        actualWords: ["TSR-S"],
-        speechAliases: ["t s r s", "tee ess ar ess"],
-        funFact: "The TSR-S's rear wing can tilt sideways when the car takes a corner."
-    },
-    {
-        name: "Rimac Nevera",
+        name: "Toyota Highlander",
         modelYear: 2022,
-        category: "supercar",
-        images: ["assets/cars/RimacNevera/2022-RimacNevera.webp"],
-        voice: "assets/cars/RimacNevera/2022-RimacNevera.mp3",
-        actualWords: ["Nevera"],
-        speechAliases: ["nee veh rah"],
-        funFact: "The Nevera is named after a sudden storm on Croatia's coast."
+        category: "everyday",
+        images: ["garage/quiz/highlander.webp"],
+        voice: "assets/cars/us-roster/highlander.mp3",
+        actualWords: ["Highlander"],
+        speechAliases: ["Highlander"],
+        funFact: "The Highlander fits three rows of seats inside its long cabin."
+    },
+    {
+        name: "Toyota 4Runner",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/fourrunner.webp"],
+        voice: "assets/cars/us-roster/fourrunner.mp3",
+        actualWords: ["4Runner"],
+        speechAliases: ["four runner", "forerunner"],
+        funFact: "The rear window of this 4Runner can roll down into its tailgate."
+    },
+    {
+        name: "Toyota Sienna",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/sienna.webp"],
+        voice: "assets/cars/us-roster/sienna.mp3",
+        actualWords: ["Sienna"],
+        speechAliases: ["Sienna"],
+        funFact: "Sliding rear doors help passengers climb into the Sienna in a tight parking space."
+    },
+    {
+        name: "Honda Accord",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/accord.webp"],
+        voice: "assets/cars/us-roster/accord.mp3",
+        actualWords: ["Accord"],
+        speechAliases: ["Accord"],
+        funFact: "The Accord Sport has four doors and a roof that slopes down toward its trunk."
+    },
+    {
+        name: "Honda CR-V",
+        modelYear: 2021,
+        category: "everyday",
+        images: ["garage/quiz/crv.webp"],
+        voice: "assets/cars/us-roster/crv.mp3",
+        actualWords: ["CR-V"],
+        speechAliases: ["C R V", "see are vee"],
+        funFact: "The tall taillights on this CR-V climb up the sides of its rear window."
+    },
+    {
+        name: "Chevrolet Silverado 1500",
+        modelYear: 2021,
+        category: "everyday",
+        images: ["garage/quiz/silverado.webp"],
+        voice: "assets/cars/us-roster/silverado.mp3",
+        actualWords: ["Silverado 1500"],
+        speechAliases: ["Silverado", "Chevy Silverado"],
+        funFact: "The Silverado has a step built into each corner of its rear bumper."
+    },
+    {
+        name: "Chevrolet Equinox",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/equinox.webp"],
+        voice: "assets/cars/us-roster/equinox.mp3",
+        actualWords: ["Equinox"],
+        speechAliases: ["Equinox", "Chevy Equinox"],
+        funFact: "The rear seats in the Equinox fold down to make more room for cargo."
+    },
+    {
+        name: "Chevrolet Tahoe",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/tahoe.webp"],
+        voice: "assets/cars/us-roster/tahoe.mp3",
+        actualWords: ["Tahoe"],
+        speechAliases: ["Tahoe", "Chevy Tahoe"],
+        funFact: "The Tahoe has three rows of seats and a shorter body than the Chevrolet Suburban."
+    },
+    {
+        name: "Ford Escape",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/escape.webp"],
+        voice: "assets/cars/us-roster/escape.mp3",
+        actualWords: ["Escape"],
+        speechAliases: ["Escape"],
+        funFact: "This Escape uses a turbocharger to help its three-cylinder engine breathe."
+    },
+    {
+        name: "Ford Mustang",
+        modelYear: 2022,
+        category: "sport",
+        images: ["garage/quiz/mustang.webp"],
+        voice: "assets/cars/us-roster/mustang.mp3",
+        actualWords: ["Mustang"],
+        speechAliases: ["Mustang", "Mustang GT"],
+        funFact: "Look for three upright taillight bars on each side of this Mustang GT."
+    },
+    {
+        name: "Subaru Outback",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/outback.webp"],
+        voice: "assets/cars/us-roster/outback.mp3",
+        actualWords: ["Outback"],
+        speechAliases: ["Outback"],
+        funFact: "The Outback combines a long wagon roof with extra ground clearance."
+    },
+    {
+        name: "Nissan Rogue",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/rogue.webp"],
+        voice: "assets/cars/us-roster/rogue.mp3",
+        actualWords: ["Rogue"],
+        speechAliases: ["Rogue"],
+        funFact: "This Rogue has two separate levels of lights on each side of its nose."
+    },
+    {
+        name: "Hyundai Tucson",
+        modelYear: 2022,
+        category: "everyday",
+        images: ["garage/quiz/tucson.webp"],
+        voice: "assets/cars/us-roster/tucson.mp3",
+        actualWords: ["Tucson"],
+        speechAliases: ["Tucson", "too son", "two son"],
+        funFact: "Sharp diagonal creases across the doors help you spot this Tucson."
     }
 ];
