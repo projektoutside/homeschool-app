@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { mkdtemp, open, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
@@ -18,10 +17,8 @@ const defenderMetadataPath = path.join(gameRoot, 'assets', 'metadata', 'defender
 const enemyMetadataPath = path.join(gameRoot, 'assets', 'metadata', 'enemies.json');
 const bossMetadataPath = path.join(gameRoot, 'assets', 'metadata', 'bosses.json');
 const optimizerPath = path.join(repoRoot, 'scripts', 'optimize-defender-champion-images.py');
-const bundledPythonPath = 'C:\\Users\\Xator\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe';
 const systemPythonPath = process.platform === 'win32' ? 'python' : 'python3';
-const defaultPythonPath = existsSync(bundledPythonPath) ? bundledPythonPath : systemPythonPath;
-const pythonPath = process.env.DEFENDER_CHAMPION_ASSET_PYTHON ?? defaultPythonPath;
+const pythonPath = process.env.DEFENDER_CHAMPION_ASSET_PYTHON ?? systemPythonPath;
 const perAssetLimit = 1_500_000;
 const manifestTotalLimit = 15_000_000;
 const expectedManifestRasterBytes = 13_054_178;
