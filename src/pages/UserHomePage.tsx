@@ -197,7 +197,7 @@ const UserHomePage: React.FC<UserHomePageProps> = ({
   const [storedSnapshot, setStoredSnapshot] = useState<HomepageCatalogSnapshot | null>(
     () => initialLaunchState.storedSnapshot,
   );
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const currentUserId = user?.id ?? null;
   const hasDeveloperAccess = useMemo(() => isManagerUser(user), [user]);
   const { totalPoints, stars, awardPoints, spendPoints } = usePoints();
@@ -245,8 +245,8 @@ const UserHomePage: React.FC<UserHomePageProps> = ({
     [isCatalogLoading, shouldHoldStoredSnapshot, snapshot, storedSnapshot],
   );
   const launchPath = useMemo(
-    () => buildAssetPath(`${HOME_PAGE_APP_PATH}?v=${HOMEPAGE_APP_RUNTIME_VERSION}&hostLoader=1${hasDeveloperAccess ? '&developer=1' : ''}`),
-    [hasDeveloperAccess],
+    () => buildAssetPath(`${HOME_PAGE_APP_PATH}?v=${HOMEPAGE_APP_RUNTIME_VERSION}&hostLoader=1${isGuest ? '&guest=1' : ''}${hasDeveloperAccess ? '&developer=1' : ''}`),
+    [hasDeveloperAccess, isGuest],
   );
   const loaderRewardAssetPath = useMemo(() => buildAssetPath('HomePageAPP/PTS.png'), []);
   const loaderRewardDisplayTotalPoints = Math.max(
@@ -258,7 +258,8 @@ const UserHomePage: React.FC<UserHomePageProps> = ({
   const loaderVisible = !hasCompletedInitialBoot && isLoading;
   const shouldLoadHomepageIframe = isActive || hasCompletedInitialBoot;
   const iframeRuntimeActive = isActive && !loaderVisible;
-  const iframeLoadedState = iframeLoaded;
+  // WebKit can keep the load event pending for media after the game is interactive.
+  const iframeLoadedState = iframeLoaded || bootReadyReceived;
   const bootReadyReceivedState = bootReadyReceived;
   const bootFallbackReadyState = bootFallbackReady;
   const bootCompletionRequested = protectedLoaderWindowElapsed

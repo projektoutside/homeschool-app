@@ -34,6 +34,7 @@
     "assets:glb:audit": "node ./scripts/optimize-glb-assets.mjs --check",
     "check:xio": "node ./scripts/check-xio-assets.mjs",
     "test:xio-studio": "node ./scripts/xioStudio.browser.mjs",
+    "test:xio-guest": "node ./scripts/xioGuest.browser.mjs",
     "build:xio-studio": "esbuild public/HomePageAPP/src/creator/character-creator-app.js --bundle --format=iife --platform=browser --target=es2019 --outfile=public/HomePageAPP/src/creator/character-creator-standalone.js",
     "assets:glb:optimize": "node ./scripts/optimize-glb-assets.mjs",
     "test:auth-boot": "node --test scripts/authBoot.test.mjs",

@@ -805,6 +805,10 @@
             max-width: min(320px, calc(100vw - 24px));
         }
 
+        body.inventory-open #bottom-left-utility-stack {
+            visibility: hidden;
+        }
+
         #bottom-left-utility-stack>* {
             pointer-events: auto;
         }
@@ -4474,6 +4478,7 @@
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
         import { LegendaryStormFxRenderer } from './fx/legendaryStormRenderer.js';
+        import { guestEquipment } from './src/inventory/guest-equipment.js';
         import {
             createLegendaryStormTimings,
             LEGENDARY_STORM_CLEARED_STRIKE_PHASES,
@@ -9751,6 +9756,28 @@
 
         const activeProps = new Set();
         const playerInventory = new Set();
+        const guestEquipmentEnabled = new URLSearchParams(window.location.search).get('guest') === '1';
+
+        function saveGuestEquippedCategory(category) {
+            if (guestEquipmentEnabled) {
+                guestEquipment.equip(category, [...activeProps].filter(key => getPropCategory(key) === category));
+            }
+        }
+
+        function restoreGuestEquipment() {
+            if (!guestEquipmentEnabled) return;
+            for (const category of INVENTORY_CATEGORIES) {
+                const available = key => getPropCategory(key) === category;
+                const owned = guestEquipment.owned(category).filter(available).slice(-INVENTORY_LIMIT_PER_CATEGORY);
+                owned.forEach(key => playerInventory.add(key));
+                const equipped = guestEquipment.equipped(category).filter(available).slice(-getCategoryLimit(category));
+                setCategorySelection(category, equipped);
+                for (const key of equipped) {
+                    activeProps.add(key);
+                    getPropEquippedReadyPromise(propObjects[key])?.catch(error => console.warn('[Xio] Could not restore equipped prop.', key, error));
+                }
+            }
+        }
         const prewarmedMainRendererPropKeys = new Set();
         const scheduledMainRendererWarmups = new Set();
         const equipGlowAuraByTarget = new WeakMap();
@@ -10236,6 +10263,7 @@
             if (shouldActivate) {
                 activeProps.add(propKey);
             }
+            saveGuestEquippedCategory(propCategory);
             if (shouldActivate) {
                 const startedGlow = startEquipVisualGlowPulse(propKey);
                 if (startedGlow) {
@@ -10254,11 +10282,13 @@
         function clearAllProps() {
             activeProps.clear();
             activeCategorySelection.clear();
+            if (guestEquipmentEnabled) INVENTORY_CATEGORIES.forEach(saveGuestEquippedCategory);
             clearEquipPropRevealDelay();
             clearEquipPropRevealRamp();
             applyLoadout();
         }
 
+        restoreGuestEquipment();
         applyLoadout();
 
         // --- UI / Inventory ---
@@ -14795,13 +14825,16 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             if (homepageHostBootReadyPosted || !homepageHostLoaderEnabled) {
                 return;
             }
-            window.requestAnimationFrame(() => {
-                window.requestAnimationFrame(() => {
-                    applyResponsiveLayout({ skipSecondaryLayout: true });
-                    renderHostBootReadyPreviewFrame();
-                    postHostBootReadySignal();
-                });
-            });
+            const finish = () => {
+                if (homepageHostBootReadyPosted) return;
+                window.clearTimeout(fallback);
+                applyResponsiveLayout({ skipSecondaryLayout: true });
+                renderHostBootReadyPreviewFrame();
+                postHostBootReadySignal();
+            };
+            // The host hides this iframe until ready. Hidden frames can suspend animation callbacks.
+            const fallback = window.setTimeout(finish, 250);
+            window.requestAnimationFrame(() => window.requestAnimationFrame(finish));
         }
         function scaleMysteryRevealDuration(baseSeconds, scale = 1) {
             return Number((baseSeconds * scale).toFixed(3));
@@ -18226,6 +18259,7 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
                 return { added: false, dropped: [] };
             }
             playerInventory.add(propKey);
+            if (guestEquipmentEnabled) guestEquipment.add(category, propKey, INVENTORY_LIMIT_PER_CATEGORY);
             const dropped = hasExisting ? [] : [
                 ...enforceInventoryCategoryLimit(category),
                 ...enforceInventoryCategoryLimits()
@@ -18267,6 +18301,7 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
                 setCategorySelection(propCategory, currentForCategory);
             }
             activeProps.add(propKey);
+            saveGuestEquippedCategory(propCategory);
             updatePropButtonStates();
             if (!wasAlreadyEquipped) {
                 const sourceObject = getItemByPropKey(propKey);
@@ -18303,6 +18338,7 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
             activeProps.delete(propKey);
             const currentForCategory = getCategorySelection(propCategory).filter((entry) => entry !== propKey);
             setCategorySelection(propCategory, currentForCategory);
+            saveGuestEquippedCategory(propCategory);
 
             clearEquipPropRevealDelay();
             clearEquipPropRevealRamp();
@@ -19156,14 +19192,9 @@ const MYSTERY_REVEAL_PROFILE_VERSION = '2026-03-21-41';
                 btn.textContent = getInventoryDisplayNameWithCount(category);
             });
 
-            const currentInventoryCategory = isInventoryCategory(activeInventoryCategory)
-                ? activeInventoryCategory
-                : INVENTORY_CONFIG.defaultCategory;
-
             inventoryList.textContent = '';
             const stashedKeys = Array.from(playerInventory)
                 .filter((propKey) => propRegistry.has(propKey))
-                .filter((propKey) => getPropCategory(propKey) === currentInventoryCategory)
                 .sort(comparePropCatalogOrder);
 
             inventoryEmpty.style.display = 'none';
