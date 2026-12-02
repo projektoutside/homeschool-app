@@ -656,6 +656,66 @@
       "price": 275
     },
     {
+      "id": "rim-black-rally-cross",
+      "name": "Black Rally Cross",
+      "slot": "rims",
+      "price": 60
+    },
+    {
+      "id": "rim-black-street-five",
+      "name": "Black Street Five",
+      "slot": "rims",
+      "price": 80
+    },
+    {
+      "id": "rim-black-dial",
+      "name": "Black Phone Dial",
+      "slot": "rims",
+      "price": 100
+    },
+    {
+      "id": "rim-black-switchback",
+      "name": "Black Switchback",
+      "slot": "rims",
+      "price": 120
+    },
+    {
+      "id": "rim-black-fork",
+      "name": "Black Tuning Fork",
+      "slot": "rims",
+      "price": 145
+    },
+    {
+      "id": "rim-black-beadlock",
+      "name": "Black Beadlock",
+      "slot": "rims",
+      "price": 165
+    },
+    {
+      "id": "rim-black-vortex",
+      "name": "Black Vortex",
+      "slot": "rims",
+      "price": 185
+    },
+    {
+      "id": "rim-black-diamond",
+      "name": "Black Diamond Mesh",
+      "slot": "rims",
+      "price": 205
+    },
+    {
+      "id": "rim-black-aero",
+      "name": "Black Aero Disc",
+      "slot": "rims",
+      "price": 230
+    },
+    {
+      "id": "rim-black-spider",
+      "name": "Black Spider",
+      "slot": "rims",
+      "price": 260
+    },
+    {
       "id": "sport",
       "name": "Track compound",
       "slot": "tires",
