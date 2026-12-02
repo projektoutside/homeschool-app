@@ -293,6 +293,13 @@ test('authenticated garage transactions own prices, results and wallet changes i
         assert.equal(bought.balance, returningBalance - corolla.price);
         assert.ok(bought.state.owned.includes(corolla.id));
         assert.deepEqual(bought.state.records, returningGarage.records);
+        const rim = catalog.parts.find(p => p.id === 'rim-rally-six');
+        const order = { carId: corolla.id, partId: rim.id };
+        const equipped = await cmd('buy', order);
+        assert.equal(equipped.balance, bought.balance - rim.price);
+        assert.equal(equipped.state.builds.corolla.rims, rim.id);
+        assert.equal(performance(corolla, equipped.state.builds.corolla).et, corolla.et);
+        assert.equal((await cmd('buy', order)).balance, equipped.balance);
         await db.exec("set request.jwt.claim.sub='00000000-0000-4000-8000-000000000012'");
         assert.deepEqual((await cmd('state')).state.owned, []);
         await assert.rejects(db.query('select * from public.car_king_garages'), /permission denied/);

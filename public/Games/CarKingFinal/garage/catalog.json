@@ -580,7 +580,80 @@
       "id": "alloy",
       "name": "Graphite alloy",
       "slot": "rims",
-      "price": 140
+      "price": 140,
+      "art": "graphite"
+    },
+    {
+      "id": "rim-rally-six",
+      "name": "Rally Six",
+      "slot": "rims",
+      "price": 65
+    },
+    {
+      "id": "rim-street-star",
+      "name": "Street Star",
+      "slot": "rims",
+      "price": 80
+    },
+    {
+      "id": "rim-split-y",
+      "name": "Split Y",
+      "slot": "rims",
+      "price": 100
+    },
+    {
+      "id": "rim-turbo-fan",
+      "name": "Turbo Fan",
+      "slot": "rims",
+      "price": 120
+    },
+    {
+      "id": "rim-drag-slot",
+      "name": "Drag Slot",
+      "slot": "rims",
+      "price": 135
+    },
+    {
+      "id": "rim-apex-twin",
+      "name": "Apex Twin",
+      "slot": "rims",
+      "price": 155
+    },
+    {
+      "id": "rim-rally-disc",
+      "name": "Rally Disc",
+      "slot": "rims",
+      "price": 175
+    },
+    {
+      "id": "rim-gold-mesh",
+      "name": "Gold Basketweave",
+      "slot": "rims",
+      "price": 200
+    },
+    {
+      "id": "rim-tri-blade",
+      "name": "Tri-Blade",
+      "slot": "rims",
+      "price": 210
+    },
+    {
+      "id": "rim-track-web",
+      "name": "Track Web",
+      "slot": "rims",
+      "price": 225
+    },
+    {
+      "id": "rim-monoblock",
+      "name": "Monoblock Ten",
+      "slot": "rims",
+      "price": 245
+    },
+    {
+      "id": "rim-mag-center",
+      "name": "Magnesium Centerlock",
+      "slot": "rims",
+      "price": 275
     },
     {
       "id": "sport",

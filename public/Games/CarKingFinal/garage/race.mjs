@@ -62,7 +62,7 @@ export function animateRace(screen, r, catalog, rigs, clockOffset, onFinish) {
         [far, r.rival],
     ]) {
         const car = findCar(catalog, lane.car);
-        anchor.append(vehicle(car, rigs[car.id], lane.build));
+        anchor.append(vehicle(car, rigs[car.id], lane.build, catalog));
     }
     const lights = scene.querySelector('.ck-lights'),
         status = scene.querySelector('[data-cue]'),

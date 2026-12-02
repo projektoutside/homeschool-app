@@ -44,6 +44,10 @@ The eight new showroom profiles use the existing quiz families’ recordings. Th
 
 ## Art and layout
 
+Choose **Customize → Rims** to browse wheel faces, preview them on both axles and buy a set for the selected car. The rim inventory scrolls inside the parts panel. Factory wheels and previously purchased sets can be reinstalled for free. Rim styles are cosmetic.
+
+Quarter-mile estimates use the same performance calculation as the race. The shop shows stock times for cars you can buy and installed times for cars you own. Upgrade previews show the proposed time before you spend points. The timing slip compares the estimated and measured runs for both lanes using the builds that raced.
+
 The scoped `AGENTS.md` and `garage/style-lock.json` govern new art. The catalog scrolls inside its own inventory region. The parts panel and timeslip scroll on short or zoomed screens to keep controls and complete values reachable. Tools use the same vehicle renderer for collection, workshop, staging and racing. Reduced motion preserves the written countdown and timing display while holding the camera and wheels still.
 
 ## Checks

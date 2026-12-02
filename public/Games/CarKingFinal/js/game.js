@@ -3539,6 +3539,14 @@ class CarGuessingGame {
             row.append(heading, fact, inspect);
             panel.append(row);
         }
+        const links = [...panel.querySelectorAll('[data-market-name]')];
+        import('../garage/model.mjs').then(async ({ loadCatalog, performance }) => {
+            const { cars } = await loadCatalog();
+            for (const link of links) {
+                const car = cars.find(c => c.name === link.dataset.marketName && c.year === Number(link.dataset.marketYear));
+                if (car) link.textContent = 'See in marketplace · Stock ¼ mile est. ' + performance(car).et.toFixed(2) + ' s';
+            }
+        }).catch(() => { /* Keep the shopping links usable if catalog loading is interrupted. */ });
     }
 
     resetGame() {

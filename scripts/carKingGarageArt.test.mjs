@@ -8,7 +8,7 @@ const load = (path, encoding) => readFile(new URL(path, game), encoding);
 const json = async (path) => JSON.parse(await load(path, 'utf8'));
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 test('all dated quiz models use reviewed artwork, wheel anchors and the approved visual direction', async () => {
-    const [{ cars, retiredCars = [] }, rigs, lock] = await Promise.all(
+    const [{ cars, parts, retiredCars = [] }, rigs, lock] = await Promise.all(
         ['catalog', 'rigs', 'style-lock'].map((name) => json('garage/' + name + '.json')),
     );
     const ctx = { window: {} };
@@ -62,6 +62,12 @@ test('all dated quiz models use reviewed artwork, wheel anchors and the approved
             );
     }
     await verifyFiles('garage/art/', lock.sharedArt);
+    const wheelFaces = parts.filter(part => part.slot === 'rims').map(part => {
+        const file = (part.art || part.id) + '.webp';
+        assert.ok(lock.sharedArt[file], file + ' must be reviewed before sale');
+        return lock.sharedArt[file];
+    });
+    assert.equal(new Set(wheelFaces).size, wheelFaces.length, 'Each aftermarket rim needs its own artwork');
     for (const car of allCars) {
         const record = lock.cars[car.id];
         assert.equal(record.year, car.year);

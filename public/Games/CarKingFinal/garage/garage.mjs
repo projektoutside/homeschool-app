@@ -1,6 +1,6 @@
 import { compatible, findCar, finishAt, lane, licenseFor, loadCatalog, nextHeat, performance, startRace } from './model.mjs';
 import { garageAction } from './wallet.mjs';
-import { vehicle } from './vehicle.mjs';
+import { rimImage, vehicle } from './vehicle.mjs';
 import { animateRace, splitTimes } from './race.mjs';
 
 const dialog = document.querySelector('#ck-garage');
@@ -81,6 +81,25 @@ function demoBuild() {
     else if (preview) build[selectedSlot] = preview;
     return build;
 }
+function displayBuild(car) {
+    if (view === 'results') return (screening?.race || state.last).player.build || {};
+    if (view === 'race' && state.race) return state.race.player.build || {};
+    if (view === 'custom' || view === 'tune') return demoBuild();
+    return state.builds[car.id] || {};
+}
+const estimate = (car, build = state.builds[car.id]) => performance(car, build).et.toFixed(2) + ' s';
+const estimateLabel = (car, build) => 'Est. ¼ mile · ' + estimate(car, build);
+
+function compareWithSelected(car) {
+    const selected = carById(state.selected);
+    if (!selected || selected.id === car.id) return '';
+    const gap = Math.round(performance(car, state.builds[car.id]).et * 100)
+        - Math.round(performance(selected, state.builds[selected.id]).et * 100);
+    const difference = gap ? (Math.abs(gap) / 100).toFixed(2) + ' s ' + (gap < 0 ? 'quicker than' : 'slower than')
+        : 'Same estimated time as';
+    return '<p class="ck-comparison">' + esc(difference + ' your ' + selected.name) + '</p>';
+}
+
 function cleanup() {
     stopRace?.();
     stopRace = null;
@@ -229,7 +248,7 @@ function picker(cars, market = false) {
                     '</strong><small>' +
                     c.year +
                     ' · ' +
-                    c.rarity +
+                    c.rarity + ' · ' + estimateLabel(c) +
                     '</small></span><b>' +
                     esc(market && !owns(c.id) ? pts(c.price) : 'Owned') +
                     '</b></button>',
@@ -244,6 +263,7 @@ function bay(c, cl = '') {
         cl +
         '"><div class="ck-stage-title">' +
         title(c.year + ' / ' + c.rarity, c.name) +
+        '<span class="ck-et">' + estimateLabel(c, displayBuild(c)) + '</span>' +
         '</div><div class="ck-display" data-vehicle></div></div>'
     );
 }
@@ -252,7 +272,7 @@ function savingsGoal() {
     if (!goal || owns(goal.id)) return '';
     const gap = Math.max(0, goal.price - balance);
     return '<section class="ck-license" aria-label="Savings goal"><div><strong>' +
-        esc(goal.name) + '</strong><span>Savings goal</span></div>' +
+        esc(goal.name) + '</strong><span>Savings goal · ' + estimateLabel(goal) + '</span></div>' +
         '<progress aria-label="Points saved" max="' + goal.price + '" value="' + Math.min(balance, goal.price) +
         '"></progress><small>' + (gap ? pts(gap) + ' to go · ' + Math.ceil(gap / 10) + ' correct guesses' : 'Ready to buy') +
         '</small>' + action('seeGoal', 'View car') + '</section>';
@@ -276,6 +296,7 @@ function garage() {
             '</div></section><section class="ck-panel">' +
             title('Collection · 0 cars', 'Your first car') +
             '<img class="ck-starter" src="./garage/art/prius/stock.webp" alt="Silver Toyota Prius"><p>The 2023 Prius costs 120 points. Each correct guess earns 10.</p>' +
+            '<strong>' + estimateLabel(carById('prius')) + '</strong>' +
             savingsGoal() +
             action('market', 'Shop for Cars', true) +
             action('quiz', 'Play Car King') +
@@ -329,8 +350,9 @@ function market() {
         esc(has ? 'Owned' : pts(c.price)) +
         '</b></div>' +
         '<small>' +
-        esc(c.engine + ' · ' + c.hp + ' hp · ' + c.drive + ' · ~' + c.et.toFixed(1) + ' s quarter mile') +
+        esc(c.engine + ' · ' + performance(c, installed()).hp + ' hp · ' + c.drive) +
         '</small>' +
+        compareWithSelected(c) +
         '<div class="ck-buttons">' +
         action(has ? 'choose' : 'buyCar', has ? 'Select in garage' : 'Review purchase', true) +
         (has ? '' : action('pinGoal', state.goal === c.id ? 'Remove savings goal' : 'Save for this car')) +
@@ -375,6 +397,8 @@ function workbench() {
     );
     const choices = all.filter((p) => p.slot === selectedSlot),
         key = preview || build[selectedSlot] || 'stock';
+    const rims = selectedSlot === 'rims';
+    if (rims) choices.sort((a, b) => a.price - b.price);
     const part = choices.find((p) => p.id === key),
         already = key === 'stock' || owns(c.id, key),
         active = (build[selectedSlot] || 'stock') === key;
@@ -398,7 +422,7 @@ function workbench() {
                     '</option>',
             )
             .join('') +
-        '</select></label><div class="ck-choices">' +
+        '</select></label><div class="ck-choices' + (rims ? ' ck-rim-shelf' : '') + '">' +
         [{ id: 'stock', name: stockNames[selectedSlot] }, ...choices]
             .map(
                 (p) =>
@@ -406,8 +430,9 @@ function workbench() {
                     p.id +
                     '" aria-pressed="' +
                     (p.id === key) +
-                    '"><span>' +
-                    esc(p.name) +
+                    '">' +
+                    (rims ? '<img src="' + esc(rimImage(c, p.id === 'stock' ? null : p)) + '" alt="">' : '') +
+                    '<span>' + esc(p.name) +
                     '</span><b>' +
                     ((build[selectedSlot] || 'stock') === p.id
                         ? 'Installed'
@@ -420,7 +445,7 @@ function workbench() {
         '</div><dl class="ck-spec">' +
         info('Power', after.hp + ' hp') +
         (selectedSlot === 'weight' ? info('Weight', before.mass + ' → ' + after.mass + ' lb') : '') +
-        info('Est. quarter mile', before.et.toFixed(2) + ' → ' + after.et.toFixed(2) + ' s') +
+        info('Est. quarter mile', (before.et !== after.et ? before.et.toFixed(2) + ' → ' : '') + after.et.toFixed(2) + ' s') +
         (after.et < before.et
             ? info('Estimated gain', (before.et - after.et).toFixed(3) + ' s quicker')
             : '') +
@@ -490,13 +515,13 @@ function cups() {
     }).join('');
     return `<div class="ck-layout ck-cup-layout"><section class="ck-bay ck-venue-${cup.id}">
         <div class="ck-stage-title">${title(cup.venue, cup.name)}</div><div class="ck-display" data-vehicle></div>
-        <div class="ck-entry-name">${esc(c.year+' '+c.name)}</div></section><section class="ck-panel ck-cup-panel">
+        <div class="ck-entry-name">${esc(c.year+' '+c.name)} · ${estimateLabel(c)}</div></section><section class="ck-panel ck-cup-panel">
         <div class="ck-tickets" aria-label="Championship cups">${tickets}</div>
         <h3>${progress?.best ? medals[progress.best]+' trophy' : 'Three-heat championship'}</h3>
         <p>Earn a star for a win and another for meeting the time target. Finish all three heats for Bronze, earn 3 stars for Silver or 5 for Gold.</p>
         <ol class="ck-heat-board" aria-label="Heat results">${rounds}</ol>
         <small>Medal purse · Bronze ${pts(cup.prizes[1])} / Silver ${pts(cup.prizes[2])} / Gold ${pts(cup.prizes[3])}. A better medal pays the difference.</small>
-        ${entries.length ? `<label class="ck-field">Race entry<select id="ck-entry">${entries.map(car=>`<option value="${car.id}" ${car.id===c.id?'selected':''}>${esc(car.year+' '+car.name)}</option>`).join('')}</select></label>` : ''}
+        ${entries.length ? `<label class="ck-field">Race entry<select id="ck-entry">${entries.map(car=>`<option value="${car.id}" ${car.id===c.id?'selected':''}>${esc(car.year+' '+car.name)} · ${estimateLabel(car)}</option>`).join('')}</select></label>` : ''}
         ${state.race ? action('resumeOfficial','Resume active race',true) : entries.length ?
             action('cupRace',(heats.length === cup.targets.length ? 'New series' : 'Stage heat '+(index+1))+' · '+target+' s target',true) :
             action('cupShop','Shop '+cup.class.toLowerCase()+' cars',true)}</section></div>`;
@@ -574,7 +599,7 @@ function racing() {
             .map(
                 ([lane, name, key]) =>
                     `<div class="ck-channel ck-channel-${key}"><span class="ck-lane-num">${key === 'near' ? '01' : '02'}</span>
-             <div class="ck-driver"><strong>${esc(name)}</strong><small>${esc(carById(lane.car).name)}</small></div>
+             <div class="ck-driver"><strong>${esc(name)}</strong><small>${esc(carById(lane.car).name)}</small><small class="ck-lane-estimate">${estimateLabel(carById(lane.car), lane.build || {})}</small></div>
              <div class="ck-speed"><b data-speed="${key}">0</b> mph</div><small data-gear="${key}">Staged</small>
              <progress data-lane="${key}" value="0" max="1320" aria-label="${esc(name)} distance"></progress></div>`,
             )
@@ -630,6 +655,7 @@ function results() {
         [
             ['Reaction', ms(p.rt), ms(q.rt)],
             ...nearSplits.map((s, i) => [s.label, ms(s.ms), ms(farSplits[i].ms)]),
+            ['Est. ¼ mile', estimate(carById(p.car), p.build || {}), estimate(carById(q.car), q.build || {})],
             ['Elapsed', ms(p.et), ms(q.et)],
             ['Trap', p.trap + ' mph', q.trap + ' mph'],
             ['Total', ms(p.rt + p.et), ms(q.rt + q.et)],
@@ -656,6 +682,7 @@ function results() {
 function render() {
     if (!dialog.open) return;
     cleanup();
+    const shelfTop = dialog.querySelector('.ck-rim-shelf')?.scrollTop || 0;
     const focus = document.activeElement;
     const lastKey = focus?.dataset.do,
         lastId = focus?.dataset.id;
@@ -693,6 +720,8 @@ function render() {
         (alertText ? '<div role="alert" class="ck-error">' + esc(alertText) + '</div>' : '') +
         sections[view]() +
         '</div>';
+    const shelf = dialog.querySelector('.ck-rim-shelf');
+    if (shelf) shelf.scrollTop = shelfTop;
     const list = dialog.querySelector('.ck-list');
     const selected = list?.querySelector('[aria-pressed="true"]');
     if (selected) {
@@ -709,15 +738,7 @@ function render() {
                 : view === 'race' && state.race
                   ? carById(state.race.player.car)
                   : c;
-        const build =
-            view === 'results'
-                ? (screening?.race || state.last).player.build
-                : view === 'race' && state.race
-                  ? state.race.player.build
-                  : ['custom', 'tune'].includes(view)
-                    ? demoBuild()
-                    : state.builds[stageCar.id] || {};
-        mount.append(vehicle(stageCar, rigs[stageCar.id], build));
+        mount.append(vehicle(stageCar, rigs[stageCar.id], displayBuild(stageCar), catalog));
     }
     if (view === 'racing')
         stopRace = animateRace(
@@ -743,9 +764,10 @@ function render() {
             '<section>' +
             title('Purchase review', name) +
             '<dl class="ck-spec">' +
+            info('Est. quarter mile', estimate(c, confirm.partId ? demoBuild() : {})) +
             info('Price', pts(price)) +
             info(short ? 'Points needed' : 'Balance after purchase', pts(Math.abs(balance - price))) +
-            '</dl><div class="ck-buttons">' +
+            '</dl>' + (confirm.partId ? '' : compareWithSelected(c)) + '<div class="ck-buttons">' +
             action('cancel', 'Cancel') +
             action(short ? 'quiz' : 'confirmBuy', short ? 'Earn points' : 'Buy · ' + pts(price), true) +
             '</div></section>';
