@@ -457,7 +457,8 @@ export function usePWA(): UsePWAReturn {
 
           const runInitialUpdateCheck = () => {
             deferredUpdateListenersCleanup?.();
-            runUpdateCheck();
+            // A newer build reported by the controller triggers a worker update.
+            checkForUpdatesFromSWRef.current();
           };
 
           const scheduleIdleCheck = () => {

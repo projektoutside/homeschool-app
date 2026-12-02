@@ -110,6 +110,13 @@ export const useAppAssetPrefetch = ({
       deferredTasks.push(scheduleDeferredTask(task, timeoutMs));
     };
 
+    const queueRoutePrefetch = (timeoutMs: number, ...loaders: RouteLoader[]) => {
+      queueTask(() => {
+        // A reload can cancel these optional imports while the page is unloading.
+        void Promise.allSettled(loaders.map(load => load()));
+      }, timeoutMs);
+    };
+
     if (shouldWarmHomeAdjacentRoutes) {
       queueTask(() => {
         ensurePrefetchLink('link[data-prefetch="homeschool-classroom-app-prefetch"]', () => {
@@ -141,21 +148,11 @@ export const useAppAssetPrefetch = ({
         });
       });
 
-      queueTask(() => {
-        void loadHomeRoute();
-        void loadClassroomRoute();
-        void loadHTMLViewerRoute();
-        void loadViewerRoute();
-      }, 2500);
+      queueRoutePrefetch(2500, loadHomeRoute, loadClassroomRoute, loadHTMLViewerRoute, loadViewerRoute);
     } else if (shouldWarmClassroomAdjacentRoutes) {
-      queueTask(() => {
-        void loadHTMLViewerRoute();
-        void loadViewerRoute();
-      }, 2000);
+      queueRoutePrefetch(2000, loadHTMLViewerRoute, loadViewerRoute);
     } else if (normalizedRoutePath === '/html-viewer') {
-      queueTask(() => {
-        void loadViewerRoute();
-      }, 2000);
+      queueRoutePrefetch(2000, loadViewerRoute);
     } else if (normalizedRoutePath.startsWith('/play/') || normalizedRoutePath.startsWith('/open/')) {
       queueTask(() => {
         ensurePrefetchLink('link[data-prefetch="homeschool-home-app-prefetch"]', () => {
