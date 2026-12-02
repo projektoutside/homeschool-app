@@ -15,7 +15,7 @@ class AdvancedVoiceSystem {
         this.duckedGain = 0.35;
         this.isListeningMode = false;
         this.clipCache = new Map();
-        this.protectedPlaybackToken = null;
+        this.playback = null;
 
         // List of available MP3 files for the "asking" phase (What car is this?)
         this.askingClips = [
@@ -147,7 +147,7 @@ class AdvancedVoiceSystem {
 
         if (this.audioContext.state === 'suspended') {
             try {
-                await this.audioContext.resume();
+                void this.audioContext.resume().catch(() => {});
             } catch (e) {
                 // Ignore; browser may require additional user gesture in edge cases.
             }
@@ -186,7 +186,7 @@ class AdvancedVoiceSystem {
             return cached.audio;
         }
 
-        const audio = await this.createManagedAudio(normalizedPath);
+        const audio = await this.createManagedAudio(path);
 
         return new Promise((resolve) => {
             let settled = false;
@@ -236,80 +236,7 @@ class AdvancedVoiceSystem {
 
     // Helper to play two clips in sequence seamlessly
     playSequence(firstPath, secondPath) {
-        if (!this.enabled) return Promise.resolve();
-        this.cancel();
-
-        return new Promise(async (resolve) => {
-            const audio1 = await this.createManagedAudio(firstPath);
-            const audio2 = await this.createManagedAudio(secondPath);
-
-            // Preload both for seamless transition
-            audio1.load();
-            audio2.load();
-
-            let firstFinished = false;
-
-            audio1.onended = () => {
-                firstFinished = true;
-                console.log(`🔊 Seq part 1 done, playing part 2: ${secondPath}`);
-
-                // CRITICAL FIX: Update currentAudio to the new track so it can be cancelled
-                this.currentAudio = audio2;
-                this.currentAudioElement = audio2;
-                this.currentSourceNode = audio2.__sourceNode || null;
-
-                const playPromise2 = audio2.play();
-                if (playPromise2 !== undefined) {
-                    playPromise2.catch(e => {
-                        console.warn("Audio 2 failed:", e);
-                        this.currentAudio = null;
-                        resolve();
-                    });
-                }
-            };
-
-            audio2.onended = () => {
-                this.currentAudio = null;
-                this.currentAudioElement = null;
-                this.currentSourceNode = null;
-                resolve();
-            };
-
-            // Error handling fallback
-            audio1.onerror = () => {
-                console.warn("Audio 1 error, skipping to Audio 2");
-                this.currentAudio = audio2;
-                this.currentAudioElement = audio2;
-                this.currentSourceNode = audio2.__sourceNode || null;
-                audio2.play().catch(() => {
-                    this.currentAudio = null;
-                    this.currentAudioElement = null;
-                    this.currentSourceNode = null;
-                    resolve();
-                });
-            };
-
-            // Start sequence
-            this.currentAudio = audio1;
-            this.currentAudioElement = audio1;
-            this.currentSourceNode = audio1.__sourceNode || null;
-            const playPromise = audio1.play();
-
-            if (playPromise !== undefined) {
-                playPromise.catch(e => {
-                    console.warn("Audio 1 playback failed, skipping to Audio 2:", e);
-                    this.currentAudio = audio2;
-                    this.currentAudioElement = audio2;
-                    this.currentSourceNode = audio2.__sourceNode || null;
-                    audio2.play().catch(() => {
-                        this.currentAudio = null;
-                        this.currentAudioElement = null;
-                        this.currentSourceNode = null;
-                        resolve();
-                    });
-                });
-            }
-        });
+        return this.playTracks([firstPath, secondPath]);
     }
 
     playCorrectSequence(carVoicePath) {
@@ -365,187 +292,95 @@ class AdvancedVoiceSystem {
 
     // Play a specific audio file
     playClip(path, options = {}) {
-        if (!this.enabled) return Promise.resolve();
+        return this.playTracks([path], options);
+    }
 
-        const {
-            protectFromCancel = false,
-            forceCancelExisting = false,
-            reusePreloaded = true,
-            onPlaybackStart = null,
-            onPlaybackReady = null,
-            onPlaybackEnd = null,
-            readyLeadMs = 0
-        } = options;
-
-        this.cancel({ force: !!forceCancelExisting }); // Stop any currently playing audio
-
-        const playbackToken = Symbol('voice-playback-token');
-        if (protectFromCancel) {
-            this.protectedPlaybackToken = playbackToken;
+    async playTracks(paths, options = {}) {
+        if (!this.enabled || (this.playback?.protected && !options.forceCancelExisting)) return;
+        this.cancel({ force: true });
+        const controller = new AbortController();
+        const playback = { controller, protected: Boolean(options.protectFromCancel) };
+        this.playback = playback;
+        try {
+            for (const path of paths) {
+                if (controller.signal.aborted) break;
+                try {
+                    const cached = options.reusePreloaded !== false && this.clipCache.get(encodeURI(path));
+                    const audio = cached?.audio || await this.createManagedAudio(path);
+                    if (controller.signal.aborted) break;
+                    await this.playTrack(audio, path, options, controller.signal);
+                } catch (error) {
+                    console.warn('Car King narration unavailable:', path, error);
+                }
+            }
+        } finally {
+            if (this.playback === playback) this.playback = null;
         }
+    }
 
-        return new Promise(async (resolve) => {
-            const normalizedPath = encodeURI(path);
-
-            let managedAudio = null;
-            if (reusePreloaded) {
-                const cached = this.clipCache.get(normalizedPath);
-                if (cached?.audio) {
-                    managedAudio = cached.audio;
-                }
-            }
-
-            if (!managedAudio) {
-                managedAudio = await this.createManagedAudio(normalizedPath);
-            }
-
-            this.currentAudio = managedAudio;
-            this.currentAudioElement = this.currentAudio;
-            this.currentSourceNode = this.currentAudio.__sourceNode || null;
-
-            let playbackStarted = false;
-            let playbackReady = false;
-            let readyTimer = null;
-
-            const clearProtectionIfOwned = () => {
-                if (this.protectedPlaybackToken === playbackToken) {
-                    this.protectedPlaybackToken = null;
-                }
+    playTrack(audio, path, options, signal) {
+        return new Promise((resolve) => {
+            let started = false;
+            let ready = false;
+            let settled = false;
+            let readyTimer;
+            let stallTimer;
+            const notify = callback => callback?.({
+                at: performance.now(), path, duration: audio.duration || 0, currentTime: audio.currentTime || 0
+            });
+            const scheduleReady = () => {
+                clearTimeout(readyTimer);
+                if (!started || ready || !options.onPlaybackReady || !Number.isFinite(audio.duration)) return;
+                const delay = (audio.duration - audio.currentTime) * 1000 - (options.readyLeadMs || 0);
+                readyTimer = setTimeout(() => { ready = true; notify(options.onPlaybackReady); }, Math.max(0, delay));
             };
-
-            const clearReadyTimer = () => {
-                if (readyTimer) {
-                    clearTimeout(readyTimer);
-                    readyTimer = null;
-                }
-            };
-
-            const markPlaybackStarted = () => {
-                if (playbackStarted) return;
-                playbackStarted = true;
-                if (typeof onPlaybackStart === 'function') {
-                    try {
-                        onPlaybackStart({ at: performance.now(), path: normalizedPath });
-                    } catch (e) {
-                        console.warn('onPlaybackStart callback failed:', e);
-                    }
-                }
-                schedulePlaybackReady();
-            };
-
-            const markPlaybackReady = () => {
-                if (playbackReady) return;
-                playbackReady = true;
-                clearReadyTimer();
-                if (typeof onPlaybackReady === 'function') {
-                    try {
-                        onPlaybackReady({
-                            at: performance.now(),
-                            path: normalizedPath,
-                            duration: this.currentAudio?.duration || 0,
-                            currentTime: this.currentAudio?.currentTime || 0
-                        });
-                    } catch (e) {
-                        console.warn('onPlaybackReady callback failed:', e);
-                    }
-                }
-            };
-
-            const schedulePlaybackReady = () => {
-                if (playbackReady || typeof onPlaybackReady !== 'function') return;
-
-                const audio = this.currentAudio;
-                const duration = audio?.duration;
-                if (!Number.isFinite(duration) || duration <= 0) return;
-
-                const remainingMs = Math.max(((duration - (audio.currentTime || 0)) * 1000) - readyLeadMs, 0);
-                clearReadyTimer();
-                readyTimer = setTimeout(() => {
-                    if (!this.currentAudio || this.currentAudio !== audio) return;
-                    markPlaybackReady();
-                }, remainingMs);
-            };
-
-            this.currentAudio.onplaying = () => {
-                markPlaybackStarted();
-            };
-
-            this.currentAudio.onloadedmetadata = () => {
-                schedulePlaybackReady();
-            };
-
-            this.currentAudio.ondurationchange = () => {
-                schedulePlaybackReady();
-            };
-
-            // Handle completion
-            this.currentAudio.onended = () => {
-                clearReadyTimer();
-                this.currentAudio = null;
-                this.currentAudioElement = null;
-                this.currentSourceNode = null;
-                clearProtectionIfOwned();
-                if (typeof onPlaybackEnd === 'function') {
-                    try {
-                        onPlaybackEnd({ at: performance.now(), path: normalizedPath });
-                    } catch (e) {
-                        console.warn('onPlaybackEnd callback failed:', e);
-                    }
-                }
+            const finish = (ended = false) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(readyTimer);
+                clearTimeout(stallTimer);
+                signal.removeEventListener('abort', stop);
+                audio.onplaying = audio.onloadedmetadata = audio.ondurationchange = null;
+                audio.ontimeupdate = audio.onended = audio.onerror = null;
+                if (!ended) audio.pause();
+                this.currentAudio = this.currentAudioElement = this.currentSourceNode = null;
                 resolve();
+                if (ended) notify(options.onPlaybackEnd);
             };
-
-            // Handle errors
-            this.currentAudio.onerror = (e) => {
-                console.warn(`⚠️ Failed to play audio file: ${path}`, e);
-                clearReadyTimer();
-                this.currentAudio = null;
-                this.currentAudioElement = null;
-                this.currentSourceNode = null;
-                clearProtectionIfOwned();
-                resolve();
+            const stop = () => finish();
+            const watchProgress = () => {
+                clearTimeout(stallTimer);
+                stallTimer = setTimeout(stop, 8000);
             };
-
-            // Play
-            this.currentAudio.preload = 'auto';
-            this.currentAudio.load(); // Ensure it's loaded
-            const playPromise = this.currentAudio.play();
-
-            if (playPromise !== undefined) {
-                playPromise.catch(e => {
-                    console.warn(`⚠️ Audio playback interrupted or failed: ${path}`, e);
-                    clearReadyTimer();
-                    this.currentAudio = null;
-                    this.currentAudioElement = null;
-                    this.currentSourceNode = null;
-                    clearProtectionIfOwned();
-                    resolve();
-                });
+            this.currentAudio = this.currentAudioElement = audio;
+            this.currentSourceNode = audio.__sourceNode || null;
+            audio.currentTime = 0;
+            const onPlaying = () => {
+                if (!started) { started = true; notify(options.onPlaybackStart); }
+                scheduleReady();
+                watchProgress();
+            };
+            audio.onplaying = onPlaying;
+            audio.onloadedmetadata = audio.ondurationchange = scheduleReady;
+            audio.onended = () => finish(true);
+            audio.onerror = stop;
+            audio.ontimeupdate = watchProgress;
+            signal.addEventListener('abort', stop, { once: true });
+            watchProgress();
+            try {
+                Promise.resolve(audio.play()).then(() => {
+                    if (!settled && !started && !audio.paused) onPlaying();
+                }, stop);
+            } catch {
+                stop();
             }
-
-            // Safety watchdog: some mobile browsers can skip onplaying callback.
-            setTimeout(() => {
-                if (!playbackStarted && this.currentAudio && !this.currentAudio.paused) {
-                    markPlaybackStarted();
-                }
-            }, 240);
         });
     }
 
-    cancel(options = {}) {
-        const { force = false } = options;
-        if (this.protectedPlaybackToken && !force) {
-            return;
-        }
-
-        if (this.currentAudio) {
-            this.currentAudio.pause();
-            this.currentAudio.currentTime = 0;
-            this.currentAudio = null;
-        }
-        this.currentAudioElement = null;
-        this.currentSourceNode = null;
-        this.protectedPlaybackToken = null;
+    cancel({ force = false } = {}) {
+        if (!this.playback || (this.playback.protected && !force)) return;
+        this.playback.controller.abort();
+        this.playback = null;
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -606,7 +441,7 @@ class AdvancedVoiceSystem {
     // Configuration methods
     setEnabled(enabled) {
         this.enabled = enabled;
-        if (!enabled) this.cancel();
+        if (!enabled) this.cancel({ force: true });
     }
 
 

@@ -61,9 +61,9 @@
     </div>
 
     <!-- SETTINGS MODAL -->
-    <div id="settingsOverlay" class="settings-overlay">
+    <div id="settingsOverlay" class="settings-overlay" role="dialog" aria-labelledby="settingsTitle" inert>
         <div class="settings-modal">
-            <h2 class="settings-title">Game Settings</h2>
+            <h2 id="settingsTitle" class="settings-title">Game Settings</h2>
             <div class="settings-options">
                 <button class="setting-option selected" type="button" data-mode="voice">Say the answer</button>
                 <button class="setting-option" type="button" data-mode="choice">Pick an answer</button>
@@ -179,7 +179,10 @@
             <div class="car-display">
                 <div id="carImageContainer" class="car-image-container">
                     <img id="carImage" class="car-image" alt="Mystery Car">
-                    <div class="loading-spinner">🚗 Loading next car...</div>
+                    <div class="loading-spinner" aria-live="polite">
+                        <span id="photoStatus">Loading next car…</span>
+                        <button type="button" id="retryPhotoBtn" class="menu-btn hidden">Retry photo</button>
+                    </div>
                 </div>
             </div>
 

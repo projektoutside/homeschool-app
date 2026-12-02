@@ -1267,6 +1267,10 @@ body.size-xl .car-image-container {
     transition: opacity 0.3s ease;
 }
 
+.settings-overlay[inert] {
+    visibility: hidden;
+}
+
 .settings-overlay.visible {
     opacity: 1;
     pointer-events: auto;
