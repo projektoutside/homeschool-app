@@ -1144,6 +1144,9 @@ export function createRuntimeGlbPropFactory({
           sourceTemplateRoot: loadState.sourceTemplateRoot,
           sourceTemplatePair: loadState.sourceTemplatePair,
         };
+      }).catch((error) => {
+        loadState.promise = null;
+        throw error;
       });
     }
     return loadState.promise;
@@ -1151,6 +1154,9 @@ export function createRuntimeGlbPropFactory({
 
   const ensurePresentedTemplateState = async () => {
     const sourceTemplateState = await ensureSourceTemplateState();
+    if (loadState.presentedTemplateRoot || loadState.presentedTemplatePair) {
+      return { draftTemplateRoot: loadState.presentedTemplateRoot, draftTemplatePair: loadState.presentedTemplatePair };
+    }
     const sourceTemplateRoot = sourceTemplateState?.sourceTemplateRoot || null;
     const sourceTemplatePair = sourceTemplateState?.sourceTemplatePair || null;
     if (slotKey !== 'wingSet') {

@@ -232,11 +232,42 @@ test('release staging moves every large content directory out of the base module
   }
 
   assert.match(staging, /Resolve-Path -LiteralPath/);
-  assert.match(staging, /Remove-Item -LiteralPath \$_\.FullName -Recurse -Force/);
+  assert.match(staging, /Remove-Item -LiteralPath \$item\.FullName -Recurse -Force/);
   assert.match(staging, /Move-Item -LiteralPath \$sourcePath -Destination \$packAssetsRoot/);
   assert.match(staging, /asset-pack-sizes\.json/);
   assert.match(release, /\$env:BASE_PATH\s*=\s*'\.\/'/);
   assert.match(release, /Stage-AndroidAssetPack\.ps1/);
+});
+
+test('incomplete Android staging preserves the previous pack and every remaining source', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'homeschool-pack-staging-'));
+  temporaryBundleRoots.add(root);
+  const base = path.join(root, 'android/app/src/main/assets/public');
+  const pack = path.join(root, 'android/game_assets/src/main/assets');
+  const scripts = path.join(root, 'scripts');
+  const stage = path.join(scripts, 'Stage-AndroidAssetPack.ps1');
+  const directories = ['Games', 'HomePageAPP', 'PolygonAPP', '3dClass', 'Worksheets', 'FinalGraph'];
+  await mkdir(scripts);
+  await mkdir(pack, { recursive: true });
+  await writeFile(stage, await readSource('scripts/Stage-AndroidAssetPack.ps1'));
+  await writeFile(path.join(pack, 'previous.txt'), 'previous pack');
+  for (const name of directories) {
+    await mkdir(path.join(base, name), { recursive: true });
+    await writeFile(path.join(base, name, 'asset.txt'), name);
+  }
+  await assert.rejects(runPowerShellFile(stage), /Required Android asset directory is missing/);
+  assert.equal(await readFile(path.join(pack, 'previous.txt'), 'utf8'), 'previous pack');
+  for (const name of directories) {
+    assert.equal(await readFile(path.join(base, name, 'asset.txt'), 'utf8'), name);
+  }
+  await mkdir(path.join(base, 'MathWorksheetCreator'));
+  await runPowerShellFile(stage);
+  const manifest = JSON.parse((await readFile(path.join(pack, 'asset-pack-sizes.json'), 'utf8')).replace(/^\uFEFF/, ''));
+  assert.equal(manifest.totalBytes, directories.join('').length);
+  await assert.rejects(runPowerShellFile(stage), /Required Android asset directory is missing/);
+  for (const name of directories) {
+    assert.equal(await readFile(path.join(pack, name, 'asset.txt'), 'utf8'), name);
+  }
 });
 
 test('release build inspects both bundle modules and enforces the base size limit', async () => {

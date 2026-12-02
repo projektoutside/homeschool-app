@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as tus from 'tus-js-client';
+import guestFits from '../../resources/xio/fit-v01.json';
+import moonMothUrl from '../../resources/xio/moon-moth-wings/moon-moth-wings.glb?url';
+import starCrownUrl from '../../resources/xio/floating-star-crown/floating-star-crown.glb?url';
 import { useAuth } from '../context/AuthContext';
 import { supabase, isSupabaseConfigured, supabaseUrl } from '../lib/supabase';
 import {
@@ -43,6 +46,21 @@ const DEFAULT_CATEGORY_DEFINITIONS: ReadonlyArray<HomepageCategoryRecord> = Obje
 
 type HomepageCategoryRow = Record<string, unknown>;
 type HomepagePropRow = Record<string, unknown>;
+
+const guestAssetUrls: Record<string, string> = {
+  'moon-moth-wings': moonMothUrl,
+  'floating-star-crown': starCrownUrl,
+};
+const guestCatalog = buildHomepageCatalogSnapshot({
+  updatedAt: '2026-12-02T00:00:00Z',
+  categories: [...DEFAULT_CATEGORY_DEFINITIONS],
+  props: guestFits.map((fit) => {
+    const assetUrl = guestAssetUrls[fit.key];
+    const prop = normalizeHomepageProp({ ...fit, assetUrl });
+    if (!assetUrl || !prop) throw new Error(`Invalid bundled Xio prop: ${fit.key}`);
+    return prop;
+  }),
+});
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (error instanceof Error && typeof error.message === 'string' && error.message.trim()) {
@@ -291,6 +309,7 @@ export const useHomepageCatalog = ({
   }, []);
 
   const refresh = useCallback(async () => {
+    if (isGuest) return guestCatalog;
     if (!shouldUseRemoteCatalog) {
       return buildHomepageCatalogSnapshot({
         categories: categoriesRef.current,
@@ -364,7 +383,7 @@ export const useHomepageCatalog = ({
     setProps(nextProps);
     setIsLoading(false);
     return buildHomepageCatalogSnapshot({ categories: nextCategories, props: nextProps });
-  }, [includeInactive, shouldUseRemoteCatalog]);
+  }, [includeInactive, isGuest, shouldUseRemoteCatalog]);
 
   useEffect(() => {
     if (!shouldUseRemoteCatalog) {
@@ -597,11 +616,11 @@ export const useHomepageCatalog = ({
     return refresh();
   }, [canManage, ensureWritableManagerSession, refresh]);
 
-  const snapshot = useMemo<HomepageCatalogSnapshot>(() => buildHomepageCatalogSnapshot({ categories, props }), [categories, props]);
+  const snapshot = useMemo<HomepageCatalogSnapshot>(() => isGuest ? guestCatalog : buildHomepageCatalogSnapshot({ categories, props }), [isGuest, categories, props]);
 
   return {
-    categories,
-    props,
+    categories: isGuest ? guestCatalog.categories : categories,
+    props: isGuest ? guestCatalog.props : props,
     snapshot,
     canManage,
     isLoading: shouldUseRemoteCatalog ? isLoading : false,

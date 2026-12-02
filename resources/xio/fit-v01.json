@@ -1,0 +1,36 @@
+[
+  {
+    "key": "moon-moth-wings",
+    "label": "Moon-Moth Wings",
+    "description": "Silver crescents cradle moonstones above a pair of plum and lilac enamel wings.",
+    "categoryKey": "wingSet",
+    "rarity": "legendaryDark",
+    "active": true,
+    "archived": false,
+    "mysteryBoxEnabled": true,
+    "attachment": {
+      "position": [1.62, -0.55, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1.03, 0.92, 1.06],
+      "mirrorMode": "paired"
+    },
+    "preview": { "wingMotion": { "linked": true, "master": { "flapHz": 0.87, "amplitude": 0.75 } } }
+  },
+  {
+    "key": "floating-star-crown",
+    "label": "Floating Star Crown",
+    "description": "A floating gold circlet with a cobalt channel and a sapphire set into its central star.",
+    "categoryKey": "headWear",
+    "rarity": "legendaryLight",
+    "active": true,
+    "archived": false,
+    "mysteryBoxEnabled": true,
+    "attachment": {
+      "position": [0, 3.37, -1.65],
+      "rotation": [0.35, 0, 0],
+      "scale": [2.58, 2.58, 2.58],
+      "mirrorMode": "single"
+    },
+    "preview": {}
+  }
+]

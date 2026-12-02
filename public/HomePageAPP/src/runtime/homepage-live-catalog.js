@@ -73,6 +73,18 @@ export const normalizeHomepagePropKey = (value) => (
     : ''
 );
 
+export function createUniqueHomepagePropKey(label, existingProps) {
+  const base = normalizeHomepagePropKey(label) || 'prop';
+  const props = Array.isArray(existingProps) ? existingProps : [];
+  const keys = new Set(props.map((prop) => normalizeHomepagePropKey(prop?.key)));
+  let candidate = base;
+  for (let number = 2; keys.has(candidate); number++) {
+    const suffix = `-${number}`;
+    candidate = base.slice(0, 80 - suffix.length) + suffix;
+  }
+  return candidate;
+}
+
 export const buildHomepageMysteryTestOverride = ({
   propKey,
   snapshotUpdatedAt = null,

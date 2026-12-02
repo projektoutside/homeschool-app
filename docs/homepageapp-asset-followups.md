@@ -8,7 +8,7 @@ This list tracks report-only oversized `HomePageAPP` assets that were intentiona
   Replace with a lightweight poster image plus a compressed looping video fallback, or re-export as a substantially smaller animated format with measured decode cost on mobile Safari.
 
 - `HomePageAPP/Images/PROPS/Wings/*.glb` at 11.8 MB to 13.7 MB each
-  Re-export with mesh compression, texture atlasing, and KTX2-compressed textures. Validate loader compatibility before changing runtime formats.
+  Compare a simplified mesh and atlased embedded textures with the original at summon size. The current homepage loader has no Draco, Meshopt or KTX2 decoder configured.
 
 ## Secondary Priority
 
@@ -22,5 +22,6 @@ This list tracks report-only oversized `HomePageAPP` assets that were intentiona
 ## Validation Requirements
 
 - Re-run `npm run audit:assets` after each asset batch.
+- Run `npm run check:xio` for the built-in prop catalog and `npm run check:xio -- "path/to/draft.glb"` before importing a new model.
 - Smoke test `HomePageAPP` on desktop, Android phone viewport, iPhone Safari viewport, and tablet viewport.
 - For any wing-model optimization, verify idle animation, attachment points, transparency, and memory behavior inside the live homepage scene.

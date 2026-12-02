@@ -20,6 +20,7 @@ import {
   getWingBaseReferenceOptions,
   inferWingReferenceSignature,
 } from './random-prop-generator-config.js';
+import { createUniqueHomepagePropKey } from '../runtime/homepage-live-catalog.js';
 
 const DEFAULT_THEME_VALUE = 'royal';
 const DEFAULT_RARITY_VALUE = 'rare';
@@ -446,27 +447,6 @@ export function normalizeGeneratedWingRecipe(value) {
 const normalizeRequestedTheme = (value) => {
   const resolved = resolveThemeOption(value);
   return resolved ? resolved.value : '';
-};
-
-const createExistingKeySet = (existingProps) => {
-  const values = Array.isArray(existingProps) ? existingProps : [];
-  return new Set(
-    values
-      .map((entry) => normalizeSlug(typeof entry?.key === 'string' ? entry.key : ''))
-      .filter(Boolean)
-  );
-};
-
-const buildUniqueKey = (label, existingKeys) => {
-  const baseKey = normalizeSlug(label) || 'generated-wing-prop';
-  if (!existingKeys.has(baseKey)) {
-    return baseKey;
-  }
-  let suffix = 2;
-  while (existingKeys.has(`${baseKey}-${suffix}`)) {
-    suffix += 1;
-  }
-  return `${baseKey}-${suffix}`;
 };
 
 const buildThemeDescriptor = (rng, themeValue) => pickRandom(rng, THEME_NAME_LIBRARY[themeValue] || [getGeneratorOptionLabel(GENERATOR_THEME_OPTIONS, themeValue, 'Generated')], 'Generated');
@@ -1056,8 +1036,7 @@ export function generateRandomWingDraft(formInput, {
   const themeDescriptor = buildThemeDescriptor(rng, themeConfig.value);
   const structureDescriptor = buildStructureDescriptor(rng, structureFamily.id);
   const label = `${themeDescriptor} ${structureDescriptor} Wings`;
-  const existingKeys = createExistingKeySet(existingProps);
-  const key = buildUniqueKey(label, existingKeys);
+  const key = createUniqueHomepagePropKey(label, existingProps);
 
   const summary = buildSummaryObject({
     categoryOption,

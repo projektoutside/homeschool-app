@@ -277,14 +277,7 @@ class ReferenceEye {
   }
 }
 
-export function createXioCharacter({
-  THREE,
-  SVGLoader,
-  scene,
-  svgData = XIO_DEFAULT_SVG_DATA,
-  scale = 0.1,
-  baseCreatureScale = 0.45,
-}) {
+export function createXioBodyRig({ THREE, scene, svgData, scale, baseCreatureScale }) {
   const stuntRig = new THREE.Group();
   scene.add(stuntRig);
 
@@ -309,6 +302,92 @@ export function createXioCharacter({
   bodyMesh.userData.previewRole = 'body';
   creatureGroup.add(bodyMesh);
 
+  return { stuntRig, creatureGroup, materialBody, bodyMesh };
+}
+
+export function createXioWingRig({ THREE, SVGLoader, creatureGroup, svgData, scale }) {
+  const leftWingGroup = new THREE.Group();
+  leftWingGroup.position.set(-1.05, 0.95, -0.1);
+  leftWingGroup.userData.basePosition = leftWingGroup.position.clone();
+  creatureGroup.add(leftWingGroup);
+
+  const rightWingGroup = new THREE.Group();
+  rightWingGroup.position.set(1.05, 0.95, -0.1);
+  rightWingGroup.userData.basePosition = rightWingGroup.position.clone();
+  creatureGroup.add(rightWingGroup);
+
+  const leftWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingLeft, 'left', scale);
+  leftWingBaseMesh.userData.previewWingBase = 'left';
+  leftWingGroup.add(leftWingBaseMesh);
+
+  const rightWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingRight, 'right', scale);
+  rightWingBaseMesh.userData.previewWingBase = 'right';
+  rightWingGroup.add(rightWingBaseMesh);
+
+  return { leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh };
+}
+
+export function createXioEquipmentSlots({ THREE, creatureGroup, leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh }) {
+  const propsRig = new THREE.Group();
+  creatureGroup.add(propsRig);
+
+  const slotAnchors = {};
+  Object.values(XIO_SLOT_DEFINITIONS).forEach((slotDefinition) => {
+    if (slotDefinition.mode === 'paired') {
+      slotAnchors[slotDefinition.key] = {
+        left: leftWingGroup,
+        right: rightWingGroup,
+        baseLeft: leftWingBaseMesh,
+        baseRight: rightWingBaseMesh,
+      };
+      return;
+    }
+    if (slotDefinition.mode === 'appearance') {
+      slotAnchors[slotDefinition.key] = { anchor: null };
+      return;
+    }
+    const anchor = new THREE.Group();
+    const position = slotDefinition.position || [0, 0, 0];
+    const rotation = slotDefinition.rotation || [0, 0, 0];
+    anchor.position.set(position[0], position[1], position[2]);
+    anchor.rotation.set(rotation[0], rotation[1], rotation[2]);
+    propsRig.add(anchor);
+    slotAnchors[slotDefinition.key] = { anchor };
+  });
+
+  return { propsRig, slotAnchors };
+}
+
+export function advanceXioWingPhases(clock, master, left, right, linked, rateOffset, dt) {
+  const step = 2 * Math.PI * dt;
+  clock.phase += (master.flapHz + rateOffset) * step;
+  clock.leftPhase = linked ? clock.phase : clock.leftPhase + (left.flapHz + rateOffset) * step;
+  clock.rightPhase = linked ? clock.phase : clock.rightPhase + (right.flapHz + rateOffset) * step;
+}
+
+export function sampleXioWingPose(profile, side, { leftPhase, rightPhase, amplitude, feather, sweep, lift = 0, hardFlap = 0 }) {
+  const sign = side === 'left' ? 1 : -1;
+  const phase = side === 'left' ? leftPhase : rightPhase;
+  const angle = phase * (profile.direction === 'reverse' ? -1 : 1) + profile.phaseOffset;
+  const stroke = Math.sin(angle);
+  const harmonic = Math.sin(angle * 2 - 0.35) * 0.12;
+  return {
+    x: feather + profile.pitch + stroke * 0.03 * profile.featherTwist + harmonic * 0.25 + lift,
+    y: sign * (sweep * profile.sweep + profile.shoulderSpread * 0.08),
+    z: sign * (stroke * amplitude * profile.amplitude + harmonic - 0.2 + hardFlap),
+  };
+}
+
+export function createXioCharacter({
+  THREE,
+  SVGLoader,
+  scene,
+  svgData = XIO_DEFAULT_SVG_DATA,
+  scale = 0.1,
+  baseCreatureScale = 0.45,
+}) {
+  const { stuntRig, creatureGroup, materialBody, bodyMesh } = createXioBodyRig({ THREE, scene, svgData, scale, baseCreatureScale });
+
   const haloCore = createSoftHaloSprite(THREE, {
     size: 11,
     inner: 'rgba(90, 236, 255, 0.42)',
@@ -327,23 +406,7 @@ export function createXioCharacter({
   haloWide.position.set(0, 0.15, -2.4);
   creatureGroup.add(haloWide);
 
-  const leftWingGroup = new THREE.Group();
-  leftWingGroup.position.set(-1.05, 0.95, -0.1);
-  leftWingGroup.userData.basePosition = leftWingGroup.position.clone();
-  creatureGroup.add(leftWingGroup);
-
-  const rightWingGroup = new THREE.Group();
-  rightWingGroup.position.set(1.05, 0.95, -0.1);
-  rightWingGroup.userData.basePosition = rightWingGroup.position.clone();
-  creatureGroup.add(rightWingGroup);
-
-  const leftWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingLeft, 'left', scale);
-  leftWingBaseMesh.userData.previewWingBase = 'left';
-  leftWingGroup.add(leftWingBaseMesh);
-
-  const rightWingBaseMesh = createWingMesh(THREE, SVGLoader, svgData.wingRight, 'right', scale);
-  rightWingBaseMesh.userData.previewWingBase = 'right';
-  rightWingGroup.add(rightWingBaseMesh);
+  const { leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh } = createXioWingRig({ THREE, SVGLoader, creatureGroup, svgData, scale });
 
   const leftEye = new ReferenceEye(THREE, scale);
   leftEye.group.userData.previewEyeSide = 'left';
@@ -407,32 +470,7 @@ export function createXioCharacter({
   mouthGlow.position.set(0, 0, 0.05);
   mouthGroup.add(mouthGlow);
 
-  const propsRig = new THREE.Group();
-  creatureGroup.add(propsRig);
-
-  const slotAnchors = {};
-  Object.values(XIO_SLOT_DEFINITIONS).forEach((slotDefinition) => {
-    if (slotDefinition.mode === 'paired') {
-      slotAnchors[slotDefinition.key] = {
-        left: leftWingGroup,
-        right: rightWingGroup,
-        baseLeft: leftWingBaseMesh,
-        baseRight: rightWingBaseMesh,
-      };
-      return;
-    }
-    if (slotDefinition.mode === 'appearance') {
-      slotAnchors[slotDefinition.key] = { anchor: null };
-      return;
-    }
-    const anchor = new THREE.Group();
-    const position = slotDefinition.position || [0, 0, 0];
-    const rotation = slotDefinition.rotation || [0, 0, 0];
-    anchor.position.set(position[0], position[1], position[2]);
-    anchor.rotation.set(rotation[0], rotation[1], rotation[2]);
-    propsRig.add(anchor);
-    slotAnchors[slotDefinition.key] = { anchor };
-  });
+  const { propsRig, slotAnchors } = createXioEquipmentSlots({ THREE, creatureGroup, leftWingGroup, rightWingGroup, leftWingBaseMesh, rightWingBaseMesh });
 
   const applyEyeAppearancePreset = (presetKey = 'default') => {
     const preset = XIO_EYE_APPEARANCE_PRESETS[presetKey] || XIO_EYE_APPEARANCE_PRESETS.default;

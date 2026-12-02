@@ -59,14 +59,18 @@ All game launches now use one shared per-user stamina pool in the root app.
 
 ### Requirements
 
-- Node.js 20+ recommended
+- Node.js 24 matches the release workflow
 - npm 10+
+- Python 3.13 for the image pipeline tests. Install the pinned dependency in an active virtual environment.
 
 ### Install dependencies
 
 ```bash
 npm ci
+python -m pip install -r scripts/requirements-ci.txt
 ```
+
+Run `npm run check` for the repository checks and production build. Use `npm run check:xio` to check built-in character props, or pass a draft GLB with `npm run check:xio -- "path/to/wing.glb"`. To create wings, swap a mesh and rehearse a summon locally, follow the [Xio Studio workflow](docs/xio-studio-workflow.md). See also the [engineering review](docs/engineering-review-and-xio-workflow.md).
 
 ### Configure environment variables
 
