@@ -11961,9 +11961,22 @@
       return null;
     }
     function fitCameraToCharacter() {
+      resizeRenderer();
       orbitControls.target.set(0, 0.35, 0);
       camera.position.set(0, 1.2, 11.4);
       orbitControls.update();
+      const bounds = getCurrentDraftStageBounds();
+      if (!bounds) return;
+      camera.updateMatrixWorld();
+      bounds.applyMatrix4(camera.matrixWorldInverse);
+      const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.92;
+      const widthDistance = Math.max(-bounds.min.x, bounds.max.x) / (halfHeight * camera.aspect);
+      const heightDistance = Math.max(-bounds.min.y, bounds.max.y) / halfHeight;
+      const extraDistance = Math.max(widthDistance, heightDistance) + bounds.max.z;
+      if (extraDistance > 0) {
+        camera.translateZ(extraDistance);
+        orbitControls.update();
+      }
     }
     function resetStagePresentationPose() {
       xio.stuntRig.position.set(0, 0, 0);
