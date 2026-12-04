@@ -64,6 +64,10 @@ for (const [engine, options] of [
         const preview = await openPrintPreview(context, studio.getByRole('button', { name: /Print Now/ }));
         assert.equal(await preview.locator('#paperPreview h2').innerText(), 'Classroom print check');
         assert.equal(await preview.locator('#paperPreview').getByPlaceholder('Your Name').inputValue(), 'Example Student');
+        await preview.emulateMedia({ media: 'print' });
+        for (const selector of ['#paperPreview', '#paperPreview .worksheet-container']) {
+            assert.equal(await preview.locator(selector).evaluate((element) => getComputedStyle(element).transform), 'none');
+        }
         if (engine === chromium) {
             const pdf = await preview.pdf({ preferCSSPageSize: true, printBackground: true });
             assert.match(pdf.toString('latin1'), /\/Type \/Pages\s+\/Count 1\b/);

@@ -592,6 +592,7 @@
                 height: auto;
                 min-height: 0;
                 transform: none !important;
+                transition: none !important;
                 padding: 0;
             }
 
@@ -658,6 +659,8 @@
                 padding: 0.25in !important;
                 min-height: 0 !important;
                 height: auto !important;
+                transform: none !important;
+                transition: none !important;
                 overflow: visible !important;
                 box-shadow: none !important;
                 border: none !important;
@@ -1606,6 +1609,7 @@
 
         function openPrintPreview() {
             const clone = worksheetArea.cloneNode(true);
+            clone.style.removeProperty('transform');
             const originalInputs = worksheetArea.querySelectorAll('input');
             clone.querySelectorAll('input').forEach((input, index) => {
                 input.value = originalInputs[index].value;
