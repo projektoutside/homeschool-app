@@ -15,7 +15,7 @@ import {
     migrateLegacyWorksheetPath,
 } from '../utils/worksheetRoutes';
 import { appendWorksheetDebugQuery, DEBUG_WORKSHEETS_QUERY_KEY, parseBooleanQueryFlag } from '../utils/worksheetDebug';
-import { connectWorksheetPrintButton, printWorksheet } from '../utils/worksheetPrint';
+import { connectWorksheetDocumentActions, hasNativeWorksheetDocuments, printWorksheet, saveNativeWorksheet } from '../utils/worksheetDocuments';
 import './HTMLViewer.css';
 
 type WorksheetScreen = 'home' | 'open' | 'create' | 'settings' | 'viewer';
@@ -501,9 +501,14 @@ const HTMLViewer: React.FC = () => {
 
         const safeFileName = `${activeEntry.slug.replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}.html`;
         const downloadUrl = buildAssetPath(activeEntry.downloadPath);
+        const nativeDownload = hasNativeWorksheetDocuments();
 
         try {
             const response = await fetch(downloadUrl, { credentials: 'same-origin' });
+            if (nativeDownload) {
+                await saveNativeWorksheet(response, safeFileName);
+                return;
+            }
             if (!response.ok) {
                 throw new Error(`Download request failed with status ${response.status}`);
             }
@@ -518,7 +523,11 @@ const HTMLViewer: React.FC = () => {
             document.body.removeChild(link);
             URL.revokeObjectURL(blobUrl);
             return;
-        } catch {
+        } catch (error) {
+            if (nativeDownload) {
+                window.alert(error instanceof Error ? error.message : 'Android could not save the worksheet.');
+                return;
+            }
             // Fall back to a direct download attempt.
         }
 
@@ -1194,7 +1203,7 @@ const HTMLViewer: React.FC = () => {
                                                 allowFullScreen
                                                 sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads"
                                                 onLoad={() => {
-                                                    connectWorksheetPrintButton(iframeRef.current);
+                                                    connectWorksheetDocumentActions(iframeRef.current);
                                                     logWorksheetDebug('iframe-loaded', {
                                                         viewerSrc,
                                                         worksheetTitle: activeEntry.title,

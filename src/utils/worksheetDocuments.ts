@@ -1,8 +1,18 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
-const WorksheetPrinter = registerPlugin<{
+const WorksheetDocuments = registerPlugin<{
     print(options: { title: string; html: string }): Promise<void>;
-}>('WorksheetPrinter');
+    saveHtml(options: { filename: string; html: string }): Promise<void>;
+}>('WorksheetDocuments');
+
+export const hasNativeWorksheetDocuments = () => Capacitor.isPluginAvailable('WorksheetDocuments');
+
+export async function saveNativeWorksheet(response: Response, filename: string): Promise<void> {
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) {
+        throw new Error('The worksheet download is unavailable. Please try again.');
+    }
+    await WorksheetDocuments.saveHtml({ filename, html: await response.text() });
+}
 
 const fallbackInstructions = 'Use your browser’s Print or Share menu to print or save as PDF.';
 
@@ -82,8 +92,8 @@ export function printWorksheet(frame: HTMLIFrameElement | null): void {
 
     try {
         const html = buildPrintDocument(source);
-        if (Capacitor.isPluginAvailable('WorksheetPrinter')) {
-            void WorksheetPrinter.print({ title: source.title, html }).catch((error: Error) => {
+        if (hasNativeWorksheetDocuments()) {
+            void WorksheetDocuments.print({ title: source.title, html }).catch((error: Error) => {
                 window.alert(error.message || 'Printing is unavailable. Please try again.');
             });
             return;
@@ -94,9 +104,22 @@ export function printWorksheet(frame: HTMLIFrameElement | null): void {
     }
 }
 
-export function connectWorksheetPrintButton(frame: HTMLIFrameElement | null): void {
+export function connectWorksheetDocumentActions(frame: HTMLIFrameElement | null): void {
     const worksheetWindow = frame?.contentWindow;
-    if (worksheetWindow && frame.contentDocument?.URL === frame.src) {
-        worksheetWindow.print = () => printWorksheet(frame);
-    }
+    const worksheetDocument = frame?.contentDocument;
+    if (!worksheetWindow || !worksheetDocument || worksheetDocument.URL !== frame.src) return;
+
+    worksheetWindow.print = () => printWorksheet(frame);
+    if (!hasNativeWorksheetDocuments()) return;
+
+    worksheetDocument.addEventListener('click', (event) => {
+        const anchor = (event.target as Element | null)?.closest?.('a[download]') as HTMLAnchorElement | null;
+        if (!anchor?.href.startsWith('blob:') || !anchor.download.toLowerCase().endsWith('.html')) return;
+
+        // Capture the bytes before the worksheet revokes its temporary download URL.
+        event.preventDefault();
+        void worksheetWindow.fetch(anchor.href)
+            .then((response) => saveNativeWorksheet(response, anchor.download))
+            .catch((error: Error) => window.alert(error.message || 'Android could not save the worksheet.'));
+    }, { capture: true });
 }

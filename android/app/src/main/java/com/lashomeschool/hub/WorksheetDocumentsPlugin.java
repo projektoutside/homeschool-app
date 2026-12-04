@@ -1,5 +1,8 @@
 package com.lashomeschool.hub;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
@@ -11,15 +14,70 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
-@CapacitorPlugin(name = "WorksheetPrinter")
-public class WorksheetPrinterPlugin extends Plugin {
+@CapacitorPlugin(name = "WorksheetDocuments")
+public class WorksheetDocumentsPlugin extends Plugin {
     private final Handler mainThread = new Handler(Looper.getMainLooper());
     private WebView printView;
+    private boolean saving;
+
+    @PluginMethod
+    public void saveHtml(PluginCall call) {
+        String html = call.getString("html");
+        if (html == null || html.trim().isEmpty()) {
+            call.reject("The worksheet is empty.");
+            return;
+        }
+        String filename = call.getString("filename", "worksheet.html").replaceAll("[/\\\\]", "-");
+        mainThread.post(() -> {
+            if (saving) {
+                call.reject("Close the current save dialog before exporting another worksheet.");
+                return;
+            }
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("text/html");
+            intent.putExtra(Intent.EXTRA_TITLE, filename);
+            try {
+                saving = true;
+                startActivityForResult(call, intent, "onSaveDestination");
+            } catch (RuntimeException error) {
+                saving = false;
+                call.reject("Android could not open the worksheet save dialog.", error);
+            }
+        });
+    }
+
+    @ActivityCallback
+    private void onSaveDestination(PluginCall call, ActivityResult result) {
+        saving = false;
+        if (call == null) return;
+        Intent data = result.getData();
+        Uri destination = data == null ? null : data.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || destination == null) {
+            call.resolve();
+            return;
+        }
+        getBridge().execute(() -> {
+            try (OutputStream output = getContext().getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new IOException("Could not open the selected document");
+                output.write(call.getString("html", "").getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | SecurityException error) {
+                call.reject("Android could not save the worksheet to that location.", error);
+                return;
+            }
+            call.resolve();
+        });
+    }
 
     @PluginMethod
     public void print(PluginCall call) {

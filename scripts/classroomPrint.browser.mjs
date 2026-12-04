@@ -50,6 +50,10 @@ for (const [engine, options] of [
         await frame.getByRole('button', { name: 'Check Answers' }).waitFor();
         assert.equal(await answer.inputValue(), '');
 
+        const downloadPromise = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Download', exact: true }).click();
+        assert.equal((await downloadPromise).suggestedFilename(), '30-addition-worksheet.html');
+
         await page.goto(new URL('html-viewer?source=classroom&screen=create', root).href);
         await page.getByRole('button', { name: 'Open Math Worksheet Creator Studio' }).click();
         const studio = page.frameLocator('iframe[title="Math Worksheet Creator Studio"]');
