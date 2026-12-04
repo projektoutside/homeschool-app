@@ -566,9 +566,7 @@
 
             /* ONLY when printing from preview mode */
             body.in-print-preview .print-preview-modal {
-                position: absolute;
-                top: 0;
-                left: 0;
+                position: static;
                 width: 100%;
                 height: auto;
                 background: white;
@@ -581,11 +579,18 @@
                 display: none;
             }
 
+            body.in-print-preview .preview-scroll-container {
+                display: block;
+                overflow: visible;
+                padding: 0;
+            }
+
             body.in-print-preview .paper-preview {
-                box-shadow: none;
+                box-shadow: none !important;
                 margin: 0;
                 width: 100%;
                 height: auto;
+                min-height: 0;
                 transform: none !important;
                 padding: 0;
             }
@@ -652,8 +657,7 @@
                 margin: 0 !important;
                 padding: 0.25in !important;
                 min-height: 0 !important;
-                height: 100% !important;
-                /* Ensure it doesn't grow beyond content */
+                height: auto !important;
                 overflow: visible !important;
                 box-shadow: none !important;
                 border: none !important;
@@ -1377,12 +1381,13 @@
             const header = document.createElement('div');
             header.className = 'header';
             header.innerHTML = `
-        <h2>${titleInput.value.trim() || 'Fun with Math!'}</h2>
+        <h2></h2>
         <p>
           <span>Name: <input type="text" placeholder="Your Name"></span>
           <span>Date: <input type="text" placeholder="Date" style="width:100px; min-width:100px;"></span>
         </p>
       `;
+            header.querySelector('h2').textContent = titleInput.value.trim() || 'Fun with Math!';
             worksheetArea.appendChild(header);
 
             const wsNumDiv = document.createElement('div');
@@ -1566,7 +1571,7 @@
             html += '<html lang="en"><head>';
             html += '<meta charset="UTF-8">';
             html += '<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=5.0,user-scalable=yes">';
-            html += '<title>' + (titleInput.value || 'Worksheet') + '</title>';
+            html += '<title>' + worksheetArea.querySelector('.header h2').innerHTML + '</title>';
             html += '<style>' + styleBlock + '</style>';
             html += '</head><body>';
             html += '<div class="worksheet-container">' + worksheetHTML + '</div>';
@@ -1600,38 +1605,17 @@
         const modalCloseBtn = document.getElementById('modalCloseBtn');
 
         function openPrintPreview() {
-            // 1. Ensure latest version
-            buildWorksheetInstantWrapper();
-
-            setTimeout(() => {
-                // 2. Clone content carefully preserving inputs
-                paperPreview.innerHTML = '';
-                const clone = worksheetArea.cloneNode(true);
-                const originalInputs = worksheetArea.querySelectorAll('input');
-                const cloneInputs = clone.querySelectorAll('input');
-
-                originalInputs.forEach((orig, index) => {
-                    if (cloneInputs[index]) {
-                        const val = orig.value;
-                        cloneInputs[index].setAttribute('value', val);
-                        cloneInputs[index].value = val;
-                    }
-                });
-
-                // Remove interactive elements that shouldn't appear in print
-                const buttons = clone.querySelector('.button-container');
-                if (buttons) buttons.remove();
-
-                paperPreview.appendChild(clone);
-
-                // 3. Show Modal
-                printPreviewModal.classList.add('show');
-                document.body.classList.add('in-print-preview');
-
-                // 4. Auto-scale paper to fit screen
-                scalePreview();
-                document.body.style.overflow = 'hidden';
-            }, 50);
+            const clone = worksheetArea.cloneNode(true);
+            const originalInputs = worksheetArea.querySelectorAll('input');
+            clone.querySelectorAll('input').forEach((input, index) => {
+                input.value = originalInputs[index].value;
+            });
+            clone.querySelector('.button-container')?.remove();
+            paperPreview.replaceChildren(clone);
+            printPreviewModal.classList.add('show');
+            document.body.classList.add('in-print-preview');
+            scalePreview();
+            document.body.style.overflow = 'hidden';
         }
 
         function closePrintPreview() {
@@ -1668,9 +1652,7 @@
         });
 
         function triggerPrint() {
-            setTimeout(() => {
-                window.print();
-            }, 100);
+            window.print();
         }
     </script>
 </body>

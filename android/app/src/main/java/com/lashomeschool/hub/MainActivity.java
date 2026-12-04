@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(GameAssetDeliveryPlugin.class);
+        registerPlugin(WorksheetPrinterPlugin.class);
         super.onCreate(savedInstanceState);
         AssetPackManager assetPackManager = AssetPackManagerFactory.getInstance(this);
         getBridge().setWebViewClient(new GameAssetWebViewClient(getBridge(), assetPackManager));

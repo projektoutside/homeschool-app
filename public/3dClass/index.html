@@ -614,6 +614,21 @@
       display: block;
     }
 
+    .game-frame-close {
+      position: absolute;
+      z-index: 1;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      padding: 0 14px;
+      min-height: 44px;
+      border: 1px solid #8ba8bf;
+      border-radius: 8px;
+      background: #152b3e;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
     body.intro-active {
       overscroll-behavior: none;
     }
@@ -1505,8 +1520,9 @@
   </div>
 
   <!-- GAME FRAME: opens each component's isolated game page in a fullscreen overlay -->
-  <div class="game-frame-modal" id="gameFrameModal" hidden>
-    <iframe id="gameFrameIframe" class="game-frame-iframe" title="Game" allowfullscreen></iframe>
+  <div class="game-frame-modal" id="gameFrameModal" role="dialog" aria-modal="true" aria-label="Classroom activity" hidden>
+    <button id="closeGameFrame" class="game-frame-close" type="button">Back to Classroom</button>
+    <iframe id="gameFrameIframe" class="game-frame-iframe" title="Classroom activity" allowfullscreen></iframe>
   </div>
 
   <!-- CLASSROOM_EMBEDDED_STATE_START -->
@@ -1951,6 +1967,7 @@
       const restartBtn = document.getElementById("restartBtn");
       const gameFrameModal = document.getElementById("gameFrameModal");
       const gameFrameIframe = document.getElementById("gameFrameIframe");
+      const closeGameFrameBtn = document.getElementById("closeGameFrame");
       let timerId = null;
       let secondsLeft = 30;
       let score = 0;
@@ -3799,6 +3816,10 @@
               openWorksheetViewerFromHotspot();
               return;
             }
+            if (obj.id === "component-globe") {
+              openWorksheetViewerFromHotspot("/Worksheets/math/us-states-word-bank/index.html", obj.id);
+              return;
+            }
             openGameFrame("games/" + getGameSlug(obj) + "/index.html");
           });
           btn.addEventListener("pointerdown", function (event) {
@@ -3939,9 +3960,12 @@
         window.console.info("[WorksheetsDebug]", event, payload || {});
       }
 
-      function buildWorksheetViewerQuery() {
+      function buildWorksheetViewerQuery(path) {
         const params = new URLSearchParams();
         params.set("source", "classroom");
+        if (path) {
+          params.set("path", path);
+        }
         if (isWorksheetDebugEnabled()) {
           params.set(DEBUG_WORKSHEETS_QUERY_KEY, "1");
         }
@@ -3966,8 +3990,8 @@
         window.location.assign(resolvedPath);
       }
 
-      function openWorksheetViewerFromHotspot() {
-        const worksheetViewerQuery = buildWorksheetViewerQuery();
+      function openWorksheetViewerFromHotspot(path, source = "component-worksheets") {
+        const worksheetViewerQuery = buildWorksheetViewerQuery(path);
         const targetPath = "/html-viewer" + worksheetViewerQuery;
         const resolvedPath = resolveHtmlViewerPath() + worksheetViewerQuery;
         const isEmbedded = !!window.parent && window.parent !== window;
@@ -3986,7 +4010,7 @@
 
         postMessageToParent(CLASSROOM_MESSAGE_NAVIGATE, {
           path: targetPath,
-          source: "component-worksheets"
+          source: source
         });
 
         clearWorksheetNavigationFallback();
@@ -4001,6 +4025,8 @@
       function openGameFrame(url) {
         gameFrameIframe.src = url;
         gameFrameModal.hidden = false;
+        hotspotLayer.inert = true;
+        closeGameFrameBtn.focus();
         postMessageToParent(CLASSROOM_MESSAGE_IMMERSIVE_OPEN, {
           source: "game-frame",
           url: url
@@ -4009,7 +4035,9 @@
 
       function closeGameFrame() {
         gameFrameModal.hidden = true;
-        gameFrameIframe.src = "";
+        gameFrameIframe.removeAttribute("src");
+        hotspotLayer.inert = false;
+        hotspotElementsById.get(selectedObjectId)?.focus();
         postMessageToParent(CLASSROOM_MESSAGE_IMMERSIVE_CLOSE, {
           source: "game-frame"
         });
@@ -4048,10 +4076,12 @@
 
       // Games can close themselves by posting: window.parent.postMessage({ type: "LAHS_GAME_CLOSE" }, "*")
       window.addEventListener("message", function (messageEvent) {
-        if (messageEvent.data && messageEvent.data.type === "LAHS_GAME_CLOSE") {
+        if (!gameFrameModal.hidden && messageEvent.source === gameFrameIframe.contentWindow
+          && messageEvent.origin === window.location.origin && messageEvent.data?.type === "LAHS_GAME_CLOSE") {
           closeGameFrame();
         }
       });
+      closeGameFrameBtn.addEventListener("click", closeGameFrame);
       closeModalBtn.addEventListener("click", closeMinigame);
       startBtn.addEventListener("click", startGame);
       restartBtn.addEventListener("click", startGame);

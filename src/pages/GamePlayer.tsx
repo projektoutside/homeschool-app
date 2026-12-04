@@ -14,6 +14,7 @@ import { loadWordShopPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESS
 import { teardownIframeElement, teardownIframeElementWhenDisconnected } from '../utils/iframeLifecycle';
 import { GAME_STAMINA_COST, getSecondsUntilNextRecharge } from '../utils/stamina';
 import { resumeIframeRuntime, syncIframeSoundSettings } from '../utils/iframeRuntime';
+import { connectWorksheetPrintButton } from '../utils/worksheetPrint';
 import {
     releaseGamePortraitOrientation,
     requestGamePortraitOrientation,
@@ -755,6 +756,9 @@ const GamePlayer: React.FC = () => {
                     allowFullScreen={gameHostPolicy.allowFullScreen}
                     sandbox={gameHostPolicy.iframeSandbox}
                     onLoad={() => {
+                        if (currentGameId === 'MathWorksheetCreator' || currentGameId === 'math-worksheet-creator') {
+                            connectWorksheetPrintButton(iframeRef.current);
+                        }
                         setLoadedLaunchPath(launchPath);
                         resumeIframeRuntime(iframeRef.current, {
                             reason: 'game-load',

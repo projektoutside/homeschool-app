@@ -23,22 +23,23 @@ games/
 
 ### Step 1 — Add the image
 Drop your PNG into `ComponentImages/`.  
-Example: `ComponentImages/Globe.png`
+Example: `ComponentImages/My Cool Thing.png`
 
 ### Step 2 — Create the game folder
 Create a folder in `games/` whose name matches the image filename (lowercase, no extension).  
-Example: `games/globe/`
+Example: `games/my-cool-thing/`
 
 Then copy `games/_template/index.html` into it and build your game there.
 
 ```
 games/
-└── globe/
+└── my-cool-thing/
     └── index.html   ← your game
 ```
 
 ### Step 3 — Done!
-Clicking the Globe image in the classroom will automatically open `games/globe/index.html`.  
+Clicking the new image in the classroom will automatically open `games/my-cool-thing/index.html`.
+
 No configuration needed — the routing is automatic.
 
 ---
@@ -51,10 +52,11 @@ The classroom maps image filenames → game folders automatically:
 |---|---|
 | `Laptop.png` | `games/laptop/` |
 | `Redbackpack.png` | `games/redbackpack/` |
-| `Globe.png` | `games/globe/` |
 | `My Cool Thing.png` | `games/my-cool-thing/` |
 
 **Rule:** lowercase the filename, strip the extension, replace spaces/symbols with `-`.
+
+The Globe opens the U.S. States Word Bank in the worksheet viewer. The Worksheets hotspot opens the worksheet library.
 
 ---
 

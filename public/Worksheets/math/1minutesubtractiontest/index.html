@@ -628,6 +628,7 @@
         }
 
         function generateNewWorksheet() {
+            if (answersChecked) checkAnswers();
             // Update worksheet number
             document.getElementById('worksheetNumber').textContent = generateWorksheetNumber();
             

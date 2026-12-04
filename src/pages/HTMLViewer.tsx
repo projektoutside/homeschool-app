@@ -15,6 +15,7 @@ import {
     migrateLegacyWorksheetPath,
 } from '../utils/worksheetRoutes';
 import { appendWorksheetDebugQuery, DEBUG_WORKSHEETS_QUERY_KEY, parseBooleanQueryFlag } from '../utils/worksheetDebug';
+import { connectWorksheetPrintButton, printWorksheet } from '../utils/worksheetPrint';
 import './HTMLViewer.css';
 
 type WorksheetScreen = 'home' | 'open' | 'create' | 'settings' | 'viewer';
@@ -528,41 +529,6 @@ const HTMLViewer: React.FC = () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-    }, [activeEntry]);
-
-    const handlePrint = useCallback(() => {
-        if (!activeEntry) {
-            return;
-        }
-
-        try {
-            const frameWindow = iframeRef.current?.contentWindow;
-            if (frameWindow) {
-                frameWindow.focus();
-                frameWindow.print();
-                return;
-            }
-        } catch {
-            // Fall through to popup printing.
-        }
-
-        const printUrl = buildAssetPath(activeEntry.launchPath);
-        const printWindow = window.open(printUrl, '_blank', 'noopener,noreferrer');
-        if (!printWindow) {
-            return;
-        }
-
-        const triggerPrint = () => {
-            try {
-                printWindow.focus();
-                printWindow.print();
-            } catch {
-                // Browser may block the fallback.
-            }
-        };
-
-        printWindow.addEventListener('load', triggerPrint, { once: true });
-        window.setTimeout(triggerPrint, 800);
     }, [activeEntry]);
 
     const handleFullscreenToggle = useCallback(() => {
@@ -1194,7 +1160,7 @@ const HTMLViewer: React.FC = () => {
                             <div className="worksheet-viewer__toolbar-group">
                                 <button type="button" className="worksheet-toolbar-button worksheet-toolbar-button--primary" onClick={() => goToScreen('home')}>Home</button>
                                 <button type="button" className="worksheet-toolbar-button" onClick={handleDownload} disabled={!activeEntry}>Download</button>
-                                <button type="button" className="worksheet-toolbar-button" onClick={handlePrint} disabled={!activeEntry}>Print</button>
+                                <button type="button" className="worksheet-toolbar-button" onClick={() => printWorksheet(iframeRef.current)} disabled={!activeEntry}>Print</button>
                                 <button type="button" className="worksheet-toolbar-button" onClick={handleFullscreenToggle} disabled={!activeEntry}>
                                     {isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
                                 </button>
@@ -1228,6 +1194,7 @@ const HTMLViewer: React.FC = () => {
                                                 allowFullScreen
                                                 sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads"
                                                 onLoad={() => {
+                                                    connectWorksheetPrintButton(iframeRef.current);
                                                     logWorksheetDebug('iframe-loaded', {
                                                         viewerSrc,
                                                         worksheetTitle: activeEntry.title,
