@@ -1,0 +1,323 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+const { chromium, webkit } = await import(
+  process.env.PLAYWRIGHT_MODULE || 'playwright'
+);
+const root = new URL(
+  process.env.BOOSTER_ROOT || 'http://127.0.0.1:43179/homeschool-app/',
+);
+const url = new URL('Games/BoosterMath/index.html', root).href;
+const output = process.env.BOOSTER_QA;
+const sizes = [
+  [360, 800],
+  [390, 844],
+  [412, 915],
+  [768, 1024],
+  [1440, 900],
+];
+const metrics = [];
+async function click(p, id) {
+  await p
+    .locator('[data-act="' + id + '"]')
+    .first()
+    .click();
+  await p.waitForFunction(
+    () => document.getElementById('shell').getAttribute('aria-busy') !== 'true',
+  );
+}
+const pageIs = (p, name) =>
+  p.locator('#shell[data-page="' + name + '"]').waitFor();
+const text = (p, sel) => p.locator(sel).innerText();
+async function capture(p, name) {
+  const current = p.viewportSize();
+  if(output) await p.locator('#notice:not(:empty)').waitFor({state:'hidden'});
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height });
+    const m = await p.evaluate(() => {
+      const main = document.querySelector('main');
+      return {
+        documentWidth: document.documentElement.scrollWidth,
+        documentHeight: document.documentElement.scrollHeight,
+        mainOverflow: main.scrollHeight - main.clientHeight,
+        wide: main.scrollWidth - main.clientWidth,
+      };
+    });
+    assert.ok(
+      m.documentWidth <= width + 1 &&
+        m.documentHeight <= height + 1 &&
+        m.wide <= 1,
+      name + JSON.stringify(m),
+    );
+    metrics.push({ screen: name, width, height, ...m });
+    if (output) {
+      const dir = path.join(output, width + 'x' + height);
+      await mkdir(dir, { recursive: true });
+      await p.screenshot({
+        path: path.join(dir, name + '.jpg'),
+        type: 'jpeg',
+        quality: 84,
+        animations: 'disabled',
+      });
+    }
+  }
+  await p.setViewportSize(current);
+}
+async function correct(p) {
+  await p.locator('.answers .answer').first().waitFor();
+  const eq = await text(p, '.equation h1');
+  const n = eq.match(/\d+/g).map(Number);
+  const result = eq.includes('×')
+    ? n[0] * n[1]
+    : eq.includes('−')
+      ? n[0] - n[1]
+      : eq.includes('÷')
+        ? n[0] / n[1]
+        : n[0] + n[1];
+  return p
+    .locator('.answers')
+    .getByRole('button', { name: String(result), exact: true });
+}
+async function solveRound(p, count) {
+  for (let i = 0; i < count; i++) {
+    await (await correct(p)).click();
+    await click(p, 'advance');
+  }
+}
+async function mainJourney() {
+  const browser = await chromium.launch({ chromiumSandbox: true });
+  try {
+    const ctx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+      acceptDownloads: true,
+    });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(12000);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('response', (r) => {
+      if (r.url().startsWith(url.split('index.html')[0]) && r.status() >= 400)
+        errors.push(r.status() + ' ' + r.url());
+    });
+    await p.goto(url);
+    await pageIs(p, 'home');
+    await capture(p, '01-home');
+    await click(p, 'profile');
+    await capture(p, '02-profile');
+    await p.locator('#nickname').fill('River');
+    await click(p, 'name');
+    await click(p, 'avatar/2');
+    await click(p, 'home');
+    await p.locator('[data-act="play"]').focus();
+    await p.keyboard.press('Enter');
+    await capture(p, '03-modes');
+    await click(p, 'mode/add');
+    await capture(p, '04-difficulty');
+    await click(p, 'depth/0');
+    await capture(p, '05-boosters');
+    await click(p, 'next-pack');
+    assert.equal(await p.locator('[data-act="start"]').isDisabled(), true);
+    await click(p, 'prev-pack');
+    await click(p, 'start');
+    await pageIs(p, 'round');
+    await capture(p, '06-round');
+    await click(p, 'model');
+    await capture(p, '07-visual-model');
+    const originalGroups = await p.locator('.count-groups .crystals').count();
+    await click(p, 'combine');
+    assert.equal(await p.locator('.count-groups .crystals').count(), 1);
+    await click(p, 'combine');
+    assert.equal(
+      await p.locator('.count-groups .crystals').count(),
+      originalGroups,
+    );
+    const token = p.locator('.crystal').first();
+    if (await token.count()) {
+      await token.click();
+      assert.equal(await token.getAttribute('aria-pressed'), 'true');
+    }
+    await click(p, 'model');
+    const right = await correct(p),
+      rightText = await right.innerText();
+    const wrong = p
+      .locator('.answer')
+      .filter({ hasNotText: new RegExp('^' + rightText + '$') })
+      .first();
+    await wrong.click();
+    await capture(p, '08-retry');
+    await click(p, 'solution');
+    await click(p, 'retry');
+    await right.click();
+    await capture(p, '09-success');
+    await p.reload();
+    await pageIs(p, 'round');
+    assert.ok((await text(p, '.success')).includes('correct'));
+    await click(p, 'advance');
+    await solveRound(p, 4);
+    await capture(p, '10-unlocked');
+    await click(p, 'home');
+    await p.reload();
+    await click(p, 'packs');
+    await click(p, 'bank-open');
+    await capture(p, '11-opening');
+    await p.reload();
+    await pageIs(p, 'reveal');
+    await click(p, 'tear');
+    await p.locator('[data-act="flip"]').first().waitFor();
+    await capture(p, '12-card-back');
+    await click(p, 'flip');
+    await capture(p, '13-reveal');
+    await click(p, 'next-card');
+    await click(p, 'all');
+    await capture(p, '14-results');
+    assert.equal(await p.locator('.results .card-face').count(), 5);
+    await click(p, 'results-album');
+    await capture(p, '15-album');
+    await p.locator('.album-card:not(.unowned)').first().click();
+    await click(p, 'favorite');
+    await click(p, 'zoom');
+    await click(p, 'zoom');
+    await capture(p, '16-detail');
+    await click(p, 'collection');
+    await p.locator('summary').click();
+    await p.locator('[data-field=favs]').check();
+    assert.equal(await p.locator('.album-card').count(), 1);
+    await p.locator('[data-field=search]').fill('unmatchable');
+    assert.match(await text(p, '#grid'), /No matching/);
+    await click(p, 'map');
+    await capture(p, '17-map');
+    await click(p, 'quests');
+    await click(p, 'claim/solved');
+    await capture(p, '18-quests');
+    await click(p, 'achievements');
+    await capture(p, '19-achievements');
+    await click(p, 'profile');
+    await click(p, 'dashboard');
+    await capture(p, '20-dashboard');
+    await click(p, 'home');
+    await click(p, 'challenges');
+    await capture(p, '21-challenges');
+    await click(p, 'home');
+    await click(p, 'practice');
+    await capture(p, '22-practice');
+    await click(p, 'mode/sub');
+    await click(p, 'depth/1');
+    await solveRound(p, 5);
+    assert.match(await text(p, 'h1'), /Practice complete/);
+    await click(p, 'settings');
+    await p.locator('[data-field=motion]').selectOption('reduced');
+    await p.locator('[data-field=difficulty]').selectOption('2');
+    await capture(p, '23-settings');
+    const download = p.waitForEvent('download');
+    await click(p, 'export');
+    const exported = JSON.parse(
+      await readFile(await (await download).path(), 'utf8'),
+    );
+    assert.equal(exported.name, 'River');
+    assert.equal(exported.opened, 1);
+    assert.equal(exported.solved, 10);
+    assert.equal(exported.favorites.length, 1);
+    await click(p, 'reset');
+    await click(p, 'confirm');
+    await pageIs(p, 'home');
+    assert.match(await text(p, '#hud'), /Explorer/);
+    await click(p, 'settings');
+    await p.locator('#import').setInputFiles({
+      name: 'save.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(exported)),
+    });
+    await click(p, 'confirm');
+    await p.reload();
+    await pageIs(p, 'home');
+    assert.match(await text(p, '#hud'), /River/);
+    await click(p, 'settings');
+    assert.equal(await p.locator('[data-field=difficulty]').inputValue(), '2');
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await ctx.setOffline(true);
+    await p.reload();
+    await pageIs(p, 'home');
+    await click(p, 'collection');
+    assert.equal(await p.locator('.album-card').count(), 36);
+    await click(p, 'home');
+    await click(p, 'play');
+    await click(p, 'mode/add');
+    await click(p, 'depth/0');
+    await click(p, 'start');
+    await (await correct(p)).click();
+    await ctx.setOffline(false);
+    assert.deepEqual(errors, []);
+    console.log(
+      'Chromium full game, 23 screens × five sizes, export/import and offline round passed.',
+    );
+    if (output)
+      await writeFile(
+        path.join(output, 'layout.json'),
+        JSON.stringify(metrics, null, 2),
+      );
+  } finally {
+    await browser.close();
+  }
+}
+async function mobileAndHost() {
+  for (const engine of [webkit, chromium]) {
+    const browser = await engine.launch(
+      engine === chromium ? { chromiumSandbox: true } : {},
+    );
+    try {
+      const ctx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      });
+      const p = await ctx.newPage();
+      p.setDefaultTimeout(20000);
+      await p.goto(url);
+      await pageIs(p, 'home');
+      await p.locator('[data-act=play]').tap();
+      await click(p, 'mode/add');
+      await click(p, 'depth/0');
+      await click(p, 'start');
+      await (await correct(p)).tap();
+      await click(p, 'advance');
+      await p.setViewportSize({ width: 844, height: 390 });
+      assert.equal(
+        await p
+          .locator('html')
+          .evaluate((el) => el.scrollWidth <= innerWidth + 1),
+        true,
+      );
+      await p.reload();
+      await pageIs(p, 'round');
+      await p.locator('.answer').first().waitFor();
+      console.log(engine.name() + ' touch, rotation and resume passed.');
+      if (engine === chromium) {
+        await p.goto(new URL('auth', root).href);
+        await p.getByRole('button', { name: 'Play as Guest' }).click();
+        await p.waitForURL((u) => !u.pathname.endsWith('/auth'));
+        await p.getByRole('button', { name: 'Games', exact: true }).click();
+        const launch = p
+          .getByRole('button', { name: 'Booster Math', exact: true })
+          .first();
+        await launch.click();
+        if (
+          !p.url().includes('/play/booster-math') &&
+          (await launch.isVisible())
+        )
+          await launch.click();
+        const frame = p.frameLocator('iframe[src*="BoosterMath"]');
+        await frame.locator('.answer').first().waitFor({ timeout: 60000 });
+        await frame.locator('[data-act=settings]').click();
+        await frame.locator('[data-act=exit]').click();
+        await p.waitForURL((u) => !u.pathname.includes('play/booster-math'));
+        console.log('Guest host /play/booster-math iframe and exit passed.');
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+}
+await mainJourney();
+await mobileAndHost();

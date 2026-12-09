@@ -1,0 +1,508 @@
+import {
+  series,
+  cards,
+  cardById,
+  levels,
+  modes,
+  levelOf,
+  rarities,
+  challenges,
+  rules,
+} from './catalog.mjs';
+import { badges, quests } from './progress.mjs';
+import { question } from './math.mjs';
+export const escapeText = (v) =>
+  String(v).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
+  );
+const sym = {
+  home: '⌂',
+  collection: '▤',
+  map: '⌖',
+  quests: '✧',
+  settings: '⚙',
+  challenges: '✦',
+  practice: '±',
+  packs: '▥',
+};
+export const btn = (label, action, style = '', extra = '') =>
+  `<button type="button" data-act="${action}" class="${style}" ${extra}>${label}</button>`;
+const heading = (title, kicker = '', sub = '') =>
+  `<div class="heading">${kicker ? '<small>' + kicker + '</small>' : ''}<h1>${title}</h1>${sub ? '<p>' + sub + '</p>' : ''}</div>`;
+const progress = (a, b, label) =>
+  `<progress aria-label="${label}" value="${Math.min(a, b)}" max="${b}"></progress>`;
+const row = (left, right = '') =>
+  `<div class="row"><span>${left}</span><strong>${right}</strong></div>`;
+const options = (values, selected) =>
+  values
+    .map(
+      ([value, name]) =>
+        `<option value="${escapeText(value)}" ${String(value) === String(selected) ? 'selected' : ''}>${escapeText(name)}</option>`,
+    )
+    .join('');
+const select = (title, id, entries, current) =>
+  `<label>${title}<select data-field="${id}">${options(entries, current)}</select></label>`;
+const packImage = (set, klass = '') =>
+  `<div class="pack ${klass}" style="--wrapper:url('${set.pack}')"><img src="${set.pack}" alt="${set.name} sealed booster"><i></i></div>`;
+const unique = (s) => Object.keys(s.owned).length;
+const avatar = (i) => series[i].id + '-5';
+const mastery = (s, k) => s.stats[k].solved;
+export function hud(s) {
+  return (
+    btn(
+      `<img src="art/${avatar(s.avatar)}.webp" alt=""><span><b>${escapeText(s.name)}</b><small>Level ${levelOf(s.xp)} · ${s.xp % 100}/100 XP</small>${progress(s.xp % 100, 100, 'Level progress')}</span>`,
+      'profile',
+      'player',
+    ) +
+    `<span class="currency" aria-label="${s.streak} answer streak">ϟ ${s.streak}</span><span class="currency gem" aria-label="${s.gems} gems">◆ ${s.gems}</span>` +
+    btn('⚙', 'settings', 'gear', 'aria-label="Settings"')
+  );
+}
+export function navigation(page) {
+  return [
+    ['home', 'Home'],
+    ['packs', 'Packs'],
+    ['collection', 'My Cards'],
+    ['map', 'Map'],
+    ['quests', 'Quests'],
+  ]
+    .map(([id, name]) =>
+      btn(
+        `<b aria-hidden="true">${sym[id]}</b>${name}`,
+        id,
+        page === id ? 'active' : '',
+        page === id ? 'aria-current="page"' : '',
+      ),
+    )
+    .join('');
+}
+function tile(label, action, icon, tail = '', style = '') {
+  return btn(
+    `<b aria-hidden="true">${icon}</b><span>${label}${tail ? '<small>' + tail + '</small>' : ''}</span>`,
+    action,
+    'tile ' + style,
+  );
+}
+function cardFace(c, big = false) {
+  return `<div class="card-face ${big ? 'big' : ''} ${c.rarity === 'Legendary' ? 'legend' : ''}"><img src="${c.art}" alt="" loading="${big ? 'eager' : 'lazy'}"><small>#${String(c.number).padStart(3, '0')} · ${c.element}</small><b>${c.name}</b><em>${c.rarity}</em></div>`;
+}
+function entry(s, u) {
+  const active = s.reveal
+    ? 'Resume opening'
+    : s.session
+      ? 'Resume round'
+      : 'Play';
+  return `<div class="home-scene"><div class="home-controls"><small class="eyebrow">Elemental Series</small><h1 class="logo">Booster <i>Math</i></h1>${btn(active, 'play', 'gold play')}${tile('Practice', 'practice', '±')}${tile('Challenges', 'challenges', '✦')}</div></div>`;
+}
+function modeScreen(s, u) {
+  return (
+    heading(
+      u.style === 'practice' ? 'Practice studio' : 'Choose your math',
+      u.style === 'practice' ? 'Unlimited practice' : 'Learning arena',
+    ) +
+    `<div class="tiles">${Object.entries(modes)
+      .map(([id, [label, icon, color]]) =>
+        btn(
+          `<b style="color:${color}">${icon}</b><span>${label}<small>${mastery(s, id)} solved</small></span>`,
+          'mode/' + id,
+          'tile',
+        ),
+      )
+      .join('')}</div>` +
+    (u.style === 'practice'
+      ? btn('Practice my weakest skill', 'weak', 'wide')
+      : '')
+  );
+}
+function difficulty(s, u) {
+  return (
+    heading('Choose difficulty', modes[u.mode][0]) +
+    `<div class="stack">${levels.map((name, i) => btn(`<span>${name}</span><small>${['Small numbers', 'Build fluency', 'Larger numbers', 'Complex problems', 'Advanced problems'][i]}</small>`, 'depth/' + i, 'choice ' + (i === s.settings.difficulty ? 'chosen' : ''))).join('')}</div>`
+  );
+}
+function packsScreen(s, u) {
+  const set = series[u.pack],
+    owned = cards.filter((c) => c.series === set.id && s.owned[c.id]).length,
+    bank = s.packs.filter((p) => p.id === set.id).length;
+  const neighbors = [series[(u.pack + 5) % 6], series[(u.pack + 1) % 6]];
+  return (
+    heading(set.name, 'Elemental boosters · ' + (u.pack + 1) + ' / 6') +
+    `<div class="carousel scene-art" data-swipe="packs"><div class="side-packs" aria-hidden="true">${neighbors.map((p) => '<img src="' + p.pack + '" alt="">').join('')}</div>${btn('‹', 'prev-pack', 'arrow', 'aria-label="Previous series"')}${packImage(set)}${btn('›', 'next-pack', 'arrow', 'aria-label="Next series"')}</div><div class="panel">${row(set.element + ' collection', owned + ' / 6')}${progress(owned, 6, 'Series collection')}${row('Earned packs', bank)}${s.solved < set.unlock ? '<p>Unlock after ' + set.unlock + ' solved questions · ' + s.solved + ' so far.</p>' : '<p>Five cards per pack. One missing creature guaranteed while available.</p>'}</div>` +
+    (s.reveal
+      ? btn('Resume opening', 'resume', 'gold wide')
+      : bank
+        ? btn('Open earned pack', 'bank-open', 'gold wide')
+        : '') +
+    btn(
+      s.session
+        ? 'Resume round'
+        : u.selecting
+          ? 'Start round'
+          : 'Earn this pack',
+      s.session ? 'resume' : u.selecting ? 'start' : 'earn',
+      bank ? 'wide' : 'gold wide',
+      s.solved < set.unlock ? 'disabled' : '',
+    ) +
+    btn('Pack contents & odds', 'odds', 'link')
+  );
+}
+function crystals(q, combined = false) {
+  if (q.kind === 'fraction') {
+    const total = q.model.at(-1),
+      lit = q.model.slice(0, -1).reduce((a, b) => a + b, 0);
+    return `<div class="crystals" aria-label="${lit} of ${total} equal parts shaded">${Array.from({ length: total }, (_, i) => btn('◆', 'count', 'crystal ' + (i < lit ? '' : 'empty'), 'aria-label="Piece ' + (i + 1) + ' ' + (i < lit ? 'shaded' : 'unshaded') + '" aria-pressed="false"')).join('')}</div>`;
+  }
+  const canGroup = ['add', 'sub', 'mul', 'div'].includes(q.kind);
+  const groups =
+    combined && canGroup
+      ? [q.kind === 'div' ? q.model.length * q.model[0] : Number(q.answer)]
+      : q.kind === 'sub'
+        ? [q.model[0]]
+        : q.model;
+  const regroup = canGroup
+    ? btn(
+        combined
+          ? 'Show original groups'
+          : q.kind === 'sub'
+            ? 'Take away crossed pieces'
+            : 'Combine groups',
+        'combine',
+        'wide',
+      )
+    : '';
+  if (
+    ['multi', 'pattern', 'missing'].includes(q.kind) ||
+    groups.reduce((a, b) => a + b, 0) > 30
+  ) {
+    let blocks = groups.map((n) => String(n));
+    if (q.kind === 'missing') blocks = [q.model[0], '+', '□', '=', q.model[1]];
+    if (q.kind === 'sub') blocks = [q.model[0], '−', -q.model[1]];
+    if (q.kind === 'add') blocks = [q.model[0], '+', q.model[1]];
+    if (q.kind === 'multi')
+      blocks = ['(' + q.model[0] + ' × ' + q.model[1] + ')', '+', q.model[2]];
+    if (q.kind === 'pattern') blocks = [...groups, '?'];
+    if (combined && canGroup) blocks = groups;
+    return (
+      '<div class="count-groups">' +
+      blocks
+        .map((n) => '<strong class="model-block">' + n + '</strong>')
+        .join('') +
+      '</div><p>' +
+      q.hint +
+      '</p>' +
+      regroup
+    );
+  }
+  return (
+    '<div class="count-groups">' +
+    groups
+      .map(
+        (n, j) =>
+          `<div class="crystals" aria-label="Group ${j + 1}">${n === 0 ? '0' : Array.from({ length: n }, (_, i) => btn('◆', 'count', 'crystal ' + (!combined && q.kind === 'sub' && i >= n + q.model[1] ? 'removed' : ''), 'aria-label="Count piece ' + (i + 1) + '" aria-pressed="false"')).join('')}</div>`,
+      )
+      .join('') +
+    '</div>' +
+    regroup
+  );
+}
+function round(s, u) {
+  const r = s.session,
+    q = question(r.mode, r.depth, r.seed),
+    set = series.find((x) => x.id === r.pack),
+    ok = r.feedback === 'correct',
+    retry = r.feedback === 'retry';
+  return `<div class="round-head"><small>${modes[r.mode][0]} · ${levels[r.depth]}</small><b>${r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
+    <div class="round-art scene-art">${packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +10 XP' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
+    ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
+    ${
+      ok
+        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>${btn(r.done === r.goal ? 'Finish round' : 'Next question', 'advance', 'gold wide')}`
+        : retry
+          ? `<div class="panel" role="status"><b>Let’s work through it.</b><p>${q.hint}</p>${u.solution ? '<p>' + q.explanation + '</p>' : ''}</div><div class="duo">${btn('Try again', 'retry', 'gold')}${btn('Show solution', 'solution')}</div>`
+          : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"')).join('')}</div>`
+    }
+    <div class="duo">${s.settings.hints ? btn('Hint', 'hint', 'link') : ''}${btn('Visual model', 'model', 'link')}</div>${u.hint ? '<p class="panel">' + q.hint + '</p>' : ''}${u.model ? '<div class="panel">' + crystals(q, u.combine) + '</div>' : ''}`;
+}
+function unlocked(s, u) {
+  const set = series.find((x) => x.id === u.reward?.pack) || series[0];
+  return (
+    heading(
+      u.reward?.style === 'practice' ? 'Practice complete' : 'Booster unlocked',
+      set.name,
+    ) +
+    `<div class="reward-art scene-art">${packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round XP', (u.reward?.goal || 5) * rules.answerXP + (u.reward?.bonus || 0))}</div>` +
+    (u.reward?.style === 'practice'
+      ? btn('Keep practicing', 'practice', 'gold wide')
+      : btn('Open pack', 'reward-open', 'gold wide')) +
+    btn(
+      u.reward?.style === 'practice' ? 'Home' : 'Save for later',
+      'home',
+      'wide',
+    )
+  );
+}
+function reveal(s) {
+  const v = s.reveal,
+    set = series.find((x) => x.id === v.pack),
+    item = v.items[v.index],
+    c = cardById[item.id];
+  if (v.phase === 'opening')
+    return (
+      heading(
+        'Break the seal',
+        set.name,
+        'Swipe across the foil seam or tap below.',
+      ) +
+      `<div class="opening scene-art" data-swipe="tear">${packImage(set, 'tearable')}<div class="rising-back">✧</div></div>` +
+      btn('Tear open', 'tear', 'gold wide') +
+      btn('Skip to results', 'all', 'link')
+    );
+  if (v.phase === 'results')
+    return (
+      heading('Pack results', set.name, 'Five cards saved to your album.') +
+      `<div class="results">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + '<small>' + (i.isNew ? 'New discovery' : 'Duplicate') + '</small></div>').join('')}</div>${row('Collection', unique(s) + ' / ' + cards.length)}${row('Round XP', v.xp)}` +
+      btn('My Cards', 'results-album', 'gold wide') +
+      btn('Continue learning', 'results-play', 'wide') +
+      (s.packs.length ? btn('Open another earned pack', 'another', 'wide') : '')
+    );
+  return (
+    heading(
+      v.flipped ? c.name : 'Card reveal',
+      set.name + ' · ' + (v.index + 1) + ' / 5',
+    ) +
+    `<div class="reveal-stage ${v.flipped && c.rarity === 'Legendary' ? 'legendary' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : '<div class="card-back"><span>✧</span><b>Booster Math</b></div>', v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
+    (v.flipped
+      ? `<p class="center">${item.isNew ? 'New discovery' : 'Duplicate'} · ${c.rarity}</p>`
+      : '') +
+    btn(
+      v.flipped ? (v.index === 4 ? 'View results' : 'Next card') : 'Flip card',
+      v.flipped ? 'next-card' : 'flip',
+      'gold wide',
+    ) +
+    btn('Reveal all', 'all', 'link')
+  );
+}
+export function albumGrid(s, u) {
+  const filtered = cards.filter(
+    (c) =>
+      (!u.search || c.name.toLowerCase().includes(u.search.toLowerCase())) &&
+      (!u.set || c.series === u.set) &&
+      (!u.element || c.element === u.element) &&
+      (!u.rarity || c.rarity === u.rarity) &&
+      (!u.favs || s.favorites.includes(c.id)) &&
+      (!u.ownedOnly || s.owned[c.id]),
+  );
+  if (u.sort === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name));
+  if (u.sort === 'rarity')
+    filtered.sort(
+      (a, b) => rarities.indexOf(b.rarity) - rarities.indexOf(a.rarity),
+    );
+  return (
+    filtered
+      .map((c) =>
+        btn(
+          cardFace(c) +
+            `<small>${s.owned[c.id] ? 'Owned ×' + s.owned[c.id].count : 'Undiscovered'}</small>`,
+          'card/' + c.id,
+          'album-card ' + (s.owned[c.id] ? '' : 'unowned'),
+        ),
+      )
+      .join('') || '<p>No matching cards.</p>'
+  );
+}
+function collection(s, u) {
+  return (
+    heading(
+      'My Cards',
+      'Field album',
+      unique(s) +
+        ' / 36 discovered · ' +
+        Math.round((unique(s) / 36) * 100) +
+        '% · ' +
+        Object.values(s.owned).reduce((n, c) => n + c.count, 0) +
+        ' total',
+    ) +
+    `<div class="panel"><label>Search creatures<input data-field="search" type="search" maxlength="50" value="${escapeText(u.search || '')}"></label><details ${u.filters ? 'open' : ''}><summary>Album filters</summary><div class="filters">${select('Series', 'set', [['', 'All series'], ...series.map((x) => [x.id, x.name])], u.set)}${select('Rarity', 'rarity', [['', 'All rarities'], ...rarities.map((x) => [x, x])], u.rarity)}${select('Element', 'element', [['', 'All elements'], ...series.map((x) => [x.element, x.element])], u.element)}${select(
+      'Sort',
+      'sort',
+      [
+        ['number', 'Card number'],
+        ['name', 'Name'],
+        ['rarity', 'Rarity'],
+      ],
+      u.sort,
+    )}${check('Favorites', 'favs', u.favs)}${check('Owned only', 'ownedOnly', u.ownedOnly)}</div></details></div><div class="album" id="grid">${albumGrid(s, u)}</div>`
+  );
+}
+const check = (name, id, value) =>
+  `<label class="tick"><input type="checkbox" data-field="${id}" ${value ? 'checked' : ''}>${name}</label>`;
+function detail(s, u) {
+  const c = cardById[u.card],
+    own = s.owned[c.id];
+  return (
+    heading(c.name, series.find((x) => x.id === c.series).name) +
+    `<div class="detail-art ${u.zoom ? 'zoom' : ''}" data-tilt>${cardFace(c, true)}</div><div class="panel"><p>${c.description}</p>${row(own ? 'First collected' : 'Collection', own ? own.date : 'Undiscovered')}${row('Copies', own?.count || 0)}</div><div class="duo">${btn(u.zoom ? 'Zoom out' : 'Zoom in', 'zoom')}${btn(s.favorites.includes(c.id) ? 'Unfavorite' : 'Favorite', 'favorite', '', own ? '' : 'disabled')}</div>` +
+    btn('Back to album', 'collection', 'wide')
+  );
+}
+function map(s) {
+  return (
+    heading(
+      'Adventure map',
+      'Learning regions',
+      s.stage + ' of 18 stages complete',
+    ) +
+    `<div class="trail">${series.map((set, i) => `<section class="region" style="--scene:url('art/${set.id}-5.webp')"><small>Region ${i + 1}</small><h2>${set.region}</h2><div class="stages">${[0, 1, 2].map((n) => btn((i * 3 + n < s.stage ? '✓ ' : '') + 'Stage ' + (n + 1), 'stage/' + (i * 3 + n), '', i * 3 + n > s.stage ? 'disabled' : '')).join('')}</div></section>`).join('')}</div>`
+  );
+}
+function questsView(s) {
+  return (
+    heading('Daily quests', 'Optional objectives', s.daily.date) +
+    quests
+      .map(
+        ([id, label, goal]) =>
+          `<div class="panel">${row(label, Math.min(s.daily[id], goal) + ' / ' + goal)}${progress(s.daily[id], goal, label)}${btn(s.daily.claimed.includes(id) ? 'Claimed' : 'Claim 15 XP + 3 gems', 'claim/' + id, 'wide', s.daily[id] < goal || s.daily.claimed.includes(id) ? 'disabled' : '')}</div>`,
+      )
+      .join('') +
+    btn('Achievements', 'achievements', 'wide')
+  );
+}
+function achievementView(s) {
+  return (
+    heading(
+      'Achievements',
+      'Milestones',
+      s.badges.length + ' of ' + badges.length + ' earned',
+    ) +
+    badges
+      .map(
+        ([id, name]) =>
+          `<div class="medal">${s.badges.includes(id) ? '✦' : '◇'} <span>${name}</span><small>${s.badges.includes(id) ? 'Earned' : 'Locked'}</small></div>`,
+      )
+      .join('')
+  );
+}
+function dashboard(s) {
+  const recent = s.history.slice(-10),
+    prior = s.history.slice(-20, -10),
+    rate = (a) =>
+      a.length
+        ? Math.round((a.filter((v) => v.first).length / a.length) * 100)
+        : 0;
+  return (
+    heading('Learning dashboard', 'Player record') +
+    `<div class="panel">${row('Correct submissions', s.solved)}${row('Answer attempts', s.attempts)}${row('Accuracy', s.attempts ? Math.round((s.solved / s.attempts) * 100) + '%' : '—')}${row('Latest first-try rate', recent.length ? rate(recent) + '%' : '—')}${row('Previous ten', prior.length ? rate(prior) + '%' : '—')}</div><div class="panel">${Object.entries(
+      modes,
+    )
+      .map(
+        ([id, [name]]) =>
+          row(
+            name,
+            s.stats[id].first + ' / ' + s.stats[id].solved + ' first try',
+          ) +
+          progress(s.stats[id].first, Math.max(1, s.stats[id].solved), name),
+      )
+      .join('')}</div>` +
+    btn('Practice my weakest skill', 'weak', 'gold wide') +
+    btn('Achievements', 'achievements', 'wide')
+  );
+}
+function profile(s) {
+  return (
+    heading('Player profile', 'Arena passport') +
+    `<div class="panel"><label>Display name<input id="nickname" maxlength="24" value="${escapeText(s.name)}" autocomplete="off"></label>${btn('Save name', 'name', 'wide')}<h2>Avatar</h2><div class="avatars">${series.map((set, i) => btn('<img src="art/' + avatar(i) + '.webp" alt="' + set.names[5] + '">', 'avatar/' + i, i === s.avatar ? 'chosen' : '', 'aria-pressed="' + (i === s.avatar) + '"')).join('')}</div>${row('Level ' + levelOf(s.xp), s.xp + ' XP')}${row('Creatures discovered', unique(s))}${row('Questions solved', s.solved)}</div>` +
+    btn('Learning dashboard', 'dashboard', 'gold wide') +
+    btn('Achievements', 'achievements', 'wide')
+  );
+}
+function settings(s) {
+  const t = s.settings;
+  return (
+    heading('Settings', 'Arena preferences') +
+    `<div class="panel stack">${['music', 'sound'].map((k) => `<label>${k === 'music' ? 'Music volume' : 'Effects volume'}<input data-field="${k}" type="range" min="0" max="100" value="${t[k]}"></label>`).join('')}${select(
+      'Preferred difficulty',
+      'difficulty',
+      levels.map((v, i) => [i, v]),
+      t.difficulty,
+    )}${select(
+      'Motion',
+      'motion',
+      [
+        ['system', 'Follow device'],
+        ['reduced', 'Reduced motion'],
+        ['full', 'Full motion'],
+      ],
+      t.motion,
+    )}${select(
+      'Animation quality',
+      'quality',
+      [
+        ['full', 'Full'],
+        ['light', 'Light'],
+      ],
+      t.quality,
+    )}${check('Holographic lighting', 'holo', t.holo)}${check('Show hint button', 'hints', t.hints)}${check('High contrast', 'contrast', t.contrast)}</div><div class="duo">${btn('Export save', 'export')}${btn('Import save', 'import')}</div>` +
+    btn('Player profile', 'profile', 'wide') +
+    btn('Reset progress', 'reset', 'link') +
+    (window.parent !== window ? btn('Exit to Games', 'exit', 'wide') : '')
+  );
+}
+export function screen(s, u) {
+  switch (u.page) {
+    case 'home':
+      return entry(s, u);
+    case 'modes':
+      return modeScreen(s, u);
+    case 'difficulty':
+      return difficulty(s, u);
+    case 'packs':
+      return packsScreen(s, u);
+    case 'round':
+      return round(s, u);
+    case 'unlocked':
+      return unlocked(s, u);
+    case 'reveal':
+      return reveal(s);
+    case 'collection':
+      return collection(s, u);
+    case 'detail':
+      return detail(s, u);
+    case 'map':
+      return map(s);
+    case 'quests':
+      return questsView(s);
+    case 'achievements':
+      return achievementView(s);
+    case 'dashboard':
+      return dashboard(s);
+    case 'profile':
+      return profile(s);
+    case 'settings':
+      return settings(s);
+    case 'challenges':
+      return (
+        heading(
+          'Challenges',
+          'Arena trials',
+          'Personal best · ' + s.best + ' / 10 first try',
+        ) +
+        challenges
+          .map(([id, name, desc]) => tile(name, 'challenge/' + id, '✦', desc))
+          .join('') +
+        select(
+          'Pace goal',
+          'pace',
+          [
+            [60, '1 minute'],
+            [120, '2 minutes'],
+            [300, '5 minutes'],
+          ],
+          u.pace,
+        )
+      );
+  }
+}

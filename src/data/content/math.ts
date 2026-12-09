@@ -33,6 +33,19 @@ const mathEntries: ContentItem[] = [
     // },
     mathWorksheetCreatorClassicEntry,
     {
+        id: 'booster-math',
+        title: 'Booster Math',
+        description: 'Solve math challenges to charge elemental booster packs and discover 36 creatures in your card album.',
+        type: 'game',
+        playerMode: 'single',
+        category: 'math',
+        subjects: ['Addition', 'Subtraction', 'Multiplication', 'Division', 'Fractions', 'Patterns'],
+        gradeLevels: ['All'],
+        customHtmlPath: '/Games/BoosterMath/index.html',
+        thumbnail: '/Games/BoosterMath/art/icon-192.png',
+        dateAdded: '2026-12-09'
+    },
+    {
         id: 'MathPuzzle',
         title: 'Math Puzzle',
         description: 'A fun and challenging math puzzle game for all ages.',

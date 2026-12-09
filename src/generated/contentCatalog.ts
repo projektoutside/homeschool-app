@@ -65,6 +65,28 @@ export const GENERATED_CONTENT_ITEMS: ContentItem[] = [
     "dateAdded": "2026-08-18"
   },
   {
+    "id": "booster-math",
+    "title": "Booster Math",
+    "description": "Solve math challenges to charge elemental booster packs and discover 36 creatures in your card album.",
+    "type": "game",
+    "playerMode": "single",
+    "category": "math",
+    "subjects": [
+      "Addition",
+      "Subtraction",
+      "Multiplication",
+      "Division",
+      "Fractions",
+      "Patterns"
+    ],
+    "gradeLevels": [
+      "All"
+    ],
+    "thumbnail": "/Games/BoosterMath/art/icon-192.png",
+    "customHtmlPath": "/Games/BoosterMath/index.html",
+    "dateAdded": "2026-12-09"
+  },
+  {
     "id": "cage-pet-rescue",
     "title": "Cage Pet Rescue",
     "description": "Rescue trapped pets by solving math problems and managing your energy carefully.",
@@ -1365,6 +1387,7 @@ export const GENERATED_LEGACY_PATHS: Readonly<Record<string, string>> = {
   "/FinalGraph/index.html": "sci-introduction-to-graphs",
   "/Games/2PlayersMathWrite/index.html": "math-2-players-math-write",
   "/Games/Animal Champion/index.html": "animal-champion",
+  "/Games/BoosterMath/index.html": "booster-math",
   "/Games/CarKingFinal/index.html": "math-car-king",
   "/Games/Coin Champion/index.html": "coin-champ",
   "/Games/DefenderChampion/index.html": "defender-champion",

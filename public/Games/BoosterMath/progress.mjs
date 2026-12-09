@@ -1,0 +1,375 @@
+import {
+  cards,
+  cardById,
+  series,
+  modes,
+  levels,
+  rules,
+  challenges,
+} from './catalog.mjs';
+import { question, newSeed } from './math.mjs';
+export const localDay = (now = new Date()) =>
+  [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('-');
+const counts = () =>
+  Object.fromEntries(
+    Object.keys(modes).map((id) => [id, { solved: 0, attempts: 0, first: 0 }]),
+  );
+const newDay = () => ({
+  date: localDay(),
+  solved: 0,
+  add: 0,
+  sub: 0,
+  claimed: [],
+});
+export function fresh() {
+  return {
+    version: 1,
+    revision: 0,
+    name: 'Explorer',
+    avatar: 0,
+    xp: 0,
+    gems: 0,
+    streak: 0,
+    solved: 0,
+    attempts: 0,
+    opened: 0,
+    best: 0,
+    stage: 0,
+    stats: counts(),
+    history: [],
+    owned: {},
+    favorites: [],
+    packs: [],
+    session: null,
+    reveal: null,
+    daily: newDay(),
+    badges: [],
+    settings: {
+      difficulty: 0,
+      music: 0,
+      sound: 45,
+      motion: 'system',
+      quality: 'full',
+      holo: true,
+      hints: true,
+      contrast: false,
+    },
+  };
+}
+export function updateDay(s) {
+  if (s.daily.date !== localDay()) s.daily = newDay();
+}
+export const quests = [
+  ['solved', 'Solve five questions', 5],
+  ['add', 'Solve three additions', 3],
+  ['sub', 'Solve three subtractions', 3],
+];
+export const badges = [
+  ['answer', 'First light', (s) => s.solved > 0],
+  ['pack', 'Seal breaker', (s) => s.opened > 0],
+  [
+    'rare',
+    'Rare discovery',
+    (s) =>
+      cards.some(
+        (c) =>
+          s.owned[c.id] &&
+          ['Rare', 'Ultra Rare', 'Legendary'].includes(c.rarity),
+      ),
+  ],
+  ['add', 'Valley explorer', (s) => s.stats.add.solved >= 10],
+  ['mul', 'Mountain master', (s) => s.stats.mul.solved >= 20],
+  ['hundred', 'Century scholar', (s) => s.solved >= 100],
+  [
+    'album',
+    'Full constellation',
+    (s) => Object.keys(s.owned).length === cards.length,
+  ],
+];
+export function milestones(s) {
+  for (const [id, , earned] of badges)
+    if (!s.badges.includes(id) && earned(s)) {
+      s.badges.push(id);
+      s.xp += 15;
+    }
+}
+export function claimQuest(s, id) {
+  updateDay(s);
+  const quest = quests.find((q) => q[0] === id);
+  if (quest && s.daily[id] >= quest[2] && !s.daily.claimed.includes(id)) {
+    s.daily.claimed.push(id);
+    s.gems += 3;
+    s.xp += 15;
+  }
+}
+export function start(
+  s,
+  { mode, depth, pack, style = 'learn', pace = 120, stage = null },
+) {
+  const set = series.find((x) => x.id === pack);
+  if (
+    s.session ||
+    s.reveal ||
+    !set ||
+    s.solved < set.unlock ||
+    !Object.hasOwn(modes, mode) ||
+    !levels[depth]
+  )
+    return;
+  s.session = {
+    mode,
+    depth,
+    pack,
+    style,
+    stage,
+    pace,
+    started: Date.now(),
+    seed: newSeed(),
+    feedback: '',
+    misses: 0,
+    done: 0,
+    first: 0,
+    goal: challenges.some(([id]) => id === style) ? 10 : rules.round,
+  };
+}
+export function answer(s, seed, choice) {
+  const r = s.session;
+  if (!r || r.seed !== seed || r.feedback) return false;
+  const q = question(r.mode, r.depth, r.seed);
+  if (!q.options.includes(choice)) return false;
+  updateDay(s);
+  s.attempts++;
+  const skillIds = new Set([
+    r.mode,
+    ...(Object.hasOwn(modes, q.kind) ? [q.kind] : []),
+  ]);
+  const skills = [...skillIds].map((id) => s.stats[id]);
+  for (const stat of skills) stat.attempts++;
+  if (choice !== q.answer) {
+    s.streak = 0;
+    r.misses++;
+    r.feedback = 'retry';
+    return false;
+  }
+  r.feedback = 'correct';
+  r.done++;
+  s.solved++;
+  s.xp += rules.answerXP;
+  s.streak++;
+  for (const stat of skills) {
+    stat.solved++;
+    if (!r.misses) stat.first++;
+  }
+  if (!r.misses) r.first++;
+  s.daily.solved++;
+  if (q.kind === 'add' || q.kind === 'sub') s.daily[q.kind]++;
+  s.history.push({ mode: r.mode, first: !r.misses, date: localDay() });
+  s.history = s.history.slice(-100);
+  milestones(s);
+  return true;
+}
+export function advance(s) {
+  const r = s.session;
+  if (!r || r.feedback !== 'correct') return;
+  if (r.done < r.goal) {
+    r.seed = newSeed();
+    r.misses = 0;
+    r.feedback = '';
+    return;
+  }
+  let bonus = 0;
+  if (r.style === 'practice') bonus = rules.practiceXP;
+  else {
+    s.gems += 2;
+    if (r.goal === 10) {
+      bonus = rules.challengeXP;
+      if (
+        (r.style === 'accuracy' && r.first >= 8) ||
+        (r.style === 'best' && r.first > s.best) ||
+        (r.style === 'timed' && Date.now() - r.started <= r.pace * 1000)
+      )
+        bonus += 15;
+      s.best = Math.max(s.best, r.first);
+    }
+    if (r.stage !== null && r.stage === s.stage) s.stage++;
+    s.packs.push({ id: r.pack, xp: r.goal * rules.answerXP + bonus });
+  }
+  s.xp += bonus;
+  s.session = null;
+  return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal };
+}
+export function openPack(s, pack, random = Math.random) {
+  const index = s.packs.findIndex((p) => p.id === pack);
+  if (s.reveal || index < 0) return;
+  const [earned] = s.packs.splice(index, 1);
+  const pool = cards.filter((c) => c.series === pack),
+    items = [];
+  for (let i = 0; i < rules.packSize; i++) {
+    const missing = pool.filter((c) => !s.owned[c.id]);
+    let card;
+    if (i === 0 && missing.length) card = missing[0];
+    else {
+      let roll = random() * 100;
+      card = pool.find((_, n) => (roll -= rules.weights[n]) < 0) ?? pool.at(-1);
+    }
+    const isNew = !s.owned[card.id];
+    s.owned[card.id] ??= { count: 0, date: localDay() };
+    s.owned[card.id].count++;
+    items.push({ id: card.id, isNew });
+  }
+  s.opened++;
+  s.reveal = {
+    pack,
+    xp: earned.xp,
+    items,
+    index: 0,
+    phase: 'opening',
+    flipped: false,
+  };
+  milestones(s);
+}
+const nat = (v, max = 1e9) => Number.isSafeInteger(v) && v >= 0 && v <= max;
+const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const date = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const has = (obj, id) => typeof id === 'string' && Object.hasOwn(obj, id);
+const packOk = (id) => series.some((set) => set.id === id);
+const modeOk = (id) => has(modes, id);
+const saveFields = new Set(Object.keys(fresh()));
+export function valid(s) {
+  if (
+    !record(s) ||
+    Object.keys(s).some((k) => !saveFields.has(k)) ||
+    s.version !== 1 ||
+    typeof s.name !== 'string' ||
+    s.name.trim().length === 0 ||
+    s.name.length > 24 ||
+    !nat(s.avatar, 5) ||
+    ![
+      'revision',
+      'xp',
+      'gems',
+      'streak',
+      'solved',
+      'attempts',
+      'opened',
+      'best',
+      'stage',
+    ].every((k) => nat(s[k])) ||
+    !nat(s.best, 10) ||
+    !nat(s.stage, 18) ||
+    !record(s.stats) ||
+    !Object.keys(modes).every((k) => {
+      const v = s.stats[k];
+      return (
+        record(v) &&
+        ['attempts', 'solved', 'first'].every((n) => nat(v[n])) &&
+        v.first <= v.solved &&
+        v.solved <= v.attempts
+      );
+    }) ||
+    !Array.isArray(s.history) ||
+    s.history.length > 100 ||
+    !s.history.every(
+      (h) =>
+        record(h) &&
+        modeOk(h.mode) &&
+        typeof h.first === 'boolean' &&
+        date(h.date),
+    ) ||
+    !record(s.owned) ||
+    !Object.entries(s.owned).every(
+      ([id, v]) =>
+        has(cardById, id) &&
+        record(v) &&
+        nat(v.count) &&
+        v.count > 0 &&
+        date(v.date),
+    ) ||
+    !Array.isArray(s.packs) ||
+    !s.packs.every((p) => record(p) && packOk(p.id) && nat(p.xp)) ||
+    !Array.isArray(s.favorites) ||
+    !s.favorites.every((id) => has(s.owned, id)) ||
+    !Array.isArray(s.badges) ||
+    !s.badges.every((id) => badges.some((b) => b[0] === id))
+  )
+    return false;
+  const d = s.daily,
+    t = s.settings;
+  if (
+    !record(d) ||
+    !date(d.date) ||
+    !quests.every(([id]) => nat(d[id])) ||
+    !Array.isArray(d.claimed) ||
+    !d.claimed.every((id) => quests.some((q) => q[0] === id)) ||
+    !record(t) ||
+    !nat(t.difficulty, 4) ||
+    !nat(t.music, 100) ||
+    !nat(t.sound, 100) ||
+    !['system', 'reduced', 'full'].includes(t.motion) ||
+    !['full', 'light'].includes(t.quality) ||
+    !['holo', 'hints', 'contrast'].every((k) => typeof t[k] === 'boolean')
+  )
+    return false;
+  if (s.session !== null) {
+    const r = s.session;
+    if (
+      !record(r) ||
+      !modeOk(r.mode) ||
+      !nat(r.depth, 4) ||
+      !packOk(r.pack) ||
+      ![
+        'learn',
+        'practice',
+        'adventure',
+        ...challenges.map((c) => c[0]),
+      ].includes(r.style) ||
+      !(r.stage === null || nat(r.stage, 17)) ||
+      !nat(r.seed, 4294967295) ||
+      !nat(r.started, 9e15) ||
+      !nat(r.pace, 3600) ||
+      ![5, 10].includes(r.goal) ||
+      !nat(r.done, r.goal) ||
+      !nat(r.first, r.done) ||
+      !nat(r.misses) ||
+      !['', 'correct', 'retry'].includes(r.feedback)
+    )
+      return false;
+  }
+  if (s.reveal !== null) {
+    const v = s.reveal;
+    if (
+      !record(v) ||
+      !nat(v.xp) ||
+      !packOk(v.pack) ||
+      !nat(v.index, 4) ||
+      !['opening', 'reveal', 'results'].includes(v.phase) ||
+      typeof v.flipped !== 'boolean' ||
+      !Array.isArray(v.items) ||
+      v.items.length !== 5 ||
+      !v.items.every(
+        (i) =>
+          record(i) &&
+          has(s.owned, i.id) &&
+          cardById[i.id].series === v.pack &&
+          typeof i.isNew === 'boolean',
+      )
+    )
+      return false;
+  }
+  return true;
+}
+export function migrate(data) {
+  // Early standalone exports stored just the player name and earned XP.
+  if (data?.version === 0 && typeof data.name === 'string' && nat(data.xp)) {
+    const s = fresh();
+    s.name = data.name.trim().slice(0, 24) || 'Explorer';
+    s.xp = data.xp;
+    return s;
+  }
+  if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
+  return data;
+}
