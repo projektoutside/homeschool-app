@@ -7,7 +7,7 @@ import {
   cardById,
   levelOf,
 } from './catalog.mjs';
-import { question } from './math.mjs';
+import { currentQuestion } from './math.mjs';
 import {
   start,
   answer,
@@ -28,6 +28,8 @@ let state,
   noticeTimer,
   openingTimer,
   paceTimer,
+  advanceTimer,
+  hostPaused = false,
   confirmAction;
 const u = {
   page: 'home',
@@ -57,6 +59,23 @@ function route(page) {
 function resume() {
   route(state.reveal ? 'reveal' : state.session ? 'round' : 'home');
 }
+function scheduleAdvance() {
+  clearTimeout(advanceTimer);
+  const r = state?.session;
+  if (
+    u.page !== 'round' ||
+    !state.settings.autoAdvance ||
+    r?.feedback !== 'correct' ||
+    hostPaused ||
+    document.hidden ||
+    dialog.open
+  )
+    return;
+  advanceTimer = setTimeout(() => {
+    if (busy) scheduleAdvance();
+    else run('advance/' + r.seed);
+  }, 1250);
+}
 function draw() {
   if (
     (u.page === 'round' && !state.session) ||
@@ -73,6 +92,7 @@ function draw() {
   $('nav').innerHTML = navigation(u.page);
   main.innerHTML = screen(state, u);
   configure(state.settings);
+  scheduleAdvance();
   clearInterval(paceTimer);
   if (u.page === 'round' && state.session?.style === 'timed') {
     const label = main.querySelector('.round-head small'),
@@ -281,18 +301,31 @@ async function act(action, button) {
     case 'answer': {
       const r = state.session;
       if (!r || r.seed !== Number(button.dataset.seed)) break;
-      const q = question(r.mode, r.depth, r.seed);
+      const q = currentQuestion(r);
       const correct = await change((s) => answer(s, q.seed, q.options[n]));
       cue(correct ? 'correct' : 'retry');
       draw();
-      main.querySelector('.gold')?.focus({ preventScroll: true });
+      (
+        main.querySelector(
+          correct ? '[data-act^="advance/"]' : '.answer:enabled',
+        ) || main
+      ).focus({ preventScroll: true });
       break;
     }
     case 'advance': {
-      const reward = await change(advance);
+      if (
+        u.page !== 'round' ||
+        state.session?.seed !== n ||
+        state.session.feedback !== 'correct'
+      )
+        break;
+      const reward = await change((s) =>
+        s.session?.seed === n ? advance(s) : undefined,
+      );
       cleanHelp();
       if (reward) {
         u.reward = reward;
+        cue('badge');
         route('unlocked');
       } else route('round');
       break;
@@ -304,13 +337,6 @@ async function act(action, button) {
       u[key] = !u[key];
       draw();
       if (u[key]) main.lastElementChild?.scrollIntoView({ block: 'nearest' });
-      break;
-    case 'retry':
-      await change((s) => {
-        if (s.session?.feedback === 'retry') s.session.feedback = '';
-      });
-      u.solution = false;
-      route('round');
       break;
     case 'bank-open':
       await takePack(series[u.pack].id);
@@ -489,8 +515,13 @@ async function run(action, button) {
   busy = true;
   $('shell').setAttribute('aria-busy', 'true');
   try {
-    unlock();
-    if (!['answer', 'flip', 'tear', 'claim'].includes(action.split('/')[0]))
+    const key = action.split('/')[0];
+    if (key !== 'advance' && key !== 'finish-tear') unlock();
+    if (
+      !['answer', 'flip', 'tear', 'claim', 'advance', 'finish-tear'].includes(
+        key,
+      )
+    )
       cue('tap');
     await act(action, button);
   } catch (e) {
@@ -631,9 +662,24 @@ main.addEventListener('pointermove', (e) => {
     ((e.clientX - r.left) / r.width) * 12 - 6 + 'deg',
   );
 });
-document.addEventListener('visibilitychange', () =>
-  document.body.classList.toggle('asleep', document.hidden),
-);
+document.addEventListener('visibilitychange', () => {
+  document.body.classList.toggle('asleep', document.hidden);
+  if (state) scheduleAdvance();
+});
+window.addEventListener('message', (e) => {
+  if (
+    window.parent === window ||
+    e.source !== window.parent ||
+    e.origin !== location.origin ||
+    e.data?.type !== 'LAHS_HOST_LIFECYCLE'
+  )
+    return;
+  hostPaused = e.data.phase !== 'resume';
+  if (state) scheduleAdvance();
+});
+dialog.addEventListener('close', () => {
+  if (state) scheduleAdvance();
+});
 try {
   await sync();
   if (state.reveal || state.session) resume();

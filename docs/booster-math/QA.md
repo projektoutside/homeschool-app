@@ -1,6 +1,18 @@
 # Booster Math verification
 
-Verified December 9, 2026 on Windows against the production build served under `/homeschool-app/`. The game directory contains 57 files totaling 4,170,262 bytes. The digest of sorted relative paths and their bytes is `97e5ece6cdb9a3877e921b33daa5bec4499e151cf3bd6e8683a5169cb0f207ed`. Source and production game directories matched. The original worktree base was `b2fc1e8`.
+## Sound and question pacing update
+
+Verified December 9, 2026 on Windows under `/homeschool-app/`. The source and built game directories matched across 66 files totaling 4,551,047 bytes. SHA-256 over each sorted relative path, a zero byte and its file contents was `e9379d1a2d6e329ac932632c8ab2dceea20e4cec10bce9db3428f14930067c72`.
+
+- Six math and progression tests passed, including 40,000 equations, beginner warm-ups, duplicate submissions and existing saves.
+- The Chromium journey covered immediate retries, saved manual pacing, automatic progression through the fifth question to an earned pack, export/import and offline play. The updated journey captured 23 states at five viewport sizes. Chromium and WebKit touch emulation passed automatic advancement, rotation and resume.
+- In a same-origin host iframe, Chromium produced a measurable output signal for all eight effects and the looping arena track. Host mute and local effects mute suppressed new cues. Host pause held the correct-answer screen and resume advanced it. All nine MP3s decoded after an offline reload.
+- The local Windows WebKit test build exposed neither Web Audio constructor. Speaker output and physical mobile devices remain unverified.
+- The production build, 85-entry catalog audit and pack recovery suite passed. The throttled, warm reload returned to an interactive question in 203 ms.
+
+## Initial game verification
+
+The initial December 9 build contained 57 files totaling 4,170,262 bytes. Its game directory digest was `97e5ece6cdb9a3877e921b33daa5bec4499e151cf3bd6e8683a5169cb0f207ed`. The original worktree base was `b2fc1e8`.
 
 | Check | Result |
 | --- | --- |

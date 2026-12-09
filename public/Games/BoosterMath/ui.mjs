@@ -10,7 +10,7 @@ import {
   rules,
 } from './catalog.mjs';
 import { badges, quests } from './progress.mjs';
-import { question } from './math.mjs';
+import { currentQuestion } from './math.mjs';
 export const escapeText = (v) =>
   String(v).replace(
     /[&<>"']/g,
@@ -211,7 +211,7 @@ function crystals(q, combined = false) {
 }
 function round(s, u) {
   const r = s.session,
-    q = question(r.mode, r.depth, r.seed),
+    q = currentQuestion(r),
     set = series.find((x) => x.id === r.pack),
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
@@ -220,10 +220,8 @@ function round(s, u) {
     ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
     ${
       ok
-        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>${btn(r.done === r.goal ? 'Finish round' : 'Next question', 'advance', 'gold wide')}`
-        : retry
-          ? `<div class="panel" role="status"><b>Let’s work through it.</b><p>${q.hint}</p>${u.solution ? '<p>' + q.explanation + '</p>' : ''}</div><div class="duo">${btn('Try again', 'retry', 'gold')}${btn('Show solution', 'solution')}</div>`
-          : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"')).join('')}</div>`
+        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>${s.settings.autoAdvance ? '' : btn(r.done === r.goal ? 'Finish round' : 'Next question', 'advance/' + q.seed, 'gold wide')}`
+        : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>${retry ? '<div class="panel" role="status"><b>Try another answer</b><p>' + q.hint + '</p>' + (u.solution ? '<p>' + q.explanation + '</p>' : btn('Show solution', 'solution', 'link')) + '</div>' : ''}`
     }
     <div class="duo">${s.settings.hints ? btn('Hint', 'hint', 'link') : ''}${btn('Visual model', 'model', 'link')}</div>${u.hint ? '<p class="panel">' + q.hint + '</p>' : ''}${u.model ? '<div class="panel">' + crystals(q, u.combine) + '</div>' : ''}`;
 }
@@ -445,7 +443,7 @@ function settings(s) {
         ['light', 'Light'],
       ],
       t.quality,
-    )}${check('Holographic lighting', 'holo', t.holo)}${check('Show hint button', 'hints', t.hints)}${check('High contrast', 'contrast', t.contrast)}</div><div class="duo">${btn('Export save', 'export')}${btn('Import save', 'import')}</div>` +
+    )}${check('Holographic lighting', 'holo', t.holo)}${check('Show hint button', 'hints', t.hints) + check('Automatically move to the next question', 'autoAdvance', t.autoAdvance)}${check('High contrast', 'contrast', t.contrast)}</div><div class="duo">${btn('Export save', 'export')}${btn('Import save', 'import')}</div>` +
     btn('Player profile', 'profile', 'wide') +
     btn('Reset progress', 'reset', 'link') +
     (window.parent !== window ? btn('Exit to Games', 'exit', 'wide') : '')

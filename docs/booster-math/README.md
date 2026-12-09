@@ -38,18 +38,18 @@ The app catalog entry lives in `src/data/content/math.ts`. The normal catalog bu
 | `progress.mjs` | Round transitions, achievements, quests, inventory, mastery, imports and schema migration |
 | `store.mjs` | IndexedDB transactions and a revision check for concurrent edits |
 | `game.mjs`, `ui.mjs`, `game.css` | Navigation, accessible controls, gestures, persistent feedback, album views and animated presentations |
-| `audio.mjs` | Procedural Web Audio, separate volume controls, host mute/volume and lifecycle handling |
+| `audio.mjs` | Local ElevenLabs samples, separate volume controls, host mute/volume and lifecycle handling |
 | `sw.js`, `manifest.webmanifest` | Game-scoped static caching and standalone PWA metadata |
 
 Each browser origin has one local player slot. Switching profiles uses export and import. Earned cards, learning history and preferences stay on the device. Opening a pack consumes it, adds its cards, records duplicates and saves the reveal cursor in one transaction. The current math question restores from its seed. A corrupt local record is retained under the recovery key before a fresh profile is created. Exports use version 1.
 
-Five correct answers charge a standard pack. Retries keep the current question available. Practice awards XP, ten-question challenges award packs, and optional daily quests award gems. The adventure has eighteen stages. An adjustable pace challenge awards a bonus when its time goal is met. The round can still be completed after that goal.
+Five correct answers charge a standard pack. Correct answers move on after a 1.25-second confirmation, including the final answer. Turn off automatic progression in Settings for self-paced reading. After a miss, read the hint and choose another answer immediately. The first five Beginner successes in each skill use smaller numbers. Practice awards XP, ten-question challenges award packs, and optional daily quests award gems. The adventure has eighteen stages. An adjustable pace challenge awards a bonus when its time goal is met. The round can still be completed after that goal.
 
 The standalone service worker caches the game after the first successful online visit. Serve over HTTPS or localhost. When updating shipped runtime assets, advance the game cache version in `sw.js`.
 
 ## Art and sound
 
-The visual direction follows the user's “Create Math Game UI” chat and ten locally saved references. The project uses original generated creature illustrations, stadium art, a winged stag mascot and six foil packages. Runtime cards and packages use optimized WebP images. The UI, numbers, buttons, borders, progress bars and card interactions render separately from the artwork. Audio is synthesized in the browser. The game uses system fonts.
+The visual direction follows the user's “Create Math Game UI” chat and ten locally saved references. The project uses original generated creature illustrations, stadium art, a winged stag mascot and six foil packages. Runtime cards and packages use optimized WebP images. The UI, numbers, buttons, borders, progress bars and card interactions render separately from the artwork. Eight ElevenLabs sound effects cover taps, answers, foil, reveals and milestones. A ninth asset supplies the optional looping arena underscore. The edited stereo MP3s ship inside the game and are cached for offline playback. The game uses system fonts.
 
 The concept images are visual direction. Runtime equations, odds and rewards come from the game code. The generated visual guides and actual game captures are available below.
 

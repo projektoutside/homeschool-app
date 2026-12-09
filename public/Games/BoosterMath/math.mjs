@@ -5,7 +5,10 @@ export function fraction(n, d) {
   return d === g ? String(n / g) : n / g + '/' + d / g;
 }
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-export function question(mode, depth, seed) {
+export function currentQuestion(round) {
+  return question(round.mode, round.depth, round.seed, round.warmup === true);
+}
+export function question(mode, depth, seed, warmup = false) {
   if (!Object.hasOwn(modes, mode) || !levels[depth] || !Number.isInteger(seed))
     throw Error('Invalid lesson');
   let word = seed >>> 0;
@@ -13,14 +16,15 @@ export function question(mode, depth, seed) {
     word = (Math.imul(1664525, word) + 1013904223) >>> 0;
     return min + Math.floor((word / 4294967296) * (max - min + 1));
   };
-  const limit = [10, 20, 50, 100, 250][depth],
-    table = [3, 5, 10, 12, 20][depth];
+  const gentle = depth === 0 && warmup;
+  const limit = gentle ? 5 : [10, 20, 50, 100, 250][depth],
+    table = gentle ? 2 : [3, 5, 10, 12, 20][depth];
   const ops = ['add', 'sub', 'mul', 'div'];
   const kind =
     mode === 'mixed'
       ? depth >= 3 && rand(0, 2) === 0
         ? 'multi'
-        : ops[rand(0, 3)]
+        : ops[rand(0, gentle ? 1 : 3)]
       : mode;
   let a = rand(1, limit - 1),
     b = rand(1, limit - a),

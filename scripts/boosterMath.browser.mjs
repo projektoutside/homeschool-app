@@ -31,7 +31,8 @@ const pageIs = (p, name) =>
 const text = (p, sel) => p.locator(sel).innerText();
 async function capture(p, name) {
   const current = p.viewportSize();
-  if(output) await p.locator('#notice:not(:empty)').waitFor({state:'hidden'});
+  if (output)
+    await p.locator('#notice:not(:empty)').waitFor({ state: 'hidden' });
   for (const [width, height] of sizes) {
     await p.setViewportSize({ width, height });
     const m = await p.evaluate(() => {
@@ -81,7 +82,8 @@ async function correct(p) {
 async function solveRound(p, count) {
   for (let i = 0; i < count; i++) {
     await (await correct(p)).click();
-    await click(p, 'advance');
+    await p.locator('.success').waitFor();
+    await p.locator('.success').waitFor({ state: 'hidden' });
   }
 }
 async function mainJourney() {
@@ -144,16 +146,25 @@ async function mainJourney() {
       .locator('.answer')
       .filter({ hasNotText: new RegExp('^' + rightText + '$') })
       .first();
-    await wrong.click();
+    await click(p, await wrong.getAttribute('data-act'));
+    assert.equal(await wrong.isDisabled(), true);
     await capture(p, '08-retry');
     await click(p, 'solution');
-    await click(p, 'retry');
+    await click(p, 'settings');
+    assert.equal(await p.locator('[data-field=autoAdvance]').isChecked(), true);
+    await p.locator('[data-field=autoAdvance]').uncheck();
+    await click(p, 'home');
+    await click(p, 'play');
     await right.click();
     await capture(p, '09-success');
     await p.reload();
     await pageIs(p, 'round');
     assert.ok((await text(p, '.success')).includes('correct'));
-    await click(p, 'advance');
+    await p.locator('[data-act^="advance/"]').click();
+    await click(p, 'settings');
+    await p.locator('[data-field=autoAdvance]').check();
+    await click(p, 'home');
+    await click(p, 'play');
     await solveRound(p, 4);
     await capture(p, '10-unlocked');
     await click(p, 'home');
@@ -281,7 +292,8 @@ async function mobileAndHost() {
       await click(p, 'depth/0');
       await click(p, 'start');
       await (await correct(p)).tap();
-      await click(p, 'advance');
+      await p.locator('.success').waitFor();
+      await p.locator('.answers').waitFor();
       await p.setViewportSize({ width: 844, height: 390 });
       assert.equal(
         await p

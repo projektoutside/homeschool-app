@@ -8,7 +8,7 @@ import {
   advance,
   openPack,
 } from '../public/Games/BoosterMath/progress.mjs';
-import { question } from '../public/Games/BoosterMath/math.mjs';
+import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || 'playwright'
 );
@@ -46,7 +46,7 @@ try {
   for (let i = 0; i < 6; i++) {
     start(fixture, { mode: 'add', depth: 0, pack: 'ember' });
     for (let j = 0; j < 5; j++) {
-      const q = question('add', 0, fixture.session.seed);
+      const q = currentQuestion(fixture.session);
       answer(fixture, q.seed, q.answer);
       advance(fixture);
     }

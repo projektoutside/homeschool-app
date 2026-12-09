@@ -6,7 +6,10 @@ import {
   series,
   levelOf,
 } from '../public/Games/BoosterMath/catalog.mjs';
-import { question } from '../public/Games/BoosterMath/math.mjs';
+import {
+  currentQuestion,
+  question,
+} from '../public/Games/BoosterMath/math.mjs';
 import {
   fresh,
   start,
@@ -65,7 +68,7 @@ test('40,000 equations have exactly one numerically correct choice, reproducible
 });
 function solve(s) {
   const r = s.session,
-    q = question(r.mode, r.depth, r.seed);
+    q = currentQuestion(r);
   assert.ok(answer(s, r.seed, q.answer));
   assert.equal(answer(s, r.seed, q.answer), false);
   return advance(s);
@@ -74,7 +77,7 @@ test('retry, practice, XP, levels, quests and local-day reset', () => {
   const s = fresh();
   start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'ember' });
   const r = s.session,
-    q = question('add', 0, r.seed);
+    q = currentQuestion(r);
   answer(
     s,
     r.seed,
@@ -82,7 +85,9 @@ test('retry, practice, XP, levels, quests and local-day reset', () => {
   );
   assert.equal(r.feedback, 'retry');
   assert.equal(s.solved, 0);
-  r.feedback = '';
+  assert.equal(s.attempts, 1);
+  assert.equal(answer(s, r.seed, r.tried[0]), false);
+  assert.equal(s.attempts, 1);
   for (let i = 0; i < 5; i++) solve(s);
   assert.equal(s.attempts, 6);
   assert.equal(s.stats.add.first, 4);
@@ -97,6 +102,25 @@ test('retry, practice, XP, levels, quests and local-day reset', () => {
   assert.deepEqual(s.daily.claimed, []);
   assert.equal(s.daily.solved, 0);
   assert.ok(valid(s));
+});
+test('new beginner rounds start small and old saved equations keep their original operands', () => {
+  const s = fresh();
+  start(s, { mode: 'add', depth: 0, pack: 'ember' });
+  for (let i = 0; i < 5; i++) {
+    assert.ok(currentQuestion(s.session).answer <= 5);
+    solve(s);
+  }
+  start(s, { mode: 'add', depth: 0, pack: 'ember' });
+  assert.equal(s.session.warmup, false);
+  delete s.settings.autoAdvance;
+  delete s.session.warmup;
+  delete s.session.tried;
+  const restored = migrate(s);
+  assert.equal(restored.settings.autoAdvance, true);
+  assert.deepEqual(
+    currentQuestion(restored.session),
+    question('add', 0, s.session.seed),
+  );
 });
 test('packs bank atomically, preserve their receipt and guarantee complete series after six openings', () => {
   const s = fresh();

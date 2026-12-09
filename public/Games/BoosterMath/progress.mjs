@@ -7,7 +7,7 @@ import {
   rules,
   challenges,
 } from './catalog.mjs';
-import { question, newSeed } from './math.mjs';
+import { currentQuestion, newSeed } from './math.mjs';
 export const localDay = (now = new Date()) =>
   [
     now.getFullYear(),
@@ -56,6 +56,7 @@ export function fresh() {
       quality: 'full',
       holo: true,
       hints: true,
+      autoAdvance: true,
       contrast: false,
     },
   };
@@ -129,6 +130,8 @@ export function start(
     pace,
     started: Date.now(),
     seed: newSeed(),
+    warmup: depth === 0 && s.stats[mode].solved < 5,
+    tried: [],
     feedback: '',
     misses: 0,
     done: 0,
@@ -138,9 +141,9 @@ export function start(
 }
 export function answer(s, seed, choice) {
   const r = s.session;
-  if (!r || r.seed !== seed || r.feedback) return false;
-  const q = question(r.mode, r.depth, r.seed);
-  if (!q.options.includes(choice)) return false;
+  if (!r || r.seed !== seed || r.feedback === 'correct') return false;
+  const q = currentQuestion(r);
+  if (!q.options.includes(choice) || r.tried?.includes(choice)) return false;
   updateDay(s);
   s.attempts++;
   const skillIds = new Set([
@@ -152,6 +155,7 @@ export function answer(s, seed, choice) {
   if (choice !== q.answer) {
     s.streak = 0;
     r.misses++;
+    (r.tried ??= []).push(choice);
     r.feedback = 'retry';
     return false;
   }
@@ -177,6 +181,8 @@ export function advance(s) {
   if (!r || r.feedback !== 'correct') return;
   if (r.done < r.goal) {
     r.seed = newSeed();
+    r.warmup = r.depth === 0 && s.stats[r.mode].solved < 5;
+    r.tried = [];
     r.misses = 0;
     r.feedback = '';
     return;
@@ -311,7 +317,9 @@ export function valid(s) {
     !nat(t.sound, 100) ||
     !['system', 'reduced', 'full'].includes(t.motion) ||
     !['full', 'light'].includes(t.quality) ||
-    !['holo', 'hints', 'contrast'].every((k) => typeof t[k] === 'boolean')
+    !['holo', 'hints', 'contrast', 'autoAdvance'].every(
+      (k) => typeof t[k] === 'boolean',
+    )
   )
     return false;
   if (s.session !== null) {
@@ -335,6 +343,16 @@ export function valid(s) {
       !nat(r.done, r.goal) ||
       !nat(r.first, r.done) ||
       !nat(r.misses) ||
+      (r.warmup !== undefined && typeof r.warmup !== 'boolean') ||
+      (r.tried !== undefined &&
+        (!Array.isArray(r.tried) ||
+          r.tried.length > 3 ||
+          !r.tried.every(
+            (v) =>
+              typeof v === 'string' &&
+              v !== currentQuestion(r).answer &&
+              currentQuestion(r).options.includes(v),
+          ))) ||
       !['', 'correct', 'retry'].includes(r.feedback)
     )
       return false;
@@ -370,6 +388,12 @@ export function migrate(data) {
     s.xp = data.xp;
     return s;
   }
+  if (
+    data?.version === 1 &&
+    record(data.settings) &&
+    data.settings.autoAdvance === undefined
+  )
+    data.settings.autoAdvance = true;
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   return data;
 }
