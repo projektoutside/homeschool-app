@@ -49,11 +49,13 @@ The standalone service worker caches the game after the first successful online 
 
 ## Art and sound
 
-The visual direction follows the user's “Create Math Game UI” chat and ten locally saved references. The project uses original generated creature illustrations, stadium art, a winged stag mascot and six foil packages. Runtime cards and packages use optimized WebP images. The UI, numbers, buttons, borders, progress bars and card interactions render separately from the artwork. Eight ElevenLabs sound effects cover taps, answers, foil, reveals and milestones. A ninth asset supplies the optional looping arena underscore. The edited stereo MP3s ship inside the game and are cached for offline playback.
+The collector layout uses the 36 original WebP illustrations. `collectibles.mjs` and `collectibles.css` build card faces, foil wraps and emblems from the catalog. The finish follows the existing rarity. Each set has six slots in My Cards. Tap a set to filter the binder, then tap it again to show all sets. The last three favorites appear on Home, with featured creatures filling empty spaces. In practice mode a featured card takes the place of the earnable pack.
+
+The original “Create Math Game UI” concepts, stadium and pack files remain available as references. Eight ElevenLabs effects cover taps, answers, foil, reveals and milestones. A ninth asset supplies the optional looping arena music. The MP3s are cached for offline playback.
 
 Fredoka SemiBold is used for headings, math problems and key controls. Nunito Sans ExtraBold is used for instructions and smaller labels. Both fonts are cached for offline play. Their licenses are in `public/Games/BoosterMath/fonts/`.
 
-The concept images are visual direction. Runtime equations, odds and rewards come from the game code. The generated visual guides and actual game captures are available below.
+The following images show the original design before the collector layout. Runtime equations, odds and rewards come from the game code.
 
 - [Core game guide](guide.webp)
 - [Learning guide](learning-guide.webp)

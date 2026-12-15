@@ -89,7 +89,7 @@ function draw() {
   root.dataset.holo = state.settings.holo;
   root.dataset.contrast = state.settings.contrast;
   $('hud').innerHTML = hud(state);
-  $('nav').innerHTML = navigation(u.page);
+  $('nav').innerHTML = navigation(u.page, state);
   main.innerHTML = screen(state, u);
   configure(state.settings);
   scheduleAdvance();
@@ -231,6 +231,15 @@ async function act(action, button) {
     return;
   }
   switch (key) {
+    case 'shelf':
+      if (series.some((set) => set.id === arg)) {
+        u.set = u.set === arg ? '' : arg;
+        draw();
+        main
+          .querySelector('[data-act="shelf/' + arg + '"]')
+          ?.focus({ preventScroll: true });
+      }
+      break;
     case 'play':
       if (state.session || state.reveal) resume();
       else begin('learn');
@@ -592,6 +601,13 @@ document.addEventListener('change', async (e) => {
     u[id] = value;
     u.filters = true;
     if ($('grid')) $('grid').innerHTML = albumGrid(state, u);
+    if (id === 'set') {
+      for (const shelf of main.querySelectorAll('.binder-index button'))
+        shelf.setAttribute(
+          'aria-pressed',
+          shelf.dataset.act === 'shelf/' + value,
+        );
+    }
   }
 });
 let gesture;
@@ -645,10 +661,12 @@ main.addEventListener('pointerup', (e) => {
   );
 });
 main.addEventListener('pointermove', (e) => {
-  const el = e.target.closest('[data-tilt],.pack');
+  const el = e.target.closest('[data-tilt],.pack,.display-card');
   if (
     !el ||
     state.settings.motion === 'reduced' ||
+    (state.settings.motion === 'system' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches) ||
     state.settings.quality === 'light'
   )
     return;

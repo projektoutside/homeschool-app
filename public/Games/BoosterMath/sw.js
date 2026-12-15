@@ -1,11 +1,13 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '3';
+const cacheName = prefix + '4';
 const root = new URL('./', self.location);
 const series = ['ember', 'violet', 'storm', 'ocean', 'forest', 'cosmic'];
 const files = [
   'index.html',
   'game.css',
+  'collectibles.css',
+  'collectibles.mjs',
   'fonts/fredoka.ttf',
   'fonts/nunitosans.ttf',
   'game.mjs',
@@ -27,12 +29,11 @@ const files = [
     'arena',
   ].map((id) => 'audio/' + id + '.mp3'),
   'manifest.webmanifest',
-  'art/arena.webp',
-  'art/hero.webp',
+  'art/stardust.svg',
   'art/icon-192.png',
   'art/icon-512.png',
   ...series.flatMap((id) =>
-    ['pack', 0, 1, 2, 3, 4, 5].map((n) => 'art/' + id + '-' + n + '.webp'),
+    [0, 1, 2, 3, 4, 5].map((n) => 'art/' + id + '-' + n + '.webp'),
   ),
 ];
 self.addEventListener('install', (e) =>

@@ -185,11 +185,26 @@ async function mainJourney() {
     assert.equal(await p.locator('.results .card-face').count(), 5);
     await click(p, 'results-album');
     await capture(p, '15-album');
+    await click(p, 'shelf/ember');
+    assert.equal(await p.locator('.album-card').count(), 6);
+    assert.equal(await p.locator('[data-field=set]').inputValue(), 'ember');
+    assert.equal(
+      await p.locator('.binder-index .filled').count(),
+      await p.locator('.album-card:not(.unowned)').count(),
+    );
+    await click(p, 'shelf/ember');
+    assert.equal(await p.locator('.album-card').count(), 36);
     await p.locator('.album-card:not(.unowned)').first().click();
     await click(p, 'favorite');
     await click(p, 'zoom');
     await click(p, 'zoom');
     await capture(p, '16-detail');
+    const favorite = await text(p, '.detail-art .card-info strong');
+    await click(p, 'home');
+    assert.equal(
+      await text(p, '.showcase .card-face:nth-child(4) strong'),
+      favorite,
+    );
     await click(p, 'collection');
     await p.locator('summary').click();
     await p.locator('[data-field=favs]').check();
