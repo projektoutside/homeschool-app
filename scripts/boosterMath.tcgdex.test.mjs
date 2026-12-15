@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  marketQuote,
+  priceRequest,
+  priceText,
+  marketLine,
+} from '../public/Games/BoosterMath/card-market.mjs';
+import {
   catalogStatus,
   cardImageUrls,
   cardMeta,
@@ -16,6 +22,32 @@ import {
   sets,
 } from '../public/Games/BoosterMath/library.mjs';
 
+test('quotes use real market prices by finish and keep separate currencies', () => {
+  const tcgplayer = {
+    unit: 'USD',
+    updated: '2026-12-15T00:00:00Z',
+    normal: {marketPrice: 2.5, lowPrice: .08, highPrice: 1000},
+    'reverse-holofoil': {marketPrice: 1.25},
+    holofoil: {marketPrice: null, midPrice: 20},
+  };
+  const cardmarket = { unit: 'EUR', trend: .03, 'trend-holo': 0 };
+  const quote = marketQuote({tcgplayer,cardmarket});
+  assert.equal(quote.updated, tcgplayer.updated);
+  assert.deepEqual(quote.entries, [['Normal', 2.5], ['Reverse holofoil', 1.25]]);
+  assert.equal(priceText(quote), '$1.25–$2.50');
+  assert.equal(priceText(marketQuote({cardmarket})), '€0.03');
+  assert.equal(marketQuote({tcgplayer: {unit:'USD', normal:{lowPrice: 5}}}), null);
+  assert.equal(marketQuote({cardmarket:{unit:'EUR',trend:-1}}), null);
+  assert.equal(priceText(marketQuote(null)), 'No price');
+  assert.equal(marketLine({series:'archive'}), '');
+});
+test('every card can request its own language and print, including encoded IDs', () => {
+  const urls = new Set(cards.map((c) => priceRequest(c.id).url));
+  assert.equal(urls.size, cards.length);
+  assert.ok(urls.has('https://api.tcgdex.net/v2/en/cards/base1-4'));
+  assert.ok(urls.has('https://api.tcgdex.net/v2/ja/cards/SV1S-001'));
+  assert.ok(urls.has('https://api.tcgdex.net/v2/en/cards/exu-%3F'));
+});
 test('runtime metadata covers every catalog record with synced facts', () => {
   assert.equal(cards.length, 34800);
   assert.equal(sets.length, 326);

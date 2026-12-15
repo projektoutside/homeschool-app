@@ -15,6 +15,7 @@ import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
 import { badges, quests } from './progress.mjs';
 import {weeklyView, summonView, avatarArt} from './adventure-view.mjs';
+import { marketLine } from './card-market.mjs';
 import { currentQuestion } from './math.mjs';
 import {
   icon,
@@ -487,7 +488,7 @@ function reveal(s) {
         escapeText(set.name),
         v.items.length + ' cards saved to your album.',
       ) +
-      `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
+      `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + marketLine(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
       (v.completed
         ? row('Set complete!', '+' + rules.completionXP + ' XP')
         : '') +
@@ -508,7 +509,7 @@ function reveal(s) {
     ) +
     `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><b>Tap to flip</b><small>${escapeText(set.name)}</small>${sleevePhoto(set.id)}</div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
     (v.flipped
-      ? `<p class="center pull">${item.isNew ? 'New discovery' : 'Duplicate'} · ${escapeText([rarityLabel(c), cardSourceText(c)].filter(Boolean).join(' · '))} · #${escapeText(c.num)}</p>`
+      ? `<p class="center pull">${item.isNew ? 'New discovery' : 'Duplicate'} · ${escapeText([rarityLabel(c) || 'Unrated', cardSourceText(c)].filter(Boolean).join(' · '))} · #${escapeText(c.num)} ${marketLine(c, 'pull')}</p>`
       : '') +
     btn(
       v.flipped
@@ -564,7 +565,8 @@ export function albumGrid(s, u) {
           '<span class="catalog-name">' +
           escapeText(c.name) +
           '</span>' +
-          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${s.favorites.includes(c.id) ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}${rarity ? ' · ' + escapeText(rarity) : ''}</small>`,
+          marketLine(c) +
+          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${s.favorites.includes(c.id) ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
         'card/' + escapeText(c.id),
         'album-card ' + (own ? '' : 'unowned'),
         'aria-label="' +
@@ -694,8 +696,6 @@ function detail(s, u) {
   const rarity = rarityInfo(c);
   const info = [
     row('Catalog', escapeText(c.name)),
-    row('Card ID', escapeText(c.id)),
-    row('Artwork', escapeText(cardSourceText(c, true))),
     row(
       'Rarity',
       meta
@@ -704,6 +704,9 @@ function detail(s, u) {
           : 'Unspecified'
         : 'Not synced',
     ),
+    marketLine(c, 'detail'),
+    row('Card ID', escapeText(c.id)),
+    row('Artwork', escapeText(cardSourceText(c, true))),
     meta?.category ? row('Category', escapeText(meta.category)) : '',
     meta?.hp !== undefined && meta?.hp !== null
       ? row('HP', escapeText(meta.hp))
@@ -789,7 +792,7 @@ export function fullInspect(s, u) {
   ]
     .filter(Boolean)
     .join(' · ');
-  return `<small>${escapeText(set.name)} · #${escapeText(c.num)}</small><h2>${escapeText(c.name)}</h2><div class="card-lightbox">${cardFace(c, true)}</div><p class="center">${escapeText(cardSourceText(c, true))}</p>${details ? `<p class="center lightbox-meta">${escapeText(details)}</p>` : ''}`;
+  return `<small>${escapeText(set.name)} · #${escapeText(c.num)}</small><h2>${escapeText(c.name)}</h2><div class="card-lightbox">${cardFace(c, true)}</div><p class="center">${escapeText(cardSourceText(c, true))}</p>${details ? `<p class="center lightbox-meta">${escapeText(details)}</p>` : ''}${marketLine(c, 'detail')}`;
 }
 function map(s) {
   return (

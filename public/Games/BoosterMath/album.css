@@ -145,8 +145,8 @@
 }
 #grid:not([data-size='large']) .album-card > small {
   position: absolute;
-  bottom: 2px;
-  right: 2px;
+  top: 3px;
+  left: 3px;
   background: #0c1024eb;
   border-radius: 7px;
   font-size: 0;
@@ -154,7 +154,6 @@
   padding: 3px;
   gap: 0;
 }
-#grid[data-size='medium'] .album-card > small { bottom: 28px; }
 #grid:not([data-size='large']) .album-card > small::after {
   content: attr(data-copies);
   font: 800 12px/1 var(--body);

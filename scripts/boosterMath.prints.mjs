@@ -34,6 +34,24 @@ for (const engine of [chromium, webkit]) {
     p.setDefaultTimeout(8500);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
+    // WebKit's service worker can handle requests before Playwright routes.
+    await p.addInitScript(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (url, options) => {
+        if (!/^https:\/\/api\.tcgdex\.net\/v2\/(en|ja)\/cards\/[^/?#]+$/.test(url))
+          return original(url, options);
+        if (options.credentials !== 'omit' || options.referrerPolicy !== 'no-referrer')
+          throw Error('Price lookup must omit credentials and referrer');
+        const id = decodeURIComponent(new URL(url).pathname.split('/').pop());
+        const pricing = id === 'base1-2' ? null : {
+          tcgplayer: {
+            unit: 'USD', updated: '2026-12-15T11:00:00Z',
+            normal: { marketPrice: 1.25 }, 'reverse-holofoil': { marketPrice: 2.5 },
+          },
+        };
+        return new Response(JSON.stringify({ id, pricing }));
+      };
+    });
     p.on('request', (r) => {
       if (
         !r.url().startsWith(base) &&
@@ -89,6 +107,10 @@ for (const engine of [chromium, webkit]) {
       cards => cards.map(card => card.dataset.act),
     );
     const originalAlbum = await albumIds();
+    await p.locator('.album card-market[data-card="base1-1"][data-priced]').waitFor();
+    assert.equal(await p.locator('[data-card="base1-1"] .card-rank').innerText(), 'Rare');
+    assert.equal(await p.locator('[data-card="base1-1"] .quote').innerText(), '$1.25–$2.50');
+    await p.locator('[data-card="base1-2"] .quote').filter({ hasText: 'No price' }).waitFor();
     await p.setViewportSize({width:344, height:805});
     assert.ok(await p.locator('.album').evaluate(grid =>
       grid.getBoundingClientRect().top - document.querySelector('main').getBoundingClientRect().top <= 120));
@@ -106,6 +128,7 @@ for (const engine of [chromium, webkit]) {
     await p.locator('[data-size-choice="medium"][aria-pressed=true]').waitFor();
     await p.locator('[data-entry]').first().waitFor();
     assert.equal(await p.locator('[data-entry] .card-face').count(), 24);
+    assert.equal(await p.locator('[data-entry] card-market').count(), 24);
     assert.equal(await p.locator('[data-options]').getAttribute('aria-expanded'), 'false');
     const viewports = [
       [1440, 900],
@@ -144,6 +167,8 @@ for (const engine of [chromium, webkit]) {
     }
     await click('[data-entry]');
     await p.locator('.gallery-dialog[open]').waitFor();
+    await p.locator('.gallery-dialog card-market[data-priced]').waitFor();
+    assert.equal(await p.locator('.gallery-dialog .quote-row').count(), 2);
     for (const [width, height] of viewports) {
       await p.setViewportSize({ width, height });
       await check('modal' + width);
@@ -329,6 +354,7 @@ for (const engine of [chromium, webkit]) {
     await p.locator('.results local-photo img').nth(4).waitFor();
     assert.equal(await p.locator('.results local-photo img').count(), 5);
     assert.equal(await p.locator('.results .card-face').count(), 5);
+    assert.equal(await p.locator('.results card-market').count(), 5);
     await check('photo-reward');
     await act('results-album');
     await p.locator('.album-card [data-id="base1-4"] img').waitFor();
@@ -346,6 +372,7 @@ for (const engine of [chromium, webkit]) {
     if (engine === chromium) await ctx.setOffline(false);
     await act('collection');
     await click('[data-act="card/base1-4"]');
+    await p.locator('card-market[data-view="detail"][data-priced]').waitFor();
     await p.getByText('5', { exact: true }).waitFor();
     // Removing the local scan reveals the genuine official TCGdex card image.
     assert.equal(

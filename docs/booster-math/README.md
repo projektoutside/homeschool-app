@@ -1,6 +1,6 @@
 # Booster Math
 
-Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play**, one of four operations and a difficulty. A short countdown starts a 60-second round. Choose **Practice** before the operation to play ten questions without a clock. The ×7 challenge covers all twelve facts. The original lessons, map, card packs and unlimited desk summons are still available.
+Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play**, one of four operations and a difficulty. A short countdown starts a 60-second round. Choose **Practice** before the operation to play ten questions without a clock. The ×7 challenge covers all twelve facts. The original lessons, map, card packs and desk summons are still available.
 
 ## Points and discoveries
 
@@ -19,7 +19,15 @@ One free draw is saved when a round ends with at least one answer. Idle timeouts
 | Ultra Ball | 18% | Rare (12%) or Epic (6%) |
 | Master Ball | 2% | Legendary (1.8%) or Mythic (0.2%) |
 
-One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Ball counts track the main draw once per round, including repeats. Older profiles count the last saved draw if available. Gifts and crafting only affect designs. Desk summons remain unlimited.
+One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Ball counts track the main draw once per round, including repeats. Older profiles count the last saved draw if available. Gifts and crafting only affect designs.
+
+The four desk counters and **My balls** show what you can spend. Every profile starts with five Poké Balls and one Great Ball. Existing saves get this allowance plus their recorded draws. Each summon spends one matching ball and saves the whole item in Stash in a single transaction before the animation starts. Opening the remaining packs costs no more balls. Reloading or replaying a reveal never refills inventory.
+
+## Card values
+
+My Cards, the Gallery and pack results show catalog rarity and estimated prices. Open a card to see prices by printing, currency and source date. Visible cards request [TCGdex market data](https://tcgdex.dev/markets-prices) by language and card ID. TCGplayer market prices are in USD. When those are unavailable, Cardmarket trends are shown in EUR. A range covers multiple quoted printings. Physical card condition and edition affect actual sale prices. These estimates do not affect game points.
+
+The game stores up to 600 recent quotes locally, refreshes visible entries after 24 hours and can display saved quotes offline. Unrated means there is no listed rarity. No price means the provider has no usable quote. A connection failure displays Unavailable when there is no cached price.
 
 **Stash → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 160 and permanent cosmetics. Draws are free and never sold.
 

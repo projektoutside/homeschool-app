@@ -1,5 +1,6 @@
 import { btn, escapeText } from './ui.mjs';
 import { cardFace } from './collectibles.mjs';
+import { marketLine } from './card-market.mjs';
 import { cardSizes, glyph } from './card-views.mjs';
 
 import {
@@ -301,6 +302,7 @@ function tile(c, owned) {
     ${owned ? '<span class="gallery-check">' + glyph('check') + '</span>' : ''}
     <b>${escapeText(c.name)}</b>
     <small><span>#${escapeText(c.num)}</span> · ${escapeText(c.set.name)}</small>
+    ${marketLine(c)}
   </button>`;
 }
 
@@ -708,7 +710,7 @@ class PrintBinder extends HTMLElement {
       const hasArt = has || cardImageUrls(c);
       const stage = meta?.stage && String(meta.stage).replace(/^Stage(\d)$/, 'Stage $1');
       const mainFacts = facts([
-        ['Rarity', rarity?.label],
+        ['Rarity', rarity?.label || 'Unrated'],
         ['Stage', stage],
         ['Artist', meta?.illustrator],
       ]);
@@ -740,6 +742,7 @@ class PrintBinder extends HTMLElement {
               ${hp != null ? '<span>' + escapeText(hp) + ' HP</span>' : ''}
             </div>
           </div>
+          ${marketLine(c, 'detail')}
           <dl class="print-facts">${mainFacts}</dl>
           <details class="viewer-extra">
             <summary>More details</summary>
