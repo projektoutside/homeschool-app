@@ -16,6 +16,9 @@ import {
 } from '../public/Games/BoosterMath/adventure-view.mjs';
 import {
   scoreRun,
+  comboWindow,
+  comboRemaining,
+  elapsed,
   submit,
   expired,
   freeze,
@@ -30,6 +33,8 @@ import {
   pace,
   ballNames,
   tiers,
+  mysteryBallFor,
+  mysteryBalls,
   balls,
   guaranteed,
   shop,
@@ -144,6 +149,129 @@ test('score, combos, bonuses, clock, interruptions and stale responses', () => {
   assert.equal(end(s, r), undefined);
   assert.deepEqual(s, snapshot);
   assert.deepEqual(migrate(structuredClone(s)), s);
+});
+test('combo clock speeds up, pauses and expires without taking regular points', () => {
+  const s = fresh(),
+    r = begin(s);
+  assert.equal(comboWindow(1), 8000);
+  for (let i = 2; i <= 19; i++) assert.ok(comboWindow(i) < comboWindow(i - 1));
+  assert.equal(comboWindow(40), 2000);
+  const first = solve(r, true, 12000);
+  assert.equal(
+    comboRemaining(scoreRun(r), elapsed(r, first + pace.correctFeedbackMs)),
+    8000,
+  );
+  freeze(r, first + 1350);
+  assert.equal(comboRemaining(scoreRun(r), elapsed(r, first + 20000)), 7000);
+  unfreeze(r, first + 30000);
+  assert.equal(comboRemaining(scoreRun(r), elapsed(r, r.since)), 7000);
+  solve(r, true, comboWindow(1) + pace.correctFeedbackMs - 1);
+  solve(r, true, comboWindow(2) + pace.correctFeedbackMs - 1);
+  const hot = scoreRun(r);
+  assert.equal(hot.combo, 3);
+  assert.equal(hot.last.points, 15);
+  const limit = comboWindow(3) + pace.correctFeedbackMs;
+  assert.equal(comboRemaining(hot, hot.lastTime + limit), 0);
+  solve(r, true, limit);
+  const slow = scoreRun(r);
+  assert.equal(slow.combo, 1);
+  assert.equal(slow.best, 3);
+  assert.equal(slow.last.points, 10);
+  assert.equal(totalTime(slow), 60000);
+  solve(r);
+  solve(r);
+  assert.equal(scoreRun(r).comebacks, 0);
+  const receipt = end(s, r);
+  assert.ok(receipt.perfect);
+  assert.equal(s.streak, 6);
+});
+test('consecutive misses cost 1, 2, 3 seconds, reset on a correct answer and can end play', () => {
+  const s = fresh(),
+    r = begin(s);
+  for (const n of [1, 2, 3]) {
+    solve(r, false, 1250);
+    const scored = scoreRun(r);
+    assert.equal(scored.last.penalty, n);
+    assert.equal(scored.penaltyTime, (n * (n + 1)) / 2);
+    assert.equal(scored.combo, 0);
+  }
+  assert.equal(totalTime(scoreRun(r)), 54000);
+  solve(r);
+  solve(r, false, 1250);
+  assert.equal(scoreRun(r).last.penalty, 1);
+  const now = solve(r, false, 47000);
+  assert.equal(totalTime(scoreRun(r)), 51000);
+  assert.ok(expired(r, scoreRun(r), now));
+  assert.ok(!submit(r, r.seed, 6, 0, now + 200));
+  assert.ok(valid(s));
+  assert.equal(settle(s, r.seed, now).points, 10);
+  assert.equal(end(s, r), undefined);
+  assert.equal(s.journey.rounds, 1);
+});
+test('old timed saves, practice and sevens keep their original scoring', () => {
+  for (const style of ['timed', 'practice', 'sevens']) {
+    const s = fresh(),
+      r = begin(s, 'mul', 1, style);
+    if (style === 'timed') delete r.clockVersion;
+    solve(r, false, 10000);
+    solve(r, false, 10000);
+    solve(r, true, 10000);
+    solve(r, true, 10000);
+    solve(r, true, 19999);
+    freeze(r, r.since + 59999);
+    const after = migrate(structuredClone(s)).journey.run;
+    assert.equal(scoreRun(after).penaltyTime, 0);
+    assert.equal(scoreRun(after).combo, 3);
+    assert.equal(validRun({ ...r, clockVersion: 999 }), false);
+  }
+});
+test('only the four desk balls are awarded and replays never duplicate the saved draw', () => {
+  const bins = { red: 0, blue: 0, yellow: 0, purple: 0 };
+  for (let i = 0; i < 10000; i++) bins[mysteryBallFor(tierAt(i)).id]++;
+  assert.deepEqual(bins, { red: 5500, blue: 2500, yellow: 1800, purple: 200 });
+  for (const b of mysteryBalls) assert.equal(b.weight, bins[b.id]);
+  const s = fresh();
+  delete s.journey.draws;
+  assert.ok(valid(s));
+  for (const [roll, name, id] of [
+    [0, 'Poké Ball', 'red'],
+    [5500, 'Great Ball', 'blue'],
+    [8000, 'Ultra Ball', 'yellow'],
+    [9200, 'Ultra Ball', 'yellow'],
+    [9800, 'Master Ball', 'purple'],
+    [9999, 'Master Ball', 'purple'],
+  ]) {
+    const r = begin(s);
+    solve(r);
+    const result = end(s, r, (limit) => (limit === 10000 ? roll : 0));
+    const saved = migrate(structuredClone(s));
+    const html = summonView(saved, saved.journey.last, 'shown');
+    assert.ok(html.includes('<h2>' + name + '</h2>'));
+    assert.ok(
+      html.includes(
+        'reveal-' + mysteryBalls.find((b) => b.id === id).counter + '-shell',
+      ),
+    );
+    assert.equal(html, summonView(s, result, 'shown'));
+    assert.equal(end(s, r), undefined);
+  }
+  assert.deepEqual(s.journey.draws, { red: 1, blue: 1, yellow: 2, purple: 2 });
+  delete s.journey.draws;
+  assert.match(adventureViews.vault(s, { set: 0 }), /Master Ball<\/span><b>×1/);
+  const next = begin(s);
+  solve(next);
+  end(s, next, () => 0);
+  assert.deepEqual(s.journey.draws, { purple: 1, red: 1 });
+  for (const draws of [
+    { other: 1 },
+    { red: 8 },
+    { blue: -1 },
+    { purple: 0.5 },
+    null,
+  ]) {
+    s.journey.draws = draws;
+    assert.ok(!valid(s));
+  }
 });
 test('idle, corrupt, legacy, paused and practice saves never mint a second prize', () => {
   const s = fresh();

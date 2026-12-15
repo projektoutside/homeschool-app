@@ -120,7 +120,7 @@ export const products = [
 }));
 export const productFor = (id) => products.find((p) => p.id === id);
 export const ballStyles = [
-  { id: 'red', name: 'Poke Ball', counter: 'bank', rewards: ['booster'], glow: '#ff7949' },
+  { id: 'red', name: 'Poké Ball', counter: 'bank', rewards: ['booster'], glow: '#ff7949' },
   { id: 'blue', name: 'Great Ball', counter: 'cards', rewards: ['sleeved', 'blister', 'tin', 'bundle'], glow: '#38ceff' },
   { id: 'yellow', name: 'Ultra Ball', counter: 'gems', rewards: ['collection', 'trainer', 'display'], glow: '#ffce36' },
   { id: 'purple', name: 'Master Ball', counter: 'badges', rewards: ['premium', 'ultra', 'case'], glow: '#db76ff' },

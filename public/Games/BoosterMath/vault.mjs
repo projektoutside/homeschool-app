@@ -1,5 +1,7 @@
 import {
   operators,
+  mysteryBalls,
+  mysteryBallFor,
   tiers,
   balls,
   secrets,
@@ -33,6 +35,7 @@ export function newJourney(points = 0) {
     points,
     shards: 0,
     rounds: 0,
+    draws: {},
     owned: [],
     sets: [],
     awards: [],
@@ -159,8 +162,15 @@ export function purchase(s, id) {
   }
   return true;
 }
+// Older profiles only kept their last draw. Crafted designs and gifts don't count.
+export function drawCounts(j) {
+  if (j.draws) return j.draws;
+  if (!j.last || !j.rounds) return {};
+  return { [mysteryBallFor(byId[j.last.drop.id].tier).id]: 1 };
+}
 function grant(s, score, random) {
   const j = s.journey;
+  j.draws = drawCounts(j);
   j.rounds++;
   j.points += score.points;
   j.week.solved += score.correct;
@@ -168,7 +178,10 @@ function grant(s, score, random) {
   j.week.streak = Math.max(j.week.streak, score.best);
   j.bestCombo = Math.max(j.bestCombo, score.best);
   if (score.perfect) j.perfects++;
-  const drop = collect(j, rollBall(random));
+  const design = rollBall(random);
+  const drop = collect(j, design);
+  const ball = mysteryBallFor(design.tier);
+  j.draws[ball.id] = (j.draws[ball.id] ?? 0) + 1;
   const tier = guaranteed.find(([step]) => j.rounds % step === 0)?.[1];
   let gift = null;
   if (tier !== undefined) {
@@ -215,7 +228,8 @@ export function finishRun(s, seed, now, random = randomBelow) {
   stats.solved += score.correct;
   stats.first += score.correct;
   s.solved += score.correct;
-  s.streak = score.combo === score.count ? s.streak + score.combo : score.combo;
+  s.streak =
+    (score.correct === score.count ? s.streak : 0) + score.correctStreak;
   if (r.mode === 'add' || r.mode === 'sub') s.daily[r.mode] += score.correct;
   s.daily.solved += score.correct;
   // The dashboard's history uses one record for each completed fact.
@@ -327,6 +341,12 @@ export function validJourney(j) {
       'comebacks',
     ].every((k) => amount(j[k])) &&
     j.perfects <= j.rounds &&
+    (j.draws === undefined ||
+      (obj(j.draws) &&
+        Object.entries(j.draws).every(
+          ([id, n]) => mysteryBalls.some((b) => b.id === id) && amount(n),
+        ) &&
+        Object.values(j.draws).reduce((sum, n) => sum + n, 0) <= j.rounds)) &&
     list(j.owned, ballId) &&
     list(j.items, cosmetic) &&
     list(j.awards, award) &&

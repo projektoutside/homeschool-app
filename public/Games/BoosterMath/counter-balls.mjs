@@ -28,7 +28,7 @@ const markings = {
       fill="white" stroke="#602098" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke"/>`,
 };
 
-export function counterBall(id) {
+export function counterBall(id, scope = 'counter') {
   const [light, bright, mid, shadow, edge] = shells[id];
   const accent = id === 'badges' ? '#ff2d99' : '#ff223a';
   const svg = `<svg viewBox="0 0 128 128" aria-hidden="true" focusable="false">
@@ -103,5 +103,5 @@ export function counterBall(id) {
     <ellipse cx="61" cy="67" rx="5" ry="3" fill="white"/>
   </svg>`;
   // Each gradient and clip path is scoped to its own counter.
-  return svg.replaceAll('@', 'counter-' + id + '-');
+  return svg.replaceAll('@', scope + '-' + id + '-');
 }

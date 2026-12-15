@@ -2,8 +2,22 @@ import { pace, combos, difficulties, operators } from './run-rules.mjs';
 import { modes } from './catalog.mjs';
 import { newSeed } from './math.mjs';
 
-export const totalTime = (score) => (pace.seconds + score.bonusTime) * 1000;
+export const roundBudget = (score) => (pace.seconds + score.bonusTime) * 1000;
+export const totalTime = (score) =>
+  Math.max(0, roundBudget(score) - score.penaltyTime * 1000);
 export const isTimed = (run) => run.style === 'timed';
+// Rounds saved before the new clocks must replay under their original rules.
+export const hasComboClock = (run) => isTimed(run) && run.clockVersion === 2;
+export const comboWindow = (combo) =>
+  Math.max(
+    pace.comboMinMs,
+    pace.comboStartMs - Math.max(0, combo - 1) * pace.comboStepMs,
+  );
+export function comboRemaining(score, at) {
+  if (!score.combo) return 0;
+  const solving = Math.max(0, at - score.lastTime - pace.correctFeedbackMs);
+  return Math.max(0, comboWindow(score.combo) - solving);
+}
 export const target = (run) => (run.style === 'sevens' ? 12 : pace.practice);
 export const runKey = (r) => [r.mode, r.depth, r.style].join('-');
 export function startRun(s, mode, depth, style, now) {
@@ -19,6 +33,7 @@ export function startRun(s, mode, depth, style, now) {
   )
     return false;
   s.journey.run = {
+    clockVersion: 2,
     mode,
     depth,
     style,
@@ -116,6 +131,9 @@ export function scoreRun(run) {
     combo: 0,
     best: 0,
     bonusTime: 0,
+    penaltyTime: 0,
+    wrongStreak: 0,
+    correctStreak: 0,
     comebacks: 0,
     fast: 0,
     facts: [],
@@ -126,6 +144,7 @@ export function scoreRun(run) {
     lastTime: 0,
   };
   const base = difficulties[run.depth].base;
+  const timedCombo = hasComboClock(run);
   for (const [pick, at] of run.answers) {
     if (
       !Number.isSafeInteger(at) ||
@@ -139,15 +158,19 @@ export function scoreRun(run) {
     )
       throw Error('Invalid round response');
     const q = question(run, score);
+    if (timedCombo && !comboRemaining(score, at)) score.combo = 0;
     score.lastTime = at;
     score.count++;
     const ok = q.choices[pick] === q.answer;
     score.outcomes.push(ok);
     let points = 0,
       extra = 0,
+      penalty = 0,
       label = '';
     if (ok) {
       score.correct++;
+      score.correctStreak++;
+      score.wrongStreak = 0;
       if (isTimed(run) && at < pace.seconds * 1000) score.fast++;
       if (run.style === 'sevens') score.facts.push(q.b);
       score.combo++;
@@ -158,15 +181,23 @@ export function scoreRun(run) {
       }
       points = base * multiplier(score.combo) * (q.double ? 2 : 1);
       label = combos.find(([n]) => n === score.combo)?.[2] || '';
-      if (score.combo === 3 && score.count > 3) {
+      if (score.combo === 3 && score.correctStreak === 3 && score.count > 3) {
         points += pace.comeback;
         score.comebacks++;
         label = 'Comeback Bonus';
       }
       if (score.fast === 15) label = 'Lightning Round';
       score.points += points;
-    } else score.combo = 0;
-    score.last = { ...q, pick, ok, points, extra, label };
+    } else {
+      score.combo = 0;
+      score.correctStreak = 0;
+      score.wrongStreak++;
+      if (timedCombo) {
+        penalty = score.wrongStreak;
+        score.penaltyTime += penalty;
+      }
+    }
+    score.last = { ...q, pick, ok, points, extra, penalty, label };
     score.previous = q.answer;
     score.recent.push(q.expression);
   }
@@ -201,6 +232,7 @@ export function submit(r, id, index, pick, now) {
 export function validRun(r) {
   if (
     !r ||
+    (r.clockVersion !== undefined && r.clockVersion !== 2) ||
     !operators.includes(r.mode) ||
     !Number.isInteger(r.depth) ||
     !difficulties[r.depth] ||

@@ -1,7 +1,12 @@
-// All rates are integer weights out of 10,000. Bonus gifts never replace a roll.
+import { ballStyles } from './catalog.mjs';
+
 export const pace = {
   seconds: 60,
   countdown: 2400,
+  correctFeedbackMs: 350,
+  comboStartMs: 8000,
+  comboStepMs: 350,
+  comboMinMs: 2000,
   practice: 10,
   bonusTime: 2,
   maxTime: 6,
@@ -33,6 +38,7 @@ export const combos = [
 export const masterySteps = [0, 10, 25, 50, 100, 200];
 export const rank = (count) => masterySteps.filter((n) => n <= count).length;
 export const trophyGoal = masterySteps.at(-1);
+// All rates are integer weights out of 10,000. Bonus gifts never replace a roll.
 export const tiers = [
   ['Common', 5500, '#71dffa', 4, 1, 0.87],
   ['Uncommon', 2500, '#50f2a5', 8, 2, 1],
@@ -48,6 +54,17 @@ export const tiers = [
   shards,
   pitch,
 }));
+// Each design determines its ball, even on a saved reveal. No second roll.
+const ballByTier = ['red', 'blue', 'yellow', 'yellow', 'purple', 'purple'];
+export const mysteryBalls = ballStyles.map((ball) => ({
+  ...ball,
+  weight: tiers.reduce(
+    (sum, t, i) => sum + (ballByTier[i] === ball.id ? t.weight : 0),
+    0,
+  ),
+}));
+export const mysteryBallFor = (tier) =>
+  mysteryBalls.find((b) => b.id === ballByTier[tier]);
 export const guaranteed = [
   [100, 5],
   [50, 4],
@@ -147,7 +164,7 @@ export const badges = [
   [
     'ten',
     'Ball hunter',
-    'Find 10 different balls',
+    'Find 10 different designs',
     10,
     (s) => s.journey.owned.length,
   ],

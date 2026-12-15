@@ -1,6 +1,9 @@
 import {
   startRun,
   elapsed,
+  roundBudget,
+  comboRemaining,
+  comboWindow,
   totalTime,
   target,
   isTimed,
@@ -10,10 +13,10 @@ import {
   unfreeze,
   submit,
 } from './sprint.mjs';
-import { adventureViews, scoring, odds } from './adventure-view.mjs';
+import { adventureViews, comboPrompt, scoring, odds } from './adventure-view.mjs';
 import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
-import { byId, goods, tiers } from './run-rules.mjs';
+import { byId, goods, tiers, pace } from './run-rules.mjs';
 import { cue } from './audio.mjs';
 
 export function adventureController({
@@ -64,6 +67,23 @@ export function adventureController({
     const dial = main.querySelector('.run-dial');
     const bar = main.querySelector('.run-line i');
     const counter = main.querySelector('.countdown-number');
+    const combo = main.querySelector('.combo-clock');
+    const comboBar = combo?.querySelector('i');
+    const comboTime = combo?.querySelector('strong');
+    let comboActive = combo && score.combo > 0;
+    function updateCombo(at) {
+      const ms = comboRemaining(score, at);
+      comboBar.style.transform =
+        'scaleX(' + ms / comboWindow(score.combo) + ')';
+      comboTime.textContent = (Math.ceil(ms / 100) / 10).toFixed(1) + 's';
+      combo.classList.toggle('low', ms > 0 && ms <= 1500);
+      if (!ms) {
+        comboActive = false;
+        main.querySelector('.run-combo small').textContent = 'Combo · 1×';
+        main.querySelector('.run-combo b').textContent = '0';
+        main.querySelector('.problem p').textContent = comboPrompt(score, 0);
+      }
+    }
     function tick() {
       if (asleep()) return;
       const now = Date.now();
@@ -88,13 +108,16 @@ export function adventureController({
         }
         return;
       }
-      const total = totalTime(score),
-        remaining = Math.max(0, total - elapsed(r, now));
+      const at = elapsed(r, now),
+        remaining = Math.max(0, totalTime(score) - at);
       if (isTimed(r)) dial.textContent = Math.ceil(remaining / 1000);
-      const ratio = isTimed(r) ? remaining / total : score.count / target(r);
+      const ratio = isTimed(r)
+        ? remaining / roundBudget(score)
+        : score.count / target(r);
       dial.style.setProperty('--fraction', ratio);
       dial.classList.toggle('near', isTimed(r) && remaining <= 10000);
       bar.style.transform = 'scaleX(' + ratio + ')';
+      if (comboActive) updateCombo(at);
       if (u.feedback && now < feedbackUntil) return;
       if (expired(r, score, now)) return run('settle/' + r.seed);
       if (u.feedback) {
@@ -199,7 +222,9 @@ export function adventureController({
         const score = scoreRun(read().journey.run),
           q = score.last;
         u.feedback = true;
-        feedbackUntil = Date.now() + (q.ok ? 350 : isTimed(r) ? 920 : 1500);
+        feedbackUntil = q.ok
+          ? now + pace.correctFeedbackMs
+          : Date.now() + (isTimed(r) ? 920 : 1500);
         cue(q.ok ? 'correct' : 'retry', {
           rate: Math.min(1.38, 0.97 + score.combo * 0.025),
         });

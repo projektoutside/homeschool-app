@@ -6,9 +6,20 @@ Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play**,
 
 Easy, Medium, Hard and Expert start at 10, 14, 18 and 24 points per correct answer. A streak of 1, 3, 5, 10, 15 or 20 earns 1×, 1.5×, 2×, 3×, 4× or 5× respectively. Every seventh question doubles that answer’s points. Three correct after a miss give 5 extra points. Every ten in a row adds two seconds, up to six per timed round. A perfect round of at least five answers earns 25 extra points. Five correct earn a pack.
 
+In new timed rounds, the first correct answer starts an 8-second combo timer. Each step shortens the next window by 0.35 seconds down to 2 seconds. The window excludes the 0.35-second correct-answer feedback and pauses with the round. When it runs out, the same question stays playable. A correct answer still earns regular points, preserves accuracy and starts a new combo. Consecutive misses take 1, 2, 3 and then more seconds from the round clock. Any correct answer resets the penalty. Practice and ×7 remain untimed. Rounds started before this change finish under their original rules.
+
 Timed answers earn 5 XP each and untimed answers earn 3 XP each when correct. Levels take 100 XP. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
 
-One free draw is saved when a round ends with at least one answer. Idle timeouts and abandoned rounds give no rewards. The three sets have equal chances. Odds are 55% Common, 25% Uncommon, 12% Rare, 6% Epic, 1.8% Legendary and 0.2% Mythic. One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies.
+One free draw is saved when a round ends with at least one answer. Idle timeouts and abandoned rounds give no rewards. Each draw reveals one ball with a collectible design. The three design sets have equal chances.
+
+| Mystery ball | Chance | Included design rarity |
+| --- | ---: | --- |
+| Poké Ball | 55% | Common (55%) |
+| Great Ball | 25% | Uncommon (25%) |
+| Ultra Ball | 18% | Rare (12%) or Epic (6%) |
+| Master Ball | 2% | Legendary (1.8%) or Mythic (0.2%) |
+
+One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Ball counts track the main draw once per round, including repeats. Older profiles count the last saved draw if available. Gifts and crafting only affect designs. Desk summons remain unlimited.
 
 **Stash → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 160 and permanent cosmetics. Draws are free and never sold.
 

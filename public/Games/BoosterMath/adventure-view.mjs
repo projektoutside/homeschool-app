@@ -6,6 +6,8 @@ import {
   combos,
   difficulties,
   tiers,
+  mysteryBalls,
+  mysteryBallFor,
   guaranteed,
   weekly,
   goods,
@@ -22,9 +24,19 @@ import {
   trophyGoal,
   secretEvery,
 } from './run-rules.mjs';
-import { craftCost } from './vault.mjs';
-import { scoreRun, multiplier, target, isTimed, totalTime } from './sprint.mjs';
+import { craftCost, drawCounts } from './vault.mjs';
+import {
+  scoreRun,
+  multiplier,
+  target,
+  isTimed,
+  totalTime,
+  elapsed,
+  hasComboClock,
+  comboRemaining,
+} from './sprint.mjs';
 import { sphere } from './sphere.mjs';
+import { counterBall } from './counter-balls.mjs';
 
 const button = (name, action, style = '', attrs = '') =>
   `<button type="button" class="${style}" data-act="${action}" ${attrs}>${name}</button>`;
@@ -91,13 +103,20 @@ function level(s, u) {
   );
 }
 export function scoring() {
-  return `<h2>Build a combo</h2><p>Get answers right in a row to multiply your points. A miss resets the combo but keeps your points.</p>
+  return `<h2>Build a combo</h2><p>Get one right to start your combo. In timed rounds, beat the blue timer to keep it going! It starts at ${pace.comboStartMs / 1000} seconds and speeds up to ${pace.comboMinMs / 1000}. If it runs out, you can still score and start a new combo.</p>
   <div class="run-data">${[...combos]
     .reverse()
     .map(([n, x]) => info(n + ' right', x + '×'))
     .join('')}</div>
-  <p>Every seventh question is worth double. Get three right after a miss for +${pace.comeback}. Each 10 in a row adds ${pace.bonusTime} seconds, up to ${pace.maxTime} extra.</p>
+  <p>A miss ends your combo. In timed rounds you also lose 1 second, then 2, then 3 and so on. Get one right to reset the penalty.</p>
+  <p>Every seventh question is worth double. Get three in a row right after a miss for +${pace.comeback}. Each time your combo grows by 10, you get ${pace.bonusTime} more seconds, up to ${pace.maxTime} extra.</p>
   <p>Answer at least five without a miss for +${pace.perfect}. Solve five in a round for a booster pack. Each correct answer earns ${pace.timedXP} XP in timed play or ${pace.practiceXP} XP without a timer.</p>`;
+}
+export function comboPrompt(score, combo) {
+  if (score.next.double) return 'Bonus question · Double points!';
+  if (combo > 1) return combo + ' in a row!';
+  if (combo) return 'Combo started!';
+  return score.combo ? 'Start a new combo!' : 'Pick the answer';
 }
 function board(s, u) {
   const r = s.journey.run,
@@ -105,13 +124,13 @@ function board(s, u) {
     timed = isTimed(r);
   const old = u.feedback && score.last;
   const q = old || score.next;
-  const start = Date.now() < r.since;
-  const left = Math.max(
-    0,
-    Math.ceil(
-      (totalTime(score) - r.elapsed - Math.max(0, Date.now() - r.since)) / 1000,
-    ),
-  );
+  const now = Date.now(),
+    start = now < r.since,
+    at = elapsed(r, now);
+  const left = Math.max(0, Math.ceil((totalTime(score) - at) / 1000));
+  const clock = hasComboClock(r);
+  const combo = clock && !comboRemaining(score, at) ? 0 : score.combo;
+  const penalty = old && q.penalty;
   const title =
     r.style === 'sevens'
       ? '×7 challenge'
@@ -120,18 +139,15 @@ function board(s, u) {
     ? q.ok
       ? `${q.label || 'Great work!'} +${q.points}${q.extra ? ' · +' + q.extra + 's' : ''}`
       : `Good try! ${q.expression} = ${q.answer}`
-    : q.double
-      ? 'Bonus question · Double points!'
-      : score.combo
-        ? score.combo + ' in a row!'
-        : 'Pick the answer';
+    : comboPrompt(score, combo);
   return page(
-    `<div class="run-header">${button('Ⅱ', 'hold', 'hold', 'aria-label="Pause round"')}<b>${title}</b>
+    `<div class="run-header">${button('Ⅱ', 'hold', 'hold', 'aria-label="Pause round"')}${penalty ? `<b class="time-lost" role="status">−${penalty} ${penalty === 1 ? 'second' : 'seconds'}</b>` : `<b>${title}</b>`}
     <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
     <div class="run-line"><i></i></div>
     <div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
     ${sphere(byId[s.journey.equipped.ball], s.journey.equipped.trim)}
-    <span><small>Combo · ${multiplier(score.combo)}×</small><b>${score.combo}</b></span></div>
+    <span class="run-combo"><small>Combo · ${multiplier(combo)}×</small><b>${combo}</b></span>
+    ${clock ? `<div class="combo-clock"><span>Combo timer</span><div><i></i></div><strong role="timer" aria-label="Combo time left">Ready</strong></div>` : ''}</div>
     <div class="problem ${old ? (q.ok ? 'good' : 'again') : ''} ${q.double ? 'double' : ''}">
     <h1>${start || r.paused ? 'Ready?' : q.expression}</h1>
     <p role="status">${status}</p></div>
@@ -171,19 +187,20 @@ function giftText(drop) {
 }
 export function summonView(s, loot, phase = 'ready') {
   const b = byId[loot.drop.id],
-    tier = tiers[b.tier],
+    ball = mysteryBallFor(b.tier),
     shown = phase === 'shown';
   const particles = Array.from(
     { length: 14 },
     (_, i) => `<i style="--i:${i}"></i>`,
   ).join('');
-  return `<div class="loot ${shown ? 'shown' : 'loot-' + phase} tier-${b.tier}" style="--light:${phase === 'ready' ? '#90caff' : tier.tint}">
+  return `<div class="loot ${shown ? 'shown' : 'loot-' + phase} tier-${b.tier}" style="--light:${phase === 'ready' ? '#90caff' : ball.glow}">
     <div class="loot-burst" aria-hidden="true">${particles}</div>
     ${
       shown
-        ? `<div class="loot-img">${sphere(b, s.journey.equipped.trim)}</div>
-      <div><span class="loot-label">${tier.name} · ${giftText(loot.drop)}</span><h2>${b.name}</h2>
-      <small>${b.mood} · ${s.journey.owned.length}/${allBalls.length} collected</small>
+        ? `<div class="loot-img"><span class="gem-orb">${counterBall(ball.counter, 'reveal')}</span></div>
+      <div><h2>${ball.name}</h2>
+      <span class="loot-label">${b.name} design · ${giftText(loot.drop)}</span>
+      <small>${s.journey.owned.length}/${allBalls.length} designs found</small>
       ${loot.gift ? `<small>Bonus · ${byId[loot.gift.id].name} ${giftText(loot.gift)}</small>` : ''}
       ${button('View collection ›', 'vault', 'loot-link')}</div>`
         : `<button type="button" class="loot-tap" data-act="discover" ${phase === 'opening' ? 'disabled' : ''}>
@@ -220,8 +237,13 @@ function finish(s, u) {
   );
 }
 
+function ballRow(scope, value) {
+  return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b>${value(b)}</b></div>`).join('')}</div>`;
+}
 export function odds() {
   return `<h2>Mystery ball odds</h2><p>One free draw for each round you play to the end. You never need to buy a draw.</p>
+   ${ballRow('odds', (b) => b.weight / 100 + '%')}
+   <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>
    <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
    <p>Each set is equally likely. One in ${secretEvery} Mythic drops is a secret variant. Craft one for 120 shards.</p>
    <h2>Extra gifts</h2><p>Every ${[...guaranteed]
@@ -232,6 +254,7 @@ export function odds() {
 }
 function vault(s, u) {
   const j = s.journey;
+  const draws = drawCounts(j);
   const contents =
     u.set === 3
       ? [...trophies, ...secrets]
@@ -239,7 +262,8 @@ function vault(s, u) {
   const n = contents.filter((b) => j.owned.includes(b.id)).length;
   return page(
     top('Home', 'home', 'My balls', button('Odds', 'ball-odds')) +
-      `<div class="wallet"><b>${j.owned.length}/${allBalls.length} found</b><b>◆ ${shardCount(j.shards)}</b></div>
+      `${ballRow('vault', (b) => '×' + (draws[b.id] ?? 0))}
+    <div class="wallet"><b>${j.owned.length}/${allBalls.length} designs</b><b>◆ ${shardCount(j.shards)}</b></div>
     ${j.last && !j.run && !s.session && !s.reveal ? button(j.last.revealed ? 'Last round' : 'Reveal your mystery ball', 'last-result', j.last.revealed ? 'subtle' : 'gold') : ''}
     <div class="ball-tabs">${[...sets, 'Special'].map((name, i) => tab(name, 'ball-set/' + i, u.set === i)).join('')}</div>
     ${progressLine(u.set === 3 ? 'Trophies & secrets' : sets[u.set], u.set === 3 ? 'Master a skill or craft a secret' : n === 6 ? 'Complete!' : 'Finish for +' + pace.setPoints + ' points', n, contents.length)}

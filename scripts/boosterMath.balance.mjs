@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { fresh, settle, valid } from '../public/Games/BoosterMath/progress.mjs';
-import { scoreRun, startRun } from '../public/Games/BoosterMath/sprint.mjs';
+import {
+  expired,
+  scoreRun,
+  startRun,
+} from '../public/Games/BoosterMath/sprint.mjs';
 import {
   shop,
   tiers,
@@ -51,12 +55,12 @@ for (const [description, questions, accuracy, depth] of [
     const r = j.run;
     r.seed = random(4294967296);
     for (let k = 1; k <= questions; k++) {
-      const q = scoreRun(r).next;
+      const at = Math.floor((60000 * k) / (questions + 1));
+      const score = scoreRun(r);
+      if (expired(r, score, r.since + at)) break;
+      const q = score.next;
       const index = q.choices.indexOf(q.answer);
-      r.answers.push([
-        random(100) < accuracy ? index : (index + 1) % 4,
-        Math.floor((60000 * k) / (questions + 1)),
-      ]);
+      r.answers.push([random(100) < accuracy ? index : (index + 1) % 4, at]);
     }
     const receipt = settle(s, r.seed, r.since + 66000, random);
     gross += receipt.points;

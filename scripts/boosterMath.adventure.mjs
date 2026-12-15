@@ -62,7 +62,7 @@ for (const engine of [chromium, webkit, firefox]) {
           metrics.slice(0, 3).every((n) => n <= 1),
           [label, width, engine.name(), metrics].join(' '),
         );
-        if (['board', 'choose', 'level', 'finish', 'reveal'].includes(label))
+        if (['board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
           assert.ok(
             metrics[3] <= 1,
             [label, width, height, metrics[3], 'extra vertical space'].join(
@@ -109,7 +109,15 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.ok(Number(await text('.run-dial')) >= 58);
     await shot('board');
     await answer();
+    await p.waitForSelector('.pick:enabled');
+    assert.equal(await text('.run-combo b'), '1');
+    assert.match(await text('.combo-clock strong'), /^[1-8]\.\ds$/);
+    await shot('combo');
     await answer(true);
+    assert.equal(await text('.time-lost'), '−1 second');
+    assert.equal(await text('.run-combo b'), '0');
+    await answer(true);
+    assert.equal(await text('.time-lost'), '−2 seconds');
     await tap('hold');
     await p.waitForSelector('.run-pause');
     await p.reload();
@@ -118,6 +126,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('play');
     await tap('continue');
     await answer();
+    await answer(true);
+    assert.equal(await text('.time-lost'), '−1 second');
     await tap('hold');
     await tap('leave');
     await tap('confirm');
@@ -125,6 +135,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('style/practice');
     await tap('op/div');
     await tap('level/1');
+    assert.equal(await p.locator('.combo-clock').count(), 0);
     for (let i = 0; i < 10; i++) await answer();
     await page('finish');
     await shot('finish');
@@ -140,6 +151,11 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('discover');
     await p.waitForSelector('.loot.shown');
     await shot('reveal');
+    const ball = await text('.loot h2');
+    assert.ok(
+      ['Poké Ball', 'Great Ball', 'Ultra Ball', 'Master Ball'].includes(ball),
+    );
+    assert.equal(await p.locator('.loot-img svg').count(), 1);
     assert.match(await text('.loot'), /NEW/);
     await tap('retry-run');
     await page('board');
@@ -151,7 +167,21 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('stash');
     await tap('vault');
     await shot('vault');
+    assert.equal(
+      await p
+        .locator('.ball-row > div')
+        .filter({ hasText: ball })
+        .locator('b')
+        .innerText(),
+      '×1',
+    );
     await tap('ball-odds');
+    assert.deepEqual(await p.locator('#dialog .ball-row b').allTextContents(), [
+      '55%',
+      '25%',
+      '18%',
+      '2%',
+    ]);
     await p.locator('#dialog [value=close]').click();
     await tap('ball-set/3');
     await tap('market');

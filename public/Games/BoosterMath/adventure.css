@@ -301,6 +301,17 @@
   --dial: #ff9264;
   color: #ffc099;
 }
+.time-lost {
+  color: #ffb7a8;
+  background: #531d35;
+  border: 1px solid #ff8873;
+  padding: 5px 12px;
+  border-radius: 16px;
+}
+.time-lost + .run-dial {
+  --dial: #ff826c;
+  color: #ffb7a8;
+}
 .run-line {
   height: 7px;
   background: #10101a80;
@@ -331,6 +342,43 @@
 }
 .run-totals .gem-orb {
   width: clamp(57px, 10dvh, 95px);
+}
+.combo-clock {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr 3.4em;
+  align-items: center;
+  gap: 10px;
+  margin-top: clamp(5px, 1dvh, 12px);
+  padding: 6px 12px;
+  border-radius: 16px;
+  color: #90ecff;
+  background: #0a1531db;
+  font-size: clamp(14px, 2.3dvh, 18px);
+  font-variant-numeric: tabular-nums;
+}
+.combo-clock div {
+  height: 9px;
+  overflow: hidden;
+  background: #31435e;
+  border-radius: 9px;
+}
+.combo-clock i {
+  display: block;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #358bff, currentColor);
+}
+.combo-clock strong {
+  text-align: right;
+}
+.combo-clock.low {
+  color: #ffd47a;
+}
+.combo-clock.low i {
+  background: currentColor;
 }
 .problem {
   display: grid;
@@ -574,7 +622,7 @@
 }
 .loot-label {
   font-size: 14px;
-  color: var(--light);
+  color: color-mix(in srgb, var(--light) 59%, white);
 }
 .loot-img,
 .mystery-shell {
@@ -647,12 +695,6 @@
     transform: translateY(33%) rotate(18deg);
   }
 }
-.loot.tier-2.shown .gem-orb {
-  filter: drop-shadow(0 0 12px #78eaff);
-}
-.loot.tier-3.shown .gem-orb {
-  filter: drop-shadow(0 0 11px #ff86ff);
-}
 .loot:is(.tier-4, .tier-5).shown {
   box-shadow: 0 0 22px color-mix(in srgb, var(--light) 42%, transparent);
 }
@@ -660,6 +702,30 @@
   filter: drop-shadow(0 0 14px #ffd6fe);
 }
 /* Collection and shop */
+.ball-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: 18px;
+  background: #101127d9;
+  padding: 8px 0;
+  color: white;
+}
+.ball-row > div {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  text-align: center;
+  font-size: clamp(13px, 3.3vw, 16px);
+  line-height: 1.2;
+}
+.ball-row svg {
+  width: min(70%, 54px);
+}
+.ball-row b {
+  color: #ffdb85;
+  font-size: 17px;
+  margin-top: 3px;
+}
 .point-shop {
   grid-column: 1/-1;
   font-size: 19px;
