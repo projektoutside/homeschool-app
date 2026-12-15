@@ -11,6 +11,10 @@ import {
 } from '../public/Games/BoosterMath/progress.mjs';
 import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 import {
+  adventureViews,
+  summonView,
+} from '../public/Games/BoosterMath/adventure-view.mjs';
+import {
   scoreRun,
   submit,
   expired,
@@ -178,6 +182,9 @@ test('idle, corrupt, legacy, paused and practice saves never mint a second prize
   const repeat = end(s, again, () => 0);
   assert.equal(repeat.drop.shards, 1);
   assert.equal(s.journey.shards, 1);
+  assert.match(summonView(s, repeat, 'shown'), /\+1 shard</);
+  assert.match(adventureViews.vault(s, { set: 0 }), /◆ 1 shard</);
+  assert.match(adventureViews.vault(fresh(), { set: 0 }), /◆ 0 shards</);
   assert.ok(!repeat.record);
   assert.equal(s.journey.rounds, 2);
   start(s, { mode: 'mixed', depth: 0, pack: s.selected });

@@ -163,8 +163,11 @@ function board(s, u) {
     'run-board op-' + r.mode,
   );
 }
+function shardCount(count) {
+  return count === 1 ? '1 shard' : count + ' shards';
+}
 function giftText(drop) {
-  return drop.fresh ? 'NEW' : '+' + drop.shards + ' shards';
+  return drop.fresh ? 'NEW' : '+' + shardCount(drop.shards);
 }
 export function summonView(s, loot, phase = 'ready') {
   const b = byId[loot.drop.id],
@@ -236,7 +239,7 @@ function vault(s, u) {
   const n = contents.filter((b) => j.owned.includes(b.id)).length;
   return page(
     top('Home', 'home', 'My balls', button('Odds', 'ball-odds')) +
-      `<div class="wallet"><b>${j.owned.length}/${allBalls.length} found</b><b>◆ ${j.shards} shards</b></div>
+      `<div class="wallet"><b>${j.owned.length}/${allBalls.length} found</b><b>◆ ${shardCount(j.shards)}</b></div>
     ${j.last && !j.run && !s.session && !s.reveal ? button(j.last.revealed ? 'Last round' : 'Reveal your mystery ball', 'last-result', j.last.revealed ? 'subtle' : 'gold') : ''}
     <div class="ball-tabs">${[...sets, 'Special'].map((name, i) => tab(name, 'ball-set/' + i, u.set === i)).join('')}</div>
     ${progressLine(u.set === 3 ? 'Trophies & secrets' : sets[u.set], u.set === 3 ? 'Master a skill or craft a secret' : n === 6 ? 'Complete!' : 'Finish for +' + pace.setPoints + ' points', n, contents.length)}
