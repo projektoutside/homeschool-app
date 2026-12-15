@@ -6,6 +6,8 @@ import {
   levels,
   rules,
   challenges,
+  productFor,
+  packAt,
 } from './catalog.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
 export const localDay = (now = new Date()) =>
@@ -44,6 +46,7 @@ export function fresh() {
     owned: {},
     favorites: [],
     packs: [],
+    productOpens: {},
     session: null,
     reveal: null,
     daily: newDay(),
@@ -212,9 +215,21 @@ export function openPack(s, pack, random = Math.random) {
   const index = s.packs.findIndex((p) => p.id === pack);
   if (s.reveal || index < 0) return;
   const [earned] = s.packs.splice(index, 1);
+  drawPack(s, pack, earned.xp, random);
+}
+export function openProduct(s, id, random = Math.random) {
+  const product = productFor(id);
+  if (!product || s.reveal || s.solved < product.unlock) return;
+  const opened = s.productOpens[id] ?? 0;
+  if (opened >= product.count) return;
+  s.productOpens[id] = opened + 1;
+  drawPack(s, packAt(product, opened), 0, random, id);
+}
+function drawPack(s, pack, xp, random, product) {
+  const size = product ? rules.collectorSize : rules.packSize;
   const pool = cards.filter((c) => c.series === pack),
     items = [];
-  for (let i = 0; i < rules.packSize; i++) {
+  for (let i = 0; i < size; i++) {
     const missing = pool.filter((c) => !s.owned[c.id]);
     let card;
     if (i === 0 && missing.length) card = missing[0];
@@ -230,7 +245,8 @@ export function openPack(s, pack, random = Math.random) {
   s.opened++;
   s.reveal = {
     pack,
-    xp: earned.xp,
+    xp,
+    ...(product ? { product } : {}),
     items,
     index: 0,
     phase: 'opening',
@@ -295,6 +311,11 @@ export function valid(s) {
         v.count > 0 &&
         date(v.date),
     ) ||
+    !record(s.productOpens) ||
+    !Object.entries(s.productOpens).every(([id, n]) => {
+      const p = productFor(id);
+      return p && s.solved >= p.unlock && nat(n, p.count) && n > 0;
+    }) ||
     !Array.isArray(s.packs) ||
     !s.packs.every((p) => record(p) && packOk(p.id) && nat(p.xp)) ||
     !Array.isArray(s.favorites) ||
@@ -359,15 +380,21 @@ export function valid(s) {
   }
   if (s.reveal !== null) {
     const v = s.reveal;
+    const product = productFor(v?.product);
+    const size = product ? rules.collectorSize : rules.packSize;
     if (
       !record(v) ||
       !nat(v.xp) ||
       !packOk(v.pack) ||
-      !nat(v.index, 4) ||
+      (v.product !== undefined &&
+        (!product ||
+          !s.productOpens[v.product] ||
+          v.pack !== packAt(product, s.productOpens[v.product] - 1))) ||
+      !nat(v.index, size - 1) ||
       !['opening', 'reveal', 'results'].includes(v.phase) ||
       typeof v.flipped !== 'boolean' ||
       !Array.isArray(v.items) ||
-      v.items.length !== 5 ||
+      v.items.length !== size ||
       !v.items.every(
         (i) =>
           record(i) &&
@@ -394,6 +421,8 @@ export function migrate(data) {
     data.settings.autoAdvance === undefined
   )
     data.settings.autoAdvance = true;
+  if (data?.version === 1 && data.productOpens === undefined)
+    data.productOpens = {};
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   return data;
 }

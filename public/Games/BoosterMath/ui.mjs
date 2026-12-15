@@ -8,7 +8,11 @@ import {
   rarities,
   challenges,
   rules,
+  products,
+  productFor,
+  packAt,
 } from './catalog.mjs';
+import { productArt } from './products.mjs';
 import { badges, quests } from './progress.mjs';
 import { currentQuestion } from './math.mjs';
 import {
@@ -61,6 +65,7 @@ export function hud(s) {
   );
 }
 export function navigation(page, s) {
+  if (page === 'products' || page === 'product') page = 'packs';
   return [
     ['home', 'Home'],
     ['packs', 'Packs'],
@@ -130,6 +135,86 @@ function difficulty(s, u) {
     `<div class="stack">${levels.map((name, i) => btn(`<span>${name}</span><small>${['Small numbers', 'Build fluency', 'Larger numbers', 'Complex problems', 'Advanced problems'][i]}</small>`, 'depth/' + i, 'choice ' + (i === s.settings.difficulty ? 'chosen' : ''))).join('')}</div>`
   );
 }
+const readyProducts = (s) =>
+  products.filter(
+    (p) => s.solved >= p.unlock && (s.productOpens[p.id] ?? 0) < p.count,
+  );
+function shelfLink(s) {
+  const ready = readyProducts(s).length;
+  return btn(
+    icon('packs') +
+      ' Collector Shelf <strong>' +
+      (ready ? ready + ' ready' : products.length + ' items') +
+      '</strong>',
+    'products',
+    'shelf-link',
+  );
+}
+function productShelf(s) {
+  const next = products.find((p) => p.unlock > s.solved);
+  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>Collector Shelf</h1></div>${btn('‹ Packs', 'packs')}</div>
+ ${next ? `<div class="next-unlock">${next.unlock - s.solved} more to unlock ${next.name}${progress(s.solved, next.unlock, 'Next product')}</div>` : '<p>All 11 rewards unlocked!</p>'}
+ <div class="product-grid">${products
+   .map((p, i) => {
+     const opened = s.productOpens[p.id] ?? 0,
+       locked = s.solved < p.unlock;
+     const status = locked
+       ? 'Solve ' + p.unlock
+       : opened === p.count
+         ? 'Collected'
+         : opened
+           ? p.count - opened + ' left'
+           : 'Ready!';
+     return btn(
+       `<span>${String(i + 1).padStart(2, '0')} · ${p.tier}</span>${productArt(p)}<b>${p.name}</b><small>${status}</small>`,
+       'product/' + p.id,
+       'product-tile ' + (locked ? 'locked' : ''),
+       `style="--accent:${p.color}"`,
+     );
+   })
+   .join('')}</div>`;
+}
+function keepsake(p, kind) {
+  const id = p.sets[0],
+    art = id + (kind === 'Promo' ? '-4' : '-5');
+  if (kind === 'Coin') return icon(id);
+  if (kind === 'Dice') return '⚄';
+  return `<img alt="" src="art/${art}.webp">`;
+}
+export function inspectExtra(s, id, n) {
+  const p = productFor(id),
+    kind = p?.extras[n];
+  if (!kind) return '';
+  return `<small>${p.name} · ${s.productOpens[id] ? 'Collected' : 'Preview'}</small><h2>${kind}${['Jumbo', 'Promo'].includes(kind) ? ' card' : ''}</h2><div class="inspect-extra"><span class="souvenir ${kind}">${keepsake(p, kind)}</span></div>`;
+}
+function productDetail(s, id) {
+  const p = productFor(id),
+    opened = s.productOpens[id] ?? 0;
+  const locked = s.solved < p.unlock,
+    empty = opened === p.count;
+  const index = products.indexOf(p);
+  const set = series.find((x) => x.id === packAt(p, opened));
+  const contents =
+    p.count === 1
+      ? '1 pack · 10 cards'
+      : id === 'case'
+        ? '6 boxes · 216 packs · 10 cards per pack'
+        : p.count + ' packs · 10 cards each';
+  return `<div class="product-view" style="--accent:${p.color}">
+ <div class="shelf-header">${btn('‹ Shelf', 'products')}<small>${p.tier} · ${index + 1} / ${products.length}</small></div>
+ <div class="product-stage" data-tilt>${btn('‹', 'product/' + products.at(index - 1).id, 'arrow', 'aria-label="Previous item"')}${productArt(p)}${btn('›', 'product/' + products[(index + 1) % products.length].id, 'arrow', 'aria-label="Next item"')}</div>
+ <section><h1>${p.name}</h1><p>${id === 'tin' ? 'Mini Tin · ' : id === 'display' ? 'Booster Display · ' : ''}${contents}</p>
+ ${p.extras.length ? `<div class="souvenirs"><small>${opened ? 'Your keepsakes' : 'Keepsakes with the first pack'}</small><div>${p.extras.map((kind, n) => btn(`<span class="souvenir ${kind}">${keepsake(p, kind)}</span>${kind}`, 'extra/' + n)).join('')}</div></div>` : ''}
+ ${
+   locked
+     ? `<b>${s.solved} / ${p.unlock} questions solved</b>${progress(s.solved, p.unlock, 'Unlock progress')}`
+     : empty
+       ? '<b>All cards saved to My Cards!</b>'
+       : `<b>${set.name} · Pack ${opened + 1} of ${p.count}</b>${progress(opened, p.count, 'Opened packs')}`
+ }
+ ${s.reveal ? btn('Resume opening', 'resume', 'gold wide') : locked ? btn(s.session ? 'Resume round' : 'Play to unlock', 'play', 'gold wide') : empty ? btn('My Cards', 'collection', 'gold wide') : btn(opened ? 'Open next pack' : p.count > 1 ? 'Open first pack' : 'Open pack', 'open-product/' + id, 'gold wide')}
+ </section></div>`;
+}
 function packsScreen(s, u) {
   const set = series[u.pack],
     bank = s.packs.filter((p) => p.id === set.id).length;
@@ -154,7 +239,10 @@ function packsScreen(s, u) {
       bank ? 'wide' : 'gold wide',
       s.solved < set.unlock ? 'disabled' : '',
     ) +
-    btn('Pack contents & odds', 'odds', 'link')
+    '<div class="pack-actions">' +
+    shelfLink(s) +
+    btn('Pack odds', 'odds', 'link') +
+    '</div>'
   );
 }
 function crystals(q, combined = false) {
@@ -234,12 +322,22 @@ function round(s, u) {
 }
 function unlocked(s, u) {
   const set = series.find((x) => x.id === u.reward?.pack) || series[0];
+  const unlocked = readyProducts(s).find(
+    (p) => p.unlock > s.solved - u.reward.goal && !s.productOpens[p.id],
+  );
   return (
     heading(
       u.reward?.style === 'practice' ? 'Practice complete' : 'Booster unlocked',
       set.name,
     ) +
     `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(featured(series[s.avatar]), true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round XP', (u.reward?.goal || 5) * rules.answerXP + (u.reward?.bonus || 0))}</div>` +
+    (unlocked
+      ? btn(
+          icon('packs') + ' New · ' + unlocked.name,
+          'product/' + unlocked.id,
+          'shelf-link',
+        )
+      : '') +
     (u.reward?.style === 'practice'
       ? btn('Keep practicing', 'practice', 'gold wide')
       : btn('Open pack', 'reward-open', 'gold wide')) +
@@ -252,6 +350,7 @@ function unlocked(s, u) {
 }
 function reveal(s) {
   const v = s.reveal,
+    product = productFor(v.product),
     set = series.find((x) => x.id === v.pack),
     item = v.items[v.index],
     c = cardById[item.id];
@@ -260,16 +359,29 @@ function reveal(s) {
       heading(
         'Break the seal',
         set.name,
-        'Swipe across the foil seam or tap below.',
+        product
+          ? product.name +
+              ' · ' +
+              s.productOpens[v.product] +
+              ' / ' +
+              product.count
+          : 'Swipe across the foil seam or tap below.',
       ) +
-      `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">${packImage(set, 'tearable')}<div class="rising-back">${icon('cosmic')}</div></div>` +
+      `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">${packImage(set, 'tearable', product)}<div class="rising-back">${icon('cosmic')}</div></div>` +
       btn('Tear open', 'tear', 'gold wide') +
       btn('Skip to results', 'all', 'link')
     );
   if (v.phase === 'results')
     return (
-      heading('Pack results', set.name, 'Five cards saved to your album.') +
-      `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${row('Round XP', v.xp)}` +
+      heading(
+        'Pack results',
+        set.name,
+        v.items.length + ' cards saved to your album.',
+      ) +
+      `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
+      (product
+        ? btn('Back to ' + product.name, 'results-product', 'wide')
+        : '') +
       btn('My Cards', 'results-album', 'gold wide') +
       btn('Continue learning', 'results-play', 'wide') +
       (s.packs.length ? btn('Open another earned pack', 'another', 'wide') : '')
@@ -277,14 +389,18 @@ function reveal(s) {
   return (
     heading(
       v.flipped ? c.name : 'Card reveal',
-      set.name + ' · ' + (v.index + 1) + ' / 5',
+      set.name + ' · ' + (v.index + 1) + ' / ' + v.items.length,
     ) +
     `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && c.rarity === 'Legendary' ? 'legendary' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><span>${icon(set.id)}</span><b>Booster Math</b><small>${set.name}</small></div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
     (v.flipped
       ? `<p class="center pull">${item.isNew ? 'New discovery' : 'Duplicate'} · ${c.rarity}</p>`
       : '') +
     btn(
-      v.flipped ? (v.index === 4 ? 'View results' : 'Next card') : 'Flip card',
+      v.flipped
+        ? v.index === v.items.length - 1
+          ? 'View results'
+          : 'Next card'
+        : 'Flip card',
       v.flipped ? 'next-card' : 'flip',
       'gold wide',
     ) +
@@ -466,6 +582,10 @@ export function screen(s, u) {
       return difficulty(s, u);
     case 'packs':
       return packsScreen(s, u);
+    case 'products':
+      return productShelf(s);
+    case 'product':
+      return productDetail(s, u.product);
     case 'round':
       return round(s, u);
     case 'unlocked':

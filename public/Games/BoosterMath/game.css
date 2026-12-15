@@ -1415,6 +1415,8 @@ dialog form,
   }
   #shell:is(
       [data-page='collection'],
+      [data-page='products'],
+      [data-page='product'],
       [data-page='map'],
       [data-page='modes'],
       [data-page='reveal']

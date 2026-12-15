@@ -6,6 +6,7 @@ import {
   rules,
   cardById,
   levelOf,
+  productFor,
 } from './catalog.mjs';
 import { currentQuestion } from './math.mjs';
 import {
@@ -13,12 +14,20 @@ import {
   answer,
   advance,
   openPack,
+  openProduct,
   claimQuest,
   fresh,
   migrate,
 } from './progress.mjs';
 import { transaction } from './store.mjs';
-import { hud, navigation, screen, albumGrid, btn } from './ui.mjs';
+import {
+  hud,
+  navigation,
+  screen,
+  albumGrid,
+  btn,
+  inspectExtra,
+} from './ui.mjs';
 import { cue, configure, unlock } from './audio.mjs';
 const $ = (id) => document.getElementById(id),
   main = $('main'),
@@ -201,6 +210,7 @@ function cleanHelp() {
 }
 const pages = [
   'home',
+  'products',
   'collection',
   'map',
   'quests',
@@ -286,6 +296,19 @@ async function act(action, button) {
         route('packs');
       }
       break;
+    case 'product':
+      if (productFor(arg)) {
+        u.product = arg;
+        route('product');
+      }
+      break;
+    case 'extra':
+      modal(inspectExtra(state, u.product, n));
+      break;
+    case 'open-product':
+      await change((s) => openProduct(s, arg));
+      resume();
+      break;
     case 'packs':
       u.selecting = false;
       route('packs');
@@ -304,7 +327,7 @@ async function act(action, button) {
       break;
     case 'odds':
       modal(
-        '<h2>Inside each pack</h2><p>Five cards from this series. The first card is a missing creature whenever the series is incomplete.</p><p>Other draws: common 58%, uncommon 22%, rare 12%, ultra rare 6%, legendary 2%. All packs are earned by learning.</p>',
+        '<h2>Inside each pack</h2><p>Round packs have five cards. Collector Shelf packs have ten. The first card is a missing creature whenever the series is incomplete.</p><p>Other draws: common 58%, uncommon 22%, rare 12%, ultra rare 6%, legendary 2%. All packs are earned by learning.</p>',
       );
       break;
     case 'answer': {
@@ -393,7 +416,7 @@ async function act(action, button) {
       await change((s) => {
         const v = s.reveal;
         if (!v?.flipped) return;
-        if (v.index === 4) v.phase = 'results';
+        if (v.index === v.items.length - 1) v.phase = 'results';
         else {
           v.index++;
           v.flipped = false;
@@ -407,13 +430,16 @@ async function act(action, button) {
       });
       draw();
       break;
+    case 'results-product':
     case 'results-album':
     case 'results-play':
     case 'another':
+      if (key === 'results-product') u.product = state.reveal.product;
       await change((s) => {
         if (s.reveal?.phase === 'results') s.reveal = null;
       });
-      if (key === 'another') await takePack(state.packs[0].id);
+      if (key === 'results-product') route('product');
+      else if (key === 'another') await takePack(state.packs[0].id);
       else if (key === 'results-play') {
         if (state.session) resume();
         else begin('learn');

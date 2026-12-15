@@ -1,12 +1,14 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '4';
+const cacheName = prefix + '5';
 const root = new URL('./', self.location);
 const series = ['ember', 'violet', 'storm', 'ocean', 'forest', 'cosmic'];
 const files = [
   'index.html',
   'game.css',
   'collectibles.css',
+  'products.css',
+  'products.mjs',
   'collectibles.mjs',
   'fonts/fredoka.ttf',
   'fonts/nunitosans.ttf',

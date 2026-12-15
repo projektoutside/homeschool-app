@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   modes,
   levels,
+  products,
   series,
   levelOf,
 } from '../public/Games/BoosterMath/catalog.mjs';
@@ -16,6 +17,7 @@ import {
   answer,
   advance,
   openPack,
+  openProduct,
   claimQuest,
   valid,
   migrate,
@@ -175,6 +177,60 @@ test('optional challenges and ordered adventure advance on completion', () => {
     assert.equal(s.best, goal === 10 ? 10 : 0);
     assert.ok(valid(s));
   }
+});
+test('collector milestones open once, preserve rounds and resume every pack in the case', () => {
+  const s = fresh();
+  delete s.productOpens;
+  assert.deepEqual(migrate(s).productOpens, {});
+  start(s, { mode: 'add', depth: 0, pack: 'ember' });
+  const session = structuredClone(s.session);
+  s.packs.push({ id: 'ember', xp: 50 });
+  assert.deepEqual(
+    products.map((p) => p.count),
+    [1, 1, 3, 2, 6, 4, 9, 36, 9, 16, 216],
+  );
+  for (const p of products) {
+    s.solved = p.unlock - 1;
+    openProduct(s, p.id);
+    assert.equal(s.reveal, null);
+    s.solved++;
+    for (let i = 0; i < p.count; i++) {
+      openProduct(s, p.id, () => 0);
+      const v = s.reveal;
+      assert.equal(v.items.length, 10);
+      if (p.id === 'case') assert.equal(v.pack, series[Math.floor(i / 36)].id);
+      openProduct(s, p.id);
+      assert.equal(s.productOpens[p.id], i + 1);
+      assert.equal(s.reveal, v);
+      v.index = 9;
+      assert.deepEqual(migrate(structuredClone(s)).reveal, v);
+      s.reveal = null;
+    }
+    openProduct(s, p.id);
+    assert.equal(s.reveal, null);
+  }
+  assert.deepEqual(s.session, session);
+  assert.deepEqual(s.packs, [{ id: 'ember', xp: 50 }]);
+  assert.equal(
+    Object.values(s.owned).reduce((n, c) => n + c.count, 0),
+    s.opened * 10,
+  );
+});
+test('collector saves reject invalid counts and mismatched openings', () => {
+  const s = fresh();
+  s.solved = 5;
+  openProduct(s, 'booster');
+  for (const bad of [
+    { booster: 2 },
+    { booster: -1 },
+    { ultra: 1 },
+    { other: 1 },
+    null,
+    {},
+  ])
+    assert.throws(() => migrate({ ...s, productOpens: bad }));
+  s.reveal.items.pop();
+  assert.equal(valid(s), false);
 });
 test('import validates nested records and migrates legacy progression', () => {
   assert.equal(migrate({ version: 0, name: 'Learner', xp: 220 }).xp, 220);

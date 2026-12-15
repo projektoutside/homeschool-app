@@ -1,3 +1,4 @@
+import { productArt } from './products.mjs';
 import { cards, series, rarities, cardById } from './catalog.mjs';
 
 const paths = {
@@ -44,7 +45,9 @@ export function cardFace(c, big = false) {
   </div>`;
 }
 
-export function packImage(set, klass = '') {
+export function packImage(set, klass = '', product) {
+  if (product)
+    return `<div class="pack collector-foil ${klass}" data-series="${set.id}" role="img" aria-label="${set.name} · 10 cards"><div class="wrapper">${productArt(product, set.id)}</div><div class="seam"></div></div>`;
   return `<div class="pack ${klass}" data-series="${set.id}" role="img" aria-label="${set.name} sealed booster">
     <div class="wrapper"><img src="${featured(set).art}" alt="" draggable="false">
       <b>Booster <i>Math</i></b>

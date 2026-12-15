@@ -117,6 +117,113 @@ export const series = [
   unlock: i * 5,
   pack: 'art/' + id + '-pack.webp',
 }));
+// Each milestone grants one product. Mixed boxes cycle through their listed sets.
+export const products = [
+  ['booster', 'Booster Pack', 'Common', 5, 1, ['ember'], '#ff504e'],
+  ['sleeved', 'Sleeved Booster Pack', 'Common', 10, 1, ['violet'], '#ff3499'],
+  [
+    'blister',
+    'Blister Pack',
+    'Uncommon',
+    15,
+    3,
+    ['violet', 'storm', 'ember'],
+    '#ffb747',
+    ['Promo'],
+  ],
+  [
+    'tin',
+    'Collector’s Tin',
+    'Uncommon',
+    20,
+    2,
+    ['ocean', 'storm'],
+    '#ff425a',
+    ['Promo'],
+  ],
+  [
+    'bundle',
+    'Booster Bundle',
+    'Uncommon',
+    25,
+    6,
+    ['storm', 'ocean'],
+    '#27ccff',
+  ],
+  [
+    'collection',
+    'Collection Box',
+    'Rare',
+    35,
+    4,
+    ['ember', 'violet'],
+    '#ff753b',
+    ['Promo', 'Jumbo'],
+  ],
+  [
+    'trainer',
+    'Elite Trainer Box',
+    'Rare',
+    50,
+    9,
+    ['violet', 'forest', 'cosmic'],
+    '#ebafff',
+    ['Sleeves', 'Dice', 'Promo'],
+  ],
+  [
+    'display',
+    'Booster Box',
+    'Epic',
+    75,
+    36,
+    ['storm', 'ocean', 'ember'],
+    '#ffce2d',
+  ],
+  [
+    'premium',
+    'Premium Collection',
+    'Legendary',
+    100,
+    9,
+    series.map((s) => s.id),
+    '#3ee7d9',
+    ['Promo', 'Jumbo', 'Coin'],
+  ],
+  [
+    'ultra',
+    'Ultra-Premium Collection',
+    'Mythic',
+    150,
+    16,
+    ['cosmic', 'ember', 'ocean', 'forest'],
+    '#ffe693',
+    ['Promo', 'Playmat', 'Dice', 'Coin', 'Sleeves'],
+  ],
+  [
+    'case',
+    'Booster Case',
+    'Mythic',
+    216,
+    216,
+    series.map((s) => s.id),
+    '#efb877',
+  ],
+].map(([id, name, tier, unlock, count, sets, color, extras = []]) => ({
+  id,
+  name,
+  tier,
+  unlock,
+  count,
+  sets,
+  color,
+  extras,
+}));
+export const productFor = (id) => products.find((p) => p.id === id);
+export const packAt = (product, n) =>
+  product.sets[
+    (product.id === 'case' ? Math.floor(n / 36) : n) % product.sets.length
+  ];
+
 const lore = [
   'guides travelers through a canyon where the stones stay warm after sunset.',
   'finds hidden paths by following reflections deep inside the amethyst caves.',
@@ -140,6 +247,7 @@ export const cards = series.flatMap((s, i) =>
 export const cardById = Object.fromEntries(cards.map((c) => [c.id, c]));
 export const rules = {
   packSize: 5,
+  collectorSize: 10,
   round: 5,
   answerXP: 10,
   practiceXP: 25,

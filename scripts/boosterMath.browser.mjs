@@ -268,6 +268,28 @@ async function mainJourney() {
     await click(p, 'collection');
     assert.equal(await p.locator('.album-card').count(), 36);
     await click(p, 'home');
+    await click(p, 'packs');
+    await click(p, 'products');
+    assert.equal(await p.locator('.product-tile').count(), 11);
+    await capture(p, '24-shelf');
+    await click(p, 'product/ultra');
+    await capture(p, '25-ultra');
+    assert.equal(await p.locator('[data-act^="open-product/"]').count(), 0);
+    await click(p, 'extra/0');
+    await p.locator('#dialog button[value=close]').click();
+    await click(p, 'products');
+    await click(p, 'product/sleeved');
+    await click(p, 'open-product/sleeved');
+    await p.reload();
+    await click(p, 'tear');
+    for (let i = 0; i < 10; i++) {
+      await click(p, 'flip');
+      await click(p, 'next-card');
+    }
+    assert.equal(await p.locator('.results .card-face').count(), 10);
+    await click(p, 'results-product');
+    assert.equal(await p.locator('[data-act^="open-product/"]').count(), 0);
+    await click(p, 'home');
     await click(p, 'play');
     await click(p, 'mode/add');
     await click(p, 'depth/0');
@@ -276,7 +298,7 @@ async function mainJourney() {
     await ctx.setOffline(false);
     assert.deepEqual(errors, []);
     console.log(
-      'Chromium full game, 23 screens × five sizes, export/import and offline round passed.',
+      'Chromium full game, 25 screens × five sizes, export/import and offline round passed.',
     );
     if (output)
       await writeFile(
