@@ -8,7 +8,10 @@ import {
   photoIds,
   languages,
 } from './library.mjs';
+import { maxPhotoBytes, planPhotos } from './photo-library.mjs';
 let storage, catalog;
+// File references last for this tab only. They never go into a game save.
+const folderPhotos = new Map();
 const pageSize = 24;
 function loadCatalog() {
   if (!catalog) {
@@ -35,7 +38,11 @@ function loadCatalog() {
 export async function refreshPhotos() {
   const ids = await keys('photos');
   photoIds.clear();
-  for (const id of ids) photoIds.add(id);
+  for (const id of ids) {
+    folderPhotos.delete(id);
+    photoIds.add(id);
+  }
+  for (const id of folderPhotos.keys()) photoIds.add(id);
 }
 // Photo files stay in the browser, separate from portable game saves.
 async function access(store, mode, action) {
@@ -61,8 +68,8 @@ async function access(store, mode, action) {
   });
 }
 const keys = (store) => access(store, 'readonly', (t) => t.getAllKeys());
-export async function uploadPhoto(id, file) {
-  if (file.size > 12 * 1024 * 1024) throw Error('Photo too large');
+async function rasterFile(file) {
+  if (file.size > maxPhotoBytes) throw Error('Photo too large');
   // WebKit may leave File.type blank. Only accept raster formats we can decode.
   const signature = new DataView(await file.slice(0, 12).arrayBuffer());
   if (signature.byteLength < 12) throw Error('Incomplete image');
@@ -79,7 +86,11 @@ export async function uploadPhoto(id, file) {
   )
     type = 'image/webp';
   else throw Error('Invalid image');
-  const raster = file.slice(0, file.size, type);
+  return file.slice(0, file.size, type);
+}
+export async function uploadPhoto(id, file) {
+  const raster = await rasterFile(file);
+  const type = raster.type;
   const src = URL.createObjectURL(raster);
   try {
     const img = new Image();
@@ -90,6 +101,7 @@ export async function uploadPhoto(id, file) {
     // WebKit can decode the file but fail to persist a Blob in IndexedDB.
     const bytes = await raster.arrayBuffer();
     await access('photos', 'readwrite', (t) => t.put({ type, bytes }, id));
+    folderPhotos.delete(id);
     photoIds.add(id);
   } finally {
     URL.revokeObjectURL(src);
@@ -98,21 +110,34 @@ export async function uploadPhoto(id, file) {
 class LocalPhoto extends HTMLElement {
   async connectedCallback() {
     try {
-      const file = await access('photos', 'readonly', (t) =>
-        t.get(this.dataset.id),
-      );
-      if (!file || !this.isConnected) return;
+      const id = this.dataset.id;
+      const ref = folderPhotos.get(id);
+      let blob;
+      if (ref) blob = await rasterFile(ref);
+      else {
+        const file = await access('photos', 'readonly', (t) => t.get(id));
+        if (!file) return;
+        blob = new Blob([file.bytes], { type: file.type });
+      }
+      if (!this.isConnected) return;
       const img = new Image();
       img.alt = this.dataset.label;
       img.loading = 'lazy';
-      this.url = URL.createObjectURL(
-        new Blob([file.bytes], { type: file.type }),
-      );
+      this.url = URL.createObjectURL(blob);
+      img.onerror = () => this.unavailable();
       img.src = this.url;
       this.replaceChildren(img);
     } catch {
-      this.textContent = 'Photo unavailable';
+      this.unavailable();
     }
+  }
+  unavailable() {
+    if (!this.isConnected) return;
+    const id = this.dataset.id;
+    if (folderPhotos.delete(id)) photoIds.delete(id);
+    this.replaceChildren();
+    if (this.closest('print-binder')) this.textContent = 'Photo unavailable';
+    else this.remove();
   }
   disconnectedCallback() {
     if (this.url) URL.revokeObjectURL(this.url);
@@ -123,7 +148,8 @@ function photo(c) {
 }
 const accept = 'accept="image/jpeg,image/png,image/webp"';
 export async function removePhoto(id) {
-  await access('photos', 'readwrite', (t) => t.delete(id));
+  if (!folderPhotos.delete(id))
+    await access('photos', 'readwrite', (t) => t.delete(id));
   photoIds.delete(id);
 }
 const count = (n) => n.toLocaleString('en-US');
@@ -198,11 +224,18 @@ class PrintBinder extends HTMLElement {
     <label>Set<select><option value="">All sets</option>${list.map((set) => `<option value="${escapeText(set.id)}" ${view.set === set.id ? 'selected' : ''}>${escapeText(set.name)} · ${escapeText(set.id)}</option>`).join('')}</select></label>
     </div>
     <div class="print-tabs">${filters.map(([id, title]) => `<button type="button" data-filter="${id}" aria-pressed="${view.filter === id}">${title}</button>`).join('')}</div>
-    <details class="print-help"><summary>How to add your card photos</summary>
-     <p>Tap a listing to add one photo, or select many files named with the card ID, like base1-4.jpg or ja_S12a-001.jpg. Use JPG, PNG or WebP up to 12 MB each. Batch import skips existing photos.</p>
+    <div class="folder-tools">
+      <button type="button" class="gold" data-folder>Choose folder</button>
+      <button type="button" data-batch>Add files</button>
+      <input type="file" hidden multiple webkitdirectory data-folder-input ${accept}>
+    </div>
+    <details class="print-help"><summary>How to match cards and packaging</summary>
+     <p>Choose a folder with a subfolder for each set. Use the set code or name. Inside it, use the card number or a unique card name.</p>
+     <p><b>Example folder</b> · base1<br>4.jpg · card 4<br>pack.jpg · wrapper<br>sleeve.jpg · card back<br>box.jpg · Booster Box</p>
+     <p>Japanese sets use a prefix, as in ja_S12a/001.jpg. For other boxes use product-trainer.jpg, product-ultra.jpg or product-bundle.jpg inside the set folder.</p>
+     <p>For loose files, use IDs such as base1-4.jpg, ja_S12a-001.jpg, pack-base1.jpg or sleeve-base1.jpg. Tap a card to add one photo manually. Use JPG, PNG or WebP up to 12 MB each.</p>
      <p>Packs favor your photos. Checklist marks track physical cards separately from game rewards. Photos and checklist marks stay in this browser, separate from player saves. Anyone using this browser profile can see them.</p>
-     <button type="button" data-batch>Add photos</button>
-     <input type="file" hidden multiple ${accept}>
+     <input type="file" hidden multiple data-file-input ${accept}>
     </details>
     <p class="import-note" role="status"></p>
     <div class="print-summary" aria-live="polite"></div>
@@ -220,8 +253,16 @@ class PrintBinder extends HTMLElement {
       view.set = e.target.value;
       this.update(0);
     };
-    this.querySelector('input[type=file]').onchange = (e) =>
-      this.addBatch(e.target);
+    const folder = this.querySelector('[data-folder-input]');
+    this.querySelector('[data-folder]').hidden = !('webkitdirectory' in folder);
+    folder.onchange = (e) => this.chooseFolder(e.target);
+    this.querySelector('[data-file-input]').onchange = (e) => {
+      const input = e.target;
+      const files = Array.from(input.files);
+      input.value = '';
+      if (files.length)
+        this.addBatch(planPhotos(files, this.data.byId, this.photos));
+    };
     this.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
@@ -248,7 +289,8 @@ class PrintBinder extends HTMLElement {
         this.closest('main').scrollTop = 0;
         this.querySelector('[data-entry]')?.focus({ preventScroll: true });
       } else if (batch !== undefined)
-        this.querySelector('input[type=file]').click();
+        this.querySelector('[data-file-input]').click();
+      else if (b.hasAttribute('data-folder')) folder.click();
     };
     if (this.dataset.set) {
       this.querySelector('.print-help').open = true;
@@ -294,33 +336,106 @@ class PrintBinder extends HTMLElement {
         ? `<button type="button" data-step="-1" ${!view.page ? 'disabled' : ''}>‹ Prev</button><span>${view.page + 1} / ${pages}</span><button type="button" data-step="1" ${view.page + 1 === pages ? 'disabled' : ''}>Next ›</button>`
         : '';
   }
-  async addBatch(input) {
+  chooseFolder(input) {
     const files = Array.from(input.files);
     input.value = '';
-    const note = this.querySelector('.import-note'),
-      button = this.querySelector('[data-batch]');
-    button.disabled = true;
-    let added = 0;
-    for (const file of files) {
-      if (!this.isConnected) return;
-      const key = file.name.replace(/\.[^.]+$/, '').toLowerCase();
-      const card = this.data.byId.get(key);
-      if (!card || this.photos.has(card.id)) continue;
-      try {
-        await uploadPhoto(card.id, file);
-        added++;
-        note.textContent = `Saved ${added} photos…`;
-      } catch (err) {
-        if (err.name === 'QuotaExceededError') {
-          note.textContent = 'Storage full. ';
-          break;
+    if (!files.length) return;
+    const plan = planPhotos(files, this.data.byId, this.photos);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'print-detail folder-review';
+    const total = plan.matches.size;
+    dialog.innerHTML = `<h2>${count(total)} matched</h2>
+    <p>${count(plan.cards)} cards · ${count(total - plan.cards)} packaging photos</p>
+    <small>${count(plan.saved)} already added · ${count(plan.skipped - plan.saved)} unmatched, conflicting or too large</small>
+    ${
+      total
+        ? `<p>Use files directly from this folder until you reload, or save copies in this browser. Your originals stay untouched.</p>
+    <button type="button" class="gold" data-use>Use until reload</button>
+    <button type="button" data-save>Save copies · ${plan.bytes < 1048576 ? 'under 1' : count(Math.ceil(plan.bytes / 1048576))} MB</button>`
+        : '<p>Try a set folder like base1 with 4.jpg, pack.jpg, sleeve.jpg or box.jpg inside. Existing photos are kept.</p>'
+    }
+    <button type="button" data-cancel>Cancel</button>`;
+    this.append(dialog);
+    dialog.onclose = () => dialog.remove();
+    dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+    if (total) {
+      dialog.querySelector('[data-use]').onclick = () => {
+        for (const [id, file] of plan.matches) {
+          folderPhotos.set(id, file);
+          photoIds.add(id);
         }
+        dialog.close();
+        this.querySelector('.import-note').textContent =
+          count(total) + ' linked until reload. Photos open as you play.';
+        this.update(0);
+      };
+      dialog.querySelector('[data-save]').onclick = () => {
+        dialog.close();
+        this.addBatch(plan);
+      };
+    }
+    dialog.showModal();
+  }
+  async addBatch({ matches, skipped }) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'print-detail';
+    dialog.innerHTML =
+      '<h2>Saving photos</h2><progress aria-label="Files checked"></progress><p role="status"></p><button type="button">Stop</button>';
+    const meter = dialog.querySelector('progress');
+    const status = dialog.querySelector('p');
+    this.append(dialog);
+    let added = 0,
+      processed = 0,
+      stop = '';
+    const cancel = () => {
+      stop = 'Stopped. ';
+    };
+    dialog.querySelector('button').onclick = cancel;
+    dialog.oncancel = (e) => {
+      e.preventDefault();
+      cancel();
+    };
+    if (matches.size) {
+      meter.max = matches.size;
+      meter.value = 0;
+      dialog.showModal();
+    }
+    for (const [id, file] of matches) {
+      if (!this.isConnected) return;
+      if (stop) break;
+      try {
+        if (!this.photos.has(id)) {
+          await uploadPhoto(id, file);
+          added++;
+        }
+      } catch (err) {
+        if (err.name === 'QuotaExceededError') stop = 'Storage full. ';
+      }
+      processed++;
+      if (
+        processed === 1 ||
+        processed % 10 === 0 ||
+        processed === matches.size
+      ) {
+        meter.value = processed;
+        status.textContent =
+          count(processed) + ' of ' + count(matches.size) + ' checked';
       }
     }
-    note.textContent =
-      (note.textContent === 'Storage full. ' ? note.textContent : '') +
-      `${added} added · ${files.length - added} skipped.${files.length > added ? ' Check card IDs, formats and duplicates.' : ''}`;
-    button.disabled = false;
+    dialog.close();
+    dialog.remove();
+    const omitted = skipped + matches.size - added;
+    this.querySelector('.import-note').textContent =
+      stop +
+      count(added) +
+      ' added · ' +
+      count(omitted) +
+      ' skipped.' +
+      (stop
+        ? ' Choose the folder again to resume.'
+        : omitted
+          ? ' Check file names, formats and duplicates.'
+          : '');
     this.update(view.page);
   }
   showCard(c) {

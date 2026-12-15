@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '8';
+const cacheName = prefix + '9';
 const root = new URL('./', self.location);
 const files = [
   'index.html',
@@ -8,6 +8,7 @@ const files = [
   'collectibles.css',
   'products.css',
   'print-binder.mjs',
+  'photo-library.mjs',
   'print-binder.css',
   'tcg-en.json',
   'tcg-ja.json',

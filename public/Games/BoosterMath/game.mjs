@@ -6,6 +6,7 @@ import {
   levelOf,
   productFor,
 } from './catalog.mjs';
+import { productKey } from './products.mjs';
 import { refreshPhotos, uploadPhoto, removePhoto } from './print-binder.mjs';
 import { sets, setById, photoIds, defaultSet } from './library.mjs';
 import { currentQuestion } from './math.mjs';
@@ -278,12 +279,21 @@ async function act(action, button) {
       route('prints');
       break;
     case 'cover': {
-      if (arg !== 'pack:' + state.selected && arg !== 'product:' + u.product)
+      if (
+        arg !== 'pack:' + state.selected &&
+        arg !== 'sleeve:' + state.selected &&
+        (!productFor(u.product) ||
+          arg !== productKey(productFor(u.product), state.selected))
+      )
         break;
       const exists = photoIds.has(arg);
       modal(
         '<h2>' +
-          (arg.startsWith('pack:') ? 'Pack art' : 'Box photo') +
+          (arg.startsWith('pack:')
+            ? 'Pack art'
+            : arg.startsWith('sleeve:')
+              ? 'Card sleeve'
+              : 'Box photo') +
           '</h2><p>Use your own JPG, PNG or WebP up to 12 MB. Photos stay in this browser, separate from save files.</p><label>' +
           (exists ? 'Replace photo' : 'Add photo') +
           '<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp"></label><p role="status"></p>' +
@@ -310,7 +320,7 @@ async function act(action, button) {
     case 'remove-cover':
       dialog.close();
       modal(
-        '<h2>Remove this photo?</h2><p>The original design will appear again.</p>',
+        '<h2>Remove this photo?</h2><p>Your source file stays untouched.</p>',
         async () => {
           await removePhoto(arg);
           draw();

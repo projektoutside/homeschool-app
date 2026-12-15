@@ -190,3 +190,21 @@ local-photo img {
 .photo-grid img {
   max-height: min(43dvh, 305px);
 }
+
+.folder-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.folder-tools button {
+  flex: 1 1 120px;
+  font-size: 16px;
+  padding-inline: 6px;
+}
+.folder-review p,
+.print-help p {
+  overflow-wrap: anywhere;
+}
+.print-detail progress {
+  width: 100%;
+}

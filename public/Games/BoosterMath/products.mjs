@@ -47,8 +47,13 @@ const mark = (x, y, scale = 1) =>
 function gradient(id, stops, axis = 'x2="100%" y2="35%"') {
   return `<linearGradient id="${id}" ${axis}>${stops.map((color, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${color}"/>`).join('')}</linearGradient>`;
 }
-export function productArt(p) {
-  const key = 'product:' + p.id;
+export function productKey(p, setId) {
+  const product = 'product:' + p.id;
+  const scoped = product + ':' + setId;
+  return photoIds.has(scoped) ? scoped : product;
+}
+export function productArt(p, setId) {
+  const key = productKey(p, setId);
   if (photoIds.has(key))
     return (
       '<local-photo class="product-art" data-id="' +

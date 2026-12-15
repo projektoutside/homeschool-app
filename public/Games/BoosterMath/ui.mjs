@@ -8,7 +8,7 @@ import {
   products,
   productFor,
 } from './catalog.mjs';
-import { productArt } from './products.mjs';
+import { productArt, productKey } from './products.mjs';
 import { badges, quests } from './progress.mjs';
 import { currentQuestion } from './math.mjs';
 import {
@@ -169,7 +169,7 @@ function productShelf(s) {
            ? p.count - opened + ' left'
            : 'Ready!';
      return btn(
-       `<span>${String(i + 1).padStart(2, '0')} · ${p.tier}</span>${productArt(p)}<b>${p.name}</b><small>${status}</small>`,
+       `<span>${String(i + 1).padStart(2, '0')} · ${p.tier}</span>${productArt(p, s.selected)}<b>${p.name}</b><small>${status}</small>`,
        'product/' + p.id,
        'product-tile ' + (locked ? 'locked' : ''),
        `style="--accent:${p.color}"`,
@@ -177,7 +177,17 @@ function productShelf(s) {
    })
    .join('')}</div>`;
 }
-function keepsake(p, kind) {
+function sleevePhoto(setId) {
+  const id = 'sleeve:' + setId;
+  return photoIds.has(id)
+    ? '<local-photo data-id="' +
+        id +
+        '" data-label="Card sleeve"></local-photo>'
+    : '';
+}
+function keepsake(p, kind, setId) {
+  if (kind === 'Sleeves' && photoIds.has('sleeve:' + setId))
+    return sleevePhoto(setId);
   if (kind === 'Dice') return '⚄';
   return icon(kind === 'Coin' ? 'star' : p.sets[0]);
 }
@@ -185,7 +195,7 @@ export function inspectExtra(s, id, n) {
   const p = productFor(id),
     kind = p?.extras[n];
   if (!kind) return '';
-  return `<small>${p.name} · ${s.productOpens[id] ? 'Collected' : 'Preview'}</small><h2>${kind}${['Jumbo', 'Promo'].includes(kind) ? ' card' : ''}</h2><div class="inspect-extra"><span class="souvenir ${kind}">${keepsake(p, kind)}</span></div>`;
+  return `<small>${p.name} · ${s.productOpens[id] ? 'Collected' : 'Preview'}</small><h2>${kind}${['Jumbo', 'Promo'].includes(kind) ? ' card' : ''}</h2><div class="inspect-extra"><span class="souvenir ${kind}">${keepsake(p, kind, s.selected)}</span></div>`;
 }
 function coverButton(id, label) {
   return btn(
@@ -209,9 +219,9 @@ function productDetail(s, id) {
         : p.count + ' packs · 10 cards each';
   return `<div class="product-view" style="--accent:${p.color}">
  <div class="shelf-header">${btn('‹ Shelf', 'products')}<small>${p.tier} · ${index + 1} / ${products.length}</small></div>
- <div class="product-stage" data-tilt>${btn('‹', 'product/' + products.at(index - 1).id, 'arrow', 'aria-label="Previous item"')}${productArt(p)}${btn('›', 'product/' + products[(index + 1) % products.length].id, 'arrow', 'aria-label="Next item"')}</div>
- <section><h1>${p.name}</h1>${coverButton('product:' + p.id, 'box photo')}<p>${id === 'tin' ? 'Mini Tin · ' : id === 'display' ? 'Booster Display · ' : ''}${contents}</p>
- ${p.extras.length ? `<div class="souvenirs"><small>${opened ? 'Your keepsakes' : 'Keepsakes with the first pack'}</small><div>${p.extras.map((kind, n) => btn(`<span class="souvenir ${kind}">${keepsake(p, kind)}</span>${kind}`, 'extra/' + n)).join('')}</div></div>` : ''}
+ <div class="product-stage" data-tilt>${btn('‹', 'product/' + products.at(index - 1).id, 'arrow', 'aria-label="Previous item"')}${productArt(p, s.selected)}${btn('›', 'product/' + products[(index + 1) % products.length].id, 'arrow', 'aria-label="Next item"')}</div>
+ <section><h1>${p.name}</h1>${coverButton(productKey(p, s.selected), 'box photo')}<p>${id === 'tin' ? 'Mini Tin · ' : id === 'display' ? 'Booster Display · ' : ''}${contents}</p>
+ ${p.extras.length ? `<div class="souvenirs"><small>${opened ? 'Your keepsakes' : 'Keepsakes with the first pack'}</small><div>${p.extras.map((kind, n) => btn(`<span class="souvenir ${kind}">${keepsake(p, kind, s.selected)}</span>${kind}`, 'extra/' + n)).join('')}</div></div>` : ''}
  ${
    locked
      ? `<b>${s.solved} / ${p.unlock} questions solved</b>${progress(s.solved, p.unlock, 'Unlock progress')}`
@@ -255,7 +265,7 @@ function packsScreen(s, u) {
     ) +
     picker(s) +
     `<div class="carousel scene-art" data-swipe="packs"><div class="side-packs" aria-hidden="true">${neighbors.map((p) => packImage(p)).join('')}</div>${btn('‹', 'prev-pack', 'arrow', 'aria-label="Previous set"')}${packImage(set)}${btn('›', 'next-pack', 'arrow', 'aria-label="Next set"')}</div>
- <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton('pack:' + set.id, 'pack art')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Add card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
+ <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton('pack:' + set.id, 'pack art')}${coverButton('sleeve:' + set.id, 'sleeve')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
     (s.reveal
       ? btn('Resume opening', 'resume', 'gold wide')
       : bank
@@ -434,7 +444,7 @@ function reveal(s) {
       v.flipped ? 'Card #' + escapeText(c.num) : 'Card reveal',
       escapeText(set.name) + ' · ' + (v.index + 1) + ' / ' + v.items.length,
     ) +
-    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><span>${icon('gem')}</span><b>Booster Math</b><small>${escapeText(set.name)}</small></div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
+    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><span>${icon('gem')}</span><b>Booster Math</b><small>${escapeText(set.name)}</small>${sleevePhoto(set.id)}</div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
     (v.flipped
       ? `<p class="center pull">${item.isNew ? 'New discovery' : 'Duplicate'} · ${photoIds.has(c.id) ? 'My photo' : '#' + escapeText(c.num)}</p>`
       : '') +

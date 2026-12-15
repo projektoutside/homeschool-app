@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
 const { chromium, webkit } = await import(
   process.env.PLAYWRIGHT_MODULE || 'playwright'
@@ -139,6 +141,72 @@ for (const engine of [chromium, webkit]) {
     await act('prints');
     await click('[data-filter="owned"]');
     assert.equal(await p.locator('[data-entry]').count(), 1);
+    // Select one directory, verify in-session artwork, then persist and reopen it.
+    if (engine === chromium) {
+      const root = await mkdtemp(join(tmpdir(), 'booster-photos-'));
+      const dir = join(root, 'base1');
+      const paths = [
+        'pack.png',
+        'sleeve.png',
+        'box.png',
+        '4.png',
+        '5.png',
+        'readme.txt',
+      ].map((name) => join(dir, name));
+      await mkdir(dir);
+      try {
+        for (const path of paths) await writeFile(path, sample.buffer);
+        const choose = async () => {
+          const picker = p.waitForEvent('filechooser');
+          await click('[data-folder]');
+          await (await picker).setFiles(root);
+          await p.getByText('4 matched').waitFor();
+        };
+        await choose();
+        await check('folder');
+        await click('[data-cancel]');
+        await choose();
+        await click('[data-use]');
+        await act('packs');
+        await p.locator('.carousel > .pack local-photo img').waitFor();
+        await act('products');
+        await p
+          .locator('[data-act="product/display"] local-photo img')
+          .waitFor();
+        await p.reload();
+        await act('packs');
+        assert.equal(
+          await p.locator('.carousel > .pack local-photo').count(),
+          0,
+        );
+        await act('home');
+        await act('prints');
+        await choose();
+        await click('[data-save]');
+        await p.getByText(/4 added · 2 skipped/).waitFor();
+        await click('[data-filter="photos"]');
+        await click('[data-entry="base1-5"]');
+        await click('[data-remove]');
+        await click('[data-remove]');
+        await p.locator('[data-photo]').waitFor();
+        await click('[data-close]');
+        await p.reload();
+        await act('packs');
+        await p.locator('.carousel > .pack local-photo img').waitFor();
+        await act('products');
+        await act('product/display');
+        await p
+          .locator('.product-stage [data-id="product:display:base1"] img')
+          .waitFor();
+        await act('cover/product:display:base1');
+        await act('remove-cover/product:display:base1');
+        await act('confirm');
+      } finally {
+        for (const path of paths) await unlink(path);
+        await rmdir(dir);
+        await rmdir(root);
+      }
+    }
     await act('packs');
     await act('cover/pack:base1');
     await p.locator('#cover-file').setInputFiles(sample);
@@ -158,6 +226,8 @@ for (const engine of [chromium, webkit]) {
     await act('bank-open');
     await p.locator('.opening local-photo img').waitFor();
     await act('tear');
+    if (engine === chromium)
+      await p.locator('.card-back [data-id="sleeve:base1"] img').waitFor();
     await act('flip');
     await p.locator('.display-card [data-id="base1-4"] img').waitFor();
     await act('all');
@@ -169,6 +239,7 @@ for (const engine of [chromium, webkit]) {
     await act('results-album');
     await p.locator('.album-card [data-id="base1-4"] img').waitFor();
     await act('prints');
+    await click('[data-filter="owned"]');
     await click('[data-entry="base1-4"]');
     await click('[data-remove]');
     await click('[data-remove]');

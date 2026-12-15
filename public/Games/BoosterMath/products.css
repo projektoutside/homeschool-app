@@ -360,3 +360,33 @@ local-photo.product-art img {
 .product-view section [data-act^='cover/'] {
   font-size: 14px;
 }
+
+.card-back local-photo,
+.card-back local-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.card-back local-photo img {
+  background: #0d122d;
+}
+.souvenir local-photo,
+.souvenir local-photo img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.cover-actions button {
+  padding-inline: 6px;
+}
+@media (max-width: 390px) {
+  .cover-actions {
+    gap: 4px;
+  }
+  .cover-actions button {
+    font-size: 13px;
+  }
+}

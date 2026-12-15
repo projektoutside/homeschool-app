@@ -5,6 +5,10 @@ import {
   cardById,
 } from '../public/Games/BoosterMath/library.mjs';
 import test from 'node:test';
+import {
+  planPhotos,
+  maxPhotoBytes,
+} from '../public/Games/BoosterMath/photo-library.mjs';
 import assert from 'node:assert/strict';
 import {
   modes,
@@ -140,6 +144,69 @@ test('offline print IDs stay distinct across languages and filenames', () => {
     assert.ok(setById[c.series].cards.includes(c));
     assert.match(c.id, /^[a-zA-Z0-9!%._-]+$/);
   }
+});
+test('bulk matches every catalog ID and set folder without crossing languages', () => {
+  const byId = new Map(
+    cards.map((c) => [c.id.toLowerCase(), { ...c, set: setById[c.series] }]),
+  );
+  const file = (path, size = 100) => ({
+    name: path.split('/').at(-1),
+    webkitRelativePath: path,
+    size,
+  });
+  for (const make of [
+    (c) => c.id + '.jpg',
+    (c) => 'Library/' + c.series + '/' + c.num + '.png',
+    (c) => {
+      const set = setById[c.series];
+      return (
+        'Photos/' +
+        set.lang +
+        '/' +
+        set.code +
+        '/' +
+        c.id.slice(set.id.length + 1) +
+        '.jpg'
+      );
+    },
+  ]) {
+    const files = cards.map((c) => file(make(c)));
+    const { matches } = planPhotos(files, byId, new Set());
+    assert.equal(matches.size, cards.length);
+    cards.forEach((c, i) => assert.equal(matches.get(c.id), files[i]));
+  }
+  const batch = [
+    'en/Base Set/Charizard.png',
+    'en/base1/pack.webp',
+    'base1/sleeve.jpg',
+    'base1/box.jpg',
+    'base1/product-trainer.jpg',
+    'ja/S12a/001.jpg',
+    'base1/2.png',
+    'base1/002.webp',
+    'base1-1.png',
+    'ja/base1/4.png',
+    'ja/S12a/base1-8.jpg',
+    'base1/5.svg',
+    'wrong.jpg',
+  ].map((path) => file(path));
+  batch.push(file('base1-3.jpg', maxPhotoBytes + 1));
+  const plan = planPhotos(batch, byId, new Set(['base1-1']));
+  assert.deepEqual(
+    [...plan.matches.keys()],
+    [
+      'base1-4',
+      'pack:base1',
+      'sleeve:base1',
+      'product:display:base1',
+      'product:trainer:base1',
+      'ja_S12a-001',
+    ],
+  );
+  assert.equal(plan.bytes, 600);
+  assert.equal(plan.cards, 2);
+  assert.equal(plan.saved, 1);
+  assert.equal(plan.skipped, 8);
 });
 test('saved winnings and incomplete legacy reveals survive migration', () => {
   const s = fresh();
