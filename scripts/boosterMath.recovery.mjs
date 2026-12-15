@@ -42,33 +42,33 @@ try {
     p = await ctx.newPage(),
     peer = await ctx.newPage();
   const fixture = fresh();
-  // Earn all six packs normally. Choosing the common draw leaves the sixth guaranteed slot legendary.
+  // Keep the final earned pack sealed for a concurrent open.
   for (let i = 0; i < 6; i++) {
-    start(fixture, { mode: 'add', depth: 0, pack: 'ember' });
+    start(fixture, { mode: 'add', depth: 0, pack: 'base1' });
     for (let j = 0; j < 5; j++) {
       const q = currentQuestion(fixture.session);
       answer(fixture, q.seed, q.answer);
       advance(fixture);
     }
     if (i < 5) {
-      openPack(fixture, 'ember', () => 0);
+      openPack(fixture, 'base1', () => 0);
       fixture.reveal = null;
     }
   }
   await p.goto(url);
   await click(p, 'settings');
-  await p
-    .locator('#import')
-    .setInputFiles({
-      name: 'fixture.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(fixture)),
-    });
+  await p.locator('#import').setInputFiles({
+    name: 'fixture.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(fixture)),
+  });
   await click(p, 'confirm');
   await peer.goto(url);
   await Promise.all([click(p, 'packs'), click(peer, 'packs')]);
   await drag(p, p.locator('.carousel'), false);
-  assert.match(await p.locator('h1').innerText(), /Cosmic/);
+  await p.waitForFunction(
+    () => document.querySelector('[data-field=selected]').value !== 'base1',
+  );
   await click(p, 'next-pack');
   const race = await Promise.allSettled([
     click(p, 'bank-open'),
@@ -80,9 +80,9 @@ try {
   await drag(p, p.locator('.tearable'), true);
   await p.locator('.card-back').waitFor();
   await click(p, 'flip');
-  await p.locator('.legendary .big').waitFor();
+  await p.locator('.discovery .big').waitFor();
   await p.reload();
-  await p.locator('.legendary .big').waitFor();
+  await p.locator('.discovery .big').waitFor();
   if (out)
     for (const [width, height] of [
       [360, 800],
@@ -95,7 +95,7 @@ try {
       const dir = path.join(out, width + 'x' + height);
       await mkdir(dir, { recursive: true });
       await p.screenshot({
-        path: path.join(dir, '24-legendary.jpg'),
+        path: path.join(dir, '24-discovery.jpg'),
         animations: 'disabled',
         quality: 84,
         type: 'jpeg',
@@ -118,13 +118,11 @@ try {
     30,
   );
   assert.equal(saved.packs.length, 0);
-  await p
-    .locator('#import')
-    .setInputFiles({
-      name: 'invalid.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from('{"version":500}'),
-    });
+  await p.locator('#import').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":500}'),
+  });
   await p
     .getByRole('status')
     .filter({ hasText: 'valid Booster Math' })
@@ -157,7 +155,7 @@ try {
   await p.locator('.answer').first().waitFor();
   const elapsed = Date.now() - began;
   console.log(
-    'Recovered concurrent pack, seam swipe, legendary flip and next swipe; invalid import, reset cancellation, map, timed goal passed. Warm slow-network 4x CPU reload to answers: ' +
+    'Recovered concurrent pack, seam swipe, discovery flip and next swipe; invalid import, reset cancellation, map, timed goal passed. Warm slow-network 4x CPU reload to answers: ' +
       elapsed +
       ' ms.',
   );

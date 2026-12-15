@@ -1,20 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="400" viewBox="0 0 480 400">
-<defs>
-  <path id="shine" d="M0-14Q1-1 10 0Q1 1 0 14Q-1 1-10 0Q-1-1 0-14" fill="white"/>
-  <pattern id="dots" width="86" height="103" patternUnits="userSpaceOnUse" fill="#d9eeff">
-    <circle cx="19" cy="64" r="1.2" opacity=".6"/>
-    <circle cx="74" cy="13" r=".7"/>
-    <circle cx="60" cy="44" r=".8" opacity=".45"/>
-    <circle cx="50" cy="93" r="1.3" opacity=".35"/>
-  </pattern>
-</defs>
-<path fill="url(#dots)" d="M0 0h480v400H0z"/>
-<use href="#shine" transform="translate(65 88) scale(.8)"/>
-<use href="#shine" transform="translate(86 104) scale(.38)"/>
-<use href="#shine" transform="translate(290 34) scale(.45)"/>
-<use href="#shine" transform="translate(411 196) scale(.7)"/>
-<use href="#shine" transform="translate(210 275) scale(.97)"/>
-<use href="#shine" transform="translate(189 294) scale(.44)"/>
-<use href="#shine" transform="translate(393 342) scale(.35)"/>
-<use href="#shine" transform="translate(34 323) scale(.3)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" width="480" height="400">
+  <defs>
+    <pattern id="dust" width="171" height="147" patternUnits="userSpaceOnUse">
+      <g fill="#b8f7ff" opacity=".35"><circle cx="34" cy="45" r="1.2"/><circle cx="68" cy="120" r="1.3"/><circle cx="160" cy="75" r=".8"/><circle cx="103" cy="92" r="1"/><circle cx="124" cy="15" r="1"/></g>
+    </pattern>
+    <path id="spark" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" fill="#fff8dd"/>
+  </defs>
+  <rect width="480" height="400" fill="url(#dust)"/>
+  <g opacity=".65"><use href="#spark" transform="translate(34 86) scale(.54)"/><use href="#spark" transform="translate(405 65) scale(.38)"/><use href="#spark" transform="translate(393 78) scale(.85)"/><use href="#spark" transform="translate(221 257) scale(.4)"/><use href="#spark" transform="translate(71 337) scale(.9)"/><use href="#spark" transform="translate(416 314) scale(.7)"/></g>
+  <path d="M0 72 45 108 188 0M0 98 45 135 223 0M253 400 480 227M284 400 480 250M0 239 211 400M480 166 265 0" stroke="#aecaff" opacity=".055" fill="none"/>
 </svg>

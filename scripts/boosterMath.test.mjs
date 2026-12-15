@@ -1,10 +1,15 @@
+import {
+  cards,
+  sets,
+  setById,
+  cardById,
+} from '../public/Games/BoosterMath/library.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   modes,
   levels,
   products,
-  series,
   levelOf,
 } from '../public/Games/BoosterMath/catalog.mjs';
 import {
@@ -77,7 +82,7 @@ function solve(s) {
 }
 test('retry, practice, XP, levels, quests and local-day reset', () => {
   const s = fresh();
-  start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'ember' });
+  start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'base1' });
   const r = s.session,
     q = currentQuestion(r);
   answer(
@@ -107,12 +112,12 @@ test('retry, practice, XP, levels, quests and local-day reset', () => {
 });
 test('new beginner rounds start small and old saved equations keep their original operands', () => {
   const s = fresh();
-  start(s, { mode: 'add', depth: 0, pack: 'ember' });
+  start(s, { mode: 'add', depth: 0, pack: 'base1' });
   for (let i = 0; i < 5; i++) {
     assert.ok(currentQuestion(s.session).answer <= 5);
     solve(s);
   }
-  start(s, { mode: 'add', depth: 0, pack: 'ember' });
+  start(s, { mode: 'add', depth: 0, pack: 'base1' });
   assert.equal(s.session.warmup, false);
   delete s.settings.autoAdvance;
   delete s.session.warmup;
@@ -124,34 +129,81 @@ test('new beginner rounds start small and old saved equations keep their origina
     question('add', 0, s.session.seed),
   );
 });
-test('packs bank atomically, preserve their receipt and guarantee complete series after six openings', () => {
+test('offline print IDs stay distinct across languages and filenames', () => {
+  assert.ok(sets.length >= 326 && cards.length >= 34800);
+  assert.equal(
+    new Set(cards.map((c) => c.id.toLowerCase())).size,
+    cards.length,
+  );
+  for (const c of cards) {
+    assert.equal(cardById[c.id], c);
+    assert.ok(setById[c.series].cards.includes(c));
+    assert.match(c.id, /^[a-zA-Z0-9!%._-]+$/);
+  }
+});
+test('saved winnings and incomplete legacy reveals survive migration', () => {
   const s = fresh();
-  for (const set of series) {
-    const locked = fresh();
-    start(locked, { mode: 'add', depth: 0, pack: set.id });
-    assert.equal(!!locked.session, set.unlock === 0);
-    for (let i = 0; i < 6; i++) {
-      start(s, { mode: 'mixed', depth: 4, pack: set.id });
+  start(s, { mode: 'add', depth: 0, pack: 'base1' });
+  s.session.pack = 'ember';
+  delete s.selected;
+  s.packs.push({ id: 'violet', xp: 50 });
+  s.owned['storm-0'] = { count: 5, date: '2026-12-14' };
+  s.favorites = ['storm-0'];
+  s.reveal = {
+    pack: 'storm',
+    items: Array.from({ length: 5 }, () => ({ id: 'storm-0', isNew: false })),
+    xp: 50,
+    phase: 'reveal',
+    index: 2,
+    flipped: true,
+  };
+  const restored = migrate(structuredClone(s));
+  assert.equal(restored.selected, 'base1');
+  assert.equal(restored.session.pack, 'base1');
+  assert.equal(restored.packs[0].id, 'sv08.5');
+  assert.equal(restored.reveal.pack, 'archive');
+  assert.equal(restored.owned[restored.favorites[0]].count, 5);
+  assert.ok(valid(restored));
+});
+test('packs favor scans within a set, guarantee progress and pay completion XP once', () => {
+  for (const pack of [
+    'base1',
+    'ja_S12a',
+    sets.find((x) => x.cards.length === 1).id,
+  ]) {
+    const s = fresh();
+    const set = setById[pack];
+    const photos = new Set([set.cards.at(-1).id]);
+    let completed = 0;
+    for (let n = 0; n <= set.cards.length; n++) {
+      start(s, { mode: 'mixed', depth: 4, pack });
       for (let j = 0; j < 5; j++) solve(s);
-      assert.equal(s.packs.length, 1);
-      openPack(s, set.id, () => 0);
+      const xp = s.xp;
+      const count = Object.keys(s.owned).length;
+      openPack(s, pack, () => 0, photos);
+      const receipt = s.reveal;
+      assert.equal(receipt.items.length, 5);
+      assert.equal(receipt.xp, 50);
       assert.equal(s.packs.length, 0);
-      assert.equal(s.reveal.xp, 50);
-      const saved = structuredClone(s);
-      openPack(s, set.id);
-      assert.deepEqual(s, saved);
-      assert.deepEqual(migrate(JSON.parse(JSON.stringify(s))).reveal, s.reveal);
-      assert.equal(s.reveal.items.length, 5);
+      if (!n) assert.equal(receipt.items[0].id, set.cards.at(-1).id);
+      assert.equal(
+        new Set(receipt.items.map((c) => c.id)).size,
+        Math.min(set.cards.length, 5),
+      );
+      if (count < set.cards.length) assert.ok(receipt.items[0].isNew);
+      if (receipt.completed) {
+        completed++;
+        assert.ok(s.xp >= xp + 100);
+      } else if (count === set.cards.length) assert.equal(s.xp, xp);
+      openPack(s, pack);
+      assert.equal(s.reveal, receipt);
+      assert.ok(valid(s));
       s.reveal = null;
     }
+    assert.equal(completed, 1);
+    assert.equal(Object.keys(s.owned).length, set.cards.length);
+    assert.ok(s.badges.includes('album'));
   }
-  assert.equal(Object.keys(s.owned).length, 36);
-  assert.equal(
-    Object.values(s.owned).reduce((n, c) => n + c.count, 0),
-    180,
-  );
-  assert.ok(s.badges.includes('album'));
-  assert.ok(valid(s));
 });
 test('optional challenges and ordered adventure advance on completion', () => {
   for (const style of [
@@ -166,7 +218,7 @@ test('optional challenges and ordered adventure advance on completion', () => {
     start(s, {
       mode: 'mixed',
       depth: 2,
-      pack: 'ember',
+      pack: 'base1',
       style,
       stage: style === 'adventure' ? 0 : null,
     });
@@ -182,9 +234,9 @@ test('collector milestones open once, preserve rounds and resume every pack in t
   const s = fresh();
   delete s.productOpens;
   assert.deepEqual(migrate(s).productOpens, {});
-  start(s, { mode: 'add', depth: 0, pack: 'ember' });
+  start(s, { mode: 'add', depth: 0, pack: 'base1' });
   const session = structuredClone(s.session);
-  s.packs.push({ id: 'ember', xp: 50 });
+  s.packs.push({ id: 'base1', xp: 50 });
   assert.deepEqual(
     products.map((p) => p.count),
     [1, 1, 3, 2, 6, 4, 9, 36, 9, 16, 216],
@@ -198,7 +250,7 @@ test('collector milestones open once, preserve rounds and resume every pack in t
       openProduct(s, p.id, () => 0);
       const v = s.reveal;
       assert.equal(v.items.length, 10);
-      if (p.id === 'case') assert.equal(v.pack, series[Math.floor(i / 36)].id);
+      assert.equal(v.pack, s.selected);
       openProduct(s, p.id);
       assert.equal(s.productOpens[p.id], i + 1);
       assert.equal(s.reveal, v);
@@ -210,7 +262,7 @@ test('collector milestones open once, preserve rounds and resume every pack in t
     assert.equal(s.reveal, null);
   }
   assert.deepEqual(s.session, session);
-  assert.deepEqual(s.packs, [{ id: 'ember', xp: 50 }]);
+  assert.deepEqual(s.packs, [{ id: 'base1', xp: 50 }]);
   assert.equal(
     Object.values(s.owned).reduce((n, c) => n + c.count, 0),
     s.opened * 10,
@@ -239,6 +291,7 @@ test('import validates nested records and migrates legacy progression', () => {
     (s) => (s.owned.random = { count: 1 }),
     (s) => s.packs.push({ id: 'fake', xp: 0 }),
     (s) => s.favorites.push('__proto__'),
+    (s) => (s.selected = 'archive'),
     (s) => (s.version = 2),
     (s) => (s.session = {}),
     (s) => (s.xp = -1),

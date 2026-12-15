@@ -9,115 +9,15 @@ export const modes = {
   fraction: ['Fractions', '½', '#c6afff'],
 };
 export const levels = ['Beginner', 'Explorer', 'Trainer', 'Expert', 'Master'];
-export const rarities = [
-  'Common',
-  'Uncommon',
-  'Rare',
-  'Ultra Rare',
-  'Legendary',
-];
 export const series = [
-  [
-    'ember',
-    'Scarlet Flame',
-    'Fire',
-    'Addition Valley',
-    'add',
-    [
-      'Cinderquill',
-      'Flickerscale',
-      'Hearthmarten',
-      'Kilnshell',
-      'Obsidian Owl',
-      'Solantler',
-    ],
-  ],
-  [
-    'violet',
-    'Violet Legends',
-    'Crystal',
-    'Subtraction Forest',
-    'sub',
-    [
-      'Geodeling',
-      'Petalwing',
-      'Opalrail',
-      'Nightbloom',
-      'Prismhorn',
-      'Auroralynx',
-    ],
-  ],
-  [
-    'storm',
-    'Electric Storm',
-    'Storm',
-    'Multiplication Mountain',
-    'mul',
-    [
-      'Cloudpip',
-      'Joltjewel',
-      'Sparkwhisk',
-      'Nimbus Ram',
-      'Thundervane',
-      'Aethergriff',
-    ],
-  ],
-  [
-    'ocean',
-    'Ocean Depths',
-    'Tide',
-    'Division Ocean',
-    'div',
-    [
-      'Reefkeeper',
-      'Ribbonfin',
-      'Pearlseal',
-      'Lantern Ray',
-      'Frosttusk',
-      'Tideweaver',
-    ],
-  ],
-  [
-    'forest',
-    'Ancient Forest',
-    'Grove',
-    'Fraction Islands',
-    'fraction',
-    [
-      'Acornkin',
-      'Fernfoot',
-      'Blossomback',
-      'Mosskeeper',
-      'Orchid Sentinel',
-      'Canopy Serpent',
-    ],
-  ],
-  [
-    'cosmic',
-    'Cosmic Legends',
-    'Star',
-    'Master Arena',
-    'mixed',
-    [
-      'Moonpearl',
-      'Star Glider',
-      'Crescent Ear',
-      'Meteoroll',
-      'Cometwake',
-      'Astral Crown',
-    ],
-  ],
-].map(([id, name, element, region, mode, names], i) => ({
-  id,
-  name,
-  element,
-  region,
-  mode,
-  names,
-  unlock: i * 5,
-  pack: 'art/' + id + '-pack.webp',
-}));
-// Each milestone grants one product. Mixed boxes cycle through their listed sets.
+  ['ember', 'Addition Valley', 'add'],
+  ['violet', 'Subtraction Forest', 'sub'],
+  ['storm', 'Multiplication Mountain', 'mul'],
+  ['ocean', 'Division Ocean', 'div'],
+  ['forest', 'Fraction Islands', 'fraction'],
+  ['cosmic', 'Master Arena', 'mixed'],
+].map(([id, region, mode]) => ({ id, region, mode }));
+// Each milestone grants one product. Its packs use the selected print set.
 export const products = [
   ['booster', 'Booster Pack', 'Common', 5, 1, ['ember'], '#ff504e'],
   ['sleeved', 'Sleeved Booster Pack', 'Common', 10, 1, ['violet'], '#ff3499'],
@@ -219,32 +119,6 @@ export const products = [
   extras,
 }));
 export const productFor = (id) => products.find((p) => p.id === id);
-export const packAt = (product, n) =>
-  product.sets[
-    (product.id === 'case' ? Math.floor(n / 36) : n) % product.sets.length
-  ];
-
-const lore = [
-  'guides travelers through a canyon where the stones stay warm after sunset.',
-  'finds hidden paths by following reflections deep inside the amethyst caves.',
-  'rides the updrafts that curl around the storm peaks before dawn.',
-  'follows the turning tides beneath a canopy of luminous sea stars.',
-  'keeps watch where ancient forest paths meet beneath the ferns.',
-  'traces the changing constellations from one quiet night sky to the next.',
-];
-export const cards = series.flatMap((s, i) =>
-  s.names.map((name, k) => ({
-    id: s.id + '-' + k,
-    name,
-    series: s.id,
-    element: s.element,
-    number: i * 6 + k + 1,
-    rarity: rarities[[0, 0, 1, 2, 3, 4][k]],
-    art: 'art/' + s.id + '-' + k + '.webp',
-    description: name + ' ' + lore[i],
-  })),
-);
-export const cardById = Object.fromEntries(cards.map((c) => [c.id, c]));
 export const rules = {
   packSize: 5,
   collectorSize: 10,
@@ -253,7 +127,7 @@ export const rules = {
   practiceXP: 25,
   challengeXP: 50,
   levelXP: 100,
-  weights: [29, 29, 22, 12, 6, 2],
+  completionXP: 100,
 };
 export const levelOf = (xp) => 1 + Math.floor(xp / rules.levelXP);
 export const challenges = [

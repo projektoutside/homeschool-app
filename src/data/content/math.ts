@@ -35,14 +35,14 @@ const mathEntries: ContentItem[] = [
     {
         id: 'booster-math',
         title: 'Booster Math',
-        description: 'Solve math challenges to charge elemental booster packs and discover 36 creatures in your card album.',
+        description: 'Solve math challenges, open packs and fill English and Japanese card binders with your own photos.',
         type: 'game',
         playerMode: 'single',
         category: 'math',
         subjects: ['Addition', 'Subtraction', 'Multiplication', 'Division', 'Fractions', 'Patterns'],
         gradeLevels: ['All'],
         customHtmlPath: '/Games/BoosterMath/index.html',
-        thumbnail: '/Games/BoosterMath/art/icon-192.png',
+        thumbnail: '/Games/BoosterMath/art/badge.svg',
         dateAdded: '2026-12-09'
     },
     {

@@ -1,39 +1,42 @@
 import { btn, escapeText } from './ui.mjs';
 
-let catalog, storage;
-const normalize = (value) =>
-  value
-    .normalize('NFKD')
-    .replace(/\p{Mark}/gu, '')
-    .toLowerCase();
-const displayNumber = (n) => decodeURIComponent(n);
+import {
+  cards,
+  sets,
+  setById,
+  normalize,
+  photoIds,
+  languages,
+} from './library.mjs';
+let storage, catalog;
 const pageSize = 24;
-async function loadCatalog() {
-  if (!catalog)
-    catalog = fetch('./tcg-en.json')
-      .then(async (r) => {
-        if (!r.ok) throw Error('Catalog unavailable');
-        const { sets, date, gaps } = await r.json();
-        const entries = sets.flatMap((set) =>
-          set.cards.map(([number, name]) => {
-            const id = set.id + '-' + number;
-            const num = displayNumber(number);
-            const search = normalize(
-              `${name} ${set.name} ${id} #${num} #${num.replace(/^0+(?=\d)/, '')}`,
-            );
-            return { id, name, num, set, search };
-          }),
-        );
-        const byId = new Map(entries.map((c) => [c.id.toLowerCase(), c]));
-        return { sets, date, gaps, entries, byId };
-      })
-      .catch((err) => {
-        catalog = null;
-        throw err;
-      });
+function loadCatalog() {
+  if (!catalog) {
+    const entries = cards.map((c) => {
+      const set = setById[c.series];
+      const search = normalize(
+        [
+          c.name,
+          set.name,
+          c.id,
+          '#' + c.num,
+          '#' + c.num.replace(/^0+(?=\d)/, ''),
+        ].join(' '),
+      );
+      return { ...c, set, search };
+    });
+    catalog = {
+      entries,
+      byId: new Map(entries.map((c) => [c.id.toLowerCase(), c])),
+    };
+  }
   return catalog;
 }
-
+export async function refreshPhotos() {
+  const ids = await keys('photos');
+  photoIds.clear();
+  for (const id of ids) photoIds.add(id);
+}
 // Photo files stay in the browser, separate from portable game saves.
 async function access(store, mode, action) {
   if (!storage)
@@ -58,7 +61,7 @@ async function access(store, mode, action) {
   });
 }
 const keys = (store) => access(store, 'readonly', (t) => t.getAllKeys());
-async function savePhoto(id, file) {
+export async function uploadPhoto(id, file) {
   if (file.size > 12 * 1024 * 1024) throw Error('Photo too large');
   // WebKit may leave File.type blank. Only accept raster formats we can decode.
   const signature = new DataView(await file.slice(0, 12).arrayBuffer());
@@ -87,6 +90,7 @@ async function savePhoto(id, file) {
     // WebKit can decode the file but fail to persist a Blob in IndexedDB.
     const bytes = await raster.arrayBuffer();
     await access('photos', 'readwrite', (t) => t.put({ type, bytes }, id));
+    photoIds.add(id);
   } finally {
     URL.revokeObjectURL(src);
   }
@@ -118,6 +122,10 @@ function photo(c) {
   return `<local-photo data-id="${escapeText(c.id)}" data-label="${escapeText(c.name + ' · ' + c.set.name + ' #' + c.num)}"></local-photo>`;
 }
 const accept = 'accept="image/jpeg,image/png,image/webp"';
+export async function removePhoto(id) {
+  await access('photos', 'readwrite', (t) => t.delete(id));
+  photoIds.delete(id);
+}
 const count = (n) => n.toLocaleString('en-US');
 const filters = [
   ['all', 'All cards'],
@@ -125,20 +133,47 @@ const filters = [
   ['missing', 'Missing'],
   ['photos', 'Photos'],
 ];
-const view = { search: '', set: '', filter: 'all', page: 0 };
+const view = { lang: 'en', search: '', set: '', filter: 'all', page: 0 };
 
 class PrintBinder extends HTMLElement {
   async connectedCallback() {
     this.innerHTML = '<p role="status">Opening catalog…</p>';
     try {
       this.data = await loadCatalog();
-      const [owned, photos] = await Promise.all([
-        keys('owned'),
-        keys('photos'),
-      ]);
+      const [owned] = await Promise.all([keys('owned'), refreshPhotos()]);
       if (!this.isConnected) return;
       this.owned = new Set(owned);
-      this.photos = new Set(photos);
+      this.photos = photoIds;
+      if (this.dataset.card) {
+        const card = this.data.byId.get(this.dataset.card.toLowerCase());
+        if (card) {
+          Object.assign(view, {
+            lang: card.set.lang,
+            search: card.id,
+            set: card.series,
+            page: 0,
+            filter: 'all',
+          });
+          this.render();
+          this.showCard(card);
+          return;
+        }
+      }
+      if (this.dataset.set)
+        Object.assign(view, {
+          lang: this.dataset.lang,
+          set: this.dataset.set,
+          search: '',
+          filter: 'all',
+          page: 0,
+        });
+      if (this.dataset.lang !== view.lang)
+        Object.assign(view, {
+          lang: this.dataset.lang,
+          set: '',
+          search: '',
+          page: 0,
+        });
       this.render();
     } catch {
       this.innerHTML =
@@ -146,16 +181,26 @@ class PrintBinder extends HTMLElement {
     }
   }
   render() {
-    const { date, gaps, sets, entries } = this.data;
-    this.innerHTML = `<div class="print-title"><div><small>English · Physical cards</small><h1>Pokémon TCG</h1><p>${count(entries.length)} listings · ${sets.length} sets</p></div>${btn('‹ My Cards', 'collection')}</div>
-    <div class="print-tools">
+    const list = sets.filter((set) => set.lang === view.lang);
+    const date = list[0].date;
+    const entries = this.data.entries.filter((c) => c.set.lang === view.lang);
+    const gaps = list
+      .filter((s) => s.gap)
+      .map((s) => [s.name, s.cards.length, s.gap]);
+    this.innerHTML = `<div class="print-title"><div><small>${languages[view.lang]} · Physical cards</small><h1>Pokémon TCG</h1><p>${count(entries.length)} listings · ${list.length} sets</p></div>${btn('‹ My Cards', 'collection')}</div>
+    <div class="print-tabs">${Object.entries(languages)
+      .map(
+        ([id, title]) =>
+          `<button type="button" data-lang="${id}" aria-pressed="${id === view.lang}">${title}</button>`,
+      )
+      .join('')}</div><div class="print-tools">
     <label>Find a card<input type="search" maxlength="90" placeholder="Name, set, or #number" value="${escapeText(view.search)}"></label>
-    <label>Set<select><option value="">All sets</option>${sets.map((set) => `<option value="${escapeText(set.id)}" ${view.set === set.id ? 'selected' : ''}>${escapeText(set.name)} · ${escapeText(set.id)}</option>`).join('')}</select></label>
+    <label>Set<select><option value="">All sets</option>${list.map((set) => `<option value="${escapeText(set.id)}" ${view.set === set.id ? 'selected' : ''}>${escapeText(set.name)} · ${escapeText(set.id)}</option>`).join('')}</select></label>
     </div>
     <div class="print-tabs">${filters.map(([id, title]) => `<button type="button" data-filter="${id}" aria-pressed="${view.filter === id}">${title}</button>`).join('')}</div>
     <details class="print-help"><summary>How to add your card photos</summary>
-     <p>Tap a listing to add one photo, or select many files named with the card ID, like base1-4.jpg. Use JPG, PNG or WebP up to 12 MB each. Batch import skips existing photos.</p>
-     <p>Your photos can appear as a bonus after a pack. Photos and checklist marks stay in this browser, separate from player saves. Anyone using this browser profile can see them.</p>
+     <p>Tap a listing to add one photo, or select many files named with the card ID, like base1-4.jpg or ja_S12a-001.jpg. Use JPG, PNG or WebP up to 12 MB each. Batch import skips existing photos.</p>
+     <p>Packs favor your photos. Checklist marks track physical cards separately from game rewards. Photos and checklist marks stay in this browser, separate from player saves. Anyone using this browser profile can see them.</p>
      <button type="button" data-batch>Add photos</button>
      <input type="file" hidden multiple ${accept}>
     </details>
@@ -164,7 +209,7 @@ class PrintBinder extends HTMLElement {
     <div class="print-list"></div>
     <div class="print-pages"></div>
     <details class="print-help"><summary>About this catalog · ${escapeText(date)}</summary>
-    <p>TCGdex English snapshot. One listing per card number. Some variants share a number. Digital Pocket sets are excluded. These sets have fewer listings than the reported totals.</p>
+    <p>TCGdex snapshot. Sets without listings are omitted. One listing per card number. Some variants share a number. Digital Pocket sets are excluded. These counts differ from the reported totals.</p>
     <ul>${gaps.map(([name, num, total]) => `<li>${escapeText(name)} · ${num} of ${total}</li>`).join('')}</ul>
     <p>TCGdex · MIT license · © 2021 TCGdex</p></details>`;
     this.querySelector('input[type=search]').oninput = (e) => {
@@ -181,6 +226,16 @@ class PrintBinder extends HTMLElement {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
       const { filter, entry, step, batch } = b.dataset;
+      if (b.dataset.lang) {
+        Object.assign(view, {
+          lang: b.dataset.lang,
+          set: '',
+          search: '',
+          page: 0,
+        });
+        this.render();
+        return;
+      }
       if (filter) {
         view.filter = filter;
         this.querySelectorAll('[data-filter]').forEach((el) =>
@@ -195,12 +250,17 @@ class PrintBinder extends HTMLElement {
       } else if (batch !== undefined)
         this.querySelector('input[type=file]').click();
     };
+    if (this.dataset.set) {
+      this.querySelector('.print-help').open = true;
+      delete this.dataset.set;
+    }
     this.update(view.page);
   }
   update(page) {
     const terms = normalize(view.search).trim().split(/\s+/);
     const list = this.data.entries.filter(
       (c) =>
+        c.set.lang === view.lang &&
         (!view.set || c.set.id === view.set) &&
         (view.filter === 'all' ||
           (view.filter === 'photos'
@@ -247,8 +307,7 @@ class PrintBinder extends HTMLElement {
       const card = this.data.byId.get(key);
       if (!card || this.photos.has(card.id)) continue;
       try {
-        await savePhoto(card.id, file);
-        this.photos.add(card.id);
+        await uploadPhoto(card.id, file);
         added++;
         note.textContent = `Saved ${added} photos…`;
       } catch (err) {
@@ -282,7 +341,7 @@ class PrintBinder extends HTMLElement {
        <p>Card ID · ${escapeText(id)}</p>
        ${this.photos.has(id) ? photo(c) : ''}
        <button type="button" data-own aria-pressed="${this.owned.has(id)}">${this.owned.has(id) ? '✓ Owned · Unmark' : 'Mark as owned'}</button>
-       ${this.photos.has(id) ? '<button type="button" data-remove>Remove photo</button>' : `<button type="button" data-photo>Add my photo</button><input type="file" hidden ${accept}><small>Visible in this browser and as a pack bonus. Separate from your save.</small>`}
+       ${this.photos.has(id) ? '<button type="button" data-remove>Remove photo</button>' : `<button type="button" data-photo>Add my photo</button><input type="file" hidden ${accept}><small>Visible in this browser on the matching card in your packs and binder. Separate from your save.</small>`}
        <p role="status"></p><button type="button" data-close>Close</button>`;
       const save = async (edit) => {
         dialog.querySelectorAll('button').forEach((b) => (b.disabled = true));
@@ -313,8 +372,7 @@ class PrintBinder extends HTMLElement {
           remove.textContent = 'Confirm removal';
           remove.onclick = () =>
             save(async () => {
-              await access('photos', 'readwrite', (t) => t.delete(id));
-              this.photos.delete(id);
+              await removePhoto(id);
             });
         };
       } else {
@@ -325,8 +383,7 @@ class PrintBinder extends HTMLElement {
           input.value = '';
           if (file)
             save(async () => {
-              await savePhoto(id, file);
-              this.photos.add(id);
+              await uploadPhoto(id, file);
             });
         };
       }
@@ -336,31 +393,5 @@ class PrintBinder extends HTMLElement {
   }
 }
 
-// A stable selection on reload, without touching the main pack or the player's save.
-class PhotoBonus extends HTMLElement {
-  async connectedCallback() {
-    try {
-      const ids = await keys('photos');
-      if (!ids.length || !this.isConnected) return;
-      const { byId } = await loadCatalog();
-      const n = Math.min(ids.length, Number(this.dataset.size));
-      const offset = ((Number(this.dataset.opened) - 1) * n) % ids.length;
-      const cards = Array.from({ length: n }, (_, i) =>
-        byId.get(ids[(i + offset) % ids.length]?.toLowerCase()),
-      ).filter(Boolean);
-      if (!cards.length || !this.isConnected) return;
-      this.innerHTML = `<button type="button" class="wide">Reveal my photo bonus · ${cards.length}</button>`;
-      this.querySelector('button').onclick = () => {
-        this.innerHTML =
-          '<h2>My photo bonus</h2><div>' +
-          cards.map((c) => photo(c)).join('') +
-          '</div>';
-      };
-    } catch {
-      this.textContent = 'Photo bonus unavailable.';
-    }
-  }
-}
 customElements.define('local-photo', LocalPhoto);
 customElements.define('print-binder', PrintBinder);
-customElements.define('photo-bonus', PhotoBonus);

@@ -1,14 +1,13 @@
 import {
-  cards,
   series,
   modes,
   levels,
   rules,
-  cardById,
   levelOf,
   productFor,
 } from './catalog.mjs';
-import './print-binder.mjs';
+import { refreshPhotos, uploadPhoto, removePhoto } from './print-binder.mjs';
+import { sets, setById, photoIds, defaultSet } from './library.mjs';
 import { currentQuestion } from './math.mjs';
 import {
   start,
@@ -46,7 +45,7 @@ const u = {
   mode: 'add',
   depth: 0,
   style: 'learn',
-  pack: 0,
+
   pace: 120,
   stage: null,
   selecting: false,
@@ -194,12 +193,31 @@ function begin(style, mode = 'add') {
   proceed();
 }
 async function launch() {
-  await change((s) => start(s, { ...u, pack: series[u.pack].id }));
+  await change((s) => start(s, { ...u, pack: s.selected }));
   resume();
 }
 async function takePack(id) {
-  await change((s) => openPack(s, id));
+  await change((s) => openPack(s, id, Math.random, photoIds));
   resume();
+}
+function resetAlbum() {
+  Object.assign(u, {
+    archive: false,
+    albumPage: 0,
+    search: '',
+    ownedOnly: false,
+    favs: false,
+    duplicates: false,
+    filters: false,
+  });
+}
+async function chooseSet(id) {
+  if (!sets.some((set) => set.id === id)) return;
+  await change((s) => {
+    s.selected = id;
+  });
+  resetAlbum();
+  draw();
 }
 function cleanHelp() {
   Object.assign(u, {
@@ -239,18 +257,77 @@ async function act(action, button) {
     return;
   }
   if (pages.includes(key)) {
+    if (key === 'prints') {
+      u.photo = null;
+      u.photoSet = null;
+    }
     route(key);
     return;
   }
   switch (key) {
-    case 'shelf':
-      if (series.some((set) => set.id === arg)) {
-        u.set = u.set === arg ? '' : arg;
-        draw();
-        main
-          .querySelector('[data-act="shelf/' + arg + '"]')
-          ?.focus({ preventScroll: true });
-      }
+    case 'archive': {
+      const show = !u.archive;
+      resetAlbum();
+      u.archive = show;
+      route('collection');
+      break;
+    }
+    case 'set-photos':
+      u.photo = null;
+      u.photoSet = state.selected;
+      route('prints');
+      break;
+    case 'cover': {
+      if (arg !== 'pack:' + state.selected && arg !== 'product:' + u.product)
+        break;
+      const exists = photoIds.has(arg);
+      modal(
+        '<h2>' +
+          (arg.startsWith('pack:') ? 'Pack art' : 'Box photo') +
+          '</h2><p>Use your own JPG, PNG or WebP up to 12 MB. Photos stay in this browser, separate from save files.</p><label>' +
+          (exists ? 'Replace photo' : 'Add photo') +
+          '<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp"></label><p role="status"></p>' +
+          (exists ? btn('Remove photo', 'remove-cover/' + arg, 'wide') : ''),
+      );
+      $('cover-file').onchange = async (e) => {
+        const [file] = e.target.files;
+        if (!file) return;
+        const status = dialog.querySelector('[role=status]');
+        e.target.disabled = true;
+        try {
+          await uploadPhoto(arg, file);
+          if (dialog.contains(status)) dialog.close();
+          draw();
+        } catch {
+          status.textContent =
+            'Could not save. Check the file type and free space.';
+          e.target.disabled = false;
+          e.target.value = '';
+        }
+      };
+      break;
+    }
+    case 'remove-cover':
+      dialog.close();
+      modal(
+        '<h2>Remove this photo?</h2><p>The original design will appear again.</p>',
+        async () => {
+          await removePhoto(arg);
+          draw();
+        },
+      );
+      break;
+    case 'photo':
+      u.photoSet = null;
+      u.photo = u.card;
+      route('prints');
+      break;
+    case 'album-page':
+      u.albumPage = n;
+      route('collection');
+      break;
+    case 'saved-pack':
+      await chooseSet(state.packs.find((p) => p.id !== state.selected).id);
       break;
     case 'play':
       if (state.session || state.reveal) resume();
@@ -291,7 +368,6 @@ async function act(action, button) {
     case 'depth':
       u.depth = n;
       if (u.style === 'practice') {
-        u.pack = 0;
         await launch();
       } else {
         u.selecting = true;
@@ -308,7 +384,7 @@ async function act(action, button) {
       modal(inspectExtra(state, u.product, n));
       break;
     case 'open-product':
-      await change((s) => openProduct(s, arg));
+      await change((s) => openProduct(s, arg, Math.random, photoIds));
       resume();
       break;
     case 'packs':
@@ -316,10 +392,18 @@ async function act(action, button) {
       route('packs');
       break;
     case 'prev-pack':
-    case 'next-pack':
-      u.pack = (u.pack + (key === 'prev-pack' ? 5 : 1)) % 6;
-      draw();
+    case 'next-pack': {
+      const list = sets.filter(
+        (set) => set.lang === setById[state.selected].lang,
+      );
+      const index = list.findIndex((set) => set.id === state.selected);
+      await chooseSet(
+        list[
+          (index + (key === 'prev-pack' ? -1 : 1) + list.length) % list.length
+        ].id,
+      );
       break;
+    }
     case 'earn':
       begin('learn');
       break;
@@ -329,7 +413,7 @@ async function act(action, button) {
       break;
     case 'odds':
       modal(
-        '<h2>Inside each pack</h2><p>Round packs have five cards. Collector Shelf packs have ten. The first card is a missing creature whenever the series is incomplete.</p><p>Other draws: common 58%, uncommon 22%, rare 12%, ultra rare 6%, legendary 2%. All packs are earned by learning.</p>',
+        '<h2>Inside each pack</h2><p>Round packs have five cards. Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for 100 XP. These are game rules, separate from printed booster odds. All packs are earned by learning.</p>',
       );
       break;
     case 'answer': {
@@ -373,7 +457,7 @@ async function act(action, button) {
       if (u[key]) main.lastElementChild?.scrollIntoView({ block: 'nearest' });
       break;
     case 'bank-open':
-      await takePack(series[u.pack].id);
+      await takePack(state.selected);
       break;
     case 'reward-open':
       await takePack(u.reward.pack);
@@ -406,12 +490,7 @@ async function act(action, button) {
       await change((s) => {
         if (s.reveal?.phase === 'reveal') s.reveal.flipped = true;
       });
-      cue(
-        cardById[state.reveal.items[state.reveal.index].id].rarity ===
-          'Legendary'
-          ? 'rare'
-          : 'flip',
-      );
+      cue(state.reveal.items[state.reveal.index].isNew ? 'rare' : 'flip');
       draw();
       break;
     case 'next-card':
@@ -438,7 +517,14 @@ async function act(action, button) {
     case 'another':
       if (key === 'results-product') u.product = state.reveal.product;
       await change((s) => {
-        if (s.reveal?.phase === 'results') s.reveal = null;
+        if (s.reveal?.phase === 'results') {
+          if (key === 'results-album') {
+            resetAlbum();
+            if (s.reveal.pack === 'archive') u.archive = true;
+            else s.selected = s.reveal.pack;
+          }
+          s.reveal = null;
+        }
       });
       if (key === 'results-product') route('product');
       else if (key === 'another') await takePack(state.packs[0].id);
@@ -476,7 +562,6 @@ async function act(action, button) {
         stage: n,
         mode: series[i].mode,
         depth: Math.min(4, Math.floor(n / 4)),
-        pack: i,
       });
       cleanHelp();
       await launch();
@@ -529,6 +614,7 @@ async function act(action, button) {
           await change((s) =>
             Object.assign(s, fresh(), { revision: s.revision }),
           );
+          resetAlbum();
           route('home');
         },
       );
@@ -576,6 +662,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.dataset.field === 'search') {
     u.search = e.target.value;
+    u.albumPage = 0;
     $('grid').innerHTML = albumGrid(state, u);
   }
 });
@@ -586,7 +673,7 @@ document.addEventListener('change', async (e) => {
     try {
       const file = el.files[0];
       if (!file) return;
-      if (file.size > 2e6) throw Error('Save file is too large.');
+      if (file.size > 8e6) throw Error('Save file is too large.');
       const imported = migrate(JSON.parse(await file.text()));
       modal(
         '<h2>Import this player?</h2><p>This replaces the current local profile with the selected save.</p>',
@@ -624,18 +711,29 @@ document.addEventListener('change', async (e) => {
     }
     return;
   }
+  if (['language', 'selected', 'binder'].includes(id)) {
+    try {
+      await chooseSet(
+        id === 'language'
+          ? value === 'en'
+            ? defaultSet
+            : sets.find((set) => set.lang === value).id
+          : value,
+      );
+      main
+        .querySelector('[data-field="' + id + '"]')
+        ?.focus({ preventScroll: true });
+    } catch {
+      draw();
+    }
+    return;
+  }
   if (id === 'pace') u.pace = Number(value);
-  else {
+  else if (id !== 'search') {
     u[id] = value;
+    u.albumPage = 0;
     u.filters = true;
     if ($('grid')) $('grid').innerHTML = albumGrid(state, u);
-    if (id === 'set') {
-      for (const shelf of main.querySelectorAll('.binder-index button'))
-        shelf.setAttribute(
-          'aria-pressed',
-          shelf.dataset.act === 'shelf/' + value,
-        );
-    }
   }
 });
 let gesture;
@@ -700,6 +798,14 @@ main.addEventListener('pointermove', (e) => {
     return;
   const r = el.getBoundingClientRect();
   el.style.setProperty(
+    '--shine-y',
+    Math.round(((e.clientY - r.top) / r.height) * 100) + '%',
+  );
+  el.style.setProperty(
+    '--pitch',
+    6 - ((e.clientY - r.top) / r.height) * 12 + 'deg',
+  );
+  el.style.setProperty(
     '--shine',
     Math.round(((e.clientX - r.left) / r.width) * 100) + '%',
   );
@@ -727,6 +833,9 @@ dialog.addEventListener('close', () => {
   if (state) scheduleAdvance();
 });
 try {
+  await refreshPhotos().catch(() =>
+    notify('Photos unavailable. Showing numbered sleeves.'),
+  );
   await sync();
   if (state.reveal || state.session) resume();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))

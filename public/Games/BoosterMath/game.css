@@ -61,7 +61,7 @@ button {
   color: inherit;
   border: 1px solid #8394db;
   border-radius: 15px;
-  background: linear-gradient(160deg, #394a98, #151b54);
+  background: linear-gradient(155deg, #304478, #191938);
   padding: 9px 12px;
   font-weight: 800;
   box-shadow: inset 0 1px #bacce526;
@@ -127,8 +127,8 @@ small {
   isolation: isolate;
   background:
     url(art/stardust.svg) center / 580px,
-    radial-gradient(ellipse at 72% 0%, #552ca1, transparent 60%),
-    linear-gradient(164deg, #183e90, #141645 56%, #0b1033);
+    radial-gradient(ellipse at 85% 0%, #53216e, transparent 58%),
+    linear-gradient(164deg, #0b4f7b, #151536 54%, #090d27);
   box-shadow:
     0 0 0 1px #fff3,
     0 0 80px #030424b0;
@@ -160,13 +160,7 @@ small {
   padding: 0;
   box-shadow: none;
 }
-.player img {
-  width: 42px;
-  height: 42px;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 2px solid var(--gold);
-}
+
 .player > span {
   min-width: 0;
   max-width: 160px;
@@ -752,10 +746,7 @@ input[type='range'] {
   padding: 2px;
   min-width: 0;
 }
-.avatars img {
-  width: 100%;
-  display: block;
-}
+
 .trail {
   display: grid;
   gap: 12px;
@@ -766,7 +757,8 @@ input[type='range'] {
   border-radius: 6px;
   background:
     linear-gradient(85deg, #071024ed 25%, #08122c6e),
-    var(--scene) right 40% / cover;
+    repeating-linear-gradient(55deg, #fff1 0 2px, transparent 3px 16px),
+    radial-gradient(ellipse at right, var(--foil), var(--ink));
 }
 .region h2 {
   margin: 2px 0 13px;
@@ -1039,20 +1031,6 @@ dialog form,
   }
 }
 /* Collection, progression and menus */
-.binder-index {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.binder-index button {
-  padding: 7px 5px;
-  min-height: 56px;
-}
-.binder-index button[aria-pressed='true'] {
-  border-color: var(--cyan);
-  background: #193f72;
-  box-shadow: inset 0 0 0 1px var(--cyan);
-}
 .set-strip > span {
   display: flex;
   align-items: center;
@@ -1063,40 +1041,69 @@ dialog form,
   color: white;
   margin-left: auto;
 }
-.pockets {
-  display: flex;
-  gap: 4px;
-  padding-top: 6px;
+.set-picker {
+  display: grid;
+  grid-template-columns: minmax(95px, 0.8fr) minmax(0, 2fr);
+  gap: 10px;
 }
-.pockets i {
-  flex: 1;
-  height: 7px;
-  background: #060c32;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1px #ffffff40;
+.set-picker label,
+.set-picker select,
+.album-search > * {
+  min-width: 0;
 }
-.pockets .filled {
-  background: var(--foil);
-  box-shadow: 0 0 5px var(--foil);
+.set-picker select {
+  padding-inline: 7px;
+  text-overflow: ellipsis;
+  font-size: 16px;
 }
-.binder-index .set-strip > span {
-  font-size: 13px;
-  flex-wrap: wrap;
-  gap: 3px;
-  justify-content: center;
+.set-strip > span {
+  font: 600 19px/1.2 var(--display);
+  color: #b2fff5;
+  overflow-wrap: anywhere;
 }
-.binder-index strong {
+.set-strip strong {
+  white-space: nowrap;
+  color: var(--gold);
+}
+.set-summary p {
   font-size: 14px;
-  margin-left: 0;
 }
-.binder-index .symbol {
-  width: 17px;
+.album-pages {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin-block: 16px;
 }
-.binder-index .pockets {
-  gap: 3px;
+.album-card.unowned .sleeve {
+  filter: grayscale(0.75) brightness(0.6);
 }
-.binder-index .pockets i {
-  height: 5px;
+.album-card.unowned .sleeve strong {
+  color: white;
+}
+.medallion {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--foil);
+  background: radial-gradient(circle at top, var(--ink), #070827);
+  color: var(--foil);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  margin-inline: auto;
+}
+.player .medallion {
+  margin: 0;
+}
+.symbol-label {
+  font-size: 12px;
+}
+@media (max-width: 360px) {
+  .avatars .medallion {
+    width: 32px;
+    height: 32px;
+  }
 }
 .album-search {
   padding: 9px 12px;
@@ -1147,20 +1154,14 @@ dialog form,
 .results > div > .new {
   color: var(--cyan);
 }
-@media (max-width: 380px) {
-  .binder-index strong {
-    flex-basis: 100%;
-  }
-}
+
 #shell:has(.results) main {
   gap: 9px;
 }
 .avatars button {
   border-radius: 10px;
 }
-.avatars img {
-  border-radius: 8px;
-}
+
 .quest {
   grid-template-columns: auto 1fr;
   align-items: center;
@@ -1424,9 +1425,7 @@ dialog form,
     main {
     padding-inline: max(32px, (100% - 950px)/2);
   }
-  .binder-index {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+
   .album {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 15px 10px;
@@ -1538,9 +1537,7 @@ dialog form,
 [data-contrast='true'] small {
   color: white;
 }
-[data-contrast='true'] .card-info {
-  background: #07091fdf;
-}
+
 @media (max-width: 739px) {
   #shell[data-page='detail'] main {
     padding-block: 12px;
@@ -1578,5 +1575,51 @@ dialog form,
 @media (prefers-reduced-motion: reduce) {
   [data-motion='system'] *::after {
     animation: none !important;
+  }
+}
+
+.home-library {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.home-library .binder-link:last-child {
+  padding-inline: 13px;
+  color: var(--cyan);
+}
+.home-library .binder-link {
+  justify-content: center;
+}
+@media (max-width: 359px) {
+  .home-library {
+    gap: 4px;
+  }
+  .home-library .binder-link {
+    font-size: 13px;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+}
+.set-picker label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.set-strip > span,
+.heading,
+.round-head,
+.panel,
+.product-view {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  #shell[data-page='packs'] main {
+    gap: 7px;
+    padding-block: 8px;
+  }
+  .set-summary {
+    padding-block: 5px;
   }
 }

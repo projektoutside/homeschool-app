@@ -1,14 +1,11 @@
+import { modes, levels, rules, challenges, productFor } from './catalog.mjs';
 import {
-  cards,
   cardById,
-  series,
-  modes,
-  levels,
-  rules,
-  challenges,
-  productFor,
-  packAt,
-} from './catalog.mjs';
+  setById,
+  oldPacks,
+  defaultSet,
+  collected,
+} from './library.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
 export const localDay = (now = new Date()) =>
   [
@@ -44,6 +41,7 @@ export function fresh() {
     stats: counts(),
     history: [],
     owned: {},
+    selected: defaultSet,
     favorites: [],
     packs: [],
     productOpens: {},
@@ -58,6 +56,7 @@ export function fresh() {
       motion: 'system',
       quality: 'full',
       holo: true,
+      photosOnly: false,
       hints: true,
       autoAdvance: true,
       contrast: false,
@@ -75,24 +74,11 @@ export const quests = [
 export const badges = [
   ['answer', 'First light', (s) => s.solved > 0],
   ['pack', 'Seal breaker', (s) => s.opened > 0],
-  [
-    'rare',
-    'Rare discovery',
-    (s) =>
-      cards.some(
-        (c) =>
-          s.owned[c.id] &&
-          ['Rare', 'Ultra Rare', 'Legendary'].includes(c.rarity),
-      ),
-  ],
+  ['rare', 'Ten discoveries', (s) => Object.keys(s.owned).length >= 10],
   ['add', 'Valley explorer', (s) => s.stats.add.solved >= 10],
   ['mul', 'Mountain master', (s) => s.stats.mul.solved >= 20],
   ['hundred', 'Century scholar', (s) => s.solved >= 100],
-  [
-    'album',
-    'Full constellation',
-    (s) => Object.keys(s.owned).length === cards.length,
-  ],
+  ['album', 'Set complete', (s) => !!s.reveal?.completed],
 ];
 export function milestones(s) {
   for (const [id, , earned] of badges)
@@ -114,12 +100,10 @@ export function start(
   s,
   { mode, depth, pack, style = 'learn', pace = 120, stage = null },
 ) {
-  const set = series.find((x) => x.id === pack);
   if (
     s.session ||
     s.reveal ||
-    !set ||
-    s.solved < set.unlock ||
+    !packOk(pack) ||
     !Object.hasOwn(modes, mode) ||
     !levels[depth]
   )
@@ -211,41 +195,48 @@ export function advance(s) {
   s.session = null;
   return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal };
 }
-export function openPack(s, pack, random = Math.random) {
+export function openPack(s, pack, random = Math.random, photos = new Set()) {
   const index = s.packs.findIndex((p) => p.id === pack);
   if (s.reveal || index < 0) return;
   const [earned] = s.packs.splice(index, 1);
-  drawPack(s, pack, earned.xp, random);
+  drawPack(s, pack, earned.xp, random, photos);
 }
-export function openProduct(s, id, random = Math.random) {
+export function openProduct(s, id, random = Math.random, photos = new Set()) {
   const product = productFor(id);
   if (!product || s.reveal || s.solved < product.unlock) return;
   const opened = s.productOpens[id] ?? 0;
   if (opened >= product.count) return;
   s.productOpens[id] = opened + 1;
-  drawPack(s, packAt(product, opened), 0, random, id);
+  drawPack(s, s.selected, 0, random, photos, id);
 }
-function drawPack(s, pack, xp, random, product) {
+function drawPack(s, pack, xp, random, photos, product) {
   const size = product ? rules.collectorSize : rules.packSize;
-  const pool = cards.filter((c) => c.series === pack),
-    items = [];
+  const set = setById[pack];
+  const scans = set.cards.filter((c) => photos.has(c.id));
+  const available = s.settings.photosOnly && scans.length ? scans : set.cards;
+  const missing = available.filter((c) => !s.owned[c.id]);
+  const items = [];
+  let remaining = [...available];
   for (let i = 0; i < size; i++) {
-    const missing = pool.filter((c) => !s.owned[c.id]);
-    let card;
-    if (i === 0 && missing.length) card = missing[0];
-    else {
-      let roll = random() * 100;
-      card = pool.find((_, n) => (roll -= rules.weights[n]) < 0) ?? pool.at(-1);
-    }
+    if (!remaining.length) remaining = [...available];
+    const pool = !i && missing.length ? missing : remaining;
+    const preferred = pool.filter((c) => photos.has(c.id));
+    const choices = preferred.length ? preferred : pool;
+    const card = choices[Math.floor(random() * choices.length)];
+    remaining.splice(remaining.indexOf(card), 1);
     const isNew = !s.owned[card.id];
     s.owned[card.id] ??= { count: 0, date: localDay() };
     s.owned[card.id].count++;
     items.push({ id: card.id, isNew });
   }
+  const completed =
+    missing.length > 0 && collected(s, set) === set.cards.length;
+  if (completed) s.xp += rules.completionXP;
   s.opened++;
   s.reveal = {
     pack,
     xp,
+    completed,
     ...(product ? { product } : {}),
     items,
     index: 0,
@@ -258,7 +249,7 @@ const nat = (v, max = 1e9) => Number.isSafeInteger(v) && v >= 0 && v <= max;
 const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const date = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const has = (obj, id) => typeof id === 'string' && Object.hasOwn(obj, id);
-const packOk = (id) => series.some((set) => set.id === id);
+const packOk = (id) => has(setById, id) && id !== 'archive';
 const modeOk = (id) => has(modes, id);
 const saveFields = new Set(Object.keys(fresh()));
 export function valid(s) {
@@ -302,6 +293,7 @@ export function valid(s) {
         typeof h.first === 'boolean' &&
         date(h.date),
     ) ||
+    !packOk(s.selected) ||
     !record(s.owned) ||
     !Object.entries(s.owned).every(
       ([id, v]) =>
@@ -338,7 +330,7 @@ export function valid(s) {
     !nat(t.sound, 100) ||
     !['system', 'reduced', 'full'].includes(t.motion) ||
     !['full', 'light'].includes(t.quality) ||
-    !['holo', 'hints', 'contrast', 'autoAdvance'].every(
+    !['photosOnly', 'holo', 'hints', 'contrast', 'autoAdvance'].every(
       (k) => typeof t[k] === 'boolean',
     )
   )
@@ -385,11 +377,9 @@ export function valid(s) {
     if (
       !record(v) ||
       !nat(v.xp) ||
-      !packOk(v.pack) ||
-      (v.product !== undefined &&
-        (!product ||
-          !s.productOpens[v.product] ||
-          v.pack !== packAt(product, s.productOpens[v.product] - 1))) ||
+      (!packOk(v.pack) && v.pack !== 'archive') ||
+      (v.completed !== undefined && typeof v.completed !== 'boolean') ||
+      (v.product !== undefined && (!product || !s.productOpens[v.product])) ||
       !nat(v.index, size - 1) ||
       !['opening', 'reveal', 'results'].includes(v.phase) ||
       typeof v.flipped !== 'boolean' ||
@@ -423,6 +413,26 @@ export function migrate(data) {
     data.settings.autoAdvance = true;
   if (data?.version === 1 && data.productOpens === undefined)
     data.productOpens = {};
+  if (data?.version === 1 && data.selected === undefined) {
+    const convert = (id) => (has(oldPacks, id) ? oldPacks[id] : id);
+    data.selected = convert(
+      data.session?.pack ??
+        data.reveal?.pack ??
+        data.packs?.[0]?.id ??
+        defaultSet,
+    );
+    if (record(data.session)) data.session.pack = convert(data.session.pack);
+    if (Array.isArray(data.packs))
+      for (const p of data.packs) if (record(p)) p.id = convert(p.id);
+    if (record(data.reveal) && has(oldPacks, data.reveal.pack))
+      data.reveal.pack = 'archive';
+  }
+  if (
+    data?.version === 1 &&
+    record(data.settings) &&
+    data.settings.photosOnly === undefined
+  )
+    data.settings.photosOnly = false;
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   return data;
 }

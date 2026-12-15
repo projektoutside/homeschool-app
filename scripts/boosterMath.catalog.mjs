@@ -1,4 +1,4 @@
-// Run manually to refresh the offline English print checklist. No artwork or asset links.
+// Run manually to refresh the offline English and Japanese print checklist. No artwork or asset links.
 import { writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
@@ -8,12 +8,14 @@ async function read(url) {
   if (!r.ok) throw Error(`${url} returned ${r.status}`);
   return r.text();
 }
+const language = process.argv[2] ?? 'en';
+assert.ok(['en', 'ja'].includes(language));
 const get = async (path) =>
-  JSON.parse(await read('https://api.tcgdex.net/v2/en/' + path));
+  JSON.parse(await read('https://api.tcgdex.net/v2/' + language + '/' + path));
 const [sets, cards, pocket, license] = await Promise.all([
   get('sets'),
   get('cards'),
-  get('series/tcgp'),
+  read('https://api.tcgdex.net/v2/en/series/tcgp').then(JSON.parse),
   read(
     'https://raw.githubusercontent.com/tcgdex/cards-database/master/LICENSE',
   ),
@@ -37,7 +39,7 @@ for (const { id, localId, name } of cards) {
 const records = [];
 const gaps = [];
 for (const { id, name, cardCount } of sets.reverse()) {
-  if (digital.has(id)) continue;
+  if (language === 'en' && digital.has(id)) continue;
   const rows = grouped.get(id);
   if (rows.length !== cardCount.total)
     gaps.push([name, rows.length, cardCount.total]);
@@ -46,18 +48,22 @@ for (const { id, name, cardCount } of sets.reverse()) {
   records.push({ id, name, cards: rows });
 }
 const count = records.reduce((n, s) => n + s.cards.length, 0);
-assert.ok(count > 19000 && records.length > 190);
+assert.ok(
+  language === 'en'
+    ? count > 19000 && records.length > 190
+    : count > 12000 && records.length > 110,
+);
 const date = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/Chicago',
 }).format(new Date());
 const lines = records.map((s) => JSON.stringify(s)).join(',\n');
 await writeFile(
-  new URL('tcg-en.json', target),
+  new URL('tcg-' + language + '.json', target),
   `{"date":"${date}","gaps":${JSON.stringify(gaps)},"sets":[\n${lines}\n]}\n`,
 );
 await writeFile(
   new URL('tcgdex-license.txt', target),
-  'Source: https://github.com/tcgdex/cards-database\nhttps://api.tcgdex.net/v2/en/\n\n' +
+  'Source: https://github.com/tcgdex/cards-database\nhttps://api.tcgdex.net/v2/en/\nhttps://api.tcgdex.net/v2/ja/\n\n' +
     license.trim() +
     '\n',
 );

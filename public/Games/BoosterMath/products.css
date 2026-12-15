@@ -293,25 +293,6 @@ dialog:has(.inspect-extra) {
     transform: scale(4);
   }
 }
-#shell .pack.collector-foil {
-  aspect-ratio: 146/258;
-}
-.collector-foil .wrapper {
-  padding: 0;
-  background: none;
-}
-.collector-foil .product-art {
-  height: 100%;
-  max-height: none;
-  filter: none;
-}
-.collector-foil .wrapper:after {
-  background: var(--glare, none);
-}
-.collector-foil .seam,
-.collector-foil:after {
-  height: 5.5%;
-}
 @media (max-height: 550px) {
   .inspect-extra .souvenir {
     transform: scale(2.5);
@@ -322,4 +303,60 @@ dialog:has(.inspect-extra) {
     font-size: 12px;
     padding-inline: 0;
   }
+}
+
+.souvenir .symbol {
+  color: var(--gold);
+  width: 65%;
+  height: 65%;
+}
+
+local-photo.product-art {
+  aspect-ratio: 4/3;
+}
+local-photo.product-art img {
+  height: 100%;
+  object-fit: contain;
+}
+.wrapper local-photo,
+.wrapper local-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #121633;
+}
+.showcase > .pack {
+  grid-area: 1/1;
+  height: min(92cqh, 66cqw);
+  z-index: 1;
+}
+.cover-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cover-actions button,
+.cover-actions label {
+  font-size: 14px;
+}
+.cover-actions label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.catalog-name {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: white;
+  font: 600 15px/1.15 var(--display);
+  margin: 7px 5px 0;
+}
+.product-view section [data-act^='cover/'] {
+  font-size: 14px;
 }

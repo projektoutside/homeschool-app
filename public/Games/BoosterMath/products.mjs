@@ -1,4 +1,4 @@
-import { series } from './catalog.mjs';
+import { photoIds } from './library.mjs';
 
 // The shelf and product viewer share the same packaging at different scales.
 const repeat = (count, draw) =>
@@ -9,8 +9,30 @@ const path = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
 const group = (transform, body) => `<g transform="${transform}">${body}</g>`;
 const label = (value, x, y, size, color = 'white', outline = 'none') =>
   `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" fill="${color}" stroke="${outline}" stroke-width="${size * 0.16}" paint-order="stroke" stroke-linejoin="round">${value}</text>`;
-const photo = (name, x, y, w, h) =>
-  `<image href="art/${name}.webp" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/>`;
+const facets = (name, x, y, w, h) => {
+  const tint =
+    {
+      ember: '#ff514f',
+      violet: '#dc66ff',
+      storm: '#ffcb37',
+      ocean: '#13dbff',
+      forest: '#25ffab',
+      cosmic: '#9c8bff',
+    }[name.split('-')[0]] || '#c78dff';
+  return group(
+    'translate(' + x + ' ' + y + ') scale(' + w / 100 + ' ' + h / 100 + ')',
+    rect(0, 0, 100, 100, '#131449') +
+      repeat(12, (i) =>
+        group(
+          'rotate(' + i * 30 + ' 50 50)',
+          path('M50 2 61 34 50 50 39 34Z', i % 2 ? tint : '#fff5') +
+            path('M50 2 39 34 50 50Z', '#15144082'),
+        ),
+      ) +
+      path('M50 21 72 50 50 79 28 50Z', '#fff') +
+      path('M50 29 65 50 50 71 35 50Z', tint),
+  );
+};
 const star = (x, y, r, fill = 'white') =>
   group(
     `translate(${x} ${y}) scale(${r / 10})`,
@@ -25,7 +47,16 @@ const mark = (x, y, scale = 1) =>
 function gradient(id, stops, axis = 'x2="100%" y2="35%"') {
   return `<linearGradient id="${id}" ${axis}>${stops.map((color, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${color}"/>`).join('')}</linearGradient>`;
 }
-export function productArt(p, wrapperSet) {
+export function productArt(p) {
+  const key = 'product:' + p.id;
+  if (photoIds.has(key))
+    return (
+      '<local-photo class="product-art" data-id="' +
+      key +
+      '" data-label="' +
+      p.name +
+      '"></local-photo>'
+    );
   const url = (name) => `url(#${p.id}-${name})`;
   const metal = url('metal'),
     light = url('light'),
@@ -48,7 +79,7 @@ export function productArt(p, wrapperSet) {
       accent = neon ? '#f60678' : '#ffcb38';
     return (
       rect(0, 0, 146, 258, edge) +
-      photo(set + '-5', 2, 14, 142, 225) +
+      facets(set + '-5', 2, 14, 142, 225) +
       path(
         'M0 0H146V52L82 23L0 83ZM0 258V186L94 220L146 180V258Z',
         neon ? spectrum : pearl,
@@ -62,7 +93,7 @@ export function productArt(p, wrapperSet) {
       group(
         'rotate(-6 73 213)',
         label(
-          series.find((s) => s.id === set).name,
+          'COLLECTOR',
           73,
           214,
           18,
@@ -82,7 +113,7 @@ export function productArt(p, wrapperSet) {
     group(
       `translate(${x} ${y}) scale(${k})`,
       rect(0, 0, 90, 126, metal, 6) +
-        photo(art, 4, 4, 82, 117) +
+        facets(art, 4, 4, 82, 117) +
         rect(4, 91, 82, 30, '#091334dd') +
         label('★ PROMO ★', 45, 111, 13, '#ffe487') +
         rect(0, 0, 90, 126, light, 6),
@@ -139,7 +170,7 @@ export function productArt(p, wrapperSet) {
     return group(
       'translate(12 0)',
       path('M80 131V35H154L172 10H246L266 35H350V164Z', heat) +
-        photo('storm-5', 156, 16, 100, 107) +
+        facets('storm-5', 156, 16, 100, 107) +
         mark(113, 55, 0.66) +
         path('M25 256L82 206L350 183V80L25 122Z', '#202144') +
         repeat(3, (i) =>
@@ -155,8 +186,8 @@ export function productArt(p, wrapperSet) {
         path('M311 155L350 80V205L311 258Z', '#176fbb') +
         group(
           'translate(28 201) skewY(-5)',
-          photo('storm-2', 0, 0, 139, 78) +
-            photo('ocean-5', 139, 0, 142, 78) +
+          facets('storm-2', 0, 0, 139, 78) +
+            facets('ocean-5', 139, 0, 142, 78) +
             rect(0, 0, 281, 78, light) +
             mark(67, 44, 0.85) +
             label('36 PACKS', 213, 58, 25, '#fff36a', '#232556'),
@@ -199,10 +230,10 @@ export function productArt(p, wrapperSet) {
         );
       case 'bundle':
         return box(
-          photo('storm-5', 0, 0, 158, 90) +
-            photo('ember-5', 158, 0, 156, 90) +
-            photo('ocean-5', 0, 90, 158, 90) +
-            photo('ocean-1', 158, 90, 156, 90) +
+          facets('storm-5', 0, 0, 158, 90) +
+            facets('ember-5', 158, 0, 156, 90) +
+            facets('ocean-5', 0, 90, 158, 90) +
+            facets('ocean-1', 158, 90, 156, 90) +
             path('M0 0H314V31H0ZM0 155H314V180H0Z', '#0d1123') +
             path('M0 0H124L87 52H0ZM314 180H268L314 145Z', '#ed213a') +
             mark(48, 21, 0.69) +
@@ -210,8 +241,8 @@ export function productArt(p, wrapperSet) {
             label('6 BOOSTER PACKS', 157, 173, 15) +
             group(
               'rotate(-8 158 98)',
-              label('ELECTRIC', 158, 94, 28, '#ffef33', '#102563') +
-                label('STORM', 158, 123, 36, '#ffe128', '#102563'),
+              label('BOOSTER', 158, 94, 28, '#ffef33', '#102563') +
+                label('MATH', 158, 123, 36, '#ffe128', '#102563'),
             ),
           '#f9b61a',
         );
@@ -224,7 +255,7 @@ export function productArt(p, wrapperSet) {
                 path('M160 100L154 30L166 30Z', spectrum),
               ),
             ) +
-            `<g clip-path="${url('jewel')}">${photo('violet-5', 103, 33, 110, 124)}</g>` +
+            `<g clip-path="${url('jewel')}">${facets('violet-5', 103, 33, 110, 124)}</g>` +
             repeat(7, (i) =>
               group(
                 `translate(${160 + 94 * Math.cos(Math.PI + (i * Math.PI) / 6)} ${98 - 72 * Math.sin((i * Math.PI) / 6)}) rotate(45)`,
@@ -268,7 +299,7 @@ export function productArt(p, wrapperSet) {
               ),
             ) +
             '<filter id="silver-print"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#silver-print)" opacity=".78">' +
-            photo('cosmic-5', 18, 12, 129, 144) +
+            facets('cosmic-5', 18, 12, 129, 144) +
             '</g>' +
             star(142, 41, 24, '#bf924e') +
             mark(230, 56, 1) +
@@ -294,7 +325,7 @@ export function productArt(p, wrapperSet) {
                 rect(-34, -34, 68, 68, '#1e2a59', 12),
             ) +
             star(104, 135, 29, '#ffe385') +
-            label('TIDE • 02', 104, 220, 21, '#192448') +
+            label('TIN • 02', 104, 220, 21, '#192448') +
             rect(0, 0, 208, 258, light, 60),
         );
       case 'case':
@@ -320,7 +351,5 @@ export function productArt(p, wrapperSet) {
         );
     }
   }
-  if (wrapperSet)
-    return `<svg class="product-art" viewBox="0 0 146 258" aria-hidden="true">${defs}${foil(wrapperSet, p.id !== 'booster')}</svg>`;
   return `<svg class="product-art" viewBox="0 0 400 300" aria-hidden="true" focusable="false">${defs}${design()}</svg>`;
 }

@@ -1,6 +1,10 @@
-import { productArt } from './products.mjs';
-import { cards, series, rarities, cardById } from './catalog.mjs';
-
+import {
+  cardById,
+  setById,
+  collected,
+  escapeText,
+  photoIds,
+} from './library.mjs';
 const paths = {
   home: 'M3 11 12 3l9 8v10h-6v-7H9v7H3z',
   packs: 'M5 2h14v20H5zM5 5h14M5 19h14M12 8l3 4-3 4-3-4z',
@@ -26,61 +30,89 @@ const paths = {
 export function icon(id) {
   return `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
 }
-export const setCards = (set) => cards.filter((c) => c.series === set.id);
-export const featured = (set) => setCards(set).at(-1);
-const number = (n) => String(n).padStart(3, '0');
-const finishes = ['Satin', 'Silver', 'Holo', 'Prism', 'Gold'];
-export function cardFace(c, big = false) {
-  const tier = rarities.indexOf(c.rarity);
-  const set = series.find((x) => x.id === c.series);
-  return `<div class="card-face ${big ? 'big' : ''}" data-series="${set.id}" data-tier="${tier}">
-    <img src="${c.art}" alt="" loading="${big ? 'eager' : 'lazy'}" draggable="false">
-    <div class="card-foil"></div>
-    <div class="card-stamp">${icon(set.id)}<span>${c.element}</span></div>
-    <div class="card-info">
-      <strong>${c.name}</strong>
-      <div class="card-rarity"><span>${c.rarity}</span><span class="stars" aria-hidden="true">${'✦'.repeat(tier + 1)}</span></div>
-      <div class="card-print"><span>${set.name} · ${finishes[tier]}</span><b>${number(c.number)}/${number(cards.length)}</b></div>
-    </div>
-  </div>`;
-}
-
-export function packImage(set, klass = '', product) {
-  if (product)
-    return `<div class="pack collector-foil ${klass}" data-series="${set.id}" role="img" aria-label="${set.name} · 10 cards"><div class="wrapper">${productArt(product, set.id)}</div><div class="seam"></div></div>`;
-  return `<div class="pack ${klass}" data-series="${set.id}" role="img" aria-label="${set.name} sealed booster">
-    <div class="wrapper"><img src="${featured(set).art}" alt="" draggable="false">
-      <b>Booster <i>Math</i></b>
-      <strong>${set.name}</strong><small>5 CARDS</small>
-    </div><div class="seam"></div>
-  </div>`;
-}
-
-export function setStrip(set, s, compact = false) {
-  const list = setCards(set);
-  const count = list.filter((c) => s.owned[c.id]).length;
-  return `<div class="set-strip" data-series="${set.id}">
-    <span>${icon(set.id)} ${compact ? set.element : count === list.length ? 'Set complete' : set.element + ' set'} <strong>${count}/${list.length}</strong></span>
-    <div class="pockets" aria-hidden="true">${list.map((c) => `<i class="${s.owned[c.id] ? 'filled' : ''}"></i>`).join('')}</div>
-  </div>`;
-}
-
-export function showcase(s) {
-  const favorites = s.favorites
-    .map((id) => cardById[id])
-    .filter(Boolean)
-    .reverse();
-  const covers = [series[s.avatar], series[3], series[1], ...series].map(
-    featured,
+const schemes = [
+  ['#ffdf75', '#ff622c', '#6b113b'],
+  ['#8dfffc', '#028cef', '#29147e'],
+  ['#f8e1ff', '#fa49ab', '#5710ae'],
+  ['#a4ffdb', '#0fa295', '#092e6a'],
+  ['#feffe5', '#cb99ff', '#4134b6'],
+  ['#fffac8', '#ffb519', '#a14524'],
+];
+function theme(set, offset = 0) {
+  const hash = [...set.id].reduce(
+    (n, k) => ((n * 13) % 131) + k.charCodeAt(0),
+    0,
   );
-  const [center, left, right] = [...new Set([...favorites, ...covers])];
-  return `<div class="showcase" data-tilt aria-hidden="true">
-    <div class="orbit"></div>
-    ${[left, right, center].map((c) => cardFace(c, true)).join('')}
-    <div class="glints"></div>
-  </div>`;
+  const [foil, hot, ink] = schemes[(hash + offset) % schemes.length];
+  return '--foil:' + foil + ';--hot:' + hot + ';--ink:' + ink;
 }
-
+const prism = `<svg viewBox="0 0 200 200" class="prism" aria-hidden="true" fill="none">
+<g stroke="currentColor"><circle cx="100" cy="100" r="84" stroke-width=".7"/><circle cx="100" cy="100" r="90" stroke-dasharray="1 5.28" stroke-width="5"/>
+<path d="M100 9 179 145 21 145Z M100 191 21 55 179 55Z" opacity=".65"/>
+<path fill="var(--ink)" d="m100 23 18 43 48-4-30 38 30 38-48-4-18 43-18-43-48 4 30-38-30-38 48 4Z"/></g>
+<path fill="var(--hot)" stroke="white" stroke-width="2" d="M100 23 148 100 100 177 52 100Z"/>
+<path fill="#fff" d="M100 23 52 100 86 78Z M100 23 114 78 148 100Z M86 78H114L100 52Z"/>
+<path fill="currentColor" d="M52 100 86 78 100 100Z M148 100 114 78 100 100Z M86 122 100 177 114 122Z"/>
+<path fill="var(--ink)" d="M52 100H100L86 122Z M148 100 100 100 114 122Z M86 78H114L100 100Z"/>
+<path stroke="white" stroke-width=".9" d="M100 23 86 78 100 100 114 78Z M52 100 86 122 100 100 114 122 148 100Z M86 122 100 177 114 122Z"/>
+<path fill="white" d="M100 70Q103 97 128 100Q103 103 100 130Q97 103 72 100Q97 97 100 70 M41 106Q43 120 55 122Q43 124 41 138Q39 124 27 122Q39 120 41 106 M150 42Q152 62 173 64Q152 66 150 86Q148 66 129 64Q148 62 150 42"/></svg>`;
+export function cardFace(c, big = false) {
+  const set = setById[c.series];
+  const variant = [...c.num].reduce((n, k) => n + k.charCodeAt(0), 0);
+  return `<div class="card-face ${big ? 'big' : ''}" style="${theme(set, variant)}">
+    <div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${set.lang === 'ja' ? 'JP' : set.lang.toUpperCase()}</b>${prism}<strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>
+    ${photoIds.has(c.id) ? '<local-photo data-id="' + escapeText(c.id) + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></local-photo>' : ''}
+    <div class="card-foil"></div></div>`;
+}
+export function packImage(set, klass = '', product) {
+  const size = product ? 10 : 5;
+  const cover = 'pack:' + set.id;
+  const label = escapeText(set.name);
+  return `<div class="pack ${klass}" style="${theme(set)}" role="img" aria-label="${escapeText(set.name)} · ${size} cards">
+   <div class="wrapper"><b>BOOSTER MATH</b>${prism}<strong>${escapeText(set.code.toUpperCase())}</strong>
+   <small>${set.lang === 'ja' ? 'JP' : 'EN'} · ${size} CARDS</small>${photoIds.has(cover) ? '<local-photo data-id="' + cover + '" data-label="' + label + '"></local-photo>' : ''}</div><div class="seam"></div></div>`;
+}
+export function setStrip(set, s) {
+  const count = collected(s, set);
+  return (
+    '<div class="set-strip"><span>' +
+    (count === set.cards.length ? 'Set complete' : escapeText(set.name)) +
+    ' <strong>' +
+    count +
+    ' / ' +
+    set.cards.length +
+    '</strong></span><progress aria-label="Set progress" value="' +
+    count +
+    '" max="' +
+    set.cards.length +
+    '"></progress></div>'
+  );
+}
+export function showcase(s) {
+  const set = setById[s.selected];
+  const ids = [
+    ...new Set(
+      [...s.favorites].reverse().concat(
+        [...photoIds],
+        Object.keys(s.owned).reverse(),
+        set.cards.slice(0, 3).map((c) => c.id),
+      ),
+    ),
+  ].filter((id) => cardById[id] && cardById[id].series !== 'archive');
+  const [center, left = center, right = center] = ids;
+  return (
+    '<div class="showcase" data-tilt aria-hidden="true"><div class="orbit"></div>' +
+    [left, right, center]
+      .map((id, i) =>
+        id &&
+        !(i === 2 && photoIds.has('pack:' + set.id) && !s.favorites.length)
+          ? cardFace(cardById[id], true)
+          : packImage(set),
+      )
+      .join('') +
+    '<div class="glints"></div></div>'
+  );
+}
 export function revealTrack(v) {
   return `<div class="reveal-track" aria-hidden="true">${v.items
     .map(

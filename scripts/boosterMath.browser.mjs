@@ -119,7 +119,10 @@ async function mainJourney() {
     await click(p, 'depth/0');
     await capture(p, '05-boosters');
     await click(p, 'next-pack');
-    assert.equal(await p.locator('[data-act="start"]').isDisabled(), true);
+    assert.notEqual(
+      await p.locator('[data-field=selected]').inputValue(),
+      'base1',
+    );
     await click(p, 'prev-pack');
     await click(p, 'start');
     await pageIs(p, 'round');
@@ -185,28 +188,32 @@ async function mainJourney() {
     assert.equal(await p.locator('.results .card-face').count(), 5);
     await click(p, 'results-album');
     await capture(p, '15-album');
-    await click(p, 'shelf/ember');
-    assert.equal(await p.locator('.album-card').count(), 6);
-    assert.equal(await p.locator('[data-field=set]').inputValue(), 'ember');
     assert.equal(
-      await p.locator('.binder-index .filled').count(),
-      await p.locator('.album-card:not(.unowned)').count(),
+      await p.locator('[data-field=selected]').inputValue(),
+      'base1',
     );
-    await click(p, 'shelf/ember');
-    assert.equal(await p.locator('.album-card').count(), 36);
+    assert.equal(await p.locator('.album-card').count(), 24);
+    await click(p, 'album-page/1');
+    await click(p, 'album-page/0');
+    await p.locator('summary').click();
+    await p.locator('[data-field=ownedOnly]').check();
+    assert.equal(await p.locator('.album-card:not(.unowned)').count(), 5);
+    await p.locator('[data-field=ownedOnly]').uncheck();
+    await p.locator('summary').click();
     await p.locator('.album-card:not(.unowned)').first().click();
     await click(p, 'favorite');
     await click(p, 'zoom');
     await click(p, 'zoom');
     await capture(p, '16-detail');
-    const favorite = await text(p, '.detail-art .card-info strong');
+    const favorite = await text(p, '.detail-art .sleeve strong');
     await click(p, 'home');
     assert.equal(
       await text(p, '.showcase .card-face:nth-child(4) strong'),
       favorite,
     );
     await click(p, 'collection');
-    await p.locator('summary').click();
+    if (!(await p.locator('[data-field=favs]').isVisible()))
+      await p.locator('summary').click();
     await p.locator('[data-field=favs]').check();
     assert.equal(await p.locator('.album-card').count(), 1);
     await p.locator('[data-field=search]').fill('unmatchable');
@@ -266,7 +273,11 @@ async function mainJourney() {
     await p.reload();
     await pageIs(p, 'home');
     await click(p, 'collection');
-    assert.equal(await p.locator('.album-card').count(), 36);
+    assert.equal(await p.locator('.album-card').count(), 24);
+    await p.locator('[data-field=language]').selectOption('ja');
+    await p.waitForFunction(
+      () => document.querySelector('[data-field=selected]').value === 'ja_S12a',
+    );
     await click(p, 'home');
     await click(p, 'packs');
     await click(p, 'products');
