@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "generated": "2026-12-15T04:13:28.868Z",
+  "note": "Genuine supplied card and packaging images matched to TCGdex records. Cards without a supplied image use a neutral numbered sleeve with an image-missing indicator.",
+  "sources": [],
+  "assets": [],
+  "counts": {
+    "assets": 0,
+    "cards": 0,
+    "packaging": 0,
+    "englishCards": 0,
+    "japaneseCards": 0,
+    "variants": 0
+  },
+  "coverage": {
+    "cards": {
+      "total": 34800,
+      "matched": 0,
+      "missing": 34800,
+      "english": {
+        "sets": 202,
+        "total": 21439,
+        "matched": 0,
+        "missing": 21439,
+        "percent": 0
+      },
+      "japanese": {
+        "sets": 124,
+        "total": 13361,
+        "matched": 0,
+        "missing": 13361,
+        "percent": 0
+      }
+    },
+    "packaging": {
+      "productsWithPhotos": 0,
+      "packDesigns": 0,
+      "sleeveDesigns": 0
+    }
+  },
+  "apply": {
+    "installed": 0,
+    "reused": 0,
+    "thumbnails": 0,
+    "failed": 0
+  }
+}

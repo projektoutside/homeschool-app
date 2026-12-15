@@ -104,6 +104,7 @@ async function mainJourney() {
     });
     await p.goto(url);
     await pageIs(p, 'home');
+    assert.equal(await text(p, '.desk-points b'), '0');
     await capture(p, '01-home');
     await click(p, 'profile');
     await capture(p, '02-profile');
@@ -113,6 +114,8 @@ async function mainJourney() {
     await click(p, 'home');
     await p.locator('[data-act="play"]').focus();
     await p.keyboard.press('Enter');
+    await pageIs(p, 'choose');
+    await click(p, 'lessons');
     await capture(p, '03-modes');
     await click(p, 'mode/add');
     await capture(p, '04-difficulty');
@@ -167,11 +170,13 @@ async function mainJourney() {
     await click(p, 'settings');
     await p.locator('[data-field=autoAdvance]').check();
     await click(p, 'home');
+    assert.ok(Number(await text(p, '.desk-points b')) > 0, 'correct answer adds points');
     await click(p, 'play');
     await solveRound(p, 4);
     await capture(p, '10-unlocked');
     await click(p, 'home');
     await p.reload();
+    await click(p, 'stash');
     await click(p, 'packs');
     await click(p, 'bank-open');
     await capture(p, '11-opening');
@@ -229,9 +234,12 @@ async function mainJourney() {
     await click(p, 'dashboard');
     await capture(p, '20-dashboard');
     await click(p, 'home');
+    await click(p, 'quests');
     await click(p, 'challenges');
     await capture(p, '21-challenges');
     await click(p, 'home');
+    await click(p, 'play');
+    await click(p, 'lessons');
     await click(p, 'practice');
     await capture(p, '22-practice');
     await click(p, 'mode/sub');
@@ -255,6 +263,7 @@ async function mainJourney() {
     await click(p, 'confirm');
     await pageIs(p, 'home');
     assert.match(await text(p, '#hud'), /Explorer/);
+    assert.equal(await text(p, '.desk-points b'), '0');
     await click(p, 'settings');
     await p.locator('#import').setInputFiles({
       name: 'save.json',
@@ -265,6 +274,7 @@ async function mainJourney() {
     await p.reload();
     await pageIs(p, 'home');
     assert.match(await text(p, '#hud'), /River/);
+    assert.equal(await text(p, '.desk-points b'), exported.journey.points.toLocaleString('en-US'));
     await click(p, 'settings');
     assert.equal(await p.locator('[data-field=difficulty]').inputValue(), '2');
     await p.evaluate(() => navigator.serviceWorker.ready);
@@ -279,6 +289,7 @@ async function mainJourney() {
       () => document.querySelector('[data-field=selected]').value === 'ja_S12a',
     );
     await click(p, 'home');
+    await click(p, 'stash');
     await click(p, 'packs');
     await click(p, 'products');
     assert.equal(await p.locator('.product-tile').count(), 11);
@@ -302,6 +313,7 @@ async function mainJourney() {
     assert.equal(await p.locator('[data-act^="open-product/"]').count(), 0);
     await click(p, 'home');
     await click(p, 'play');
+    await click(p, 'lessons');
     await click(p, 'mode/add');
     await click(p, 'depth/0');
     await click(p, 'start');
@@ -336,6 +348,7 @@ async function mobileAndHost() {
       await p.goto(url);
       await pageIs(p, 'home');
       await p.locator('[data-act=play]').tap();
+      await click(p, 'lessons');
       await click(p, 'mode/add');
       await click(p, 'depth/0');
       await click(p, 'start');

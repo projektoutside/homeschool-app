@@ -5,7 +5,10 @@ function db() {
     const request = indexedDB.open('booster-math', 1);
     request.onupgradeneeded = () =>
       request.result.createObjectStore('progress');
-    request.onerror = () => reject(request.error);
+    request.onerror = () => {
+      connection = null;
+      reject(request.error);
+    };
     request.onsuccess = () => resolve(request.result);
   }));
 }
@@ -40,7 +43,9 @@ export async function transaction(edit, revision) {
           state.revision++;
         }
         if (!valid(state)) throw Error('Progress could not be saved.');
-        table.put(state, 'player');
+        // Keep the v1 record readable in older, still open offline tabs.
+        const {journey, ...save}=state;
+        table.put({...save,settings:{...save.settings,journey}}, 'player');
       } catch (e) {
         error = e;
         tx.abort();

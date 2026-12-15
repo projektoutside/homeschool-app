@@ -1,21 +1,49 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '9';
+const cacheName = prefix + '38';
 const root = new URL('./', self.location);
+const homeSong = 'audio/breath-and-wood.mp3';
 const files = [
   'index.html',
+  'run-rules.mjs',
+  'sprint.mjs',
+  'vault.mjs',
+  'adventure-controller.mjs',
+  'adventure-view.mjs',
+  'adventure.css',
+  'sphere.mjs',
   'game.css',
+  'desk.css',
+  'room-theme.css',
+  'desk-art.mjs',
+  'desk.mjs',
+  'counter-balls.mjs',
+  'summon.mjs',
+  'summon-scene.mjs',
+  'summon-effects.mjs',
+  'summon.css',
+  'desk-shop.mjs',
+  'desk-shop.css',
+  'art/collector-room.png',
   'collectibles.css',
   'products.css',
   'print-binder.mjs',
   'photo-library.mjs',
   'print-binder.css',
+  'album.css',
+  'card-views.mjs',
   'tcg-en.json',
   'tcg-ja.json',
+  'tcgdex-meta-en.json',
+  'tcgdex-meta-ja.json',
+  'tcgdex.mjs',
+  'tcgdex-live.mjs',
   'library.mjs',
   'tcgdex-license.txt',
   'products.mjs',
+  'packaging.mjs',
   'collectibles.mjs',
+  'asset-library.json',
   'fonts/fredoka.ttf',
   'fonts/nunitosans.ttf',
   'game.mjs',
@@ -25,19 +53,28 @@ const files = [
   'store.mjs',
   'ui.mjs',
   'audio.mjs',
+  homeSong,
   ...[
+    'fly',
+    'land',
+    'latch',
+    'servo',
+    'charge',
+    'puff',
+    'prize',
     'tap',
+    'foil',
+    'card',
+  ].map((id) => 'audio/studio/' + id + '.mp3'),
+  ...[
     'correct',
     'retry',
-    'foil',
-    'flip',
     'rare',
     'badge',
     'level',
     'arena',
   ].map((id) => 'audio/' + id + '.mp3'),
   'manifest.webmanifest',
-  'art/stardust.svg',
   'art/badge.svg',
 ];
 self.addEventListener('install', (e) =>
@@ -59,18 +96,108 @@ self.addEventListener('activate', (e) =>
     })(),
   ),
 );
+// A streaming player may ask for only part of the cached song, even offline.
+async function songRange(response, range) {
+  const match = /^bytes=(\d+)-(\d*)$/i.exec(range);
+  if (!match) return response;
+  const audio = await response.blob();
+  const start = Number(match[1]);
+  const last = Math.min(Number(match[2] || Infinity), audio.size - 1);
+  if (start > last)
+    return new Response(null, {
+      status: 416,
+      headers: { 'Content-Range': 'bytes */' + audio.size },
+    });
+  return new Response(audio.slice(start, last + 1, 'audio/mpeg'), {
+    status: 206,
+    headers: {
+      'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${start}-${last}/${audio.size}`,
+      'Content-Length': String(last - start + 1),
+    },
+  });
+}
+
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith(root.href))
+  if (e.request.method !== 'GET') return;
+  // Official TCGdex card images: cache first, refresh when online, serve
+  // cached copies offline and let the app fall back to neutral sleeves on error.
+  if (e.request.url.startsWith('https://assets.tcgdex.net/')) {
+    e.respondWith(
+      caches.open(cacheName).then(async (c) => {
+        const hit = await c.match(e.request);
+        if (hit) return hit;
+        try {
+          const response = await fetch(e.request);
+          if (response && (response.ok || response.type === 'opaque'))
+            c.put(e.request, response.clone());
+          return response;
+        } catch {
+          return Response.error();
+        }
+      }),
+    );
     return;
+  }
+  // TCGdex API for on-demand live refresh: network first, cached fallback offline.
+  if (e.request.url.startsWith('https://api.tcgdex.net/')) {
+    e.respondWith(
+      caches.open(cacheName).then(async (c) => {
+        try {
+          const response = await fetch(e.request);
+          if (response.ok) c.put(e.request, response.clone());
+          return response;
+        } catch (error) {
+          const hit = await c.match(e.request);
+          if (hit) return hit;
+          throw error;
+        }
+      }),
+    );
+    return;
+  }
+  if (!e.request.url.startsWith(root.href)) return;
   const path =
     new URL(e.request.url).pathname.slice(root.pathname.length) || 'index.html';
-  if (!files.includes(path)) return;
-  e.respondWith(
-    caches
-      .open(cacheName)
-      .then(
-        async (c) =>
-          (await c.match(new URL(path, root).href)) || fetch(e.request),
-      ),
-  );
+  // Synced metadata refreshes from the local server but falls back to cache.
+  if (path === 'tcgdex-meta-en.json' || path === 'tcgdex-meta-ja.json') {
+    e.respondWith(
+      caches.open(cacheName).then(async (c) => {
+        const url = new URL(path, root).href;
+        try {
+          const response = await fetch(e.request);
+          if (response.ok) c.put(url, response.clone());
+          return response;
+        } catch (error) {
+          const hit = await c.match(url);
+          if (hit) return hit;
+          throw error;
+        }
+      }),
+    );
+    return;
+  }
+  if (files.includes(path)) {
+    e.respondWith(
+      caches.open(cacheName).then(async (c) => {
+        const hit = await c.match(new URL(path, root).href);
+        if (!hit) return fetch(e.request);
+        const range = e.request.headers.get('Range');
+        return path === homeSong && range ? songRange(hit, range) : hit;
+      }),
+    );
+    return;
+  }
+  // Cache installed card and packaging images from the asset library on demand.
+  if (path.startsWith('assets/library/')) {
+    e.respondWith(
+      caches.open(cacheName).then(async (c) => {
+        const hit = await c.match(e.request);
+        if (hit) return hit;
+        const response = await fetch(e.request);
+        if (response.ok) c.put(e.request, response.clone());
+        return response;
+      }),
+    );
+  }
 });

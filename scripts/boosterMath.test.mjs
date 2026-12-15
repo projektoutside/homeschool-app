@@ -27,6 +27,8 @@ import {
   advance,
   openPack,
   openProduct,
+  summon,
+  openSummon,
   claimQuest,
   valid,
   migrate,
@@ -37,6 +39,17 @@ const numeric = (v) =>
     .split('/')
     .map(Number)
     .reduce((a, b) => a / b);
+test('home volume migrates independently and preserves an explicit mute', () => {
+  const old = fresh();
+  delete old.settings.homeMusic;
+  old.settings.music = 14;
+  assert.equal(migrate(old).settings.homeMusic, fresh().settings.homeMusic);
+  assert.equal(old.settings.music, 14);
+  old.settings.homeMusic = 0;
+  assert.equal(migrate(old).settings.homeMusic, 0);
+  old.settings.homeMusic = 101;
+  assert.throws(() => migrate(old));
+});
 function expected(q) {
   const n = q.expression.match(/\d+/g)?.map(Number) || [];
   switch (q.kind) {
@@ -296,6 +309,55 @@ test('optional challenges and ordered adventure advance on completion', () => {
     assert.equal(s.best, goal === 10 ? 10 : 0);
     assert.ok(valid(s));
   }
+});
+test('all eleven summon results grant their packs without spending learning rewards', () => {
+  const pools = {
+    red: ['booster'], blue: ['sleeved', 'blister', 'tin', 'bundle'],
+    yellow: ['collection', 'trainer', 'display'], purple: ['premium', 'ultra', 'case'],
+  };
+  for (const [color, ids] of Object.entries(pools)) {
+    ids.forEach((id, i) => {
+      const s = fresh();
+      delete s.summons;
+      assert.deepEqual(migrate(s).summons, []);
+      start(s, {mode:'add',depth:0,pack:s.selected});
+      const before = structuredClone(s.session);
+      const pick = () => (i+.5)/ids.length;
+      const result = summon(s, color, pick);
+      assert.equal(result.product, id);
+      assert.equal(result.left, products.find(p => p.id === id).count);
+      const total = result.left;
+      summon(s, color, pick);
+      assert.equal(s.summons.length, 1);
+      assert.equal(result.left, total*2);
+      openSummon(s, 0, () => .1);
+      openSummon(s, 0, () => .1);
+      assert.equal(result.left, total*2-1);
+      assert.equal(s.reveal.items.length, 10);
+      assert.equal(s.reveal.product, id);
+      assert.equal(s.reveal.pack, result.pack);
+      assert.deepEqual(migrate(structuredClone(s)),s);
+      assert.deepEqual(s.productOpens, {});
+      assert.deepEqual(s.packs, []);
+      assert.deepEqual(s.session, before);
+    });
+  }
+});
+test('random boosters stay in the chosen language, malformed summons are rejected', () => {
+  const s = fresh();
+  s.selected = sets.find(set => set.lang === 'ja').id;
+  const a = summon(s, 'red', () => 0);
+  const b = summon(s, 'red', () => .999999);
+  assert.notEqual(a.pack,b.pack);
+  for (const item of [a,b]) assert.equal(setById[item.pack].lang,'ja');
+  assert.equal(summon(s,'unknown'),undefined);
+  openSummon(s, 0);
+  assert.deepEqual(s.summons,[a]);
+  assert.equal(valid(s),true);
+  for (const bad of [null, [null], [{...a,left:-1}], [{...a,left:.5}], [{...a,pack:'archive'}], [{...a,product:'none'}]])
+    assert.throws(() => migrate({...s,summons:bad}));
+  delete s.reveal.summoned;
+  assert.equal(valid(s),false);
 });
 test('collector milestones open once, preserve rounds and resume every pack in the case', () => {
   const s = fresh();

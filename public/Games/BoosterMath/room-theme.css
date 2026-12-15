@@ -1,0 +1,155 @@
+/* The same room sits behind each game screen. The desk stays clear for play. */
+body {
+  background: #10121d;
+}
+#shell:not([data-page='home']) {
+  --cyan: #a5ebff;
+  --gold: #ffdb88;
+  --muted: #e0daec;
+  --rim: #f2b56a70;
+}
+#shell:not([data-page='home']) .room-wall::before,
+#shell:not([data-page='home']) .room-wall::after { display: none; }
+#shell:not([data-page='home']) .room-backdrop::after {
+  content: '';
+  inset: 0;
+  position: absolute;
+  background: linear-gradient(#0b0b1696, #0f1024ad 44%, #150e1d9c 82%, #080611ae);
+}
+#hud, #nav {
+  background: linear-gradient(165deg, #211b23f7, #090c17fa 70%);
+  border-color: #ffb854a3;
+  box-shadow: 0 0 13px #ff781a45;
+}
+#hud .currency, #nav .active {
+  background: linear-gradient(#351c14, #150e10);
+  color: #ffdd95;
+  border: 1px solid var(--room-edge);
+}
+#nav button {
+  font-family: var(--display);
+  font-weight: 600;
+  color: #fff4da;
+}
+#nav .active {
+  color: #fff3bd;
+  border-radius: 15px;
+  box-shadow: inset 0 0 6px #e2662d88, 0 0 9px #ff641c81;
+}
+.gear .symbol { color: #ffbd60; }
+.nav-art {
+  display: block;
+  position: relative;
+  justify-self: center;
+  height: 25px;
+  filter: drop-shadow(0 0 2px #ff99005c);
+}
+#nav .active .nav-art { filter: drop-shadow(0 0 3px #ffbc47); }
+#shell:not([data-page='home']) .heading h1,
+#shell:not([data-page='home']) .print-title h1,
+#shell:not([data-page='home']) .shelf-header h1,
+#shell:not([data-page='home']) .equation h1 {
+  color: white;
+  text-shadow: 0 2px 2px #150609, 0 0 14px #ff843974;
+}
+#shell .heading > small,
+#shell .shelf-header small,
+#shell .round-head b,
+#shell .print-summary,
+#shell .mini-page {
+  color: var(--room-gold);
+}
+#shell :is(.panel,.tile,.choice,.equation,.set-summary,.region,.product-tile,.shelf-link,.next-unlock,.round-head,.tcgdex-panel) {
+  border-color: #e3a1608a;
+  background: linear-gradient(150deg, #292430f7, #0b0e1bf5 75%);
+  box-shadow: 0 4px 10px #03021073, inset 0 1px #fff1;
+}
+#shell .tile, #shell .choice {
+  border-radius: 17px;
+  border-bottom: 3px solid var(--mark, #e9a351);
+  background: linear-gradient(155deg,#3c3032, #120f19 62%);
+}
+#shell .tile > b {
+  color: var(--mark, #ffda83);
+  background: #080915a3;
+  text-shadow: 0 0 9px currentColor;
+}
+#shell .choice.chosen {
+  background: linear-gradient(140deg,#234b38,#0b1715);
+  border-color: #adff66;
+}
+#shell .panel.success { border-color: #a6ff69; }
+#shell .shelf-link strong, #shell .ready { color: #2b1605; background: #ffd476; }
+#shell[data-page='round'] main {
+  background: radial-gradient(ellipse at 50% 35%, #1a58ac3a, transparent 70%);
+}
+#shell .round-head { border-radius: 14px; padding: 8px 12px; }
+#shell .equation { border-top: 2px solid #ffb840; }
+#shell :is(.round-art, .carousel, .opening, .reward-art) {
+  border-color: var(--room-edge);
+  background:
+    radial-gradient(ellipse at 50% 90%, #386199a3, transparent 58%),
+    linear-gradient(160deg, #312332eb, #0e1328ee);
+  box-shadow: inset 0 0 22px #08061ab0;
+}
+#shell .answer {
+  border: 1px solid #ffc86c;
+  border-radius: 18px;
+  background: linear-gradient(#473339, #1e131a 60%,#21181f);
+  color: white;
+  text-shadow: 0 2px 2px #170700;
+  box-shadow: inset 0 2px #fff3, inset 0 -5px #160914, 0 2px 0 #9d571e, 0 0 9px #ff7b2959;
+}
+#shell .answer:hover:enabled { background: linear-gradient(#6c472e, #2c1616); }
+#shell .gold, #shell [data-act='start'], #shell .success + button {
+  color: white;
+  border: 2px solid #deff57;
+  border-radius: 25px;
+  background: linear-gradient(#7dda19, #27a110 46%, #0d7312 52%, #155411);
+  box-shadow: inset 0 2px 4px #fff6, inset 0 -3px #063f08b8, 0 3px 0 #344c09, 0 0 12px #9cff3454;
+  text-shadow: 0 2px 2px #104007;
+}
+#shell :is(.wide:not(.gold), .duo button:not(.gold), .arrow, .stack > button:not(.choice,.gold),
+  .album-pages button, .viewer-extra button, [data-own], .print-tools [data-options], .search-toggle),
+body dialog :where(button:not(.viewer-art, .gold, [data-wall-choice], [data-move="1"])) {
+  background: linear-gradient(170deg, #38303a, #110f1c);
+  border-color: #ffbf699e;
+  color: #fff4de;
+}
+#shell :is(input[type=search], input[type=text], select, #nickname, .size-switch) {
+  background-color: #0b0f1eed;
+  border-color: #eab06e87;
+  border-radius: 12px;
+}
+#shell .size-switch button[aria-pressed=true] {
+  color: #311c06;
+  background: linear-gradient(#ffe593, #f8a728);
+  box-shadow: inset 0 2px #fff9, inset 0 -3px #ba5d00a3;
+}
+#shell .print-list button[data-entry],
+#shell .album-card {
+  background: linear-gradient(160deg, #372934, #0e101e 75%);
+  border-color: #ecb37975;
+}
+#shell .print-list button[data-entry]:hover,
+#shell .album-card:hover { border-color: #ffdf80; }
+#shell .gallery-options { background: #13121ff7; border-color: var(--room-edge); }
+body dialog, body .print-detail[open] {
+  background: linear-gradient(150deg, #312631, #10101d 70%);
+  color: #fff;
+  border-radius: 22px;
+  border-color: #f6b65f;
+  box-shadow: 0 12px 60px #050209bc,0 0 20px #f1802d3f;
+}
+body dialog::backdrop { background: #050610c7; backdrop-filter: blur(4px); }
+#shell .viewer-body { background: radial-gradient(ellipse at 20% 20%, #533a33, transparent 60%), #0b0e19b8; }
+#shell .viewer-extra summary { color: var(--room-gold); }
+#shell [data-own][aria-pressed=true] { color: #281604; background: var(--room-gold); }
+#shell[data-contrast='true'] :is(.panel, .equation, .choice, .answer, .tile, .product-tile, #nav, #hud) {
+  background: #040508;
+  color: white;
+  border-color: white;
+}
+@media (max-height: 520px) {
+  #shell .round-head { padding-block: 3px; }
+}

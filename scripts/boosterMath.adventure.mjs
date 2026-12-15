@@ -1,0 +1,257 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fresh } from '../public/Games/BoosterMath/progress.mjs';
+
+const { chromium, webkit, firefox } = await import(
+  process.env.PLAYWRIGHT_MODULE || 'playwright'
+);
+const url = new URL(
+  'Games/BoosterMath/index.html',
+  process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/',
+).href;
+const sizes = [
+  [320, 568],
+  [360, 740],
+  [393, 852],
+  [390, 844],
+  [844, 390],
+  [667, 375],
+  [768, 1024],
+  [1024, 1366],
+  [1366, 1024],
+  [1440, 900],
+];
+const out = process.env.BOOSTER_QA;
+if (out) await mkdir(out, { recursive: true });
+for (const engine of [chromium, webkit, firefox]) {
+  const b = await engine.launch(
+    engine === chromium ? { chromiumSandbox: true } : {},
+  );
+  try {
+    const ctx = await b.newContext({
+      hasTouch: true,
+      viewport: { width: 390, height: 844 },
+      reducedMotion: engine === webkit ? 'reduce' : 'no-preference',
+    });
+    const p = await ctx.newPage();
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.setDefaultTimeout(13000);
+    const visible = (id) =>
+      p.locator('[data-act="' + id + '"]:visible').first();
+    const tap = async (id) => {
+      await visible(id).tap();
+      await p.waitForSelector('#shell[aria-busy=false]');
+    };
+    const page = (id) => p.waitForSelector('#shell[data-page=' + id + ']');
+    const text = (sel) => p.locator(sel).first().innerText();
+    const shot = async (label) => {
+      for (const [width, height] of sizes) {
+        await p.setViewportSize({ width, height });
+        const metrics = await p.locator('main').evaluate((e) => {
+          const doc = document.documentElement;
+          return [
+            doc.scrollWidth - doc.clientWidth,
+            doc.scrollHeight - doc.clientHeight,
+            e.scrollWidth - e.clientWidth,
+            e.scrollHeight - e.clientHeight,
+          ];
+        });
+        assert.ok(
+          metrics.slice(0, 3).every((n) => n <= 1),
+          [label, width, engine.name(), metrics].join(' '),
+        );
+        if (['board', 'choose', 'level', 'finish', 'reveal'].includes(label))
+          assert.ok(
+            metrics[3] <= 1,
+            [label, width, height, metrics[3], 'extra vertical space'].join(
+              ' ',
+            ),
+          );
+        if (
+          out &&
+          (width === 390 || width === 844 || width === 320 || width === 1440) &&
+          engine === chromium
+        )
+          await p.screenshot({
+            path: join(out, label + '-' + width + '.jpg'),
+            quality: 90,
+          });
+      }
+      await p.setViewportSize({ width: 390, height: 844 });
+    };
+    const answer = async (wrong = false) => {
+      await p.waitForSelector('.pick:enabled');
+      const [a, sign, b] = (await text('.problem h1')).split(' ');
+      const expected = {
+        '+': Number(a) + Number(b),
+        '−': a - b,
+        '×': a * b,
+        '÷': a / b,
+      }[sign];
+      const opts = (await p.locator('.pick').allTextContents()).map(Number);
+      assert.equal(new Set(opts).size, 4);
+      const idx = opts.indexOf(expected);
+      assert.ok(idx >= 0);
+      await tap('pick/' + ((idx + Number(wrong)) % 4));
+    };
+    await p.goto(url);
+    await tap('play');
+    await page('choose');
+    await shot('choose');
+    await tap('op/add');
+    await shot('level');
+    await tap('level/0');
+    await page('board');
+    await p.waitForSelector('.countdown-number');
+    await p.waitForSelector('.pick:enabled');
+    assert.ok(Number(await text('.run-dial')) >= 58);
+    await shot('board');
+    await answer();
+    await answer(true);
+    await tap('hold');
+    await p.waitForSelector('.run-pause');
+    await p.reload();
+    await p.waitForSelector('.run-pause');
+    await tap('home');
+    await tap('play');
+    await tap('continue');
+    await answer();
+    await tap('hold');
+    await tap('leave');
+    await tap('confirm');
+    await page('choose');
+    await tap('style/practice');
+    await tap('op/div');
+    await tap('level/1');
+    for (let i = 0; i < 10; i++) await answer();
+    await page('finish');
+    await shot('finish');
+    assert.equal(await text('.final-score'), '305');
+    assert.match(await text('.run-data'), /100%/);
+    await p.reload();
+    await page('home');
+    await tap('stash');
+    await tap('vault');
+    await tap('last-result');
+    await page('finish');
+    assert.equal(await text('.final-score'), '305');
+    await tap('discover');
+    await p.waitForSelector('.loot.shown');
+    await shot('reveal');
+    assert.match(await text('.loot'), /NEW/);
+    await tap('retry-run');
+    await page('board');
+    await answer();
+    await tap('hold');
+    await tap('leave');
+    await tap('confirm');
+    await tap('home');
+    await tap('stash');
+    await tap('vault');
+    await shot('vault');
+    await tap('ball-odds');
+    await p.locator('#dialog [value=close]').click();
+    await tap('ball-set/3');
+    await tap('market');
+    await shot('market');
+    await tap('buy/pack');
+    await tap('home');
+    assert.equal(await text('.desk-points b'), '145');
+    await tap('play');
+    await tap('sevens');
+    for (let i = 0; i < 12; i++) await answer();
+    await page('finish');
+    await tap('skip-loot');
+    await p.waitForSelector('.loot.shown');
+    assert.match(await text('.round-medals'), /Lucky seven/);
+    await tap('choose');
+    await tap('home');
+    await tap('shop');
+    await tap('market');
+    await tap('buy/frost');
+    await tap('home');
+    await tap('stash');
+    await tap('packs');
+    await tap('bank-open');
+    await tap('tear');
+    await p.waitForSelector('.card-back');
+    assert.equal(
+      await p.locator('#shell').getAttribute('data-sleeve'),
+      'frost',
+    );
+    await tap('all');
+    await tap('results-album');
+    await tap('quests');
+    await tap('week/streak');
+    assert.equal(await visible('week/streak').isDisabled(), true);
+    await tap('achievements');
+    await tap('journey');
+    await shot('journey');
+    await tap('home');
+    await p.reload();
+    await page('home');
+    assert.equal(
+      await p.locator('#shell').getAttribute('data-sleeve'),
+      'frost',
+    );
+    await tap('stash');
+    await tap('vault');
+    assert.match(await text('.wallet'), /[12]\/25/);
+    assert.deepEqual(errors, []);
+    console.log(
+      engine.name(),
+      'timed pause and recover, practice, replay, sevens, loot, shop, inventory, sleeve, quests and 10 viewport widths passed',
+    );
+    if (engine === chromium) {
+      const data = fresh();
+      data.journey.points = 50000;
+      data.journey.shards = 500;
+      data.journey.rounds = 150;
+      await tap('settings');
+      await p
+        .locator('#import')
+        .setInputFiles({
+          name: 'fixture.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(JSON.stringify(data)),
+        });
+      await tap('confirm');
+      await page('home');
+      await tap('stash');
+      await tap('vault');
+      for (const id of ['b00', 'b01', 'b02', 'b03', 'b04', 'b05'])
+        await tap('craft/' + id);
+      assert.match(await text('.quest-meter'), /Complete/);
+      await tap('wear/b05');
+      await tap('market');
+      await tap('buy/pack');
+      const paid = await text('.wallet');
+      await tap('buy/pack');
+      assert.equal(await text('.wallet'), paid);
+      for (const id of ['royal', 'light', 'cove', 'pilot', 'aurora', 'comet'])
+        await tap('buy/' + id);
+      await tap('home');
+      await p.waitForSelector('.desk-plane .firefly-jar');
+      await p.reload();
+      await page('home');
+      await tap('play');
+      await tap('op/sub');
+      await tap('level/2');
+      await p.waitForSelector('.run-board .gem-orb.royal');
+      await answer();
+      await tap('hold');
+      await tap('home');
+      await tap('stash');
+      await tap('vault');
+      assert.equal(await visible('wear/b05').innerText(), 'Unequip');
+      assert.deepEqual(errors, []);
+      console.log(
+        'craft, full set, bonus, equipping, custom room and saved ball passed',
+      );
+    }
+  } finally {
+    await b.close();
+  }
+}

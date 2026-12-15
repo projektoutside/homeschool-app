@@ -1,4 +1,6 @@
 import { btn, escapeText } from './ui.mjs';
+import { cardFace } from './collectibles.mjs';
+import { cardSizes, glyph } from './card-views.mjs';
 
 import {
   cards,
@@ -7,12 +9,25 @@ import {
   normalize,
   photoIds,
   languages,
+  bundledAssets,
+  bundledChoice,
 } from './library.mjs';
-import { maxPhotoBytes, planPhotos } from './photo-library.mjs';
+import { planPhotos, rasterFile } from './photo-library.mjs';
+import {
+  cardImageUrls,
+  rarityInfo,
+  cardMeta,
+  setMeta,
+  variantText,
+  catalogStatus,
+} from './tcgdex.mjs';
 let storage, catalog;
 // File references last for this tab only. They never go into a game save.
 const folderPhotos = new Map();
+let savedPhotos = new Set();
+let choicesLoaded = false;
 const pageSize = 24;
+const choiceKey = 'booster-math-design-choice';
 function loadCatalog() {
   if (!catalog) {
     const entries = cards.map((c) => {
@@ -35,14 +50,88 @@ function loadCatalog() {
   }
   return catalog;
 }
+function loadChoices() {
+  if (choicesLoaded) return;
+  choicesLoaded = true;
+  try {
+    const stored = JSON.parse(localStorage.getItem(choiceKey) || '{}');
+    for (const [id, index] of Object.entries(stored))
+      if (Number.isInteger(index) && index >= 0) bundledChoice.set(id, index);
+  } catch {
+    // A fresh choice list is fine when local storage is unavailable.
+  }
+}
+function saveChoices() {
+  try {
+    localStorage.setItem(choiceKey, JSON.stringify(Object.fromEntries(bundledChoice)));
+  } catch {
+    // Design switching still works for this session without storage.
+  }
+}
+function chosenBundledAsset(id) {
+  const list = bundledAssets.get(id);
+  if (!list?.length) return null;
+  const index = Math.min(bundledChoice.get(id) ?? 0, list.length - 1);
+  return list[index] || list[0];
+}
+export function cycleBundledVariant(id) {
+  const list = bundledAssets.get(id);
+  if (!list || list.length < 2) return 0;
+  loadChoices();
+  const next = ((bundledChoice.get(id) ?? 0) + 1) % list.length;
+  bundledChoice.set(id, next);
+  saveChoices();
+  return next;
+}
+async function loadBundled() {
+  try {
+    const response = await fetch(new URL('asset-library.json', import.meta.url));
+    if (!response.ok) return;
+    const data = await response.json();
+    loadChoices();
+    bundledAssets.clear();
+    const grouped = new Map();
+    for (const asset of data.assets ?? []) {
+      if (
+        typeof asset?.id === 'string' &&
+        typeof asset?.file === 'string' &&
+        asset.id &&
+        asset.file
+      ) {
+        if (!grouped.has(asset.id)) grouped.set(asset.id, []);
+        grouped.get(asset.id).push(asset);
+      }
+    }
+    for (const [id, list] of grouped) {
+      list.sort((a, b) =>
+        String(a.variant || '').localeCompare(String(b.variant || ''), undefined, {
+          numeric: true,
+        }),
+      );
+      bundledAssets.set(id, list);
+      if (!savedPhotos.has(id)) photoIds.add(id);
+    }
+  } catch {
+    // Neutral sleeves and placeholder packaging work without a bundled library.
+  }
+}
 export async function refreshPhotos() {
   const ids = await keys('photos');
+  savedPhotos = new Set(ids);
   photoIds.clear();
   for (const id of ids) {
     folderPhotos.delete(id);
     photoIds.add(id);
   }
+  await loadBundled();
   for (const id of folderPhotos.keys()) photoIds.add(id);
+}
+export function isBundledPhoto(id) {
+  return bundledAssets.has(id);
+}
+export function bundledPhotoUrl(id) {
+  const asset = chosenBundledAsset(id);
+  return asset ? new URL(asset.file, import.meta.url).href : '';
 }
 // Photo files stay in the browser, separate from portable game saves.
 async function access(store, mode, action) {
@@ -68,30 +157,31 @@ async function access(store, mode, action) {
   });
 }
 const keys = (store) => access(store, 'readonly', (t) => t.getAllKeys());
-async function rasterFile(file) {
-  if (file.size > maxPhotoBytes) throw Error('Photo too large');
-  // WebKit may leave File.type blank. Only accept raster formats we can decode.
-  const signature = new DataView(await file.slice(0, 12).arrayBuffer());
-  if (signature.byteLength < 12) throw Error('Incomplete image');
-  let type;
-  if (signature.getUint16(0) === 0xffd8) type = 'image/jpeg';
-  else if (
-    signature.getUint32(0) === 0x89504e47 &&
-    signature.getUint32(4) === 0x0d0a1a0a
-  )
-    type = 'image/png';
-  else if (
-    signature.getUint32(0) === 0x52494646 &&
-    signature.getUint32(8) === 0x57454250
-  )
-    type = 'image/webp';
-  else throw Error('Invalid image');
-  return file.slice(0, file.size, type);
+async function makeThumb(img) {
+  const max = 360;
+  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  if (scale >= 1) return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/webp', 0.82),
+    );
+    if (!blob) return null;
+    return { type: blob.type || 'image/webp', bytes: await blob.arrayBuffer() };
+  } catch {
+    return null;
+  }
 }
 export async function uploadPhoto(id, file) {
   const raster = await rasterFile(file);
   const type = raster.type;
   const src = URL.createObjectURL(raster);
+  let record;
   try {
     const img = new Image();
     img.src = src;
@@ -100,66 +190,126 @@ export async function uploadPhoto(id, file) {
       throw Error('Photo too large');
     // WebKit can decode the file but fail to persist a Blob in IndexedDB.
     const bytes = await raster.arrayBuffer();
-    await access('photos', 'readwrite', (t) => t.put({ type, bytes }, id));
-    folderPhotos.delete(id);
-    photoIds.add(id);
+    const thumb = await makeThumb(img);
+    record = thumb
+      ? { type, bytes, thumbType: thumb.type, thumbBytes: thumb.bytes }
+      : { type, bytes };
   } finally {
     URL.revokeObjectURL(src);
   }
+  await access('photos', 'readwrite', (t) => t.put(record, id));
+  folderPhotos.delete(id);
+  savedPhotos.add(id);
+  photoIds.add(id);
 }
 class LocalPhoto extends HTMLElement {
   async connectedCallback() {
+    const id = this.dataset.id;
+    const full = this.dataset.size === 'full';
     try {
-      const id = this.dataset.id;
       const ref = folderPhotos.get(id);
       let blob;
       if (ref) blob = await rasterFile(ref);
       else {
         const file = await access('photos', 'readonly', (t) => t.get(id));
-        if (!file) return;
-        blob = new Blob([file.bytes], { type: file.type });
+        if (file) {
+          // Draw lightweight thumbnails in grids and full quality on demand.
+          if (!full && file.thumbBytes)
+            blob = new Blob([file.thumbBytes], {
+              type: file.thumbType || 'image/webp',
+            });
+          else blob = new Blob([file.bytes], { type: file.type });
+        }
       }
       if (!this.isConnected) return;
-      const img = new Image();
-      img.alt = this.dataset.label;
-      img.loading = 'lazy';
-      this.url = URL.createObjectURL(blob);
-      img.onerror = () => this.unavailable();
-      img.src = this.url;
-      this.replaceChildren(img);
+      if (blob) {
+        this.show(URL.createObjectURL(blob), true);
+        return;
+      }
+      const bundled = chosenBundledAsset(id);
+      if (!bundled) return this.unavailable();
+      this.show(
+        new URL((!full && bundled.thumb) || bundled.file, import.meta.url).href,
+        false,
+      );
     } catch {
       this.unavailable();
     }
   }
+  show(url, revoke) {
+    const img = new Image();
+    img.alt = this.dataset.label || '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    if (revoke) this.url = url;
+    img.onerror = () => this.unavailable();
+    img.src = url;
+    this.replaceChildren(img);
+  }
   unavailable() {
     if (!this.isConnected) return;
     const id = this.dataset.id;
-    if (folderPhotos.delete(id)) photoIds.delete(id);
+    const folder = folderPhotos.delete(id);
+    if (folder || !bundledAssets.has(id)) photoIds.delete(id);
+    if (!folder && bundledAssets.has(id)) {
+      // Missing/corrupt bundled image: recover to the neutral placeholder.
+      bundledAssets.delete(id);
+      photoIds.delete(id);
+      window.dispatchEvent(
+        new CustomEvent('booster-art-missing', { detail: id }),
+      );
+    }
     this.replaceChildren();
-    if (this.closest('print-binder')) this.textContent = 'Photo unavailable';
-    else this.remove();
+    this.remove();
   }
   disconnectedCallback() {
     if (this.url) URL.revokeObjectURL(this.url);
   }
 }
-function photo(c) {
-  return `<local-photo data-id="${escapeText(c.id)}" data-label="${escapeText(c.name + ' · ' + c.set.name + ' #' + c.num)}"></local-photo>`;
-}
 const accept = 'accept="image/jpeg,image/png,image/webp"';
 export async function removePhoto(id) {
   if (!folderPhotos.delete(id))
     await access('photos', 'readwrite', (t) => t.delete(id));
-  photoIds.delete(id);
+  savedPhotos.delete(id);
+  if (bundledAssets.has(id)) photoIds.add(id);
+  else photoIds.delete(id);
 }
 const count = (n) => n.toLocaleString('en-US');
 const filters = [
   ['all', 'All cards'],
   ['owned', 'Owned'],
   ['missing', 'Missing'],
-  ['photos', 'Photos'],
+  ['photos', 'My photos'],
 ];
 const view = { lang: 'en', search: '', set: '', filter: 'all', page: 0 };
+const gallerySize = cardSizes('booster-math-gallery-size');
+const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true">
+  <g stroke-width="2.5" stroke-linejoin="round">
+    <rect x="7" y="11" width="32" height="42" rx="6" fill="#6870ff" stroke="#babaff" transform="rotate(-17 23 32)"/>
+    <rect x="20" y="9" width="32" height="44" rx="6" fill="#3962ce" stroke="#87fff2" transform="rotate(10 36 31)"/>
+    <path d="m36 17 3 9 9 3-8 5 1 9-8-5-8 3 2-9-5-7 9 1z" fill="#ffbf36" stroke="#fff2ae"/>
+  </g>
+  <path fill="#fff8bd" d="m55 0 2.4 7L64 9l-6.6 2L55 18l-2-7-7-2 7-2zM10 43l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+</svg>`;
+
+function tile(c, owned) {
+  const label = [c.name, '#' + c.num, c.set.name, owned && 'Owned']
+    .filter(Boolean)
+    .join(', ');
+  return `<button type="button" data-entry="${escapeText(c.id)}" aria-label="${escapeText(label)}" aria-haspopup="dialog">
+    ${cardFace(c)}
+    ${owned ? '<span class="gallery-check">' + glyph('check') + '</span>' : ''}
+    <b>${escapeText(c.name)}</b>
+    <small><span>#${escapeText(c.num)}</span> · ${escapeText(c.set.name)}</small>
+  </button>`;
+}
+
+function facts(rows) {
+  return rows
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([name, value]) => `<div><dt>${name}</dt><dd>${escapeText(value)}</dd></div>`)
+    .join('');
+}
 
 class PrintBinder extends HTMLElement {
   async connectedCallback() {
@@ -209,27 +359,39 @@ class PrintBinder extends HTMLElement {
   render() {
     const list = sets.filter((set) => set.lang === view.lang);
     const date = list[0].date;
-    const entries = this.data.entries.filter((c) => c.set.lang === view.lang);
+    const optionsOpen =
+      this.dataset.set || this.querySelector('[data-options]')?.getAttribute('aria-expanded') === 'true';
     const gaps = list
       .filter((s) => s.gap)
       .map((s) => [s.name, s.cards.length, s.gap]);
-    this.innerHTML = `<div class="print-title"><div><small>${languages[view.lang]} · Physical cards</small><h1>Pokémon TCG</h1><p>${count(entries.length)} listings · ${list.length} sets</p></div>${btn('‹ My Cards', 'collection')}</div>
-    <div class="print-tabs">${Object.entries(languages)
-      .map(
-        ([id, title]) =>
-          `<button type="button" data-lang="${id}" aria-pressed="${id === view.lang}">${title}</button>`,
-      )
-      .join('')}</div><div class="print-tools">
-    <label>Find a card<input type="search" maxlength="90" placeholder="Name, set, or #number" value="${escapeText(view.search)}"></label>
-    <label>Set<select><option value="">All sets</option>${list.map((set) => `<option value="${escapeText(set.id)}" ${view.set === set.id ? 'selected' : ''}>${escapeText(set.name)} · ${escapeText(set.id)}</option>`).join('')}</select></label>
-    </div>
-    <div class="print-tabs">${filters.map(([id, title]) => `<button type="button" data-filter="${id}" aria-pressed="${view.filter === id}">${title}</button>`).join('')}</div>
-    <div class="folder-tools">
-      <button type="button" class="gold" data-folder>Choose folder</button>
-      <button type="button" data-batch>Add files</button>
-      <input type="file" hidden multiple webkitdirectory data-folder-input ${accept}>
-    </div>
-    <details class="print-help"><summary>How to match cards and packaging</summary>
+    const status = catalogStatus();
+    this.dataset.size = gallerySize.value;
+    this.innerHTML = `<div class="print-tools">
+      <div class="print-title">
+        ${badge}<div><h1><span>Card </span>Gallery</h1>
+          <p class="print-summary" aria-live="polite"></p>
+          <p class="mini-page"></p>
+        </div>
+      </div>
+      <button type="button" class="search-toggle" aria-expanded="false" aria-controls="gallery-search" aria-label="Find a card" title="Find a card">${glyph('search')}</button>
+      <label class="search-box">${glyph('search')}<input id="gallery-search" aria-label="Find a card" type="search" maxlength="90" placeholder="Search" value="${escapeText(view.search)}"></label>
+      <select aria-label="Card set"><option value="">All sets</option>${list.map((set) => `<option value="${escapeText(set.id)}" ${view.set === set.id ? 'selected' : ''}>${escapeText(set.name)} · ${escapeText(set.id)}</option>`).join('')}</select>
+      <button type="button" data-options aria-expanded="${!!optionsOpen}" aria-controls="gallery-filters" aria-label="Filters" title="Filters">${glyph('filters')}<span>Filters</span></button>
+      ${gallerySize.controls()}
+      <div class="print-pages"></div>
+      <div class="gallery-options" id="gallery-filters" ${optionsOpen ? '' : 'hidden'}>
+          <p class="filter-count"></p>
+          <div class="print-tabs" role="group" aria-label="Language">${Object.entries(languages)
+            .map(([id, title]) =>
+              `<button type="button" data-lang="${id}" aria-pressed="${id === view.lang}">${title}</button>`)
+            .join('')}</div>
+          <div class="print-tabs" role="group" aria-label="Show cards">${filters.map(([id, title]) => `<button type="button" data-filter="${id}" aria-pressed="${view.filter === id}">${title}</button>`).join('')}</div>
+    <details class="print-help"><summary>Add your own photos</summary>
+      <div class="folder-tools">
+        <button type="button" data-folder>Choose folder</button>
+        <button type="button" data-batch>Add files</button>
+        <input type="file" hidden multiple webkitdirectory data-folder-input ${accept}>
+      </div>
      <p>Choose a folder with a subfolder for each set. Use the set code or name. Inside it, use the card number or a unique card name.</p>
      <p><b>Example folder</b> · base1<br>4.jpg · card 4<br>pack.jpg · wrapper<br>sleeve.jpg · card back<br>box.jpg · Booster Box</p>
      <p>Japanese sets use a prefix, as in ja_S12a/001.jpg. For other boxes use product-trainer.jpg, product-ultra.jpg or product-bundle.jpg inside the set folder.</p>
@@ -237,16 +399,43 @@ class PrintBinder extends HTMLElement {
      <p>Packs favor your photos. Checklist marks track physical cards separately from game rewards. Photos and checklist marks stay in this browser, separate from player saves. Anyone using this browser profile can see them.</p>
      <input type="file" hidden multiple data-file-input ${accept}>
     </details>
+      </div>
+    </div>
     <p class="import-note" role="status"></p>
-    <div class="print-summary" aria-live="polite"></div>
     <div class="print-list"></div>
-    <div class="print-pages"></div>
-    <details class="print-help"><summary>About this catalog · ${escapeText(date)}</summary>
-    <p>TCGdex snapshot. Sets without listings are omitted. One listing per card number. Some variants share a number. Digital Pocket sets are excluded. These counts differ from the reported totals.</p>
+    <div class="print-pages bottom-pages"></div>
+    ${btn('‹ My Cards', 'collection', 'gallery-return')}
+    <p class="print-sync" data-tcgdex-status>TCGdex · ${count(status.detailsCount)} cards · ${count(status.imageCount)} card images${status.syncedAt ? ' · synced ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</p>
+    <details class="print-about"><summary>About this catalog · ${escapeText(date)}</summary>
+    <p>Each card number has one listing. A card can have several finishes. Sets without listings and digital Pocket sets are excluded. These counts differ from the reported totals.</p>
     <ul>${gaps.map(([name, num, total]) => `<li>${escapeText(name)} · ${num} of ${total}</li>`).join('')}</ul>
     <p>TCGdex · MIT license · © 2021 TCGdex</p></details>`;
-    this.querySelector('input[type=search]').oninput = (e) => {
-      view.search = e.target.value;
+    const options = this.querySelector('[data-options]');
+    const panel = this.querySelector('.gallery-options');
+    options.onclick = () => {
+      panel.hidden = !panel.hidden;
+      options.setAttribute('aria-expanded', String(!panel.hidden));
+    };
+    const input = this.querySelector('input[type=search]');
+    const toggle = this.querySelector('.search-toggle');
+    const setSearch = (open) => {
+      const label = open ? 'Close search' : 'Find a card';
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', label);
+      toggle.title = label;
+      toggle.innerHTML = glyph(open ? 'close' : 'search');
+      (open ? input : toggle).focus({ preventScroll: true });
+    };
+    toggle.onclick = () => setSearch(toggle.getAttribute('aria-expanded') !== 'true');
+    input.onkeydown = (event) => {
+      if (toggle.getAttribute('aria-expanded') === 'true' &&
+          (event.key === 'Escape' || event.key === 'Enter')) {
+        event.preventDefault();
+        setSearch(false);
+      }
+    };
+    input.oninput = () => {
+      view.search = input.value;
       this.update(0);
     };
     this.querySelector('select').onchange = (e) => {
@@ -266,7 +455,8 @@ class PrintBinder extends HTMLElement {
     this.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
-      const { filter, entry, step, batch } = b.dataset;
+      const { filter, entry, step, batch, sizeChoice } = b.dataset;
+      if (sizeChoice) return gallerySize.choose(b, this);
       if (b.dataset.lang) {
         Object.assign(view, {
           lang: b.dataset.lang,
@@ -275,6 +465,9 @@ class PrintBinder extends HTMLElement {
           page: 0,
         });
         this.render();
+        this.querySelector('[data-lang][aria-pressed=true]').focus({
+          preventScroll: true,
+        });
         return;
       }
       if (filter) {
@@ -314,27 +507,48 @@ class PrintBinder extends HTMLElement {
             : c.search.includes(term),
         ),
     );
+    this.results = list;
     const pages = Math.ceil(list.length / pageSize);
     view.page = Math.max(0, Math.min(page, pages - 1));
     const start = view.page * pageSize;
-    this.querySelector('.print-summary').textContent =
-      `${count(list.length)} matches · ${count(this.owned.size)} owned overall`;
-    this.querySelector('.print-list').classList.toggle(
-      'photo-grid',
-      view.filter === 'photos',
+    const filter = filters.find(([id]) => id === view.filter);
+    const total = count(list.length) + (list.length === 1 ? ' card' : ' cards');
+    this.querySelector('.print-summary').textContent = total;
+    this.querySelector('.mini-page').textContent =
+      pages > 1 ? (view.page + 1) + ' / ' + pages : '';
+    this.querySelector('.filter-count').textContent = [
+      total,
+      view.lang === 'ja' && languages.ja,
+      view.filter !== 'all' && filter[1],
+    ].filter(Boolean).join(' · ');
+    this.querySelector('.search-toggle').classList.toggle('filtered', !!view.search);
+    this.querySelector('[data-options]').classList.toggle(
+      'filtered',
+      !!view.set || view.lang !== 'en' || view.filter !== 'all',
     );
-    this.querySelector('.print-list').innerHTML =
-      list
-        .slice(start, start + pageSize)
-        .map(
-          (c) =>
-            `<button type="button" data-entry="${escapeText(c.id)}">${view.filter === 'photos' ? photo(c) : ''}<span class="print-num">#${escapeText(c.num)}</span><span><b>${escapeText(c.name)}</b><small>${escapeText(c.set.name)}</small></span><span class="print-status">${view.filter !== 'photos' && this.photos.has(c.id) ? 'Photo ' : ''}${this.owned.has(c.id) ? '✓ Owned' : '›'}</span></button>`,
-        )
-        .join('') || '<p>No matches. Try a different name, set or filter.</p>';
-    this.querySelector('.print-pages').innerHTML =
-      pages > 1
-        ? `<button type="button" data-step="-1" ${!view.page ? 'disabled' : ''}>‹ Prev</button><span>${view.page + 1} / ${pages}</span><button type="button" data-step="1" ${view.page + 1 === pages ? 'disabled' : ''}>Next ›</button>`
-        : '';
+    const grid = this.querySelector('.print-list');
+    grid.classList.toggle('photo-grid', view.filter === 'photos');
+    grid.innerHTML = list
+      .slice(start, start + pageSize)
+      .map((c) => tile(c, this.owned.has(c.id)))
+      .join('') || `<div class="gallery-empty">
+        ${badge}<h2>${view.filter === 'photos' ? 'No matching photos' : 'No cards found'}</h2>
+        <p>${view.filter === 'photos' ? 'Open Filters to add photos.' : 'Try another name or look at all cards.'}</p>
+        <button type="button" data-reset>Show all cards</button></div>`;
+    const reset = grid.querySelector('[data-reset]');
+    if (reset) reset.onclick = () => {
+      Object.assign(view, { filter: 'all', page: 0, search: '', set: '' });
+      this.render();
+      this.closest('main').scrollTop = 0;
+      const search = this.querySelector('input[type=search]');
+      (search.offsetWidth ? search : this.querySelector('.search-toggle')).focus();
+    };
+    const pager = pages > 1
+      ? `<button type="button" aria-label="Previous page" data-step="-1" ${view.page === 0 ? 'disabled' : ''}>${glyph('back')}</button>
+        <span>${view.page + 1} / ${pages}</span>
+        <button type="button" aria-label="Next page" data-step="1" ${view.page + 1 === pages ? 'disabled' : ''}>${glyph('next')}</button>`
+      : '';
+    for (const el of this.querySelectorAll('.print-pages')) el.innerHTML = pager;
   }
   chooseFolder(input) {
     const files = Array.from(input.files);
@@ -440,58 +654,167 @@ class PrintBinder extends HTMLElement {
   }
   showCard(c) {
     const dialog = document.createElement('dialog');
-    dialog.className = 'print-detail';
+    dialog.className = 'print-detail gallery-dialog';
+    dialog.setAttribute('aria-labelledby', 'gallery-name');
     this.append(dialog);
-    const { id } = c;
+    const list = this.results;
+    let index = list.indexOf(c);
+    let edited = false;
     dialog.onclose = () => {
       dialog.remove();
-      this.update(view.page);
-      [...this.querySelectorAll('[data-entry]')]
-        .find((el) => el.dataset.entry === id)
-        ?.focus({ preventScroll: true });
+      const page = Math.floor(index / pageSize);
+      if (edited || page !== view.page) this.update(page);
+      const buttons = [...this.querySelectorAll('[data-entry]')];
+      const target =
+        buttons.find((el) => el.dataset.entry === list[index].id) ||
+        buttons[index % pageSize] ||
+        buttons.at(-1) ||
+        this.querySelector('input[type=search]');
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
+    };
+    const step = (dir) => {
+      if (dialog.hasAttribute('aria-busy') || !list[index + dir]) return;
+      index += dir;
+      render();
+      const next = dialog.querySelector('[data-move="' + dir + '"]:enabled');
+      (next || dialog.querySelector('[data-close]')).focus({ preventScroll: true });
+    };
+    dialog.onkeydown = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        step(event.key === 'ArrowLeft' ? -1 : 1);
+      }
     };
     const render = () => {
-      dialog.innerHTML = `<small>${escapeText(c.set.name)} · #${escapeText(c.num)}</small>
-       <h2>${escapeText(c.name)}</h2>
-       <p>Card ID · ${escapeText(id)}</p>
-       ${this.photos.has(id) ? photo(c) : ''}
-       <button type="button" data-own aria-pressed="${this.owned.has(id)}">${this.owned.has(id) ? '✓ Owned · Unmark' : 'Mark as owned'}</button>
-       ${this.photos.has(id) ? '<button type="button" data-remove>Remove photo</button>' : `<button type="button" data-photo>Add my photo</button><input type="file" hidden ${accept}><small>Visible in this browser on the matching card in your packs and binder. Separate from your save.</small>`}
-       <p role="status"></p><button type="button" data-close>Close</button>`;
-      const save = async (edit) => {
-        dialog.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      const c = list[index];
+      const { id } = c;
+      const saved = savedPhotos.has(id);
+      const bundled = bundledAssets.has(id);
+      const designs = bundledAssets.get(id)?.length || 0;
+      const has = this.photos.has(id);
+      const source = bundled
+        ? saved
+          ? 'Bundled asset library image, replaced by your own copy.'
+          : 'From the bundled asset library' +
+            (designs > 1 ? ' (' + designs + ' supplied designs).' : '.')
+        : 'Visible in this browser on the matching card in your packs and binder. Separate from your save.';
+      const remove = saved || (has && !bundled);
+      const add = !saved && (bundled || !has);
+      const rarity = rarityInfo(c);
+      const meta = cardMeta(c);
+      const setInfo = setMeta(c.set);
+      const hasArt = has || cardImageUrls(c);
+      const stage = meta?.stage && String(meta.stage).replace(/^Stage(\d)$/, 'Stage $1');
+      const mainFacts = facts([
+        ['Rarity', rarity?.label],
+        ['Stage', stage],
+        ['Artist', meta?.illustrator],
+      ]);
+      const extraFacts = facts([
+        ['Language', languages[c.set.lang]],
+        ['Released', setInfo?.releaseDate],
+        ['Card ID', id],
+        ['Category', meta?.category],
+        ['Finishes', variantText(c)],
+        ['Set size', c.set.cards.length + ' cards'],
+        ['Set code', setInfo?.booster?.code || c.set.code],
+      ]);
+      const type = meta?.types?.join(' / ') || meta?.category;
+      const hp = meta?.hp;
+      const owned = this.owned.has(id);
+      dialog.innerHTML = `<div class="viewer-head">
+        <h2 id="gallery-name" aria-live="polite">${escapeText(c.name)}</h2>
+        <button type="button" aria-label="Close" data-close autofocus>${glyph('close')}</button>
+      </div>
+      <div class="viewer-body">
+        <button class="viewer-art" type="button" aria-label="Enlarge card" aria-pressed="false" ${hasArt ? '' : 'disabled'}>
+          ${cardFace(c, true)}${hasArt ? glyph('zoom') : ''}
+        </button>
+        <div class="viewer-info">
+          <div class="viewer-overview">
+            <p class="viewer-set"><span>#${escapeText(c.num)}</span> ${escapeText(c.set.name)}</p>
+            <div class="viewer-stats">
+              ${type ? '<span>' + escapeText(type) + '</span>' : ''}
+              ${hp != null ? '<span>' + escapeText(hp) + ' HP</span>' : ''}
+            </div>
+          </div>
+          <dl class="print-facts">${mainFacts}</dl>
+          <details class="viewer-extra">
+            <summary>More details</summary>
+            <dl class="print-facts">${extraFacts}</dl>
+            <small>${has ? source : hasArt ? 'Card image from TCGdex' : 'No image available'}</small>
+            <small>Photos and checkmarks stay on this device, separate from game rewards.</small>
+            ${remove ? '<button type="button" data-remove>Remove photo</button>' : ''}
+            ${add ? `<button type="button" data-photo>${has ? 'Replace with my photo' : 'Add my photo'}</button><input type="file" hidden ${accept}>` : ''}
+          </details>
+          <button type="button" data-own aria-pressed="${owned}">${owned ? glyph('check') : ''} I have this card at home</button>
+          <p role="status"></p>
+        </div>
+      </div>
+      ${list.length > 1 ? `<div class="viewer-pages">
+        <button type="button" data-move="-1" ${!index ? 'disabled' : ''}>${glyph('back')} Back</button>
+        <span>${count(index + 1)} / ${count(list.length)}</span>
+        <button type="button" data-move="1" ${index === list.length - 1 ? 'disabled' : ''}>Next ${glyph('next')}</button>
+      </div>` : ''}`;
+      const art = dialog.querySelector('.viewer-art');
+      const extra = dialog.querySelector('.viewer-extra');
+      extra.ontoggle = () => {
+        if (extra.open && extra.isConnected)
+          extra.scrollIntoView({ block: 'nearest' });
+      };
+      art.onclick = () => {
+        const enlarged = art.getAttribute('aria-pressed') !== 'true';
+        art.setAttribute('aria-pressed', String(enlarged));
+        art.setAttribute('aria-label', enlarged ? 'Show details' : 'Enlarge card');
+        dialog.querySelector('.viewer-body').scrollTop = 0;
+      };
+      for (const b of dialog.querySelectorAll('[data-move]'))
+        b.onclick = () => step(Number(b.dataset.move));
+      const save = async (edit, photoEdit = true) => {
+        dialog.setAttribute('aria-busy', 'true');
+        const buttons = dialog.querySelectorAll('button:enabled');
+        buttons.forEach((b) => (b.disabled = true));
         try {
           await edit();
+          edited = true;
           render();
+          const details = dialog.querySelector('.viewer-extra');
+          details.open = photoEdit;
+          const target = photoEdit
+            ? details.querySelector('summary')
+            : dialog.querySelector('[data-own]');
+          target.focus();
         } catch {
-          dialog
-            .querySelectorAll('button')
-            .forEach((b) => (b.disabled = false));
+          buttons.forEach((b) => (b.disabled = false));
           dialog.querySelector('[role=status]').textContent =
             'Could not save. Check browser space or try a JPG, PNG or WebP up to 12 MB.';
+        } finally {
+          dialog.removeAttribute('aria-busy');
         }
       };
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
       dialog.querySelector('[data-own]').onclick = () =>
         save(async () => {
-          const owned = this.owned.has(id);
           await access('owned', 'readwrite', (t) =>
             owned ? t.delete(id) : t.put(true, id),
           );
           if (owned) this.owned.delete(id);
           else this.owned.add(id);
-        });
-      if (this.photos.has(id)) {
-        const remove = dialog.querySelector('[data-remove]');
-        remove.onclick = () => {
-          remove.textContent = 'Confirm removal';
-          remove.onclick = () =>
+        }, false);
+      const removeButton = dialog.querySelector('[data-remove]');
+      if (removeButton) {
+        removeButton.onclick = () => {
+          removeButton.textContent = 'Confirm removal';
+          removeButton.onclick = () =>
             save(async () => {
               await removePhoto(id);
             });
         };
-      } else {
-        const input = dialog.querySelector('input');
+      }
+      const input = dialog.querySelector('input[type=file]');
+      if (input) {
         dialog.querySelector('[data-photo]').onclick = () => input.click();
         input.onchange = () => {
           const [file] = input.files;
@@ -504,6 +827,7 @@ class PrintBinder extends HTMLElement {
       }
     };
     render();
+    if (this.dataset.card) dialog.querySelector('.viewer-extra').open = true;
     dialog.showModal();
   }
 }

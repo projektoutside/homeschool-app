@@ -10,24 +10,24 @@ export const modes = {
 };
 export const levels = ['Beginner', 'Explorer', 'Trainer', 'Expert', 'Master'];
 export const series = [
-  ['ember', 'Addition Valley', 'add'],
-  ['violet', 'Subtraction Forest', 'sub'],
-  ['storm', 'Multiplication Mountain', 'mul'],
-  ['ocean', 'Division Ocean', 'div'],
-  ['forest', 'Fraction Islands', 'fraction'],
-  ['cosmic', 'Master Arena', 'mixed'],
+  ['add', 'Addition Valley', 'add'],
+  ['sub', 'Subtraction Forest', 'sub'],
+  ['mul', 'Multiplication Mountain', 'mul'],
+  ['div', 'Division Ocean', 'div'],
+  ['fraction', 'Fraction Islands', 'fraction'],
+  ['mixed', 'Master Arena', 'mixed'],
 ].map(([id, region, mode]) => ({ id, region, mode }));
 // Each milestone grants one product. Its packs use the selected print set.
 export const products = [
-  ['booster', 'Booster Pack', 'Common', 5, 1, ['ember'], '#ff504e'],
-  ['sleeved', 'Sleeved Booster Pack', 'Common', 10, 1, ['violet'], '#ff3499'],
+  ['booster', 'Booster Pack', 'Common', 5, 1, ['add'], '#ff504e'],
+  ['sleeved', 'Sleeved Booster Pack', 'Common', 10, 1, ['sub'], '#ff3499'],
   [
     'blister',
     'Blister Pack',
     'Uncommon',
     15,
     3,
-    ['violet', 'storm', 'ember'],
+    ['sub', 'mul', 'add'],
     '#ffb747',
     ['Promo'],
   ],
@@ -37,7 +37,7 @@ export const products = [
     'Uncommon',
     20,
     2,
-    ['ocean', 'storm'],
+    ['div', 'mul'],
     '#ff425a',
     ['Promo'],
   ],
@@ -47,7 +47,7 @@ export const products = [
     'Uncommon',
     25,
     6,
-    ['storm', 'ocean'],
+    ['mul', 'div'],
     '#27ccff',
   ],
   [
@@ -56,7 +56,7 @@ export const products = [
     'Rare',
     35,
     4,
-    ['ember', 'violet'],
+    ['add', 'sub'],
     '#ff753b',
     ['Promo', 'Jumbo'],
   ],
@@ -66,7 +66,7 @@ export const products = [
     'Rare',
     50,
     9,
-    ['violet', 'forest', 'cosmic'],
+    ['sub', 'fraction', 'mixed'],
     '#ebafff',
     ['Sleeves', 'Dice', 'Promo'],
   ],
@@ -76,7 +76,7 @@ export const products = [
     'Epic',
     75,
     36,
-    ['storm', 'ocean', 'ember'],
+    ['mul', 'div', 'add'],
     '#ffce2d',
   ],
   [
@@ -95,7 +95,7 @@ export const products = [
     'Mythic',
     150,
     16,
-    ['cosmic', 'ember', 'ocean', 'forest'],
+    ['mixed', 'add', 'div', 'fraction'],
     '#ffe693',
     ['Promo', 'Playmat', 'Dice', 'Coin', 'Sleeves'],
   ],
@@ -119,6 +119,12 @@ export const products = [
   extras,
 }));
 export const productFor = (id) => products.find((p) => p.id === id);
+export const ballStyles = [
+  { id: 'red', name: 'Poke Ball', counter: 'bank', rewards: ['booster'], glow: '#ff7949' },
+  { id: 'blue', name: 'Great Ball', counter: 'cards', rewards: ['sleeved', 'blister', 'tin', 'bundle'], glow: '#38ceff' },
+  { id: 'yellow', name: 'Ultra Ball', counter: 'gems', rewards: ['collection', 'trainer', 'display'], glow: '#ffce36' },
+  { id: 'purple', name: 'Master Ball', counter: 'badges', rewards: ['premium', 'ultra', 'case'], glow: '#db76ff' },
+];
 export const rules = {
   packSize: 5,
   collectorSize: 10,

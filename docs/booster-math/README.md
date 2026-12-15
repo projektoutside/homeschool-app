@@ -1,13 +1,24 @@
 # Booster Math
 
-Open **Games → Booster Math** in Homeschool Hub. Play five questions to earn a sealed pack, swipe its seam, then flip five creature cards. The first draw guarantees a missing creature while the selected series is incomplete. Six packs in any series guarantee all six of its creatures.
+Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play**, one of four operations and a difficulty. A short countdown starts a 60-second round. Choose **Practice** before the operation to play ten questions without a clock. The ×7 challenge covers all twelve facts. The original lessons, map, card packs and unlimited desk summons are still available.
+
+## Points and discoveries
+
+Easy, Medium, Hard and Expert start at 10, 14, 18 and 24 points per correct answer. A streak of 1, 3, 5, 10, 15 or 20 earns 1×, 1.5×, 2×, 3×, 4× or 5× respectively. Every seventh question doubles that answer’s points. Three correct after a miss give 5 extra points. Every ten in a row adds two seconds, up to six per timed round. A perfect round of at least five answers earns 25 extra points. Five correct earn a pack.
+
+Timed answers earn 5 XP each and untimed answers earn 3 XP each when correct. Levels take 100 XP. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
+
+One free draw is saved when a round ends with at least one answer. Idle timeouts and abandoned rounds give no rewards. The three sets have equal chances. Odds are 55% Common, 25% Uncommon, 12% Rare, 6% Epic, 1.8% Legendary and 0.2% Mythic. One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies.
+
+**Stash → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 160 and permanent cosmetics. Draws are free and never sold.
 
 ## Run the project
 
 From the repository root, install dependencies with `npm ci`. Start development with `npm run dev`. Select **Play as Guest** at the app sign-in screen, open **Games**, and select **Booster Math**. The standalone development entry is `/Games/BoosterMath/index.html`.
 
 ```powershell
-node --test scripts/boosterMath.test.mjs
+node --test scripts/boosterMath*.test.mjs
+node scripts/boosterMath.balance.mjs
 npm run audit:games
 npm run build
 npm run preview -- --host 127.0.0.1 --port 43179 --strictPort --base /homeschool-app/
@@ -17,12 +28,12 @@ Visit the [app preview](http://127.0.0.1:43179/homeschool-app/) or the [standalo
 
 ## Browser verification
 
-With the preview running, use an installed Playwright runtime with Chromium and WebKit. The suites follow the repository's `PLAYWRIGHT_MODULE` convention and also support a locally resolvable `playwright` package.
+With the preview running, use an installed Playwright runtime with Chromium, WebKit and Firefox. The suites follow the repository's `PLAYWRIGHT_MODULE` convention and also support a locally resolvable `playwright` package.
 
 ```powershell
-$env:PLAYWRIGHT_MODULE='file:///C:/Users/Xator/.codex/mcp/browser-coding/1.0.0/node_modules/playwright/index.mjs'
 $env:BOOSTER_ROOT='http://127.0.0.1:43179/homeschool-app/'
-$env:BOOSTER_QA='D:/DDownloads/Booster Math/QA/Screens'
+$env:BOOSTER_QA=Join-Path $env:TEMP 'BoosterMathQA'
+node scripts/boosterMath.adventure.mjs
 node scripts/boosterMath.browser.mjs
 node scripts/boosterMath.recovery.mjs
 ```
@@ -33,7 +44,10 @@ The app catalog entry lives in `src/data/content/math.ts`. The normal catalog bu
 
 | Module | Responsibility |
 | --- | --- |
-| `catalog.mjs` | Six series, creature artwork, card numbers, rarity weights, rewards and selectable modes |
+| `catalog.mjs` | Math regions, product types, ball rewards and selectable modes |
+| `run-rules.mjs` | Difficulty, combo, rarity, crafting and price tables |
+| `sprint.mjs`, `vault.mjs` | Seeded facts, answer replay, round settlement, local wallet, mastery and verified reward receipts |
+| `adventure-controller.mjs`, `adventure-view.mjs`, `sphere.mjs`, `adventure.css` | Countdown, pause, feedback, results, reveal, ball art, progress and point shop |
 | `math.mjs` | Deterministic problems, distractors, fraction reduction, explanations and counting models across eight modes and five difficulties |
 | `progress.mjs` | Round transitions, achievements, quests, inventory, mastery, imports and schema migration |
 | `store.mjs` | IndexedDB transactions and a revision check for concurrent edits |
@@ -43,23 +57,24 @@ The app catalog entry lives in `src/data/content/math.ts`. The normal catalog bu
 
 Each browser origin has one local player slot. Switching profiles uses export and import. Earned cards, learning history and preferences stay on the device. Opening a pack consumes it, adds its cards, records duplicates and saves the reveal cursor in one transaction. The current math question restores from its seed. A corrupt local record is retained under the recovery key before a fresh profile is created. Exports use version 1.
 
-Five correct answers charge a standard pack. Correct answers move on after a 1.25-second confirmation, including the final answer. Turn off automatic progression in Settings for self-paced reading. After a miss, read the hint and choose another answer immediately. The first five Beginner successes in each skill use smaller numbers. Practice awards XP, ten-question challenges award packs, and optional daily quests award gems. The adventure has eighteen stages. An adjustable pace challenge awards a bonus when its time goal is met. The round can still be completed after that goal.
+The challenge wallet starts with the previous profile’s XP once. The new progress record travels with the existing v1 save. The game recalculates scores from the recorded choices and closes the round in the same transaction as the reward. Reopening a reveal never grants it again. These local rewards are separate from Hub account balances. An editable offline save cannot establish ownership for a server. Export the save before changing browser origins or devices.
+
+In the original lessons, correct answers move on after a 1.25-second confirmation. Turn off automatic progression in Settings for self-paced reading. After a miss, read the hint and choose another answer. The first five Beginner successes in each skill use smaller numbers. Optional daily quests award gems. The adventure has eighteen stages.
 
 The standalone service worker caches the game after the first successful online visit. Serve over HTTPS or localhost. When updating shipped runtime assets, advance the game cache version in `sw.js`.
 
 ## Art and sound
 
-The collector layout uses the 36 original WebP illustrations. `collectibles.mjs` and `collectibles.css` build card faces, foil wraps and emblems from the catalog. The finish follows the existing rarity. Each set has six slots in My Cards. Tap a set to filter the binder, then tap it again to show all sets. The last three favorites appear on Home, with featured creatures filling empty spaces. In practice mode a featured card takes the place of the earnable pack.
+The desk uses the supplied room image in `art/collector-room.png`. The game loads card records from the local catalog. A saved photo takes priority over an available catalog image. A numbered sleeve marks a missing card image.
 
-The original “Create Math Game UI” concepts, stadium and pack files remain available as references. Eight ElevenLabs effects cover taps, answers, foil, reveals and milestones. A ninth asset supplies the optional looping arena music. The MP3s are cached for offline playback.
+In **My Cards**, the three grid buttons show large, medium or small cards. The album and Gallery remember their sizes separately in this browser. Open the sliders button beside search for set details, sorting and filters.
+
+Open **Poke Shop → Card Packs** and choose a product. Tap its picture to enlarge it, or use the photo control to add your own picture. Each set can have a different photo for the loose pack and for each outer package. Opening a box reveals the loose pack inside.
+
+When a matching photo is unavailable, `packaging.mjs` builds a desk preview from the room artwork. The shop, Stash, and summons share the same product display. Long collections, expanded settings, short screens and zoomed layouts allow contained scrolling so every control stays reachable.
+
+**Breath and Wood** loops on Home and pauses when you leave the desk or summon an item. If playback needs a tap, tap the desk lamp. **Settings → Home music** starts at 28%. Set it to zero to silence the song. The game music and sound effects have separate controls. The service worker caches the local audio files for offline playback.
 
 Fredoka SemiBold is used for headings, math problems and key controls. Nunito Sans ExtraBold is used for instructions and smaller labels. Both fonts are cached for offline play. Their licenses are in `public/Games/BoosterMath/fonts/`.
 
-The following images show the original design before the collector layout. Runtime equations, odds and rewards come from the game code.
-
-- [Core game guide](guide.webp)
-- [Learning guide](learning-guide.webp)
-- [Collection guide](collection-guide.webp)
-- [Home through pack opening](screens-1.webp)
-- [Reveals, album and learning screens](screens-2.webp)
 - [Validation and remaining coverage](QA.md)

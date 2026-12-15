@@ -9,15 +9,21 @@ import {
   productFor,
 } from './catalog.mjs';
 import { productArt, productKey } from './products.mjs';
+import { packagingPreview } from './packaging.mjs';
+import { albumSize, glyph } from './card-views.mjs';
+import { deskHome } from './desk.mjs';
+import { navArt } from './desk-art.mjs';
 import { badges, quests } from './progress.mjs';
+import {weeklyView, summonView, avatarArt} from './adventure-view.mjs';
 import { currentQuestion } from './math.mjs';
 import {
   icon,
   cardFace,
   packImage,
   setStrip,
-  showcase,
   revealTrack,
+  cardSourceText,
+  rarityLabel,
 } from './collectibles.mjs';
 import {
   setById,
@@ -28,7 +34,17 @@ import {
   languages,
   normalize,
   collected,
+  bundledAssets,
+  bundledChoice,
 } from './library.mjs';
+import {
+  cardMeta,
+  setMeta,
+  rarityInfo,
+  variantText,
+  printDescription,
+  catalogStatus,
+} from './tcgdex.mjs';
 export { escapeText };
 export const btn = (label, action, style = '', extra = '') =>
   `<button type="button" data-act="${action}" class="${style}" ${extra}>${label}</button>`;
@@ -58,7 +74,7 @@ const mastery = (s, k) => s.stats[k].solved;
 export function hud(s) {
   return (
     btn(
-      `${avatar(s.avatar)}<span><b>${escapeText(s.name)}</b><small>Level ${levelOf(s.xp)} · ${s.xp % 100}/100 XP</small>${progress(s.xp % 100, 100, 'Level progress')}</span>`,
+      `${s.journey.equipped.avatar?avatarArt(s.journey.equipped.avatar):avatar(s.avatar)}<span><b>${escapeText(s.name)}</b><small>Level ${levelOf(s.xp)} · ${s.xp % 100}/100 XP</small>${progress(s.xp % 100, 100, 'Level progress')}</span>`,
       'profile',
       'player',
     ) +
@@ -78,7 +94,7 @@ export function navigation(page, s) {
   ]
     .map(([id, name]) =>
       btn(
-        `${icon(id)}${name}${id === 'packs' && s.packs.length ? '<span class="ready">' + s.packs.length + '</span>' : ''}`,
+        `${navArt(id)}${name}${id === 'packs' && s.packs.length ? '<span class="ready">' + s.packs.length + '</span>' : ''}`,
         id,
         page === id ? 'active' : '',
         page === id ? 'aria-current="page"' : '',
@@ -92,25 +108,6 @@ function tile(label, action, icon, tail = '', style = '') {
     action,
     'tile ' + style,
   );
-}
-function entry(s, u) {
-  const active = s.reveal
-    ? 'Resume opening'
-    : s.session
-      ? 'Resume round'
-      : 'Play';
-  return `<div class="home-scene">
-    <div class="home-art">${showcase(s)}
-      <div class="home-library">${btn(icon('collection') + ' My Cards <strong>' + unique(s) + '</strong>', 'collection', 'binder-link')}${btn('Card photos', 'prints', 'binder-link')}</div>
-    </div>
-    <div class="home-controls">
-      <small class="eyebrow">${icon('cosmic')} Collector Edition ${icon('cosmic')}</small>
-      <h1 class="logo">Booster <i>Math</i></h1>
-      <p>${s.reveal ? 'Your cards are ready to reveal.' : s.session ? 'Pick up where you left off.' : 'Solve five questions. Open a pack.'}</p>
-      ${btn(icon('play') + active, 'play', 'gold play')}
-      ${tile('Practice', 'practice', icon('practice'))}
-      ${tile('Challenges', 'challenges', icon('quests'))}
-    </div></div>`;
 }
 function modeScreen(s, u) {
   return (
@@ -129,7 +126,10 @@ function modeScreen(s, u) {
       .join('')}</div>` +
     (u.style === 'practice'
       ? btn('Practice my weakest skill', 'weak', 'wide')
-      : '')
+      : '<div class="desk-extras">' +
+        btn(icon('practice') + ' Practice', 'practice') +
+        btn(icon('quests') + ' Challenges', 'challenges') +
+        '</div>')
   );
 }
 function difficulty(s, u) {
@@ -153,12 +153,12 @@ function shelfLink(s) {
     'shelf-link',
   );
 }
-function productShelf(s) {
+function productShelf(s, u) {
   const next = products.find((p) => p.unlock > s.solved);
-  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>Collector Shelf</h1></div>${btn('‹ Packs', 'packs')}</div>
+  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>${u.shopShelf ? 'Card Packs' : 'Collector Shelf'}</h1></div>${u.shopShelf ? btn('‹ Shop', 'shop') : btn('‹ Packs', 'packs')}</div>
  ${next ? `<div class="next-unlock">${next.unlock - s.solved} more to unlock ${next.name}${progress(s.solved, next.unlock, 'Next product')}</div>` : '<p>All 11 rewards unlocked!</p>'}
  <div class="product-grid">${products
-   .map((p, i) => {
+   .map((p) => {
      const opened = s.productOpens[p.id] ?? 0,
        locked = s.solved < p.unlock;
      const status = locked
@@ -169,7 +169,8 @@ function productShelf(s) {
            ? p.count - opened + ' left'
            : 'Ready!';
      return btn(
-       `<span>${String(i + 1).padStart(2, '0')} · ${p.tier}</span>${productArt(p, s.selected)}<b>${p.name}</b><small>${status}</small>`,
+       `<span>${p.tier}</span>${productArt(p, s.selected)}<b>${p.name}</b>
+        <span class="pack-status"><span class="pack-count">${p.count} ${p.count === 1 ? 'pack' : 'packs'}</span><small>${status}</small></span>`,
        'product/' + p.id,
        'product-tile ' + (locked ? 'locked' : ''),
        `style="--accent:${p.color}"`,
@@ -182,20 +183,57 @@ function sleevePhoto(setId) {
   return photoIds.has(id)
     ? '<local-photo data-id="' +
         id +
-        '" data-label="Card sleeve"></local-photo>'
+        '" data-size="full" data-label="Card sleeve"></local-photo>'
     : '';
 }
+const extraSlots = {
+  Promo: 'promo',
+  Jumbo: 'jumbo',
+  Dice: 'dice',
+  Coin: 'coin',
+  Playmat: 'playmat',
+};
+function extraPhoto(kind, setId) {
+  const slot = extraSlots[kind];
+  if (!slot) return '';
+  const scoped = 'extra:' + slot + ':' + setId;
+  return photoIds.has(scoped)
+    ? scoped
+    : photoIds.has('extra:' + slot)
+      ? 'extra:' + slot
+      : '';
+}
+function suppliedDesignCount(id) {
+  return bundledAssets.get(id)?.length || 0;
+}
+function variantButton(id, label) {
+  const count = suppliedDesignCount(id);
+  if (count < 2) return '';
+  const chosen = Math.min(bundledChoice.get(id) ?? 0, count - 1) + 1;
+  return btn(label + ' ' + chosen + ' / ' + count, 'variant/' + id, 'link');
+}
 function keepsake(p, kind, setId) {
-  if (kind === 'Sleeves' && photoIds.has('sleeve:' + setId))
-    return sleevePhoto(setId);
-  if (kind === 'Dice') return '⚄';
-  return icon(kind === 'Coin' ? 'star' : p.sets[0]);
+  const slot =
+    kind === 'Sleeves'
+      ? photoIds.has('sleeve:' + setId)
+        ? 'sleeve:' + setId
+        : ''
+      : extraPhoto(kind, setId);
+  if (slot)
+    return `<local-photo data-id="${slot}" data-size="full" data-label="${kind}"></local-photo>`;
+  return packagingPreview(kind);
 }
 export function inspectExtra(s, id, n) {
   const p = productFor(id),
     kind = p?.extras[n];
   if (!kind) return '';
-  return `<small>${p.name} · ${s.productOpens[id] ? 'Collected' : 'Preview'}</small><h2>${kind}${['Jumbo', 'Promo'].includes(kind) ? ' card' : ''}</h2><div class="inspect-extra"><span class="souvenir ${kind}">${keepsake(p, kind, s.selected)}</span></div>`;
+  const slot =
+    kind === 'Sleeves' ? 'sleeve:' + s.selected : extraPhoto(kind, s.selected);
+  const source =
+    slot && photoIds.has(slot)
+      ? 'Your supplied photo'
+      : 'Desk preview';
+  return `<small>${p.name} · ${s.productOpens[id] ? 'Collected' : 'Preview'}</small><h2>${kind}${['Jumbo', 'Promo'].includes(kind) ? ' card' : ''}</h2><div class="inspect-extra"><span class="souvenir ${kind}">${keepsake(p, kind, s.selected)}</span></div><small class="extra-source">${source}</small>`;
 }
 function coverButton(id, label) {
   return btn(
@@ -203,6 +241,15 @@ function coverButton(id, label) {
     'cover/' + id,
     'link',
   );
+}
+export function inspectProduct(s, id) {
+  const product = productFor(id);
+  if (!product) return '';
+  return `<div class="package-viewer" data-tilt>
+    <h2>${product.name}</h2>
+    ${productArt(product, s.selected, true)}
+    <small>${escapeText(setById[s.selected].name)} · ${photoIds.has(productKey(product, s.selected)) ? 'Your photo' : 'Desk preview'}</small>
+  </div>`;
 }
 function productDetail(s, id) {
   const p = productFor(id),
@@ -219,8 +266,18 @@ function productDetail(s, id) {
         : p.count + ' packs · 10 cards each';
   return `<div class="product-view" style="--accent:${p.color}">
  <div class="shelf-header">${btn('‹ Shelf', 'products')}<small>${p.tier} · ${index + 1} / ${products.length}</small></div>
- <div class="product-stage" data-tilt>${btn('‹', 'product/' + products.at(index - 1).id, 'arrow', 'aria-label="Previous item"')}${productArt(p, s.selected)}${btn('›', 'product/' + products[(index + 1) % products.length].id, 'arrow', 'aria-label="Next item"')}</div>
- <section><h1>${p.name}</h1>${coverButton(productKey(p, s.selected), 'box photo')}<p>${id === 'tin' ? 'Mini Tin · ' : id === 'display' ? 'Booster Display · ' : ''}${contents}</p>
+ <div class="product-stage" data-tilt>
+   ${btn('‹', 'product/' + products.at(index - 1).id, 'arrow', 'aria-label="Previous item"')}
+   ${productArt(p, s.selected, true)}
+   ${btn('<span aria-hidden="true">⤢</span>', 'inspect-product', 'package-zoom', 'aria-label="Enlarge product"')}
+   ${btn('›', 'product/' + products[(index + 1) % products.length].id, 'arrow', 'aria-label="Next item"')}
+ </div>
+ <section><h1>${p.name}</h1><p>${contents}</p>
+ <div class="photo-actions">
+   <small class="art-source">${photoIds.has(productKey(p, s.selected)) ? 'Your supplied packaging image' : 'Desk preview · ' + escapeText(set.name)}</small>
+   ${coverButton(productKey(p, s.selected), id === 'booster' ? 'pack art' : 'photo')}
+   ${variantButton(productKey(p, s.selected), 'Packaging design')}
+ </div>
  ${p.extras.length ? `<div class="souvenirs"><small>${opened ? 'Your keepsakes' : 'Keepsakes with the first pack'}</small><div>${p.extras.map((kind, n) => btn(`<span class="souvenir ${kind}">${keepsake(p, kind, s.selected)}</span>${kind}`, 'extra/' + n)).join('')}</div></div>` : ''}
  ${
    locked
@@ -232,19 +289,19 @@ function productDetail(s, id) {
  ${s.reveal ? btn('Resume opening', 'resume', 'gold wide') : locked ? btn(s.session ? 'Resume round' : 'Play to unlock', 'play', 'gold wide') : empty ? btn('My Cards', 'collection', 'gold wide') : btn(opened ? 'Open next pack' : p.count > 1 ? 'Open first pack' : 'Open pack', 'open-product/' + id, 'gold wide')}
  </section></div>`;
 }
+function setChoices(s, set) {
+  const list = sets.filter((x) => x.lang === set.lang);
+  return list.map((x) => [
+    x.id,
+    x.name + ' · ' + x.code + (s.packs.some((p) => p.id === x.id) ? ' ✓' : ''),
+  ]);
+}
 function picker(s) {
   const set = setById[s.selected];
-  const list = sets.filter((x) => x.lang === set.lang);
   return `<div class="set-picker">${select('Language', 'language', Object.entries(languages), set.lang)}${select(
     'Card set',
     'selected',
-    list.map((x) => [
-      x.id,
-      x.name +
-        ' · ' +
-        x.code +
-        (s.packs.some((p) => p.id === x.id) ? ' ✓' : ''),
-    ]),
+    setChoices(s, set),
     set.id,
   )}</div>`;
 }
@@ -265,7 +322,7 @@ function packsScreen(s, u) {
     ) +
     picker(s) +
     `<div class="carousel scene-art" data-swipe="packs"><div class="side-packs" aria-hidden="true">${neighbors.map((p) => packImage(p)).join('')}</div>${btn('‹', 'prev-pack', 'arrow', 'aria-label="Previous set"')}${packImage(set)}${btn('›', 'next-pack', 'arrow', 'aria-label="Next set"')}</div>
- <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton('pack:' + set.id, 'pack art')}${coverButton('sleeve:' + set.id, 'sleeve')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
+ <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton('pack:' + set.id, 'pack art')}${variantButton('pack:' + set.id, 'Pack design')}${coverButton('sleeve:' + set.id, 'sleeve')}${variantButton('sleeve:' + set.id, 'Sleeve design')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
     (s.reveal
       ? btn('Resume opening', 'resume', 'gold wide')
       : bank
@@ -381,6 +438,7 @@ function unlocked(s, u) {
       escapeText(set.name),
     ) +
     `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round XP', (u.reward?.goal || 5) * rules.answerXP + (u.reward?.bonus || 0))}</div>` +
+    (u.reward?.drop?summonView(s,u.reward,u.reward.revealed?'shown':u.phase):'') +
     (unlocked
       ? btn(
           icon('packs') + ' New · ' + unlocked.name,
@@ -401,6 +459,7 @@ function unlocked(s, u) {
 function reveal(s) {
   const v = s.reveal,
     product = productFor(v.product),
+    remaining = v.summoned && s.summons.find(p => p.product === v.product && p.pack === v.pack),
     set = setById[v.pack],
     item = v.items[v.index],
     c = cardById[item.id];
@@ -409,7 +468,7 @@ function reveal(s) {
       heading(
         'Break the seal',
         escapeText(set.name),
-        product
+        v.summoned ? product.name + ' · ' + v.items.length + ' cards' : product
           ? product.name +
               ' · ' +
               s.productOpens[v.product] +
@@ -417,7 +476,7 @@ function reveal(s) {
               product.count
           : 'Swipe across the foil seam or tap below.',
       ) +
-      `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">${packImage(set, 'tearable', product)}<div class="rising-back">${icon('cosmic')}</div></div>` +
+      `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">${packImage(set, 'tearable', product)}<div class="rising-back" aria-hidden="true"></div></div>` +
       btn('Tear open', 'tear', 'gold wide') +
       btn('Skip to results', 'all', 'link')
     );
@@ -432,7 +491,10 @@ function reveal(s) {
       (v.completed
         ? row('Set complete!', '+' + rules.completionXP + ' XP')
         : '') +
-      (product
+      (v.summoned
+        ? (remaining ? btn('Open next pack · ' + remaining.left, 'next-summon', 'wide') : '') +
+          btn('Back to Stash', 'results-stash', 'wide')
+        : product
         ? btn('Back to ' + product.name, 'results-product', 'wide')
         : '') +
       btn('My Cards', 'results-album', 'gold wide') +
@@ -444,9 +506,9 @@ function reveal(s) {
       v.flipped ? 'Card #' + escapeText(c.num) : 'Card reveal',
       escapeText(set.name) + ' · ' + (v.index + 1) + ' / ' + v.items.length,
     ) +
-    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><span>${icon('gem')}</span><b>Booster Math</b><small>${escapeText(set.name)}</small>${sleevePhoto(set.id)}</div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
+    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><b>Tap to flip</b><small>${escapeText(set.name)}</small>${sleevePhoto(set.id)}</div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
     (v.flipped
-      ? `<p class="center pull">${item.isNew ? 'New discovery' : 'Duplicate'} · ${photoIds.has(c.id) ? 'My photo' : '#' + escapeText(c.num)}</p>`
+      ? `<p class="center pull">${item.isNew ? 'New discovery' : 'Duplicate'} · ${escapeText([rarityLabel(c), cardSourceText(c)].filter(Boolean).join(' · '))} · #${escapeText(c.num)}</p>`
       : '') +
     btn(
       v.flipped
@@ -466,12 +528,23 @@ const albumSet = (s, u) => setById[u.archive ? 'archive' : s.selected];
 export function albumGrid(s, u) {
   const set = albumSet(s, u);
   const query = normalize(u.search || '').trim();
+  const setTerms = normalize(
+    set.name +
+      ' ' +
+      set.code +
+      ' ' +
+      set.lang +
+      (set.lang === 'ja' ? ' japanese jp 日本語' : ' english'),
+  );
   const filtered = set.cards.filter(
     (c) =>
       (!query ||
-        normalize(c.name + ' #' + c.num + ' ' + c.id).includes(query)) &&
+        normalize(c.name + ' #' + c.num + ' ' + c.id + ' ' + setTerms).includes(
+          query,
+        )) &&
       (!u.favs || s.favorites.includes(c.id)) &&
       (!u.ownedOnly || s.owned[c.id]) &&
+      (!u.missingOnly || !s.owned[c.id]) &&
       (!u.duplicates || s.owned[c.id]?.count > 1) &&
       (!u.archive || s.owned[c.id]),
   );
@@ -485,12 +558,13 @@ export function albumGrid(s, u) {
     .slice(page * perPage, (page + 1) * perPage)
     .map((c) => {
       const own = s.owned[c.id];
+      const rarity = rarityLabel(c);
       return btn(
         cardFace(c) +
           '<span class="catalog-name">' +
           escapeText(c.name) +
           '</span>' +
-          `<small>${s.favorites.includes(c.id) ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
+          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${s.favorites.includes(c.id) ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}${rarity ? ' · ' + escapeText(rarity) : ''}</small>`,
         'card/' + escapeText(c.id),
         'album-card ' + (own ? '' : 'unowned'),
         'aria-label="' +
@@ -499,7 +573,9 @@ export function albumGrid(s, u) {
               c.num +
               ' · ' +
               c.name +
-              (own ? ' · ' + own.count + ' copies' : ' · missing'),
+              (own ? ' · ' + own.count + (own.count === 1 ? ' copy' : ' copies') : ' · missing') +
+              (s.favorites.includes(c.id) ? ' · Favorite' : '') +
+              (rarity ? ' · ' + rarity : ''),
           ) +
           '"',
       );
@@ -529,26 +605,11 @@ export function albumGrid(s, u) {
 }
 function collection(s, u) {
   const set = albumSet(s, u);
-  const total = set.cards.reduce((n, c) => n + (s.owned[c.id]?.count || 0), 0);
-  const extra = total - collected(s, set);
+  const owned = collected(s, set);
+  const extra = set.cards.reduce((n, c) => n + (s.owned[c.id]?.count || 0), 0) - owned;
   const archived = setById.archive.cards.some((c) => s.owned[c.id]);
   const started = sets.filter((set) => set.cards.some((c) => s.owned[c.id]));
-  return (
-    heading(
-      'My Cards',
-      unique(s) +
-        ' collected · ' +
-        started.length +
-        (started.length === 1 ? ' set started' : ' sets started'),
-    ) +
-    btn(
-      icon('collection') +
-        '<span>Pokémon TCG catalog</span><strong>Photos ›</strong>',
-      'prints',
-      'shelf-link print-link',
-    ) +
-    (u.archive ? '' : picker(s)) +
-    (started.length > 1 && !u.archive
+  const binders = (started.length > 1 && !u.archive
       ? select(
           'My binders',
           'binder',
@@ -568,39 +629,167 @@ function collection(s, u) {
           s.selected,
         )
       : '') +
-    (archived
-      ? btn(u.archive ? 'Back to sets' : 'Past rewards', 'archive', 'wide')
-      : '') +
-    `<div class="panel album-search"><div>${setStrip(set, s)}<small>${extra} extra copies${set.gap ? ' · ' + set.cards.length + ' of ' + set.gap + ' listed' : ''}</small></div>
- <label>Find in this set<input data-field="search" type="search" maxlength="60" placeholder="Name or number" value="${escapeText(u.search || '')}"></label>
- <details ${u.filters ? 'open' : ''}><summary>Album filters</summary><div class="filters">${select(
-   'Sort',
-   'sort',
-   [
-     ['owned', 'Collected first'],
-     ['number', 'Card number'],
-     ['name', 'Name'],
-   ],
-   u.sort,
- )}${check('Favorites', 'favs', u.favs)}${check('Owned only', 'ownedOnly', u.ownedOnly)}${check('Duplicates', 'duplicates', u.duplicates)}</div></details></div><div id="grid">${albumGrid(s, u)}</div>`
+    (archived && !u.archive
+      ? btn('Past rewards', 'archive', 'wide')
+      : '');
+  const controls = u.archive ? btn('‹ Back to sets', 'archive', 'album-back') : `
+    <label class="album-language" title="${languages[set.lang]}">
+      <span aria-hidden="true">${set.lang === 'ja' ? 'JP' : 'EN'}</span>
+      <select data-field="language" aria-label="Language">${options(Object.entries(languages), set.lang)}</select>
+    </label>
+    <label class="album-set" title="${escapeText(set.name)}">
+      <span aria-hidden="true">${escapeText(set.name)}</span>
+      <strong>${owned}/${set.cards.length}</strong>
+      ${progress(owned, set.cards.length, 'Set progress')}
+      <select data-field="selected" aria-label="Card set">${options(setChoices(s, set), set.id)}</select>
+    </label>`;
+  return (
+    `<section class="album-tools" aria-label="My Cards controls">
+      <div class="album-top">
+        <div><h1>My Cards</h1><small>${unique(s).toLocaleString('en-US')} collected</small></div>
+        ${btn('Gallery ›', 'prints', 'album-gallery', 'aria-label="Browse all in Card Gallery"')}
+        ${albumSize.controls()}
+      </div>
+      <div class="album-pick">
+        ${controls}
+        <label class="album-find" title="Find in this set">
+          ${glyph('search')}
+          <input data-field="search" aria-label="Find in this set" type="search" maxlength="60" placeholder="Name or number" value="${escapeText(u.search || '')}">
+        </label>
+      </div>
+      <details class="album-options" ${u.filters ? 'open' : ''}>
+        <summary aria-label="Album filters" title="Album filters and set details">${glyph('filters')}<span>Filters</span></summary>
+        <div class="panel">
+          <div class="filters">
+            ${select('Sort', 'sort', [
+              ['owned', 'Collected first'],
+              ['number', 'Card number'],
+              ['name', 'Name'],
+            ], u.sort)}
+            ${check('Favorites', 'favs', u.favs)}
+            ${check('Owned only', 'ownedOnly', u.ownedOnly)}
+            ${check('Missing only', 'missingOnly', u.missingOnly)}
+            ${check('Duplicates', 'duplicates', u.duplicates)}
+          </div>
+          ${binders}
+          <div>${setStrip(set, s)}
+            <small>${started.length} ${started.length === 1 ? 'set' : 'sets'} started · ${extra} extra ${extra === 1 ? 'copy' : 'copies'}${set.gap ? ' · ' + set.cards.length + ' of ' + set.gap + ' listed' : ''}</small>
+          </div>
+        </div>
+      </details>
+    </section>
+    <div id="grid" data-size="${albumSize.value}">${albumGrid(s, u)}</div>` +
+    (() => {
+      const status = catalogStatus();
+      return `<div class="tcgdex-panel"><small class="tcgdex-status" data-tcgdex-status>TCGdex catalog · ${status.detailsCount.toLocaleString('en-US')} cards synced${status.imageCount ? ' · ' + status.imageCount.toLocaleString('en-US') + ' official images' : ''}${status.syncedAt ? ' · synced ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</small>${btn('Check TCGdex updates', 'tcgdex-sync', 'link')}</div>`;
+    })()
   );
 }
 function detail(s, u) {
   const c = cardById[u.card],
     set = setById[c.series],
     own = s.owned[c.id];
+  const meta = cardMeta(c);
+  const setInfo = setMeta(set);
+  const rarity = rarityInfo(c);
+  const info = [
+    row('Catalog', escapeText(c.name)),
+    row('Card ID', escapeText(c.id)),
+    row('Artwork', escapeText(cardSourceText(c, true))),
+    row(
+      'Rarity',
+      meta
+        ? rarity
+          ? `<span class="rarity-value rarity-${rarity.tier}">${escapeText(rarity.label)}</span>`
+          : 'Unspecified'
+        : 'Not synced',
+    ),
+    meta?.category ? row('Category', escapeText(meta.category)) : '',
+    meta?.hp !== undefined && meta?.hp !== null
+      ? row('HP', escapeText(meta.hp))
+      : '',
+    meta?.types?.length ? row('Type', escapeText(meta.types.join(' / '))) : '',
+    meta?.illustrator
+      ? row('Illustrator', escapeText(meta.illustrator))
+      : '',
+    meta?.stage || meta?.suffix
+      ? row(
+          'Stage',
+          escapeText([meta.stage, meta.suffix].filter(Boolean).join(' ')),
+        )
+      : '',
+    meta?.legal
+      ? row(
+          'Legal',
+          [meta.legal.standard ? 'Standard' : '', meta.legal.expanded ? 'Expanded' : '']
+            .filter(Boolean)
+            .join(' · ') || 'Not legal',
+        )
+      : '',
+    meta
+      ? row(
+          'Print variants',
+          meta.variants?.length ? escapeText(variantText(c)) : 'None listed',
+        )
+      : '',
+    meta?.prints?.length
+      ? row(
+          'Printings',
+          escapeText(meta.prints.length + ' · ' + printDescription(c)),
+        )
+      : '',
+    setInfo?.releaseDate
+      ? row('Release date', escapeText(setInfo.releaseDate))
+      : '',
+    languages[set.lang] ? row('Language', escapeText(languages[set.lang])) : '',
+    setInfo
+      ? row(
+          'Set total',
+          escapeText(
+            (setInfo.official ?? setInfo.total ?? 0) +
+              ' official · ' +
+              (setInfo.total ?? 0) +
+              ' listed',
+          ),
+        )
+      : '',
+    setInfo?.booster?.code
+      ? row('Booster code', escapeText(setInfo.booster.code))
+      : '',
+    row(own ? 'First collected' : 'Collection', own ? own.date : 'Missing'),
+    row('Copies', own?.count || 0),
+  ]
+    .filter(Boolean)
+    .join('');
   return (
     heading('Card #' + escapeText(c.num), escapeText(set.name)) +
-    `<div class="detail-art ${u.zoom ? 'zoom' : ''}" data-tilt>${cardFace(c, true)}</div><div class="panel">${row('Catalog', escapeText(c.name))}${row(own ? 'First collected' : 'Collection', own ? own.date : 'Missing')}${row('Copies', own?.count || 0)}</div><div class="duo">${btn(u.zoom ? 'Zoom out' : 'Zoom in', 'zoom')}${btn(s.favorites.includes(c.id) ? 'Unfavorite' : 'Favorite', 'favorite', '', own ? '' : 'disabled')}</div>` +
+    `<div class="detail-art ${u.zoom ? 'zoom' : ''}" data-tilt>${cardFace(c, true)}</div><div class="panel">${info}</div><div class="duo">${btn(u.zoom ? 'Zoom out' : 'Zoom in', 'zoom')}${btn(s.favorites.includes(c.id) ? 'Unfavorite' : 'Favorite', 'favorite', '', own ? '' : 'disabled')}</div>` +
+    btn('Full-screen inspection', 'inspect-card', 'wide') +
     (set.id === 'archive'
       ? ''
       : btn(
-          photoIds.has(c.id) ? 'Manage photo' : 'Add my photo',
+          photoIds.has(c.id) ? 'Manage image' : 'Add image',
           'photo',
           'wide',
         )) +
     btn('Back to album', 'collection', 'wide')
   );
+}
+export function fullInspect(s, u) {
+  const c = cardById[u.card],
+    set = setById[c.series],
+    meta = cardMeta(c),
+    rarity = rarityInfo(c);
+  const details = [
+    rarity?.label,
+    meta?.hp !== undefined && meta?.hp !== null ? meta.hp + ' HP' : '',
+    meta?.types?.join(' / '),
+    meta?.illustrator,
+    meta?.variants?.length ? variantText(c) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return `<small>${escapeText(set.name)} · #${escapeText(c.num)}</small><h2>${escapeText(c.name)}</h2><div class="card-lightbox">${cardFace(c, true)}</div><p class="center">${escapeText(cardSourceText(c, true))}</p>${details ? `<p class="center lightbox-meta">${escapeText(details)}</p>` : ''}`;
 }
 function map(s) {
   return (
@@ -621,7 +810,7 @@ function questsView(s) {
           `<div class="panel quest">${icon('quests')}${row(label, Math.min(s.daily[id], goal) + ' / ' + goal)}${progress(s.daily[id], goal, label)}${btn(s.daily.claimed.includes(id) ? 'Claimed' : 'Claim 15 XP + 3 gems', 'claim/' + id, 'wide', s.daily[id] < goal || s.daily.claimed.includes(id) ? 'disabled' : '')}</div>`,
       )
       .join('') +
-    btn('Achievements', 'achievements', 'wide')
+    '<div class="duo">' + btn('Challenges', 'challenges') + btn('Achievements', 'achievements') + '</div>' + weeklyView(s)
   );
 }
 function achievementView(s) {
@@ -631,6 +820,7 @@ function achievementView(s) {
       'Milestones',
       s.badges.length + ' of ' + badges.length + ' earned',
     ) +
+    '<div class="duo">' + btn('My progress','journey','gold') + btn('My balls','vault') + '</div>' +
     badges
       .map(
         ([id, name]) =>
@@ -676,7 +866,11 @@ function settings(s) {
   const t = s.settings;
   return (
     heading('Settings', 'Play preferences') +
-    `<div class="panel stack">${['music', 'sound'].map((k) => `<label>${k === 'music' ? 'Music volume' : 'Effects volume'}<input data-field="${k}" type="range" min="0" max="100" value="${t[k]}"></label>`).join('')}${select(
+    `<div class="panel stack">${Object.entries({
+      homeMusic: 'Home music · Breath and Wood',
+      music: 'Game music volume',
+      sound: 'Effects volume',
+    }).map(([k, label]) => `<label>${label}<input data-field="${k}" type="range" min="0" max="100" value="${t[k]}"></label>`).join('')}${select(
       'Preferred difficulty',
       'difficulty',
       levels.map((v, i) => [i, v]),
@@ -698,7 +892,11 @@ function settings(s) {
         ['light', 'Light'],
       ],
       t.quality,
-    )}${check('Holographic lighting', 'holo', t.holo)}${check('Show hint button', 'hints', t.hints) + check('Automatically move to the next question', 'autoAdvance', t.autoAdvance)}${check('High contrast', 'contrast', t.contrast)}</div><div class="duo">${btn('Export save', 'export')}${btn('Import save', 'import')}</div>` +
+    )}${check('Holographic lighting', 'holo', t.holo)}${check('Vibration', 'haptics', t.haptics)}${check('Show hint button', 'hints', t.hints) + check('Automatically move to the next question', 'autoAdvance', t.autoAdvance)}${check('High contrast', 'contrast', t.contrast)}</div><div class="duo">${btn('Export save', 'export')}${btn('Import save', 'import')}</div>` +
+    (() => {
+      const status = catalogStatus();
+      return `<div class="tcgdex-panel"><small class="tcgdex-status" data-tcgdex-status>TCGdex catalog · ${status.detailsCount.toLocaleString('en-US')} cards synced · ${status.imageCount.toLocaleString('en-US')} official images${status.syncedAt ? ' · ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</small>${btn('Check TCGdex updates', 'tcgdex-sync', 'link')}</div>`;
+    })() +
     btn('Player profile', 'profile', 'wide') +
     btn('Reset progress', 'reset', 'link') +
     (window.parent !== window ? btn('Exit to Games', 'exit', 'wide') : '')
@@ -707,7 +905,7 @@ function settings(s) {
 export function screen(s, u) {
   switch (u.page) {
     case 'home':
-      return entry(s, u);
+      return deskHome(s);
     case 'modes':
       return modeScreen(s, u);
     case 'difficulty':
@@ -715,7 +913,7 @@ export function screen(s, u) {
     case 'packs':
       return packsScreen(s, u);
     case 'products':
-      return productShelf(s);
+      return productShelf(s, u);
     case 'product':
       return productDetail(s, u.product);
     case 'round':

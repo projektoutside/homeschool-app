@@ -35,7 +35,11 @@ for (const engine of [chromium, webkit]) {
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('request', (r) => {
-      if (!r.url().startsWith(base) && !r.url().startsWith('blob:'))
+      if (
+        !r.url().startsWith(base) &&
+        !r.url().startsWith('blob:') &&
+        !r.url().startsWith('https://assets.tcgdex.net/')
+      )
         errors.push(r.url());
     });
     const click = async (sel) => {
@@ -47,6 +51,10 @@ for (const engine of [chromium, webkit]) {
       );
     };
     const act = (id) => click('[data-act="' + id + '"]');
+    const showFilters = async () => {
+      if (!(await p.locator('[data-options][aria-expanded=true]').count()))
+        await click('[data-options]');
+    };
     const check = async (name) => {
       const dims = await p.evaluate(() => {
         const el = document.querySelector('main');
@@ -77,32 +85,106 @@ for (const engine of [chromium, webkit]) {
     });
     await act('confirm');
     await act('collection');
+    const albumIds = () => p.locator('.album-card').evaluateAll(
+      cards => cards.map(card => card.dataset.act),
+    );
+    const originalAlbum = await albumIds();
+    await p.setViewportSize({width:344, height:805});
+    assert.ok(await p.locator('.album').evaluate(grid =>
+      grid.getBoundingClientRect().top - document.querySelector('main').getBoundingClientRect().top <= 120));
+    for (const [size, columns] of [['large', 2], ['medium', 3], ['small', 4]]) {
+      await click('[data-size-choice="' + size + '"]');
+      assert.equal(await p.locator('.album').evaluate(grid =>
+        getComputedStyle(grid).gridTemplateColumns.split(' ').length), columns);
+      assert.deepEqual(await albumIds(), originalAlbum);
+      await check('album-' + size);
+    }
+    await p.reload();
+    await act('collection');
+    await p.locator('.album-tools [data-size-choice="small"][aria-pressed=true]').waitFor();
     await act('prints');
+    await p.locator('[data-size-choice="medium"][aria-pressed=true]').waitFor();
     await p.locator('[data-entry]').first().waitFor();
-    for (const [width, height] of [
+    assert.equal(await p.locator('[data-entry] .card-face').count(), 24);
+    assert.equal(await p.locator('[data-options]').getAttribute('aria-expanded'), 'false');
+    const viewports = [
       [1440, 900],
       [393, 852],
       [320, 568],
+      [356, 775],
       [568, 320],
       [1024, 1366],
       [1366, 1024],
       [390, 844],
-    ]) {
+    ];
+    for (const [width, height] of viewports) {
       await p.setViewportSize({ width, height });
       await check('list' + width);
+      const row = await p.locator('.print-tools').evaluate((el) => ({
+        height: el.offsetHeight,
+        overflow: el.scrollWidth - el.clientWidth,
+      }));
+      assert.ok(row.height <= 48 && row.overflow <= 1, 'One row at ' + width);
+      if (width === 356) {
+        const ids = () => p.locator('[data-entry]').evaluateAll(
+          (tiles) => tiles.map((tile) => tile.dataset.entry),
+        );
+        const original = await ids();
+        for (const [size, columns] of [['large', 2], ['small', 4], ['medium', 3]]) {
+          await click('[data-size-choice="' + size + '"]');
+          const active = p.locator('[data-size-choice][aria-pressed=true]');
+          assert.equal(await active.getAttribute('data-size-choice'), size);
+          assert.equal(await p.locator('.print-list').evaluate(
+            (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length,
+          ), columns);
+          assert.deepEqual(await ids(), original);
+          await check(size + width);
+        }
+      }
     }
+    await click('[data-entry]');
+    await p.locator('.gallery-dialog[open]').waitFor();
+    for (const [width, height] of viewports) {
+      await p.setViewportSize({ width, height });
+      await check('modal' + width);
+      const fits = await p.locator('.gallery-dialog').evaluate((dialog) => {
+        const body = dialog.querySelector('.viewer-body');
+        const art = body.querySelector('.card-face').getBoundingClientRect();
+        const info = body.querySelector('.viewer-info').getBoundingClientRect();
+        return body.scrollWidth <= body.clientWidth + 1 &&
+          dialog.scrollWidth <= dialog.clientWidth + 1 &&
+          (art.right <= info.left + 1 || art.bottom <= info.top + 1) &&
+          dialog.querySelector('[data-close]').getBoundingClientRect().top >= 0 &&
+          dialog.querySelector('[data-move="1"]').getBoundingClientRect().bottom <= innerHeight;
+      });
+      assert.ok(fits, 'Viewer layout at ' + width + '×' + height);
+    }
+    const name = p.locator('#gallery-name');
+    const first = await name.innerText();
+    await click('.viewer-art');
+    assert.ok(await p.locator('.viewer-info').isHidden());
+    await click('[data-move="1"]');
+    assert.notEqual(await name.innerText(), first);
+    assert.ok(await p.locator('.viewer-info').isVisible());
+    await p.keyboard.press('ArrowLeft');
+    assert.equal(await name.innerText(), first);
+    await p.keyboard.press('Escape');
+    await p.locator('.gallery-dialog').waitFor({ state: 'detached' });
     assert.equal(await p.locator('[data-entry]').count(), 24);
     await click('[data-step="1"]');
     await click('[data-step="-1"]');
     const search = p.locator('print-binder input[type=search]');
+    await click('.search-toggle');
     await search.fill('not a valid listing');
     assert.equal(await p.locator('[data-entry]').count(), 0);
     await search.fill('charizard #4');
+    await showFilters();
     await p.locator('print-binder select').selectOption('base1');
     assert.equal(await p.locator('[data-entry]').count(), 1);
     await click('[data-entry="base1-4"]');
     await click('[data-own]');
     await p.locator('[data-own][aria-pressed=true]').waitFor();
+    await click('.viewer-extra summary');
     const file = p.locator('.print-detail input');
     await file.setInputFiles({ ...sample, buffer: Buffer.from('invalid') });
     await p.locator('.print-detail [role=status]').waitFor();
@@ -113,9 +195,10 @@ for (const engine of [chromium, webkit]) {
     await p.locator('.print-detail').waitFor({ state: 'detached' });
     await search.fill('');
     await p.locator('print-binder select').selectOption('');
+    await showFilters();
     await click('.print-help summary');
     await p
-      .locator('.print-help input')
+      .locator('.print-help [data-file-input]')
       .setInputFiles([
         sample,
         { ...sample, name: 'base1-4.png' },
@@ -139,6 +222,7 @@ for (const engine of [chromium, webkit]) {
     await p.reload();
     await act('collection');
     await act('prints');
+    await showFilters();
     await click('[data-filter="owned"]');
     assert.equal(await p.locator('[data-entry]').count(), 1);
     // Select one directory, verify in-session artwork, then persist and reopen it.
@@ -157,6 +241,9 @@ for (const engine of [chromium, webkit]) {
       try {
         for (const path of paths) await writeFile(path, sample.buffer);
         const choose = async () => {
+          await showFilters();
+          if (!(await p.locator('.print-help[open]').count()))
+            await click('.print-help summary');
           const picker = p.waitForEvent('filechooser');
           await click('[data-folder]');
           await (await picker).setFiles(root);
@@ -174,6 +261,7 @@ for (const engine of [chromium, webkit]) {
           .locator('[data-act="product/display"] local-photo img')
           .waitFor();
         await p.reload();
+        await act('stash');
         await act('packs');
         assert.equal(
           await p.locator('.carousel > .pack local-photo').count(),
@@ -186,11 +274,13 @@ for (const engine of [chromium, webkit]) {
         await p.getByText(/4 added · 2 skipped/).waitFor();
         await click('[data-filter="photos"]');
         await click('[data-entry="base1-5"]');
+        await click('.viewer-extra summary');
         await click('[data-remove]');
         await click('[data-remove]');
         await p.locator('[data-photo]').waitFor();
         await click('[data-close]');
         await p.reload();
+        await act('stash');
         await act('packs');
         await p.locator('.carousel > .pack local-photo img').waitFor();
         await act('products');
@@ -213,13 +303,17 @@ for (const engine of [chromium, webkit]) {
     await p.locator('.carousel > .pack local-photo img').waitFor();
     await act('products');
     await act('product/booster');
-    await act('cover/product:booster');
+    await p.locator('.product-stage [data-id="pack:base1"] img').waitFor();
+    await act('products');
+    await act('product/trainer');
+    await act('cover/product:trainer:base1');
     await p.locator('#cover-file').setInputFiles(sample);
-    await p.locator('.product-stage local-photo img').waitFor();
-    await act('cover/product:booster');
-    await act('remove-cover/product:booster');
+    await p.locator('.product-stage [data-id="product:trainer:base1"] img').waitFor();
+    await act('cover/product:trainer:base1');
+    await act('remove-cover/product:trainer:base1');
     await act('confirm');
-    await p.locator('.product-stage svg.product-art').waitFor();
+    await p.locator('.product-stage .desk-package[data-shape="trainer"]').waitFor();
+    assert.equal(await p.locator('.product-stage local-photo').count(), 0);
     await act('packs');
     await p.locator('[data-field=photosOnly]').check();
     await p.locator('[data-field=photosOnly][checked]').waitFor();
@@ -239,18 +333,26 @@ for (const engine of [chromium, webkit]) {
     await act('results-album');
     await p.locator('.album-card [data-id="base1-4"] img').waitFor();
     await act('prints');
+    await showFilters();
     await click('[data-filter="owned"]');
     await click('[data-entry="base1-4"]');
+    await click('.viewer-extra summary');
     await click('[data-remove]');
     await click('[data-remove]');
     await p.locator('[data-photo]').waitFor();
     await click('[data-close]');
     await click('[data-filter="photos"]');
     assert.equal(await p.locator('[data-entry]').count(), 1);
+    if (engine === chromium) await ctx.setOffline(false);
     await act('collection');
     await click('[data-act="card/base1-4"]');
     await p.getByText('5', { exact: true }).waitFor();
-    assert.equal(await p.locator('.detail-art img').count(), 0);
+    // Removing the local scan reveals the genuine official TCGdex card image.
+    assert.equal(
+      await p.locator('.detail-art .card-face[data-art="tcgdex"]').count(),
+      1,
+    );
+    assert.equal(await p.locator('.detail-art catalog-photo img').count(), 1);
     await act('photo');
     await p.locator('.print-detail [data-photo]').waitFor();
     await click('[data-close]');

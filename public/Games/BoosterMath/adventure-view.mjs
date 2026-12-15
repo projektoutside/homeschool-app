@@ -1,0 +1,338 @@
+import { modes, levelOf } from './catalog.mjs';
+import { escapeText, setById } from './library.mjs';
+import {
+  badges,
+  pace,
+  combos,
+  difficulties,
+  tiers,
+  guaranteed,
+  weekly,
+  goods,
+  shop,
+  sets,
+  balls,
+  secrets,
+  trophies,
+  byId,
+  allBalls,
+  operators,
+  rank,
+  masterySteps,
+  trophyGoal,
+  secretEvery,
+} from './run-rules.mjs';
+import { craftCost } from './vault.mjs';
+import { scoreRun, multiplier, target, isTimed, totalTime } from './sprint.mjs';
+import { sphere } from './sphere.mjs';
+
+const button = (name, action, style = '', attrs = '') =>
+  `<button type="button" class="${style}" data-act="${action}" ${attrs}>${name}</button>`;
+const tab = (name, action, selected) =>
+  button(name, action, '', `aria-pressed="${selected}"`);
+const bar = (label, n, total) =>
+  `<progress max="${total}" value="${Math.min(n, total)}" aria-label="${label}"></progress>`;
+const page = (content, cls = '') =>
+  `<section class="quest-page ${cls}">${content}</section>`;
+const top = (label, action, title, right = '') =>
+  `<div class="quest-top">${button('‹', action, 'back', `aria-label="${label}"`)}<h1>${title}</h1>${right}</div>`;
+const info = (label, value) =>
+  `<span><small>${label}</small><b>${value}</b></span>`;
+const badgeName = (id) => badges.find(([k]) => id === k)?.[1];
+const cm = (s, op) => s.stats[op].first;
+const progressLine = (title, text, n, max) =>
+  `<div class="quest-meter"><b>${title}</b><strong>${Math.min(n, max)}/${max}</strong>${bar(title, n, max)}<small>${text}</small></div>`;
+const lootButton = () => button('My balls', 'vault', 'subtle');
+export const avatarArt = (id) =>
+  id === 'pilot'
+    ? '<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#9ddafa" stroke="white" stroke-width="3"/><rect x="6" y="13" width="36" height="23" rx="11" fill="#192044" stroke="#65f4ff" stroke-width="3"/><path d="M14 19Q17 15 23 17M17 24v4m13-4v4" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>'
+    : sphere(trophies[0], 'royal');
+function choose(s, u) {
+  const j = s.journey;
+  return page(
+    top('Home', 'home', 'Choose your math') +
+      `<div class="run-tabs">${tab('60 seconds', 'style/timed', !u.practice)}${tab('Practice · no timer', 'style/practice', !!u.practice)}</div>
+    <div class="run-ops">${operators
+      .map((op) => {
+        const [name, sign] = modes[op];
+        return button(
+          `<span class="run-sign" aria-hidden="true">${sign}</span><b>${name}</b><small>Mastery ${rank(cm(s, op))}</small>`,
+          'op/' + op,
+          'op op-' + op,
+        );
+      })
+      .join('')}</div>
+    <div class="run-more">${button('×7 Challenge', 'sevens')}${button('More math', 'lessons')}</div>
+    ${button(`${sphere(byId[j.equipped.ball])}<span>${u.practice ? 'Answer 10 at your own pace' : 'Finish a round'}<small>Win a free mystery ball</small></span><b>›</b>`, 'vault', 'run-prize')}`,
+    'run-picker',
+  );
+}
+function level(s, u) {
+  const [name, sign] = modes[u.op],
+    math = operators.indexOf(u.op) < 2;
+  return page(
+    top('Change operation', 'choose', name) +
+      `<div class="run-heading"><small>${u.practice ? 'Untimed practice' : '60-second round'}</small><h2>Choose difficulty</h2></div>
+    <div class="run-levels">${difficulties
+      .map((d, i) => {
+        const record =
+          s.journey.records[
+            [u.op, i, u.practice ? 'practice' : 'timed'].join('-')
+          ];
+        return button(
+          `<i aria-hidden="true">${sign}</i><span>${d.name}<small>${math ? 'Numbers to ' : 'Tables to '}${(math ? d.range : d.table)[1]}${record ? ' · Best ' + record : ''}</small></span><strong>${d.base} pts</strong>`,
+          'level/' + i,
+          'run-level op-' + operators[i],
+        );
+      })
+      .join('')}</div>
+    ${button('How to score', 'scoring', 'subtle')}`,
+    'run-picker',
+  );
+}
+export function scoring() {
+  return `<h2>Build a combo</h2><p>Get answers right in a row to multiply your points. A miss resets the combo but keeps your points.</p>
+  <div class="run-data">${[...combos]
+    .reverse()
+    .map(([n, x]) => info(n + ' right', x + '×'))
+    .join('')}</div>
+  <p>Every seventh question is worth double. Get three right after a miss for +${pace.comeback}. Each 10 in a row adds ${pace.bonusTime} seconds, up to ${pace.maxTime} extra.</p>
+  <p>Answer at least five without a miss for +${pace.perfect}. Solve five in a round for a booster pack. Each correct answer earns ${pace.timedXP} XP in timed play or ${pace.practiceXP} XP without a timer.</p>`;
+}
+function board(s, u) {
+  const r = s.journey.run,
+    score = scoreRun(r),
+    timed = isTimed(r);
+  const old = u.feedback && score.last;
+  const q = old || score.next;
+  const start = Date.now() < r.since;
+  const left = Math.max(
+    0,
+    Math.ceil(
+      (totalTime(score) - r.elapsed - Math.max(0, Date.now() - r.since)) / 1000,
+    ),
+  );
+  const title =
+    r.style === 'sevens'
+      ? '×7 challenge'
+      : modes[r.mode][0] + ' · ' + difficulties[r.depth].name;
+  const status = old
+    ? q.ok
+      ? `${q.label || 'Great work!'} +${q.points}${q.extra ? ' · +' + q.extra + 's' : ''}`
+      : `Good try! ${q.expression} = ${q.answer}`
+    : q.double
+      ? 'Bonus question · Double points!'
+      : score.combo
+        ? score.combo + ' in a row!'
+        : 'Pick the answer';
+  return page(
+    `<div class="run-header">${button('Ⅱ', 'hold', 'hold', 'aria-label="Pause round"')}<b>${title}</b>
+    <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
+    <div class="run-line"><i></i></div>
+    <div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
+    ${sphere(byId[s.journey.equipped.ball], s.journey.equipped.trim)}
+    <span><small>Combo · ${multiplier(score.combo)}×</small><b>${score.combo}</b></span></div>
+    <div class="problem ${old ? (q.ok ? 'good' : 'again') : ''} ${q.double ? 'double' : ''}">
+    <h1>${start || r.paused ? 'Ready?' : q.expression}</h1>
+    <p role="status">${status}</p></div>
+    <div class="run-answers">${q.choices
+      .map((value, i) =>
+        button(
+          start || r.paused ? '•' : value,
+          'pick/' + i,
+          'pick ' +
+            (old
+              ? value === q.answer
+                ? 'right'
+                : i === q.pick
+                  ? 'miss'
+                  : ''
+              : ''),
+          `data-token="${r.seed}-${score.count}" ${old || start || r.paused ? 'disabled' : ''}`,
+        ),
+      )
+      .join('')}</div>
+    ${
+      r.paused
+        ? `<div class="run-cover"><div class="run-pause"><h1>Paused</h1><p>${score.correct} correct · ${score.points} points</p>
+      ${button('Resume', 'continue', 'gold')}${button('Save &amp; go home', 'home')}${button('End this round', 'leave', 'subtle')}</div></div>`
+        : start
+          ? `<div class="run-cover" role="status"><div class="countdown-number">3</div></div>`
+          : ''
+    }`,
+    'run-board op-' + r.mode,
+  );
+}
+function giftText(drop) {
+  return drop.fresh ? 'NEW' : '+' + drop.shards + ' shards';
+}
+export function summonView(s, loot, phase = 'ready') {
+  const b = byId[loot.drop.id],
+    tier = tiers[b.tier],
+    shown = phase === 'shown';
+  const particles = Array.from(
+    { length: 14 },
+    (_, i) => `<i style="--i:${i}"></i>`,
+  ).join('');
+  return `<div class="loot ${shown ? 'shown' : 'loot-' + phase} tier-${b.tier}" style="--light:${phase === 'ready' ? '#90caff' : tier.tint}">
+    <div class="loot-burst" aria-hidden="true">${particles}</div>
+    ${
+      shown
+        ? `<div class="loot-img">${sphere(b, s.journey.equipped.trim)}</div>
+      <div><span class="loot-label">${tier.name} · ${giftText(loot.drop)}</span><h2>${b.name}</h2>
+      <small>${b.mood} · ${s.journey.owned.length}/${allBalls.length} collected</small>
+      ${loot.gift ? `<small>Bonus · ${byId[loot.gift.id].name} ${giftText(loot.gift)}</small>` : ''}
+      ${button('View collection ›', 'vault', 'loot-link')}</div>`
+        : `<button type="button" class="loot-tap" data-act="discover" ${phase === 'opening' ? 'disabled' : ''}>
+      <span class="mystery-shell">${sphere()}${phase === 'opening' ? sphere() : ''}<i></i></span><span><b>Mystery ball</b><small>${phase === 'opening' ? 'Opening…' : 'Tap to reveal'}</small></span></button>
+      ${button('Skip', 'skip-loot', 'subtle')}`
+    }
+  </div>`;
+}
+function finish(s, u) {
+  const j = s.journey,
+    v = j.last;
+  if (!v)
+    return page(
+      `<h1>Ready to try?</h1><p>Answer a question to earn your ball.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}`,
+      'run-picker',
+    );
+  const notes = [
+    ...v.awards.map(badgeName),
+    ...v.items.map((id) => goods[id].name),
+    ...v.trophies.map((id) => byId[id].name),
+    ...v.sets.map((i) => sets[i] + ' +' + pace.setPoints),
+    ...v.badges.map((k) => u.badgeLabels[k]),
+  ].filter(Boolean);
+  return page(
+    `<div class="finish-title"><small>${v.style === 'sevens' ? '×7 challenge' : modes[v.mode][0] + ' · ' + difficulties[v.depth].name}</small>
+    <h1>${v.perfect ? 'Perfect Round' : v.record && v.prior ? 'Personal Best' : 'Round complete'}</h1>
+    <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
+    <div class="run-data">${info('Correct', v.correct + '/' + v.count)}${info('Accuracy', Math.round((100 * v.correct) / v.count) + '%')}${info('Best combo', v.best)}</div>
+    <div class="finish-level"><b>+${v.earned} points</b><span>+${v.xp} XP · Level ${levelOf(v.from + v.xp)}</span>${bar('Level progress', (v.from + v.xp) % 100, 100)}</div>
+    ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
+    ${notes.length || v.correct >= 5 ? `<div class="round-medals">${[...(v.correct >= 5 ? ['Booster pack'] : []), ...notes].map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
+    <div class="finish-actions">${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}</div>`,
+    'finish',
+  );
+}
+
+export function odds() {
+  return `<h2>Mystery ball odds</h2><p>One free draw for each round you play to the end. You never need to buy a draw.</p>
+   <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
+   <p>Each set is equally likely. One in ${secretEvery} Mythic drops is a secret variant. Craft one for 120 shards.</p>
+   <h2>Extra gifts</h2><p>Every ${[...guaranteed]
+     .reverse()
+     .map(([n, i]) => n + ' rounds · ' + tiers[i].name)
+     .join('<br>Every ')}. Only the highest bonus applies each round.</p>
+   <p>Duplicates turn into ${tiers.map((t) => t.shards).join(' / ')} shards in rarity order. Craft any missing design. Earn crowns through mastery.</p>`;
+}
+function vault(s, u) {
+  const j = s.journey;
+  const contents =
+    u.set === 3
+      ? [...trophies, ...secrets]
+      : balls.filter((b) => b.set === u.set);
+  const n = contents.filter((b) => j.owned.includes(b.id)).length;
+  return page(
+    top('Home', 'home', 'My balls', button('Odds', 'ball-odds')) +
+      `<div class="wallet"><b>${j.owned.length}/${allBalls.length} found</b><b>◆ ${j.shards} shards</b></div>
+    ${j.last && !j.run && !s.session && !s.reveal ? button(j.last.revealed ? 'Last round' : 'Reveal your mystery ball', 'last-result', j.last.revealed ? 'subtle' : 'gold') : ''}
+    <div class="ball-tabs">${[...sets, 'Special'].map((name, i) => tab(name, 'ball-set/' + i, u.set === i)).join('')}</div>
+    ${progressLine(u.set === 3 ? 'Trophies & secrets' : sets[u.set], u.set === 3 ? 'Master a skill or craft a secret' : n === 6 ? 'Complete!' : 'Finish for +' + pace.setPoints + ' points', n, contents.length)}
+    <div class="vault-grid">${contents
+      .map((b) => {
+        const has = j.owned.includes(b.id),
+          cost = craftCost(b),
+          tier = tiers[b.tier];
+        const label = b.secret && !has ? 'Secret ' + (b.set + 1) : b.name;
+        const action = has
+          ? j.equipped.ball === b.id
+            ? 'Unequip'
+            : 'Equip'
+          : b.op
+            ? cm(s, b.op) + '/' + trophyGoal
+            : 'Craft · ' + cost + ' ◆';
+        return `<article style="--hue:${tier.tint}" class="${has ? 'found' : 'waiting'}">
+        ${sphere(b.secret && !has ? null : b, has ? j.equipped.trim : '')}<small>${b.op ? modes[b.op][0] : tier.name}</small>
+        <h2>${label}</h2><small>${b.op && !has ? 'First tries' : has ? b.mood : sets[b.set]}</small>
+        ${button(action, (has ? 'wear/' : 'craft/') + b.id, has && j.equipped.ball === b.id ? 'gold' : '', `aria-label="${label} · ${action}" ${!has && (b.op || j.shards < cost) ? 'disabled' : ''}`)}</article>`;
+      })
+      .join('')}</div>
+    ${button('Trophies & records', 'journey')}${button('Point shop', 'market')}`,
+  );
+}
+export function weeklyView(s) {
+  const w = s.journey.week;
+  return `<h2>This week</h2>${weekly.map(([id, label, goal]) => `<div class="quest-week">${progressLine(label, '', w[id], goal)}${button(w.claimed.includes(id) ? 'Claimed' : '+' + pace.weeklyPoints + ' pts', 'week/' + id, '', w[id] < goal || w.claimed.includes(id) ? 'disabled' : '')}</div>`).join('')}`;
+}
+function journey(s) {
+  const j = s.journey,
+    next = Math.min(...guaranteed.map(([step]) => step - (j.rounds % step)));
+  const tier = guaranteed.find(([step]) => (j.rounds + next) % step === 0)[1];
+  return page(
+    top('Home', 'home', 'My progress', lootButton()) +
+      `<div class="wallet"><b>${j.rounds} rounds</b><b>${next} to a ${tiers[tier].name} gift</b></div>
+    ${button('Play the ×7 challenge', 'sevens', 'gold')}
+    <h2>Mastery trophies</h2><div class="mastery-grid">${operators
+      .map((op, i) => {
+        const count = cm(s, op),
+          best = Math.max(
+            0,
+            ...Object.entries(j.records)
+              .filter(([id]) => id.startsWith(op + '-'))
+              .map(([, points]) => points),
+          );
+        return `<div>${sphere(trophies[i])}${progressLine(modes[op][0] + ' · ' + rank(count), 'First tries · Best ' + best, count, masterySteps[rank(count)] || trophyGoal)}</div>`;
+      })
+      .join('')}</div>
+    <h2>Badges · +${pace.badgeXP} XP</h2>
+    ${badges.map(([id, name, desc, total, count]) => progressLine((j.awards.includes(id) ? '★ ' : '') + name, desc, count(s), total)).join('')}
+    ${button('Daily & weekly quests', 'quests')}${button('Point shop', 'market')}`,
+  );
+}
+function store(s) {
+  const j = s.journey;
+  return page(
+    top('Shop', 'shop', 'Point shop', lootButton()) +
+      `<div class="wallet"><b>★ ${j.points.toLocaleString('en-US')} points</b>${button('My packs · ' + s.packs.length, 'packs')}</div>
+    <div class="goods-grid">${shop
+      .map((item) => {
+        const { id, slot, cost, detail } = item,
+          owned = j.items.includes(id),
+          wearing = j.equipped[slot] === id;
+        const locked = j.rounds < item.rounds;
+        const label = owned
+          ? wearing
+            ? 'Unequip'
+            : 'Equip'
+          : locked
+            ? j.rounds + '/' + item.rounds + ' rounds'
+            : cost
+              ? cost.toLocaleString('en-US') + ' pts'
+              : 'Locked';
+        const art =
+          slot === 'trim'
+            ? sphere(byId[j.equipped.ball] || balls[0], id)
+            : slot === 'avatar'
+              ? avatarArt(id)
+              : slot === 'decor'
+                ? jar()
+                : `<i class="sample art-${slot} sample-${id} ${slot === 'pack' ? '' : id}"></i>`;
+        return `<article><div class="goods-art">${art}</div><h2>${item.name}</h2><small>${slot === 'pack' ? '5 cards · ' + escapeText(setById[s.selected].name) : detail}</small>
+      ${button(label, (owned ? 'wear/' : 'buy/') + id, wearing ? 'gold' : '', `aria-label="${item.name} · ${label}" ${!owned && (locked || !cost || j.points < cost) ? 'disabled' : ''}`)}</article>`;
+      })
+      .join('')}</div>${button('Earn more points', 'play', 'gold')}`,
+  );
+}
+export const jar = () =>
+  '<span class="firefly-jar" aria-hidden="true"><i></i><i></i><i></i></span>';
+export const adventureViews = {
+  choose,
+  level,
+  board,
+  finish,
+  vault,
+  market: store,
+  journey,
+};

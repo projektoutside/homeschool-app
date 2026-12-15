@@ -1,5 +1,13 @@
 # Booster Math verification
 
+## Math adventure and desk audio
+
+Run `npm run test:booster-math` for the math, save, cross-tab conflict, inventory, offline catalog and import checks. Run `npm run booster:balance` for seeded drop and progression simulations. The one-million-draw run returned 549,605 Common, 250,286 Uncommon, 119,923 Rare, 60,283 Epic, 18,020 Legendary and 1,883 Mythic, including 94 secrets. Guaranteed gifts are counted separately from free draws.
+
+`npm run test:booster-adventure` exercises the timed and practice paths, paused reload, results, reveal, replay, ×7, shop, inventory, crafting and customization with touch emulation. Screen sizes range from 320×568 to 1440×900. Short screens and expanded lists use contained scrolling. A browser engine run does not establish physical phone, speaker or vibration behavior.
+
+The local guest tests use a fresh browser profile. The game has a local wallet and IndexedDB save per origin. A shipping Android update must preserve the application ID and signing lineage. Test in place with a previously installed version and check saved state before and after.
+
 ## Sound and question pacing update
 
 Verified December 9, 2026 on Windows under `/homeschool-app/`. The source and built game directories matched across 66 files totaling 4,551,047 bytes. SHA-256 over each sorted relative path, a zero byte and its file contents was `e9379d1a2d6e329ac932632c8ab2dceea20e4cec10bce9db3428f14930067c72`.
@@ -30,6 +38,6 @@ The initial December 9 build contained 57 files totaling 4,170,262 bytes. Its ga
 
 The dynamic album, adventure map, learning dashboard, settings and expanded visual models can scroll inside the main region. Navigation remains reachable. Short landscape viewports and larger content retain access through the same region. The screenshots in the Downloads QA folder include all five requested sizes.
 
-## Remaining verification
+## Remaining verification at the time of the initial build
 
 BrowserStack accepted account authentication and listed physical devices, then rejected the iPhone session with “Automate testing time expired.” No remote session ID was issued. ADB listed no connected device. Physical iPhone, Android and tablet behavior, real touch and keyboard ergonomics, speaker output, native-shell lifecycle and installation from a mobile browser remain unverified. Online authenticated accounts and live deployment were outside this local build. Device storage and music settings are local to each browser origin.

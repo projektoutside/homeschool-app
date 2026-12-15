@@ -1,6 +1,6 @@
 Source: https://github.com/tcgdex/cards-database
-https://api.tcgdex.net/v2/en/
-https://api.tcgdex.net/v2/ja/
+Metadata API: https://api.tcgdex.net/v2/en/ and https://api.tcgdex.net/v2/ja/
+Card images: referenced at runtime from https://assets.tcgdex.net/ via TCGdex card metadata
 
 MIT License
 

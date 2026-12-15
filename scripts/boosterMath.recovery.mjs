@@ -64,6 +64,7 @@ try {
   });
   await click(p, 'confirm');
   await peer.goto(url);
+  await Promise.all([click(p, 'stash'), click(peer, 'stash')]);
   await Promise.all([click(p, 'packs'), click(peer, 'packs')]);
   await drag(p, p.locator('.carousel'), false);
   await p.waitForFunction(
@@ -133,6 +134,7 @@ try {
   await click(p, 'stage/0');
   await p.locator('.answer').first().waitFor();
   await click(p, 'home');
+  await click(p, 'quests');
   await click(p, 'challenges');
   await p.locator('[data-field=pace]').selectOption('60');
   await click(p, 'challenge/timed');

@@ -1,0 +1,166 @@
+import { ballStyles, productFor } from './catalog.mjs';
+import { escapeText, setById } from './library.mjs';
+import { productArt } from './products.mjs';
+import { cue, stopSummonAudio } from './audio.mjs';
+import { sequences, drawScene, revealPrize } from './summon-effects.mjs';
+
+const crown = `
+  <svg class="prize-crown" viewBox="0 0 200 96" focusable="false">
+    <defs>
+      <linearGradient id="crown-gold" x2="0" y2="1">
+        <stop stop-color="#fff6bc"/><stop offset=".4" stop-color="#ffc12b"/>
+        <stop offset=".72" stop-color="#c25905"/><stop offset=".8" stop-color="#fff48c"/>
+        <stop offset="1" stop-color="#ff8d06"/>
+      </linearGradient>
+    </defs>
+    <path d="M43 79 27 28 71 51 100 9 129 51 173 28 157 79Q100 64 43 79Z"
+      fill="url(#crown-gold)" stroke="#fff6ab" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M33 37 52 66 71 56 48 71ZM167 37 148 66 129 56 152 71Z" fill="#fff7ae"/>
+    <path d="M100 12 80 49 100 37 120 49Z" fill="#fffada"/>
+    <path d="M45 86Q100 72 155 86" fill="none" stroke="#ffe473" stroke-width="5" stroke-linecap="round"/>
+    <path d="M100 31 118 53 100 78 82 53Z" fill="#9a22dc" stroke="white" stroke-width="3"/>
+    <path d="M100 34 100 54 85 53Z" fill="#ffb4ff"/>
+    <path d="M100 54 115 53 100 75Z" fill="#530c9b"/>
+    <g fill="#fffaca" stroke="#ffca38" stroke-width="2">
+      <circle cx="100" cy="9" r="6"/><circle cx="27" cy="27" r="5"/><circle cx="173" cy="27" r="5"/>
+    </g>
+  </svg>`;
+
+function scene(ball, item, resume) {
+  const product = productFor(item.product);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'summon';
+  dialog.dataset.ball = ball.id;
+  dialog.style.setProperty('--aura',ball.glow);
+  dialog.setAttribute('aria-label',ball.name + ' summon');
+  dialog.innerHTML = `
+    <div class="summon-prize" aria-hidden="true">
+      <div class="prize-halo"></div>
+      ${ball.id === 'purple' ? crown : ''}
+      ${productArt(product, item.pack, true)}
+    </div>
+    <canvas aria-hidden="true"></canvas>
+    <button class="summon-skip" type="button">Skip ›</button>
+    <section class="summon-award" hidden>
+      <h2>${product.name}</h2>
+      <p>${escapeText(setById[item.pack].name)} · ${product.count} ${product.count === 1 ? 'pack' : 'packs'}</p>
+      <div>
+        <button type="button" value="keep">Keep in Stash</button>
+        <button type="button" value="open" class="gold">${resume ? 'Resume opening' : product.count > 1 ? 'Open first pack' : 'Open pack'}</button>
+      </div>
+    </section>`;
+  return dialog;
+}
+
+function soundTrack(color) {
+  const { hit, burst, rate, bounces } = sequences[color];
+  const cues = [
+    [Math.max(.04, hit - .92), 'fly', { rate }],
+    [hit, 'land', { rate }],
+    [burst - 2.74, 'latch', { rate }],
+    [burst - 2.48, 'charge'],
+    [burst - 2.18, 'servo'],
+    [burst - .03, 'puff'],
+    [burst + (color === 'purple' ? 1.58 : 1.12), 'prize', { rate: color === 'purple' ? .92 : 1 }],
+  ];
+  let contact = hit;
+  for (const [dt,height] of bounces) {
+    contact += dt;
+    cues.push([contact, 'land', { rate: rate * 1.19, volume: Math.sqrt(height) * .5 }]);
+  }
+  if (color === 'blue') cues.push([hit + .62, 'fly', {rate: 1.38, volume: .42}]);
+  if (color === 'yellow') cues.push(
+    [hit + .42, 'latch', {rate: .82}],
+    [burst + 2.03, 'land', {rate: .74, volume: .56}],
+  );
+  if (color === 'purple') cues.push(
+    [hit + .62, 'fly', {rate: .53, volume: .67}],
+    [hit + 1.22, 'prize', {rate: 1.48, volume: .4}],
+    [burst - .91, 'fly', {rate: .96, volume: .73}],
+    [burst + .21, 'charge', {rate: .69, volume: .36}],
+  );
+  return cues.sort(([a],[b]) => a-b);
+}
+
+export function playSummon(color, item, settings, resume, paused) {
+  const shell = document.querySelector('#shell');
+  const ball = ballStyles.find(b => b.id === color);
+  const dialog = scene(ball, item, resume);
+  const canvas = dialog.querySelector('canvas');
+  const skip = dialog.querySelector('.summon-skip');
+  const award = dialog.querySelector('section');
+  const prize = dialog.querySelector('.summon-prize');
+  const reduced = settings.motion === 'reduced' ||
+    (settings.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const ctx = !reduced && settings.quality !== 'light' && canvas.getContext('2d');
+  let frame, elapsed = 0, last = 0;
+  const { burst, tail } = sequences[color];
+  const cues = soundTrack(color);
+  function reveal() {
+    cancelAnimationFrame(frame);
+    stopSummonAudio();
+    canvas.hidden = true;
+    skip.hidden = true;
+    prize.removeAttribute('style');
+    award.hidden = false;
+    dialog.classList.add('revealed');
+    dialog.setAttribute('aria-label', 'Summoned ' + productFor(item.product).name);
+    award.querySelector('.gold').focus({preventScroll:true});
+  }
+  function animate(now) {
+    if (!last || paused() || document.hidden) last = now;
+    const dt = Math.min(.1, (now-last)/1000);
+    last = now;
+    elapsed += dt;
+    if (elapsed >= burst + tail) return reveal();
+    frame = requestAnimationFrame(animate);
+    if (paused() || document.hidden) return;
+    try {
+      const w = dialog.clientWidth, h = dialog.clientHeight;
+      // The flash hides a resolution change. Soft smoke needs far fewer pixels
+      // than the moving latch, and the prize is always rendered at native scale.
+      const fog = elapsed >= burst;
+      const scale = Math.min(devicePixelRatio, fog ? 1 : 2, Math.sqrt((fog ? 430000 : 1050000)/(w*h)));
+      const width = Math.round(w*scale), height = Math.round(h*scale);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      ctx.setTransform(width/w,0,0,height/h,0,0);
+      while (cues.length && elapsed >= cues[0][0]) {
+        const [, sound, options] = cues.shift();
+        cue(sound, options);
+      }
+      drawScene(ctx,w,h,ball,elapsed);
+      if (fog) revealPrize(prize,color,elapsed-burst);
+    } catch (error) {
+      console.warn('Summon animation unavailable',error);
+      reveal();
+    }
+  }
+  shell.append(dialog);
+  shell.classList.add('summoning');
+  return new Promise(resolve => {
+    dialog.onclose = () => {
+      cancelAnimationFrame(frame);
+      stopSummonAudio();
+      shell.classList.remove('summoning');
+      dialog.remove();
+      resolve(dialog.returnValue === 'open');
+    };
+    dialog.oncancel = e => {
+      if (award.hidden) {
+        e.preventDefault();
+        reveal();
+      }
+    };
+    skip.onclick = reveal;
+    award.onclick = e => {
+      const b = e.target.closest('button');
+      if (b) dialog.close(b.value);
+    };
+    dialog.showModal();
+    if (ctx) frame = requestAnimationFrame(animate);
+    else reveal();
+  });
+}

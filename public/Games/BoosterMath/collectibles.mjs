@@ -1,3 +1,5 @@
+import { productKey } from './products.mjs';
+import { packagingPreview } from './packaging.mjs';
 import {
   cardById,
   setById,
@@ -5,6 +7,15 @@ import {
   escapeText,
   photoIds,
 } from './library.mjs';
+import {
+  cardImageUrls,
+  rarityInfo,
+  setMeta,
+  setImageCoverage,
+} from './tcgdex.mjs';
+// Supplied card images and official TCGdex card images are the only artwork
+// rendered here. Missing images use a neutral numbered sleeve with an
+// explicit indicator.
 const paths = {
   home: 'M3 11 12 3l9 8v10h-6v-7H9v7H3z',
   packs: 'M5 2h14v20H5zM5 5h14M5 19h14M12 8l3 4-3 4-3-4z',
@@ -20,16 +31,17 @@ const paths = {
   play: 'M6 3v18l15-9z',
   star: 'M12 1l3.2 7.2L23 9l-5.8 5.3 1.6 7.7-6.8-4-6.8 4 1.6-7.7L1 9l7.8-.8z',
   practice: 'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14',
-  ember: 'M12 2q1 6-3 9L7 7Q0 17 12 22q10-1 7-12l-2 3Q18 5 12 2Z',
-  violet: 'M12 1 4 9l8 14 8-14zM4 9h16M12 1v22',
-  storm: 'M14 2 4 14h7l-1 8 10-13h-7z',
-  ocean: 'M12 2Q5 11 5 15a7 7 0 0 0 14 0q0-4-7-13zM9 15q0 3 3 3',
-  forest: 'M21 3Q1 2 5 18 22 22 21 3ZM3 21l12-12',
-  cosmic: 'M12 1Q11 11 1 12q10 1 11 11 1-10 11-11Q13 11 12 1Z',
+  add: 'M12 2q1 6-3 9L7 7Q0 17 12 22q10-1 7-12l-2 3Q18 5 12 2Z',
+  sub: 'M12 1 4 9l8 14 8-14zM4 9h16M12 1v22',
+  mul: 'M14 2 4 14h7l-1 8 10-13h-7z',
+  div: 'M12 2Q5 11 5 15a7 7 0 0 0 14 0q0-4-7-13zM9 15q0 3 3 3',
+  fraction: 'M21 3Q1 2 5 18 22 22 21 3ZM3 21l12-12',
+  mixed: 'M12 1Q11 11 1 12q10 1 11 11 1-10 11-11Q13 11 12 1Z',
 };
 export function icon(id) {
-  return `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
+  return `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[id] ?? paths.star}"/></svg>`;
 }
+// Neutral per-set accent palettes behind numbered sleeves and wrappers.
 const schemes = [
   ['#ffdf75', '#ff622c', '#6b113b'],
   ['#8dfffc', '#028cef', '#29147e'],
@@ -46,46 +58,90 @@ function theme(set, offset = 0) {
   const [foil, hot, ink] = schemes[(hash + offset) % schemes.length];
   return '--foil:' + foil + ';--hot:' + hot + ';--ink:' + ink;
 }
-const prism = `<svg viewBox="0 0 200 200" class="prism" aria-hidden="true" fill="none">
-<g stroke="currentColor"><circle cx="100" cy="100" r="84" stroke-width=".7"/><circle cx="100" cy="100" r="90" stroke-dasharray="1 5.28" stroke-width="5"/>
-<path d="M100 9 179 145 21 145Z M100 191 21 55 179 55Z" opacity=".65"/>
-<path fill="var(--ink)" d="m100 23 18 43 48-4-30 38 30 38-48-4-18 43-18-43-48 4 30-38-30-38 48 4Z"/></g>
-<path fill="var(--hot)" stroke="white" stroke-width="2" d="M100 23 148 100 100 177 52 100Z"/>
-<path fill="#fff" d="M100 23 52 100 86 78Z M100 23 114 78 148 100Z M86 78H114L100 52Z"/>
-<path fill="currentColor" d="M52 100 86 78 100 100Z M148 100 114 78 100 100Z M86 122 100 177 114 122Z"/>
-<path fill="var(--ink)" d="M52 100H100L86 122Z M148 100 100 100 114 122Z M86 78H114L100 100Z"/>
-<path stroke="white" stroke-width=".9" d="M100 23 86 78 100 100 114 78Z M52 100 86 122 100 100 114 122 148 100Z M86 122 100 177 114 122Z"/>
-<path fill="white" d="M100 70Q103 97 128 100Q103 103 100 130Q97 103 72 100Q97 97 100 70 M41 106Q43 120 55 122Q43 124 41 138Q39 124 27 122Q39 120 41 106 M150 42Q152 62 173 64Q152 66 150 86Q148 66 129 64Q148 62 150 42"/></svg>`;
 export function cardFace(c, big = false) {
   const set = setById[c.series];
-  const variant = [...c.num].reduce((n, k) => n + k.charCodeAt(0), 0);
-  return `<div class="card-face ${big ? 'big' : ''}" style="${theme(set, variant)}">
-    <div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${set.lang === 'ja' ? 'JP' : set.lang.toUpperCase()}</b>${prism}<strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>
-    ${photoIds.has(c.id) ? '<local-photo data-id="' + escapeText(c.id) + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></local-photo>' : ''}
-    <div class="card-foil"></div></div>`;
+  const photo = photoIds.has(c.id);
+  const remote = photo ? null : cardImageUrls(c);
+  const rarity = rarityInfo(c);
+  const lang =
+    set.lang === 'ja' ? 'JP' : set.lang ? set.lang.toUpperCase() : 'LEGACY';
+  const art = photo ? 'photo' : remote ? 'tcgdex' : 'missing';
+  return `<div class="card-face ${big ? 'big ' : ''}${photo ? 'has-photo ' : ''}${remote ? 'has-tcgdex ' : ''}${art === 'missing' ? 'missing-art' : ''}" style="${theme(set)}" data-art="${art}"${rarity ? ' data-rarity="' + escapeText(rarity.label) + '"' : ''}>
+    <div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${lang}</b><span class="missing-flag" aria-hidden="true">Image missing</span><strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>
+    ${photo ? '<local-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></local-photo>' : remote ? '<catalog-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></catalog-photo>' : ''}
+    <div class="card-foil"></div>${rarity ? `<span class="rarity-chip rarity-${rarity.tier}" title="Rarity: ${escapeText(rarity.label)}" aria-label="Rarity: ${escapeText(rarity.label)}"><i aria-hidden="true">${rarity.short}</i><b>${escapeText(rarity.label)}</b></span>` : ''}</div>`;
+}
+export function rarityLabel(cardOrId) {
+  return rarityInfo(cardOrId)?.label || '';
+}
+export function cardSourceText(c, big = false) {
+  if (photoIds.has(c.id)) return big ? 'Supplied card image · full resolution' : 'Supplied card image';
+  const remote = cardImageUrls(c);
+  if (remote)
+    return big
+      ? 'Official TCGdex card image · 600 × 825 WebP · full resolution'
+      : 'Official TCGdex card image';
+  return big
+    ? 'Missing image · neutral placeholder sleeve'
+    : 'Missing · placeholder sleeve';
+}
+export function setMetaLine(set) {
+  const meta = setMeta(set);
+  if (!meta) return '';
+  const bits = [];
+  if (meta.releaseDate) bits.push(meta.releaseDate);
+  if (meta.serie?.name) bits.push(meta.serie.name);
+  if (meta.total || meta.official)
+    bits.push(
+      (meta.official ?? meta.total ?? 0) +
+        ' official · ' +
+        (meta.total ?? 0) +
+        ' listed',
+    );
+  if (meta.booster?.code) bits.push('Booster code ' + meta.booster.code);
+  return bits.length
+    ? `<small class="set-meta" data-set-meta="${escapeText(meta.id || set.code)}">${escapeText(bits.join(' · '))}</small>`
+    : '';
+}
+export function setCoverageLine(set) {
+  const coverage = setImageCoverage(set);
+  if (!coverage.total) return '';
+  return `<small class="set-coverage">${coverage.withImages} / ${coverage.total} official card images</small>`;
 }
 export function packImage(set, klass = '', product) {
   const size = product ? 10 : 5;
-  const cover = 'pack:' + set.id;
+  const key = productKey({ id: 'booster' }, set.id);
   const label = escapeText(set.name);
-  return `<div class="pack ${klass}" style="${theme(set)}" role="img" aria-label="${escapeText(set.name)} · ${size} cards">
-   <div class="wrapper"><b>BOOSTER MATH</b>${prism}<strong>${escapeText(set.code.toUpperCase())}</strong>
-   <small>${set.lang === 'ja' ? 'JP' : 'EN'} · ${size} CARDS</small>${photoIds.has(cover) ? '<local-photo data-id="' + cover + '" data-label="' + label + '"></local-photo>' : ''}</div><div class="seam"></div></div>`;
+  const photo = photoIds.has(key)
+    ? `<local-photo data-id="${escapeText(key)}" data-size="full" data-label="${label}"></local-photo>`
+    : '';
+  return `<div class="pack ${klass}${photo ? ' has-photo' : ''}" style="${theme(set)}" role="img" aria-label="${label} · ${size} cards">
+    <div class="wrapper">
+      ${packagingPreview('booster', set.id, set.code + ' · ' + size + ' cards')}${photo}
+    </div>
+  </div>`;
 }
 export function setStrip(set, s) {
   const count = collected(s, set);
+  const total = set.cards.length;
+  const percent = total ? Math.round((count / total) * 100) : 0;
   return (
     '<div class="set-strip"><span>' +
-    (count === set.cards.length ? 'Set complete' : escapeText(set.name)) +
+    (count === total ? 'Set complete' : escapeText(set.name)) +
     ' <strong>' +
     count +
     ' / ' +
-    set.cards.length +
-    '</strong></span><progress aria-label="Set progress" value="' +
+    total +
+    '</strong><em class="set-pct">' +
+    percent +
+    '%</em></span><progress aria-label="Set progress" value="' +
     count +
     '" max="' +
-    set.cards.length +
-    '"></progress></div>'
+    total +
+    '"></progress>' +
+    setMetaLine(set) +
+    setCoverageLine(set) +
+    '</div>'
   );
 }
 export function showcase(s) {
@@ -110,7 +166,7 @@ export function showcase(s) {
           : packImage(set),
       )
       .join('') +
-    '<div class="glints"></div></div>'
+    '</div>'
   );
 }
 export function revealTrack(v) {

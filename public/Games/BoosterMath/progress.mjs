@@ -1,12 +1,15 @@
-import { modes, levels, rules, challenges, productFor } from './catalog.mjs';
+import { modes, levels, rules, challenges, productFor, ballStyles } from './catalog.mjs';
 import {
   cardById,
   setById,
+  sets,
   oldPacks,
   defaultSet,
   collected,
 } from './library.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
+import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals} from './vault.mjs';
+const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
     now.getFullYear(),
@@ -28,6 +31,7 @@ export function fresh() {
   return {
     version: 1,
     revision: 0,
+    journey: newJourney(),
     name: 'Explorer',
     avatar: 0,
     xp: 0,
@@ -44,6 +48,7 @@ export function fresh() {
     selected: defaultSet,
     favorites: [],
     packs: [],
+    summons: [],
     productOpens: {},
     session: null,
     reveal: null,
@@ -52,12 +57,14 @@ export function fresh() {
     settings: {
       difficulty: 0,
       music: 0,
+      homeMusic: defaultHomeMusic,
       sound: 45,
       motion: 'system',
       quality: 'full',
       holo: true,
       photosOnly: false,
       hints: true,
+      haptics: true,
       autoAdvance: true,
       contrast: false,
     },
@@ -65,6 +72,18 @@ export function fresh() {
 }
 export function updateDay(s) {
   if (s.daily.date !== localDay()) s.daily = newDay();
+  updateWeek(s.journey);
+}
+export function settle(s,seed,now,random) {
+  updateDay(s);
+  const receipt=finishRun(s,seed,now,random);
+  if (!receipt) return receipt;
+  const count=s.badges.length;
+  milestones(s);
+  checkGoals(s);
+  receipt.xp=s.xp-receipt.from;
+  receipt.badges=s.badges.slice(count);
+  return receipt;
 }
 export const quests = [
   ['solved', 'Solve five questions', 5],
@@ -102,6 +121,7 @@ export function start(
 ) {
   if (
     s.session ||
+    s.journey.run ||
     s.reveal ||
     !packOk(pack) ||
     !Object.hasOwn(modes, mode) ||
@@ -142,14 +162,18 @@ export function answer(s, seed, choice) {
   if (choice !== q.answer) {
     s.streak = 0;
     r.misses++;
+    r.chain = 0;
     (r.tried ??= []).push(choice);
     r.feedback = 'retry';
     return false;
   }
   r.feedback = 'correct';
+  if (!r.misses) r.chain=(r.chain||0)+1;
+  r.high=Math.max(r.high||0,r.chain||0);
   r.done++;
   s.solved++;
   s.xp += rules.answerXP;
+  s.journey.points += rules.answerXP;
   s.streak++;
   for (const stat of skills) {
     stat.solved++;
@@ -193,13 +217,40 @@ export function advance(s) {
   }
   s.xp += bonus;
   s.session = null;
-  return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal };
+  const loot=lessonReward(s,r);
+  return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal, ...loot };
 }
 export function openPack(s, pack, random = Math.random, photos = new Set()) {
   const index = s.packs.findIndex((p) => p.id === pack);
   if (s.reveal || index < 0) return;
   const [earned] = s.packs.splice(index, 1);
   drawPack(s, pack, earned.xp, random, photos);
+}
+// Summons are separate from both earned round packs and one-time shelf unlocks.
+export function summon(s, color, random = Math.random) {
+  const ball = ballStyles.find(b => b.id === color);
+  if (!ball) return;
+  const pick = list => list[Math.floor(random() * list.length)];
+  const product = productFor(pick(ball.rewards));
+  const language = setById[s.selected].lang;
+  const pack = color === 'red'
+    ? pick(sets.filter(set => set.lang === language && set.cards.length >= rules.collectorSize)).id
+    : s.selected;
+  const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id);
+  const item = index < 0
+    ? { product: product.id, pack, left: 0 }
+    : s.summons.splice(index, 1)[0];
+  item.left += product.count;
+  s.summons.unshift(item);
+  return item;
+}
+export function openSummon(s, index, random = Math.random, photos = new Set()) {
+  const item = s.summons[index];
+  if (s.reveal || !item) return;
+  item.left--;
+  if (!item.left) s.summons.splice(index, 1);
+  drawPack(s, item.pack, 0, random, photos, item.product);
+  s.reveal.summoned = true;
 }
 export function openProduct(s, id, random = Math.random, photos = new Set()) {
   const product = productFor(id);
@@ -257,6 +308,7 @@ export function valid(s) {
     !record(s) ||
     Object.keys(s).some((k) => !saveFields.has(k)) ||
     s.version !== 1 ||
+    !validJourney(s.journey) || (s.journey.run && s.session !== null) ||
     typeof s.name !== 'string' ||
     s.name.trim().length === 0 ||
     s.name.length > 24 ||
@@ -310,6 +362,8 @@ export function valid(s) {
     }) ||
     !Array.isArray(s.packs) ||
     !s.packs.every((p) => record(p) && packOk(p.id) && nat(p.xp)) ||
+    !Array.isArray(s.summons) ||
+    !s.summons.every(p => record(p) && packOk(p.pack) && productFor(p.product) && nat(p.left) && p.left > 0) ||
     !Array.isArray(s.favorites) ||
     !s.favorites.every((id) => has(s.owned, id)) ||
     !Array.isArray(s.badges) ||
@@ -327,10 +381,11 @@ export function valid(s) {
     !record(t) ||
     !nat(t.difficulty, 4) ||
     !nat(t.music, 100) ||
+    !nat(t.homeMusic, 100) ||
     !nat(t.sound, 100) ||
     !['system', 'reduced', 'full'].includes(t.motion) ||
     !['full', 'light'].includes(t.quality) ||
-    !['photosOnly', 'holo', 'hints', 'contrast', 'autoAdvance'].every(
+    !['photosOnly', 'holo', 'hints', 'contrast', 'autoAdvance','haptics'].every(
       (k) => typeof t[k] === 'boolean',
     )
   )
@@ -355,6 +410,7 @@ export function valid(s) {
       ![5, 10].includes(r.goal) ||
       !nat(r.done, r.goal) ||
       !nat(r.first, r.done) ||
+      !nat(r.high ?? 0, r.done) || !nat(r.chain ?? 0, r.done) ||
       !nat(r.misses) ||
       (r.warmup !== undefined && typeof r.warmup !== 'boolean') ||
       (r.tried !== undefined &&
@@ -379,7 +435,8 @@ export function valid(s) {
       !nat(v.xp) ||
       (!packOk(v.pack) && v.pack !== 'archive') ||
       (v.completed !== undefined && typeof v.completed !== 'boolean') ||
-      (v.product !== undefined && (!product || !s.productOpens[v.product])) ||
+      (v.summoned !== undefined && (v.summoned !== true || !product || v.xp !== 0 || !packOk(v.pack))) ||
+      (v.product !== undefined && (!product || (!v.summoned && !s.productOpens[v.product]))) ||
       !nat(v.index, size - 1) ||
       !['opening', 'reveal', 'results'].includes(v.phase) ||
       typeof v.flipped !== 'boolean' ||
@@ -413,6 +470,8 @@ export function migrate(data) {
     data.settings.autoAdvance = true;
   if (data?.version === 1 && data.productOpens === undefined)
     data.productOpens = {};
+  if (data?.version === 1 && data.summons === undefined)
+    data.summons = [];
   if (data?.version === 1 && data.selected === undefined) {
     const convert = (id) => (has(oldPacks, id) ? oldPacks[id] : id);
     data.selected = convert(
@@ -433,6 +492,15 @@ export function migrate(data) {
     data.settings.photosOnly === undefined
   )
     data.settings.photosOnly = false;
+  if (data?.version === 1 && record(data.settings) && data.settings.homeMusic === undefined)
+    data.settings.homeMusic = defaultHomeMusic;
+  if (data?.version === 1 && record(data.settings)) {
+    if (data.settings.haptics === undefined) data.settings.haptics=true;
+    // Older builds reject new top-level keys but preserve additional settings.
+    if (data.journey === undefined)
+      data.journey=data.settings.journey === undefined ? newJourney(data.xp) : data.settings.journey;
+    delete data.settings.journey;
+  }
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   return data;
 }

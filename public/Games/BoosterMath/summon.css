@@ -1,0 +1,179 @@
+.summoning :is(.room-piece:not(.prop), .desk-dock, .desk-edit-bar, .desk-points, .desk-tip) {
+  opacity: 0;
+  transition: opacity .35s ease;
+}
+dialog.summon {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  box-shadow: none;
+  isolation: isolate;
+  container-type: size;
+  background:
+    radial-gradient(ellipse at 50% 49%, #0d11211f 12%, #100b2380 56%, #030411d9),
+    linear-gradient(#09072266, transparent 55%, #080516bb 89%);
+  --landing: 58.6%;
+}
+dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
+.summon canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.summon .summon-skip {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 12px);
+  right: max(env(safe-area-inset-right), 14px);
+  border-radius: 24px;
+  min-width: 86px;
+  padding: 5px 17px;
+  background: #080819ac;
+  border: 1px solid #ffdc947a;
+  font: 600 17px var(--display);
+}
+.summon-prize {
+  position: absolute;
+  bottom: calc(100% - var(--landing));
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: min(84cqw, 47cqh, 650px);
+  opacity: 0;
+  transform-origin: bottom;
+}
+.summon-prize .product-art {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  position: relative;
+  filter: drop-shadow(0 10px 9px #05021189) drop-shadow(0 0 9px #fffeafa6);
+}
+.summon-prize local-photo img { width: 100%; object-position: bottom; }
+.prize-crown {
+  position: absolute;
+  left: 50%;
+  bottom: 99%;
+  width: min(40%, 21cqh);
+  opacity: var(--crown, 1);
+  transform: translateX(-50%) scale(var(--crown, 1));
+  filter: drop-shadow(0 3px 2px #47116c) drop-shadow(0 0 9px #ffe372);
+}
+.summon[data-ball=purple] .prize-halo {
+  background:
+    radial-gradient(ellipse at 50% 45%, #fff5bc, #ffc2ff 11%, transparent 36%),
+    radial-gradient(ellipse 34% 40% at 35% 46%, #529dff, transparent),
+    radial-gradient(ellipse 34% 40% at 65% 45%, #fa4bdd, transparent),
+    radial-gradient(ellipse at center, #6611bfaa 30%, transparent 69%);
+}
+.summon[data-ball=purple] .summon-award h2 {
+  color: #fff6a8;
+  text-shadow: 0 2px 3px #180431, 0 0 13px #e74bfc;
+}
+.summon-prize::before, .summon-prize::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -9% 0;
+  height: 18%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #09031d 18%, #0a0318ab 33%, transparent 65%);
+}
+.summon-prize::after {
+  inset: auto -3% -5.5%;
+  height: 11%;
+  border: 1px solid #fffaca;
+  box-shadow: inset 0 0 13px var(--aura), 0 0 26px 4px var(--aura);
+  background: none;
+  z-index: -1;
+}
+.prize-halo, .prize-halo::before {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.prize-halo {
+  z-index: -2;
+  inset: 0;
+  margin: auto;
+  height: 175%;
+  top: -88%;
+  background: radial-gradient(ellipse, #fffde1 2%, var(--aura) 24%, transparent 68%);
+}
+.prize-halo::before {
+  inset: -35%;
+  background: repeating-conic-gradient(#fff6cd70 0deg, transparent 7deg 17deg, #fff8c769 20deg, transparent 23deg 36deg);
+  mask-image: radial-gradient(ellipse, black, transparent 69%);
+}
+.summon.revealed .summon-prize { opacity: 1; }
+.summon-award {
+  position: absolute;
+  top: calc(var(--landing) + 4cqh);
+  left: max(10px,env(safe-area-inset-left));
+  right: max(10px,env(safe-area-inset-right));
+  bottom: max(5px,env(safe-area-inset-bottom));
+  overflow: auto;
+  text-align: center;
+  text-shadow: 0 2px 5px #090214,0 0 9px #110311;
+  animation: summon-caption .42s ease-out;
+}
+.summon-award h2 {
+  font-size: clamp(22px, min(7.4cqw,5.2cqh), 44px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.summon-award p {
+  color: #ffebaf;
+  font-size: clamp(14px, 2.5cqh, 21px);
+  margin: 4px auto clamp(9px, 2.3cqh, 24px);
+}
+.summon-award div {
+  display: flex;
+  gap: min(3cqw,16px);
+  justify-content: center;
+  padding: 3px 4px 10px;
+}
+.summon-award button {
+  font: 600 clamp(16px, 4.5cqw, 20px)/1.15 var(--display);
+  border-radius: 30px;
+  padding-inline: clamp(9px, 3cqw, 34px);
+  min-height: clamp(46px,7cqh,60px);
+}
+@keyframes summon-caption {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@media (max-height: 500px) {
+  .summon-award { top: calc(var(--landing) + 2.5cqh); }
+  .summon-award p { margin: 0 auto 3px; }
+  .summon-award button { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .summon-award { animation: none; }
+}
+.summon-list:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  overflow: auto;
+  max-height: 36dvh;
+  min-height: min(66px, 32dvh);
+  grid-auto-rows: max-content;
+}
+.summon-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border-left: 4px solid var(--tint, #ffdc7a);
+}
+.summon-list small { display: block; }
+.summon-list b { color: var(--room-gold); flex: none; margin-left: auto; }
+[data-window=stats] [data-desk=close] { position: sticky; bottom: 0; }

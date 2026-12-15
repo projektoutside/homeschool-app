@@ -1,0 +1,203 @@
+/* The score sits on the shelf, clear of movable desk items. */
+.desk-points {
+  position: absolute;
+  top: clamp(3px, .65cqh, 8px);
+  left: min(5%, 42px);
+  min-width: min(57%, 260px);
+  width: max-content;
+  height: clamp(22px, 3.75cqh, 44px);
+  z-index: 2200;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.4cqw, 10px);
+  padding: 0 clamp(9px, 2.8cqw, 17px) 0 5px;
+  border: 1.5px solid #ffca59;
+  border-radius: 24px 10px 10px 24px;
+  background: linear-gradient(#3b2923, #0c0c14 65%, #1c171e);
+  box-shadow: inset 0 1px #fff4, 0 0 4px #ff8300, 0 2px 6px #12050aca;
+  color: #fff6e1;
+  text-shadow: 0 2px 2px #05040a;
+  font: 600 clamp(12px, min(4.2cqw, 2.1cqh), 19px)/1 var(--display);
+  white-space: nowrap;
+}
+.desk-points svg { flex: none; height: 86%; filter: drop-shadow(0 0 3px #ff9e22a3); }
+.desk-points b {
+  margin-left: auto;
+  color: #ffdb61;
+  font-size: min(1.32em, calc(min(50cqw, 260px) / var(--digits)));
+  font-variant-numeric: tabular-nums;
+}
+.lamp-ball {
+  position: absolute;
+  inset: 0 -1% auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0 3px #ffda5b);
+}
+[data-piece="lamp"]:not([data-ball="red"]) .piece-art > .room-sprite {
+  mask-image: linear-gradient(transparent 77%, black 80%);
+}
+[data-lamp="off"] .lamp-ball { filter: none; }
+
+dialog[data-window="shop"] {
+  width: min(94vw, 470px);
+  max-width: 94vw;
+  padding: clamp(12px, 4vw, 22px);
+  background:
+    radial-gradient(ellipse at 45% -12%, #693b29, transparent 46%),
+    linear-gradient(155deg, #26223a, #0b0c19 80%);
+  border: 2px solid #ffbf55;
+  box-shadow: inset 0 0 8px #ffb34445, 0 0 14px #ff8d2857, 0 16px 50px #000b;
+  gap: 14px;
+  overscroll-behavior: contain;
+}
+.shop-header {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 44px 1fr 44px;
+}
+.shop-header h2 {
+  grid-area: 1 / 2;
+  font-size: clamp(24px, 7.5vw, 34px);
+  text-align: center;
+  text-shadow: 0 3px 2px #130711, 0 0 12px #ff96236e;
+}
+.shop-header button {
+  grid-area: 1 / 1;
+  font: 600 28px/1 var(--display);
+  padding: 0;
+  border-radius: 50%;
+  color: var(--room-gold);
+}
+.shop-header [data-desk="close"] { grid-column: 3; }
+.shop-header + p { text-align: center; font-size: 15px; color: #fff0cc; }
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(9px, 3vw, 15px);
+}
+.shop-grid .shop-tile {
+  display: grid;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--tint);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 77%, color-mix(in srgb, var(--tint) 55%, transparent), transparent 76%),
+    linear-gradient(145deg, #30283c, #090c1c 84%);
+  box-shadow: inset 0 2px #ffffff35, 0 4px 0 #070711, 0 5px 8px #05051099;
+}
+.shop-grid .shop-tile:is(:focus-visible,:hover) { border-color: #fff; }
+.shop-tile[aria-pressed="true"]::after {
+  content: '✓';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 25px;
+  line-height: 25px;
+  font-weight: 900;
+  background: #c8ff73;
+  border-radius: 50%;
+  color: #123314;
+  box-shadow: 0 2px 6px #0009;
+}
+.shop-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(80px, min(31vw, 21dvh), 156px);
+  isolation: isolate;
+  container-type: size;
+  pointer-events: none;
+}
+.shop-name {
+  display: block;
+  padding: 9px 2px 10px;
+  font: 600 clamp(16px, 4.9vw, 21px)/1.1 var(--display);
+  color: white;
+  background: linear-gradient(#211b28, #090811);
+  border-top: 1px solid var(--tint);
+  text-shadow: 0 2px 2px black;
+}
+.shop-object, .shop-props, .shop-balls {
+  display: block;
+  position: relative;
+  height: 82%;
+  filter: drop-shadow(0 5px 4px #06031499);
+}
+.shop-props, .shop-balls { width: 94%; }
+.shop-props .shop-object {
+  position: absolute;
+  right: 4%;
+  bottom: 5%;
+  height: min(98%, 58cqw);
+}
+.shop-props .shop-object + .shop-object {
+  right: 50%;
+  bottom: 0;
+  height: min(82%, 52cqw);
+}
+.shop-landscape, .shop-paper {
+  position: relative;
+  width: 80%;
+  height: 75%;
+  border: 2px solid #ffe7a6;
+  border-radius: 9px;
+  overflow: hidden;
+  background: center / cover;
+  box-shadow: 0 4px 8px #120523ae, inset 0 0 8px #0004;
+}
+.shop-landscape {
+  width: 70%;
+  height: 66%;
+  transform: rotate(6deg);
+  background:
+    radial-gradient(circle at 67% 43%, #fff5aa 0 12%, transparent 13%),
+    linear-gradient(#392b94, #ea629c 48%, #ffc667 73%);
+  box-shadow: -6px 6px #8246be, -8px 8px #f6bdfb, -10px 10px 12px #060518a3;
+}
+.shop-landscape i, .shop-landscape::after {
+  position: absolute;
+  inset: 31% 0 0;
+  background: linear-gradient(150deg,#b460db,#48247b);
+  clip-path: polygon(0 46%, 29% 0, 63% 67%, 86% 28%, 100% 40%, 100% 100%, 0 100%);
+}
+.shop-landscape::after {
+  content: '';
+  top: 54%;
+  transform: scaleX(-1);
+  background: linear-gradient(#4842aa, #111044);
+}
+.shop-balls .room-sprite, .shop-art > .room-sprite {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(80cqh, 74cqw);
+  aspect-ratio: 1;
+}
+.shop-balls .room-sprite {
+  left: 27%;
+  top: 40%;
+  width: min(51cqh, 43cqw);
+}
+.shop-balls .room-sprite:nth-child(2) { left: 73%; }
+.shop-balls .room-sprite:last-child {
+  width: min(65cqh, 51cqw);
+  left: 50%;
+  top: 61%;
+}
+[data-category="props"] .shop-art { height: clamp(64px, min(25vw, 15dvh), 120px); }
+[data-prop-choice="mat"] .shop-object, [data-prop-choice="stack"] .shop-object {
+  width: 85%;
+  height: auto;
+}
+[data-prop-choice="stack"] .shop-object { max-width: 150cqh; }
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  dialog[data-window="shop"] { width: min(96vw, 680px); padding: 10px 14px; gap: 8px; }
+  .shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  [data-category="props"] .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  [data-category="props"] .shop-art { height: 14dvh; }
+  .shop-art { height: 26dvh; }
+  .shop-name { font-size: 16px; padding-block: 6px; }
+  .desk-points { font-size: 12px; min-width: min(33%, 184px); }
+}

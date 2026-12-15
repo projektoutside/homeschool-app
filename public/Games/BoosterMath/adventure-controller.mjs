@@ -1,0 +1,333 @@
+import {
+  startRun,
+  elapsed,
+  totalTime,
+  target,
+  isTimed,
+  scoreRun,
+  expired,
+  freeze,
+  unfreeze,
+  submit,
+} from './sprint.mjs';
+import { adventureViews, scoring, odds } from './adventure-view.mjs';
+import { claimWeek, purchase, craft, wear } from './vault.mjs';
+import { settle } from './progress.mjs';
+import { byId, goods, tiers } from './run-rules.mjs';
+import { cue } from './audio.mjs';
+
+export function adventureController({
+  u,
+  main,
+  read,
+  change,
+  draw,
+  route,
+  run,
+  resume,
+  modal,
+  notify,
+  asleep,
+}) {
+  let clock,
+    revealTimer,
+    lastCue,
+    feedbackUntil = 0;
+  let nextPackPurchase = 0;
+  const reduce = () =>
+    read().settings.motion === 'reduced' ||
+    (read().settings.motion === 'system' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const vibrate = (ms) => {
+    if (
+      read().settings.haptics &&
+      read().settings.sound &&
+      !reduce() &&
+      !asleep()
+    )
+      navigator.vibrate?.(ms);
+  };
+  function stopReveal() {
+    clearTimeout(revealTimer);
+    u.phase = 'ready';
+  }
+  function update() {
+    clearInterval(clock);
+    if (!['finish', 'unlocked'].includes(u.page)) stopReveal();
+    if (u.page !== 'board') {
+      u.feedback = false;
+      return;
+    }
+    const r = read().journey.run;
+    if (!r || r.paused) return;
+    const score = scoreRun(r);
+    const dial = main.querySelector('.run-dial');
+    const bar = main.querySelector('.run-line i');
+    const counter = main.querySelector('.countdown-number');
+    function tick() {
+      if (asleep()) return;
+      const now = Date.now();
+      if (counter) {
+        if (now >= r.since) {
+          cue('correct', { rate: 1.3, volume: 0.5 });
+          return draw();
+        }
+        const n = Math.ceil((r.since - now) / 800);
+        if (lastCue !== n) {
+          lastCue = n;
+          counter.textContent = n;
+          if (!reduce())
+            counter.animate(
+              [
+                { transform: 'scale(.68)', opacity: 0.1 },
+                { transform: 'scale(1)', opacity: 1 },
+              ],
+              { duration: 220 },
+            );
+          cue('tap', { rate: 1.3 - n * 0.12 });
+        }
+        return;
+      }
+      const total = totalTime(score),
+        remaining = Math.max(0, total - elapsed(r, now));
+      if (isTimed(r)) dial.textContent = Math.ceil(remaining / 1000);
+      const ratio = isTimed(r) ? remaining / total : score.count / target(r);
+      dial.style.setProperty('--fraction', ratio);
+      dial.classList.toggle('near', isTimed(r) && remaining <= 10000);
+      bar.style.transform = 'scaleX(' + ratio + ')';
+      if (u.feedback && now < feedbackUntil) return;
+      if (expired(r, score, now)) return run('settle/' + r.seed);
+      if (u.feedback) {
+        u.feedback = false;
+        draw();
+      }
+    }
+    clock = setInterval(tick, 67);
+    tick();
+  }
+  function pause() {
+    if (u.page !== 'board' || !read()?.journey.run || read().journey.run.paused)
+      return;
+    const now = Date.now(),
+      seed = read().journey.run.seed;
+    u.feedback = false;
+    change((s) => {
+      const r = s.journey.run;
+      if (r?.seed === seed) freeze(r, now);
+    })
+      .then(draw)
+      .catch(() => notify('Could not save. Please try again.'));
+  }
+  async function launch(mode, depth, style) {
+    const s = read();
+    if (s.session || s.reveal || s.journey.run) return resume();
+    lastCue = 0;
+    u.replay = { mode, depth, style };
+    u.feedback = false;
+    if (await change((next) => startRun(next, mode, depth, style, Date.now())))
+      route('board');
+  }
+  async function act(key, arg, b) {
+    const s = read(),
+      j = s.journey,
+      r = j.run;
+    switch (key) {
+      case 'choose':
+        if (r || s.session || s.reveal) resume();
+        else route('choose');
+        break;
+      case 'style':
+        u.practice = arg === 'practice';
+        draw();
+        break;
+      case 'op':
+        u.op = arg;
+        route('level');
+        break;
+      case 'level':
+        await launch(u.op, Number(arg), u.practice ? 'practice' : 'timed');
+        break;
+      case 'sevens':
+        await launch('mul', 1, 'sevens');
+        break;
+      case 'retry-run': {
+        const replay = j.last || u.replay;
+        if (replay) await launch(replay.mode, replay.depth, replay.style);
+        else route('choose');
+        break;
+      }
+      case 'scoring':
+        modal(scoring());
+        break;
+      case 'ball-odds':
+        modal(odds());
+        break;
+      case 'hold':
+        pause();
+        break;
+      case 'continue':
+        if (r?.paused && !asleep()) {
+          lastCue = 0;
+          await change((next) => unfreeze(next.journey.run, Date.now()));
+          u.feedback = false;
+          draw();
+        }
+        break;
+      case 'leave':
+        if (r?.paused)
+          modal(
+            '<h2>End this round?</h2><p>This round will not earn a prize. Your earlier rewards are safe.</p>',
+            async () => {
+              await change((next) => {
+                if (next.journey.run?.seed === r.seed) next.journey.run = null;
+              });
+              route('choose');
+            },
+          );
+        break;
+      case 'pick': {
+        if (asleep() || u.feedback || u.page !== 'board' || !r || r.paused)
+          break;
+        const now = Date.now();
+        const [seed, index] = b.dataset.token.split('-').map(Number);
+        if (
+          !(await change((next) =>
+            submit(next.journey.run, seed, index, Number(arg), now),
+          ))
+        )
+          break;
+        const score = scoreRun(read().journey.run),
+          q = score.last;
+        u.feedback = true;
+        feedbackUntil = Date.now() + (q.ok ? 350 : isTimed(r) ? 920 : 1500);
+        cue(q.ok ? 'correct' : 'retry', {
+          rate: Math.min(1.38, 0.97 + score.combo * 0.025),
+        });
+        if (q.label) {
+          cue('badge', { volume: 0.5 });
+          vibrate(24);
+        } else if (q.ok) vibrate(9);
+        draw();
+        if (q.ok && !reduce()) {
+          const value = main.querySelector('#score-now');
+          const t = performance.now();
+          function count(at) {
+            if (!value?.isConnected) return;
+            const progress = Math.min(1, Math.max(0, (at - t) / 255));
+            value.textContent =
+              score.points - Math.round(q.points * (1 - progress) ** 3);
+            if (progress < 1) requestAnimationFrame(count);
+          }
+          requestAnimationFrame(count);
+        }
+        break;
+      }
+      case 'settle': {
+        if (u.page !== 'board' || !r || r.paused || asleep()) break;
+        u.replay = { mode: r.mode, depth: r.depth, style: r.style };
+        const result = await change((next) =>
+          settle(next, Number(arg), Date.now()),
+        );
+        if (result === undefined) break;
+        stopReveal();
+        if (result) cue(result.perfect ? 'level' : 'badge');
+        route('finish');
+        break;
+      }
+      case 'discover':
+      case 'skip-loot': {
+        const legacy = u.page === 'unlocked',
+          loot = legacy ? u.reward : j.last;
+        if (
+          !['finish', 'unlocked'].includes(u.page) ||
+          !loot?.drop ||
+          loot.revealed
+        )
+          break;
+        const tier = byId[loot.drop.id].tier;
+        if (key === 'discover' && !reduce()) {
+          if (u.phase === 'opening') break;
+          u.phase = 'opening';
+          cue('charge', { rate: tiers[tier].pitch, volume: 0.65 });
+          draw();
+          const page = u.page;
+          revealTimer = setTimeout(
+            () => {
+              if (u.page === page && u.phase === 'opening') run('skip-loot');
+            },
+            850 + 110 * tier,
+          );
+        } else {
+          stopReveal();
+          if (legacy) loot.revealed = true;
+          else
+            await change((next) => {
+              if (next.journey.last?.seed === loot.seed)
+                next.journey.last.revealed = true;
+            });
+          cue(['card', 'correct', 'badge', 'rare', 'prize', 'level'][tier], {
+            rate: tiers[tier].pitch,
+          });
+          vibrate(15 + 6 * tier);
+          draw();
+        }
+        break;
+      }
+      case 'last-result':
+        if (j.last && !r && !s.session && !s.reveal) route('finish');
+        break;
+      case 'vault':
+        u.set = 0;
+        if (u.page === 'finish' && j.last) {
+          const item = byId[j.last.drop.id];
+          u.set = item.secret ? 3 : item.set;
+        }
+        route('vault');
+        break;
+      case 'market':
+      case 'journey':
+        route(key);
+        break;
+      case 'ball-set':
+        u.set = Number(arg);
+        draw();
+        break;
+      case 'week':
+        if (await change((next) => claimWeek(next.journey, arg))) cue('badge');
+        draw();
+        break;
+      case 'craft':
+      case 'buy':
+      case 'wear': {
+        const pack = key === 'buy' && arg === 'pack';
+        if (pack && performance.now() < nextPackPurchase) break;
+        const op =
+          key === 'craft'
+            ? craft
+            : key === 'buy'
+              ? purchase
+              : (next, id) => wear(next.journey, id);
+        const ok = await change((next) => op(next, arg));
+        if (!ok) break;
+        if (pack) nextPackPurchase = performance.now() + 550;
+        const name = (goods[arg] || byId[arg]).name;
+        draw();
+        if (pack) notify('Booster added to My packs');
+        else if (key === 'craft') notify(name + ' crafted!');
+        else
+          notify(
+            name +
+              (Object.values(read().journey.equipped).includes(arg)
+                ? ' equipped'
+                : ' put away'),
+          );
+        cue(key === 'wear' ? 'tap' : 'prize', { volume: 0.55 });
+        break;
+      }
+      default:
+        return false;
+    }
+    return true;
+  }
+  return { update, pause, act, views: adventureViews };
+}

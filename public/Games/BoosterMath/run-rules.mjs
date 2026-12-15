@@ -1,0 +1,182 @@
+// All rates are integer weights out of 10,000. Bonus gifts never replace a roll.
+export const pace = {
+  seconds: 60,
+  countdown: 2400,
+  practice: 10,
+  bonusTime: 2,
+  maxTime: 6,
+  comboStep: 10,
+  doubleEvery: 7,
+  perfect: 25,
+  comeback: 5,
+  practiceXP: 3,
+  timedXP: 5,
+  badgeXP: 15,
+  setPoints: 150,
+  weeklyPoints: 100,
+};
+export const difficulties = [
+  { name: 'Easy', range: [6, 10], table: [3, 5], base: 10 },
+  { name: 'Medium', range: [12, 30], table: [5, 9], base: 14 },
+  { name: 'Hard', range: [35, 100], table: [8, 12], base: 18 },
+  { name: 'Expert', range: [100, 500], table: [12, 20], base: 24 },
+];
+export const operators = ['add', 'sub', 'mul', 'div'];
+export const combos = [
+  [20, 5, 'Unstoppable'],
+  [15, 4, 'Mega Combo'],
+  [10, 3, 'Math Genius'],
+  [5, 2, 'Super Combo'],
+  [3, 1.5, 'Perfect Streak'],
+  [1, 1, ''],
+];
+export const masterySteps = [0, 10, 25, 50, 100, 200];
+export const rank = (count) => masterySteps.filter((n) => n <= count).length;
+export const trophyGoal = masterySteps.at(-1);
+export const tiers = [
+  ['Common', 5500, '#71dffa', 4, 1, 0.87],
+  ['Uncommon', 2500, '#50f2a5', 8, 2, 1],
+  ['Rare', 1200, '#609aff', 15, 4, 1.12],
+  ['Epic', 600, '#ce85ff', 25, 6, 1.25],
+  ['Legendary', 180, '#ffc350', 45, 10, 1.4],
+  ['Mythic', 20, '#ff6fbb', 80, 16, 1.58],
+].map(([name, weight, tint, cost, shards, pitch]) => ({
+  name,
+  weight,
+  tint,
+  cost,
+  shards,
+  pitch,
+}));
+export const guaranteed = [
+  [100, 5],
+  [50, 4],
+  [25, 3],
+  [10, 2],
+];
+export const secretEvery = 20;
+export const sets = ['Night sky', 'Deep sea', 'Wild garden'];
+export const ballNames = [
+  ['Moonbeam', 'Orbit', 'Stardust', 'Eclipse', 'Solar flare', 'Supernova'],
+  ['Bubble', 'Lagoon', 'Tidal wave', 'Ice pearl', 'Leviathan', 'Atlantis'],
+  ['Sprout', 'Clover', 'Dragonfly', 'Blossom', 'Sunflower', 'Evergreen'],
+];
+const moods = ['Curious', 'Playful', 'Bold', 'Dreamy', 'Fearless', 'Wise'];
+export const balls = ballNames.flatMap((list, set) =>
+  list.map((name, tier) => ({
+    id: 'b' + set + tier,
+    name,
+    set,
+    tier,
+    mood: moods[(tier + set) % 6],
+  })),
+);
+export const secrets = sets.map((_, i) => ({
+  id: 'shine' + i,
+  name: ['Ghost moon', 'Ghost tide', 'Ghost bloom'][i],
+  set: i,
+  tier: 5,
+  mood: 'Elusive',
+  secret: true,
+}));
+export const trophies = operators.map((op, i) => ({
+  id: 'master' + i,
+  name: ['Sum', 'Difference', 'Product', 'Quotient'][i] + ' crown',
+  set: i % 3,
+  tier: 4,
+  mood: 'Brilliant',
+  op,
+}));
+export const allBalls = [...balls, ...secrets, ...trophies];
+export const byId = Object.fromEntries(allBalls.map((b) => [b.id, b]));
+export const shop = [
+  ['pack', 'Booster pack', 'pack', 160, 'Five cards for the selected set'],
+  ['comet', 'Comet trail', 'effect', 230, 'Sparkles on correct answers'],
+  ['cove', 'Ocean lights', 'wall', 320, 'Glowing waves on your wall'],
+  ['frost', 'Ice crystal', 'sleeve', 260, 'An icy card back'],
+  ['halo', 'Star halo', 'trim', 480, 'A gold ring for your ball'],
+  ['pilot', 'Moon pilot', 'avatar', 420, 'Wear a space helmet'],
+  ['aurora', 'Northern lights', 'display', 650, 'A shimmering card display'],
+  ['light', 'Firefly jar', 'decor', 780, 'A glowing desk companion'],
+  ['coral', 'Coral sunset', 'wall', 1200, 'A warm sunset in your room'],
+  ['nova', 'Nova prism', 'sleeve', 2100, 'Prismatic card back'],
+  ['royal', 'Royal crown', 'trim', 4500, 'A jeweled ball accessory'],
+  ['observatory', 'Observatory', 'wall', 4500, 'A galaxy over the desk', 50],
+  [
+    'nebula',
+    'Stellar trail',
+    'effect',
+    8500,
+    'Starlight on each correct answer',
+    100,
+  ],
+  ['champion', 'Champion', 'avatar', 0, 'Earn a mastery trophy'],
+  ['boreal', 'Polar star', 'effect', 0, 'Complete a ball set'],
+  ['night', 'Night flight', 'sleeve', 0, 'Reach level 10'],
+].map(([id, name, slot, cost, detail, rounds = 0]) => ({
+  id,
+  name,
+  slot,
+  cost,
+  detail,
+  rounds,
+}));
+export const goods = Object.fromEntries(shop.map((i) => [i.id, i]));
+export const weekly = [
+  ['solved', 'Solve 45 problems', 45],
+  ['rounds', 'Finish 5 rounds', 5],
+  ['streak', 'Reach a 7 combo', 7],
+];
+export const badges = [
+  ['plus', 'Addition ace', 'Solve 25 additions', 25, (s) => s.stats.add.solved],
+  ['combo', 'Math Genius', 'Reach a 10 combo', 10, (s) => s.journey.bestCombo],
+  [
+    'perfect',
+    'Perfect Round',
+    'Get every answer right in a round of 5 or more',
+    1,
+    (s) => s.journey.perfects,
+  ],
+  [
+    'sevens',
+    'Lucky seven',
+    'Solve all 12 facts in the ×7 challenge',
+    12,
+    (s) => s.journey.sevens.length,
+  ],
+  [
+    'ten',
+    'Ball hunter',
+    'Find 10 different balls',
+    10,
+    (s) => s.journey.owned.length,
+  ],
+  [
+    'set',
+    'First collection',
+    'Finish a ball set',
+    1,
+    (s) => s.journey.sets.length,
+  ],
+  [
+    'pb',
+    'Personal Best',
+    'Beat a previous score',
+    1,
+    (s) => s.journey.improved,
+  ],
+  [
+    'quick',
+    'Lightning Round',
+    'Solve 15 in one minute',
+    15,
+    (s) => s.journey.fast,
+  ],
+  [
+    'rebound',
+    'Comeback Bonus',
+    'Bounce back with three correct',
+    1,
+    (s) => s.journey.comebacks,
+  ],
+];

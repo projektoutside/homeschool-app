@@ -49,6 +49,10 @@ export const cardById = Object.fromEntries(
 );
 export const defaultSet = 'base1';
 export const photoIds = new Set();
+// Bundled asset-library designs per photo slot (ordered by variant) and the
+// selected design index for slots with more than one supplied design.
+export const bundledAssets = new Map();
+export const bundledChoice = new Map();
 export const normalize = (value) =>
   value
     .normalize('NFKD')

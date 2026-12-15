@@ -7,8 +7,15 @@ import {
   productFor,
 } from './catalog.mjs';
 import { productKey } from './products.mjs';
-import { refreshPhotos, uploadPhoto, removePhoto } from './print-binder.mjs';
+import { albumSize } from './card-views.mjs';
+import {
+  refreshPhotos,
+  uploadPhoto,
+  removePhoto,
+  cycleBundledVariant,
+} from './print-binder.mjs';
 import { sets, setById, photoIds, defaultSet } from './library.mjs';
+import { syncLiveCatalog } from './tcgdex-live.mjs';
 import { currentQuestion } from './math.mjs';
 import {
   start,
@@ -16,6 +23,8 @@ import {
   advance,
   openPack,
   openProduct,
+  summon,
+  openSummon,
   claimQuest,
   fresh,
   migrate,
@@ -28,8 +37,14 @@ import {
   albumGrid,
   btn,
   inspectExtra,
+  inspectProduct,
+  fullInspect,
 } from './ui.mjs';
 import { cue, configure, unlock } from './audio.mjs';
+import { deskDock, setUpRoom, showStash } from './desk.mjs';
+import { playSummon } from './summon.mjs';
+import {adventureController} from './adventure-controller.mjs';
+import {badges} from './progress.mjs';
 const $ = (id) => document.getElementById(id),
   main = $('main'),
   dialog = $('dialog');
@@ -42,6 +57,7 @@ let state,
   hostPaused = false,
   confirmAction;
 const u = {
+  badgeLabels: Object.fromEntries(badges.map(([key,label])=>[key,label])),
   page: 'home',
   mode: 'add',
   depth: 0,
@@ -51,9 +67,12 @@ const u = {
   stage: null,
   selecting: false,
 };
+const adventure=adventureController({u,main,read:()=>state,change,draw,route,run,resume,modal,notify,
+  asleep:()=>document.hidden || hostPaused});
+// Do not ask older tabs that predate the stash field to revalidate this save.
 const channel =
   typeof BroadcastChannel === 'function'
-    ? new BroadcastChannel('booster-math-changes')
+    ? new BroadcastChannel('booster-math-changes-v2')
     : null;
 function notify(text) {
   clearTimeout(noticeTimer);
@@ -67,7 +86,7 @@ function route(page) {
   main.focus({ preventScroll: true });
 }
 function resume() {
-  route(state.reveal ? 'reveal' : state.session ? 'round' : 'home');
+  route(state.reveal ? 'reveal' : state.session ? 'round' : state.journey.run ? 'board' : 'home');
 }
 function scheduleAdvance() {
   clearTimeout(advanceTimer);
@@ -87,6 +106,8 @@ function scheduleAdvance() {
   }, 1250);
 }
 function draw() {
+  if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
+  const focus=['board','finish'].includes(u.page);
   if (
     (u.page === 'round' && !state.session) ||
     (u.page === 'reveal' && !state.reveal)
@@ -94,14 +115,16 @@ function draw() {
     u.page = 'home';
   const root = $('shell');
   root.dataset.page = u.page;
+  for(const slot of ['sleeve','wall','effect','display']) root.dataset[slot]=state.journey.equipped[slot]||'';
   root.dataset.motion = state.settings.motion;
   root.dataset.quality = state.settings.quality;
   root.dataset.holo = state.settings.holo;
   root.dataset.contrast = state.settings.contrast;
-  $('hud').innerHTML = hud(state);
-  $('nav').innerHTML = navigation(u.page, state);
-  main.innerHTML = screen(state, u);
-  configure(state.settings);
+  $('hud').innerHTML = focus?'':u.page === 'home' ? deskDock(state) : hud(state);
+  $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
+  main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  adventure.update();
+  configure(state.settings, u.page);
   scheduleAdvance();
   clearInterval(paceTimer);
   if (u.page === 'round' && state.session?.style === 'timed') {
@@ -144,11 +167,13 @@ async function persist(edit) {
   const r = await transaction(edit, state.revision);
   state = r.state;
   if (r.conflict) {
+    if(dialog.open)dialog.close();
     resume();
     notify('Progress changed in another tab. Your latest round is ready.');
     throw Error('conflict');
   }
   channel?.postMessage('updated');
+  if(u.page==='board')return r.result;
   if (levelOf(state.xp) > oldLevel) {
     cue('level');
     notify('Level ' + levelOf(state.xp) + ' reached!');
@@ -168,6 +193,7 @@ function modal(html, confirm) {
   dialog.showModal();
 }
 function begin(style, mode = 'add') {
+  if(state.journey.run) return resume();
   if (state.reveal) return resume();
   const proceed = () => {
     Object.assign(u, {
@@ -207,6 +233,7 @@ function resetAlbum() {
     albumPage: 0,
     search: '',
     ownedOnly: false,
+    missingOnly: false,
     favs: false,
     duplicates: false,
     filters: false,
@@ -244,6 +271,7 @@ const pages = [
 async function act(action, button) {
   const [key, arg] = action.split('/');
   const n = Number(arg);
+  if(await adventure.act(key,arg,button)) return;
   if (key === 'count') {
     button.setAttribute(
       'aria-pressed',
@@ -257,7 +285,13 @@ async function act(action, button) {
     await fn?.();
     return;
   }
+  if (key === 'shop') {
+    if (u.page !== 'home') route('home');
+    main.querySelector('collector-desk').openShop();
+    return;
+  }
   if (pages.includes(key)) {
+    if (key === 'products' && u.page !== 'product') u.shopShelf = u.page === 'home';
     if (key === 'prints') {
       u.photo = null;
       u.photoSet = null;
@@ -266,6 +300,52 @@ async function act(action, button) {
     return;
   }
   switch (key) {
+    case 'stash':
+      showStash(state);
+      break;
+    case 'summon': {
+      if (u.page !== 'home') break;
+      const item = await change(s => summon(s, arg));
+      if (!item) break;
+      $('shell').setAttribute('aria-busy', 'false');
+      configure(state.settings, 'summon');
+      try {
+        const open = await playSummon(arg, item, state.settings, !!state.reveal, () => hostPaused);
+        if (open) {
+          if (!state.reveal) await change(s => openSummon(s, 0, Math.random, photoIds));
+          resume();
+        }
+      } finally {
+        configure(state.settings, u.page);
+      }
+      break;
+    }
+    case 'open-summon':
+      await change(s => openSummon(s, n, Math.random, photoIds));
+      resume();
+      break;
+    case 'tcgdex-sync': {
+      notify('Checking TCGdex updates…');
+      try {
+        const summary = await syncLiveCatalog();
+        draw();
+        if (summary.changed) {
+          const cardsText =
+            summary.newCards + ' new card' + (summary.newCards === 1 ? '' : 's');
+          const setsText = summary.newSets
+            ? ' · ' + summary.newSets + ' new set' + (summary.newSets === 1 ? '' : 's')
+            : '';
+          notify('TCGdex updated · ' + cardsText + setsText);
+        } else if (summary.errors.length) {
+          notify('TCGdex unavailable. Using the cached catalog.');
+        } else {
+          notify('TCGdex catalog is up to date.');
+        }
+      } catch {
+        notify('TCGdex unavailable. Using the cached catalog.');
+      }
+      break;
+    }
     case 'archive': {
       const show = !u.archive;
       resetAlbum();
@@ -293,7 +373,7 @@ async function act(action, button) {
             ? 'Pack art'
             : arg.startsWith('sleeve:')
               ? 'Card sleeve'
-              : 'Box photo') +
+              : 'Product photo') +
           '</h2><p>Use your own JPG, PNG or WebP up to 12 MB. Photos stay in this browser, separate from save files.</p><label>' +
           (exists ? 'Replace photo' : 'Add photo') +
           '<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp"></label><p role="status"></p>' +
@@ -317,6 +397,19 @@ async function act(action, button) {
       };
       break;
     }
+    case 'variant': {
+      if (!/^(pack|sleeve|product):/.test(arg)) break;
+      const chosen = cycleBundledVariant(arg);
+      draw();
+      notify('Design ' + (chosen + 1) + ' selected');
+      break;
+    }
+    case 'inspect-card':
+      modal(fullInspect(state, u));
+      break;
+    case 'inspect-product':
+      if (u.page === 'product') modal(inspectProduct(state, u.product));
+      break;
     case 'remove-cover':
       dialog.close();
       modal(
@@ -340,8 +433,11 @@ async function act(action, button) {
       await chooseSet(state.packs.find((p) => p.id !== state.selected).id);
       break;
     case 'play':
-      if (state.session || state.reveal) resume();
-      else begin('learn');
+      if (state.session || state.reveal || state.journey.run) resume();
+      else {u.practice=false;route('choose');}
+      break;
+    case 'lessons':
+      begin('learn');
       break;
     case 'resume':
       resume();
@@ -423,7 +519,7 @@ async function act(action, button) {
       break;
     case 'odds':
       modal(
-        '<h2>Inside each pack</h2><p>Round packs have five cards. Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for 100 XP. These are game rules, separate from printed booster odds. All packs are earned by learning.</p>',
+        '<h2>Inside each pack</h2><p>Round packs have five cards. Summons and Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for 100 XP. These are game rules, separate from printed booster odds. Tap a ball on your desk for unlimited summons.</p>',
       );
       break;
     case 'answer': {
@@ -500,7 +596,9 @@ async function act(action, button) {
       await change((s) => {
         if (s.reveal?.phase === 'reveal') s.reveal.flipped = true;
       });
-      cue(state.reveal.items[state.reveal.index].isNew ? 'rare' : 'flip');
+      cue('card');
+      if (state.reveal.items[state.reveal.index].isNew)
+        cue('rare', { volume: 0.22 });
       draw();
       break;
     case 'next-card':
@@ -521,6 +619,8 @@ async function act(action, button) {
       });
       draw();
       break;
+    case 'next-summon':
+    case 'results-stash':
     case 'results-product':
     case 'results-album':
     case 'results-play':
@@ -528,15 +628,24 @@ async function act(action, button) {
       if (key === 'results-product') u.product = state.reveal.product;
       await change((s) => {
         if (s.reveal?.phase === 'results') {
+          const previous = s.reveal;
           if (key === 'results-album') {
             resetAlbum();
             if (s.reveal.pack === 'archive') u.archive = true;
             else s.selected = s.reveal.pack;
           }
           s.reveal = null;
+          if (key === 'next-summon' && previous.summoned) {
+            const index = s.summons.findIndex(p => p.pack === previous.pack && p.product === previous.product);
+            openSummon(s, index, Math.random, photoIds);
+          }
         }
       });
-      if (key === 'results-product') route('product');
+      if (key === 'next-summon') resume();
+      else if (key === 'results-stash') {
+        route('home');
+        showStash(state);
+      } else if (key === 'results-product') route('product');
       else if (key === 'another') await takePack(state.packs[0].id);
       else if (key === 'results-play') {
         if (state.session) resume();
@@ -584,6 +693,7 @@ async function act(action, button) {
       break;
     case 'avatar':
       await change((s) => {
+        delete s.journey.equipped.avatar;
         s.avatar = n;
       });
       draw();
@@ -649,9 +759,9 @@ async function run(action, button) {
   $('shell').setAttribute('aria-busy', 'true');
   try {
     const key = action.split('/')[0];
-    if (key !== 'advance' && key !== 'finish-tear') unlock();
+    if (!['advance','finish-tear','settle','skip-loot'].includes(key)) unlock();
     if (
-      !['answer', 'flip', 'tear', 'claim', 'advance', 'finish-tear'].includes(
+      !['answer', 'flip', 'tear', 'claim', 'advance', 'finish-tear','pick','settle','skip-loot'].includes(
         key,
       )
     )
@@ -665,7 +775,16 @@ async function run(action, button) {
     $('shell').setAttribute('aria-busy', 'false');
   }
 }
+main.addEventListener('toggle', (e) => {
+  if (e.target.matches('.album-options') && e.target.isConnected)
+    u.filters = e.target.open;
+}, true);
 document.addEventListener('click', (e) => {
+  const size = e.target.closest('.album-tools [data-size-choice]');
+  if (size) {
+    albumSize.choose(size, $('grid'));
+    return;
+  }
   const b = e.target.closest('[data-act]');
   if (b && !b.disabled) run(b.dataset.act, b);
 });
@@ -707,11 +826,10 @@ document.addEventListener('change', async (e) => {
   if (Object.hasOwn(state.settings, id)) {
     try {
       await change((s) => {
-        s.settings[id] = ['sound', 'music', 'difficulty'].includes(id)
+        s.settings[id] = ['sound', 'music', 'homeMusic', 'difficulty'].includes(id)
           ? Number(value)
           : value;
       });
-      configure(state.settings);
       draw();
       main
         .querySelector('[data-field="' + id + '"]')
@@ -796,7 +914,7 @@ main.addEventListener('pointerup', (e) => {
           : 'flip',
   );
 });
-main.addEventListener('pointermove', (e) => {
+function tiltArtwork(e) {
   const el = e.target.closest('[data-tilt],.pack,.display-card');
   if (
     !el ||
@@ -823,10 +941,38 @@ main.addEventListener('pointermove', (e) => {
     '--tilt',
     ((e.clientX - r.left) / r.width) * 12 - 6 + 'deg',
   );
-});
+}
+for (const container of [main, dialog]) {
+  container.addEventListener('pointermove', tiltArtwork);
+  container.addEventListener('pointerout', (e) => {
+    const stage = e.target.closest('.product-stage, .package-viewer');
+    if (stage && !stage.contains(e.relatedTarget)) {
+      stage.style.removeProperty('--pitch');
+      stage.style.removeProperty('--tilt');
+    }
+  });
+}
 document.addEventListener('visibilitychange', () => {
   document.body.classList.toggle('asleep', document.hidden);
+  if(document.hidden) adventure.pause();
   if (state) scheduleAdvance();
+});
+window.addEventListener('pagehide',adventure.pause);
+window.addEventListener('booster-wall-changed',()=>{
+  if(state?.journey.equipped.wall)
+    change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
+});
+document.addEventListener('keydown',e=>{
+  if (u.page!=='board'||dialog.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+  if (e.key==='Escape') run('hold');
+  if (/^[1-4]$/.test(e.key)) main.querySelectorAll('.pick')[Number(e.key)-1]?.click();
+});
+window.addEventListener('booster-art-missing', () => {
+  // Local fallbacks keep the gallery, desk editor, and dialogs open.
+  if (!state || u.page === 'prints' || u.page === 'home') return;
+  draw();
+  if (dialog.open && dialog.querySelector('.card-lightbox'))
+    modal(fullInspect(state, u));
 });
 window.addEventListener('message', (e) => {
   if (
@@ -837,17 +983,19 @@ window.addEventListener('message', (e) => {
   )
     return;
   hostPaused = e.data.phase !== 'resume';
+  if(hostPaused) adventure.pause();
   if (state) scheduleAdvance();
 });
 dialog.addEventListener('close', () => {
   if (state) scheduleAdvance();
 });
 try {
+  setUpRoom();
   await refreshPhotos().catch(() =>
     notify('Photos unavailable. Showing numbered sleeves.'),
   );
   await sync();
-  if (state.reveal || state.session) resume();
+  if (state.reveal || state.session || state.journey.run) resume();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
     navigator.serviceWorker
       .register('./sw.js', { scope: './' })

@@ -126,7 +126,6 @@ small {
   position: relative;
   isolation: isolate;
   background:
-    url(art/stardust.svg) center / 580px,
     radial-gradient(ellipse at 85% 0%, #53216e, transparent 58%),
     linear-gradient(164deg, #0b4f7b, #151536 54%, #090d27);
   box-shadow:
@@ -315,8 +314,7 @@ main:focus {
   isolation: isolate;
   container-type: size;
 }
-.orbit,
-.glints {
+.orbit {
   position: absolute;
   width: 135%;
   height: 130%;
@@ -374,14 +372,6 @@ main:focus {
   box-shadow:
     0 7px 24px #04072ed4,
     0 0 24px #ffefa97a;
-}
-.glints {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background: url(art/stardust.svg) center/cover;
-  filter: drop-shadow(0 0 4px white);
-  opacity: 0.72;
 }
 .binder-link {
   display: flex;
@@ -840,12 +830,6 @@ dialog form,
     opacity: 0.45;
   }
 }
-@keyframes tear {
-  to {
-    transform: translate(20%, -60%) rotate(12deg);
-    opacity: 0;
-  }
-}
 @keyframes rise {
   to {
     transform: translateY(-80%) rotate(8deg);
@@ -1047,8 +1031,7 @@ dialog form,
   gap: 10px;
 }
 .set-picker label,
-.set-picker select,
-.album-search > * {
+.set-picker select {
   min-width: 0;
 }
 .set-picker select {
@@ -1105,14 +1088,6 @@ dialog form,
     height: 32px;
   }
 }
-.album-search {
-  padding: 9px 12px;
-  gap: 2px;
-}
-.album-search summary {
-  padding: 7px 0;
-}
-.album,
 .results {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 108px), 1fr));
@@ -1426,17 +1401,8 @@ dialog form,
     padding-inline: max(32px, (100% - 950px)/2);
   }
 
-  .album {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 15px 10px;
-  }
   .results {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .album-search {
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
-    gap: 12px;
   }
   .trail {
     display: grid;
@@ -1564,8 +1530,7 @@ dialog form,
     padding: 12px;
   }
 }
-[data-quality='light'] .card-foil,
-[data-motion='reduced'] .glints {
+[data-quality='light'] .card-foil {
   display: none;
 }
 [data-motion='reduced'] *::after,
