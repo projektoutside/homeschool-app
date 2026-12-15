@@ -280,6 +280,9 @@ async function mainJourney() {
     await p.evaluate(() => navigator.serviceWorker.ready);
     await p.waitForFunction(() => !!navigator.serviceWorker.controller);
     await ctx.setOffline(true);
+    // Exercise the original route even if Pages redirected the first visit.
+    await p.goto(url);
+    await pageIs(p, 'home');
     await p.reload();
     await pageIs(p, 'home');
     await click(p, 'collection');

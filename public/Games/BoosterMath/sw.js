@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '38';
+const cacheName = prefix + '39';
 const root = new URL('./', self.location);
 const homeSong = 'audio/breath-and-wood.mp3';
 const files = [
@@ -182,6 +182,15 @@ self.addEventListener('fetch', (e) => {
       caches.open(cacheName).then(async (c) => {
         const hit = await c.match(new URL(path, root).href);
         if (!hit) return fetch(e.request);
+        // Pages redirects index.html to the directory. A navigation with manual
+        // redirects cannot replay a cached response whose redirect was followed.
+        if (path === 'index.html' && hit.redirected) {
+          return new Response(hit.body, {
+            status: hit.status,
+            statusText: hit.statusText,
+            headers: hit.headers,
+          });
+        }
         const range = e.request.headers.get('Range');
         return path === homeSong && range ? songRange(hit, range) : hit;
       }),
