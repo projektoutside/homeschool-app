@@ -65,6 +65,7 @@ export function hud(s) {
   );
 }
 export function navigation(page, s) {
+  if (page === 'prints') page = 'collection';
   if (page === 'products' || page === 'product') page = 'packs';
   return [
     ['home', 'Home'],
@@ -379,6 +380,7 @@ function reveal(s) {
         v.items.length + ' cards saved to your album.',
       ) +
       `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
+      `<photo-bonus data-opened="${s.opened}" data-size="${v.items.length}"></photo-bonus>` +
       (product
         ? btn('Back to ' + product.name, 'results-product', 'wide')
         : '') +
@@ -446,6 +448,12 @@ function collection(s, u) {
         '% · ' +
         Object.values(s.owned).reduce((n, c) => n + c.count, 0) +
         ' total',
+    ) +
+    btn(
+      icon('collection') +
+        '<span>Pokémon TCG catalog</span><strong>Browse ›</strong>',
+      'prints',
+      'shelf-link print-link',
     ) +
     `<div class="binder-index">${series.map((set) => btn(setStrip(set, s, true), 'shelf/' + set.id, '', 'title="' + set.name + '" aria-pressed="' + (u.set === set.id) + '"')).join('')}</div><div class="panel album-search"><label>Search creatures<input data-field="search" type="search" maxlength="50" value="${escapeText(u.search || '')}"></label><details ${u.filters ? 'open' : ''}><summary>Album filters</summary><div class="filters">${select('Series', 'set', [['', 'All series'], ...series.map((x) => [x.id, x.name])], u.set)}${select('Rarity', 'rarity', [['', 'All rarities'], ...rarities.map((x) => [x, x])], u.rarity)}${select('Element', 'element', [['', 'All elements'], ...series.map((x) => [x.element, x.element])], u.element)}${select(
       'Sort',
@@ -592,6 +600,8 @@ export function screen(s, u) {
       return unlocked(s, u);
     case 'reveal':
       return reveal(s);
+    case 'prints':
+      return '<print-binder></print-binder>';
     case 'collection':
       return collection(s, u);
     case 'detail':

@@ -8,6 +8,7 @@ import {
   levelOf,
   productFor,
 } from './catalog.mjs';
+import './print-binder.mjs';
 import { currentQuestion } from './math.mjs';
 import {
   start,
@@ -211,6 +212,7 @@ function cleanHelp() {
 const pages = [
   'home',
   'products',
+  'prints',
   'collection',
   'map',
   'quests',
