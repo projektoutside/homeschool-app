@@ -41,7 +41,7 @@ import {
   fullInspect,
 } from './ui.mjs';
 import { cue, configure, unlock } from './audio.mjs';
-import { deskDock, setUpRoom, showStash } from './desk.mjs';
+import { deskDock, setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
 import { playSummon } from './summon.mjs';
 import {adventureController} from './adventure-controller.mjs';
 import {badges} from './progress.mjs';
@@ -123,6 +123,7 @@ function draw() {
   $('hud').innerHTML = focus?'':u.page === 'home' ? deskDock(state) : hud(state);
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  if (u.page === 'home') updateDeskInventory(state);
   adventure.update();
   configure(state.settings, u.page);
   scheduleAdvance();
@@ -305,7 +306,12 @@ async function act(action, button) {
       break;
     case 'summon': {
       if (u.page !== 'home') break;
+      if (button.hasAttribute('data-empty')) {
+        notify('Finish a math round to earn a mystery ball!');
+        break;
+      }
       const item = await change(s => summon(s, arg));
+      updateDeskInventory(state);
       if (!item) break;
       $('shell').setAttribute('aria-busy', 'false');
       configure(state.settings, 'summon');
@@ -519,7 +525,7 @@ async function act(action, button) {
       break;
     case 'odds':
       modal(
-        '<h2>Inside each pack</h2><p>Round packs have five cards. Summons and Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for 100 XP. These are game rules, separate from printed booster odds. Tap a ball on your desk for unlimited summons.</p>',
+        '<h2>Inside each pack</h2><p>Round packs have five cards. Summons and Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for 100 XP. These are game rules, separate from printed booster odds. Tap a ball on your desk to spend it on one summon. Finish a math round to earn another ball.</p>',
       );
       break;
     case 'answer': {

@@ -168,6 +168,17 @@ export function drawCounts(j) {
   if (!j.last || !j.rounds) return {};
   return { [mysteryBallFor(byId[j.last.drop.id].tier).id]: 1 };
 }
+// One starting allowance per profile. Only earned and spent counts change.
+const starterBalls = { red: 5, blue: 1, yellow: 0, purple: 0 };
+export function ballInventory(j) {
+  const earned = drawCounts(j);
+  return Object.fromEntries(
+    mysteryBalls.map(({ id }) => [
+      id,
+      starterBalls[id] + (earned[id] ?? 0) - (j.spentBalls?.[id] ?? 0),
+    ]),
+  );
+}
 function grant(s, score, random) {
   const j = s.journey;
   j.draws = drawCounts(j);
@@ -370,6 +381,12 @@ export function validJourney(j) {
     weekly.every(([id]) => amount(j.week[id])) &&
     list(j.week.claimed, (key) => weekly.some(([id]) => key === id)) &&
     (j.run === null || validRun(j.run)) &&
-    (j.last === null || validReceipt(j.last, j))
+    (j.last === null || validReceipt(j.last, j)) &&
+    (j.spentBalls === undefined ||
+      (obj(j.spentBalls) &&
+        Object.entries(j.spentBalls).every(
+          ([id, n]) => Object.hasOwn(starterBalls, id) && amount(n),
+        ) &&
+        Object.values(ballInventory(j)).every((n) => n >= 0)))
   );
 }

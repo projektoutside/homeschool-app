@@ -24,7 +24,7 @@ import {
   trophyGoal,
   secretEvery,
 } from './run-rules.mjs';
-import { craftCost, drawCounts } from './vault.mjs';
+import { craftCost, ballInventory } from './vault.mjs';
 import {
   scoreRun,
   multiplier,
@@ -200,7 +200,7 @@ export function summonView(s, loot, phase = 'ready') {
         ? `<div class="loot-img"><span class="gem-orb">${counterBall(ball.counter, 'reveal')}</span></div>
       <div><h2>${ball.name}</h2>
       <span class="loot-label">${b.name} design · ${giftText(loot.drop)}</span>
-      <small>${s.journey.owned.length}/${allBalls.length} designs found</small>
+      <small>${ballInventory(s.journey)[ball.id]} in your inventory</small>
       ${loot.gift ? `<small>Bonus · ${byId[loot.gift.id].name} ${giftText(loot.gift)}</small>` : ''}
       ${button('View collection ›', 'vault', 'loot-link')}</div>`
         : `<button type="button" class="loot-tap" data-act="discover" ${phase === 'opening' ? 'disabled' : ''}>
@@ -243,6 +243,7 @@ function ballRow(scope, value) {
 export function odds() {
   return `<h2>Mystery ball odds</h2><p>One free draw for each round you play to the end. You never need to buy a draw.</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
+   <p>Tap a ball on your desk to use it. Each ball summons one item. You keep its design.</p>
    <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>
    <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
    <p>Each set is equally likely. One in ${secretEvery} Mythic drops is a secret variant. Craft one for 120 shards.</p>
@@ -254,7 +255,7 @@ export function odds() {
 }
 function vault(s, u) {
   const j = s.journey;
-  const draws = drawCounts(j);
+  const inventory = ballInventory(j);
   const contents =
     u.set === 3
       ? [...trophies, ...secrets]
@@ -262,7 +263,7 @@ function vault(s, u) {
   const n = contents.filter((b) => j.owned.includes(b.id)).length;
   return page(
     top('Home', 'home', 'My balls', button('Odds', 'ball-odds')) +
-      `${ballRow('vault', (b) => '×' + (draws[b.id] ?? 0))}
+      `${ballRow('vault', (b) => '×' + inventory[b.id])}
     <div class="wallet"><b>${j.owned.length}/${allBalls.length} designs</b><b>◆ ${shardCount(j.shards)}</b></div>
     ${j.last && !j.run && !s.session && !s.reveal ? button(j.last.revealed ? 'Last round' : 'Reveal your mystery ball', 'last-result', j.last.revealed ? 'subtle' : 'gold') : ''}
     <div class="ball-tabs">${[...sets, 'Special'].map((name, i) => tab(name, 'ball-set/' + i, u.set === i)).join('')}</div>

@@ -5,6 +5,7 @@ import {
   cardById,
 } from '../public/Games/BoosterMath/library.mjs';
 import test from 'node:test';
+import { ballInventory } from '../public/Games/BoosterMath/vault.mjs';
 import {
   planPhotos,
   maxPhotoBytes,
@@ -310,7 +311,33 @@ test('optional challenges and ordered adventure advance on completion', () => {
     assert.ok(valid(s));
   }
 });
-test('all eleven summon results grant their packs without spending learning rewards', () => {
+test('starter balls, old rewards and spending survive reloads without free refills', () => {
+  const s = fresh();
+  const starter = { red: 5, blue: 1, yellow: 0, purple: 0 };
+  assert.deepEqual(ballInventory(s.journey), starter);
+  for (const color of ['yellow', 'purple', 'unknown']) {
+    assert.equal(summon(s, color), undefined);
+  }
+  assert.deepEqual(s.summons, []);
+  assert.ok(summon(s, 'blue'));
+  for (let i = 0; i < 5; i++) assert.ok(summon(s, 'red'));
+  const saved = migrate(structuredClone(s));
+  assert.deepEqual(ballInventory(saved.journey), {red:0,blue:0,yellow:0,purple:0});
+  assert.equal(summon(saved, 'red'), undefined);
+  assert.equal(summon(saved, 'blue'), undefined);
+  assert.deepEqual(saved, s);
+  const old = fresh();
+  old.journey.rounds = 3;
+  old.journey.draws = { red: 1, purple: 2 };
+  assert.deepEqual(ballInventory(migrate(old).journey), {...starter, red:6, purple:2});
+  assert.ok(summon(old, 'purple'));
+  assert.equal(ballInventory(migrate(structuredClone(old)).journey).purple, 1);
+  for (const bad of [{red:7}, {red:-1}, {green:1}, {purple:2.5}, null, []]) {
+    old.journey.spentBalls = bad;
+    assert.throws(() => migrate(old));
+  }
+});
+test('all eleven summon results spend one matching ball per item and leave learning rewards alone', () => {
   const pools = {
     red: ['booster'], blue: ['sleeved', 'blister', 'tin', 'bundle'],
     yellow: ['collection', 'trainer', 'display'], purple: ['premium', 'ultra', 'case'],
@@ -320,10 +347,14 @@ test('all eleven summon results grant their packs without spending learning rewa
       const s = fresh();
       delete s.summons;
       assert.deepEqual(migrate(s).summons, []);
+      s.journey.rounds = 2;
+      s.journey.draws = { [color]: 2 };
+      const balance = ballInventory(s.journey);
       start(s, {mode:'add',depth:0,pack:s.selected});
       const before = structuredClone(s.session);
       const pick = () => (i+.5)/ids.length;
       const result = summon(s, color, pick);
+      assert.deepEqual(ballInventory(s.journey), {...balance, [color]: balance[color] - 1});
       assert.equal(result.product, id);
       assert.equal(result.left, products.find(p => p.id === id).count);
       const total = result.left;
@@ -333,6 +364,7 @@ test('all eleven summon results grant their packs without spending learning rewa
       openSummon(s, 0, () => .1);
       openSummon(s, 0, () => .1);
       assert.equal(result.left, total*2-1);
+      assert.deepEqual(ballInventory(s.journey), {...balance, [color]: balance[color] - 2});
       assert.equal(s.reveal.items.length, 10);
       assert.equal(s.reveal.product, id);
       assert.equal(s.reveal.pack, result.pack);

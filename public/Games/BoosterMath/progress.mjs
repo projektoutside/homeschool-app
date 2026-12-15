@@ -8,7 +8,7 @@ import {
   collected,
 } from './library.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
-import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals} from './vault.mjs';
+import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -229,7 +229,7 @@ export function openPack(s, pack, random = Math.random, photos = new Set()) {
 // Summons are separate from both earned round packs and one-time shelf unlocks.
 export function summon(s, color, random = Math.random) {
   const ball = ballStyles.find(b => b.id === color);
-  if (!ball) return;
+  if (!ball || ballInventory(s.journey)[color] < 1) return;
   const pick = list => list[Math.floor(random() * list.length)];
   const product = productFor(pick(ball.rewards));
   const language = setById[s.selected].lang;
@@ -242,6 +242,8 @@ export function summon(s, color, random = Math.random) {
     : s.summons.splice(index, 1)[0];
   item.left += product.count;
   s.summons.unshift(item);
+  const spent = s.journey.spentBalls ??= {};
+  spent[color] = (spent[color] ?? 0) + 1;
   return item;
 }
 export function openSummon(s, index, random = Math.random, photos = new Set()) {
@@ -502,5 +504,6 @@ export function migrate(data) {
     delete data.settings.journey;
   }
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
+  data.journey.draws ??= drawCounts(data.journey);
   return data;
 }

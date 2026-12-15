@@ -273,12 +273,18 @@ collector-desk:not([editing]) .room-piece.prop:active .piece-art { filter: brigh
   z-index: 1;
   display: grid;
   place-items: center;
-  font: 800 68cqh/1 var(--body);
+  font: 800 min(51cqh, calc(76cqw / var(--length, 2)))/1 var(--body);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -.035em;
   color: #fff;
   white-space: nowrap;
   text-shadow: 0 2px 3px #000;
 }
+.room-piece.counter[data-empty] .piece-art {
+  filter: drop-shadow(0 3px 4px #110a21);
+}
+.room-piece[data-empty] .ball-count::before { background: #b2b0cc; }
+.room-piece[data-empty] .ball-count b { color: #c6c4de; }
 .desk-dock, .desk-edit-bar {
   position: absolute;
   z-index: 3000;

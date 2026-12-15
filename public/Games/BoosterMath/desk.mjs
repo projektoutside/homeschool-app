@@ -6,6 +6,7 @@ import { rasterFile } from './photo-library.mjs';
 import { ballArt, shopView, totalPoints } from './desk-shop.mjs';
 import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
+import { ballInventory } from './vault.mjs';
 import { installPackaging } from './packaging.mjs';
 import { productArt } from './products.mjs';
 
@@ -119,15 +120,36 @@ function animateProp(button) {
 function piece(item, resume) {
   const { id, name, action, rect, path, ball } = item;
   const style = ball && ballStyles.find(b => b.counter === id);
-  const label = ball ? 'Summon · ' + style.name + ' · Unlimited' : id === 'play' && resume ? 'Play · Resume' : name;
+  const label = ball ? style.name : id === 'play' && resume ? 'Play · Resume' : name;
   const group = ball ? 'counter' : menus.has(id) ? 'shortcut' : 'prop';
   const command = group === 'prop' ? '' : `data-act="${ball ? 'summon/' + style.id : action}"`;
   const art = ball
-    ? `<span class="ball-count">${counterBall(id)}<b aria-hidden="true">∞</b></span>`
+    ? `<span class="ball-count">${counterBall(id)}<b aria-hidden="true"></b></span>`
     : sprite(rect, path);
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
     <span class="piece-art">${art}${group === 'prop' ? propEffect(item) : ''}</span>
   </button>`;
+}
+
+// Refresh in place so spending a ball keeps the current desk edit and focus.
+export function updateDeskInventory(s) {
+  const desk = document.querySelector('collector-desk');
+  if (!desk) return;
+  const inventory = ballInventory(s.journey);
+  for (const ball of ballStyles) {
+    const button = desk.querySelector(`[data-piece="${ball.counter}"]`);
+    const count = inventory[ball.id];
+    const value = button.querySelector('.ball-count b');
+    value.textContent = count > 9999 ? '9999+' : '×' + count;
+    value.style.setProperty('--length', value.textContent.length);
+    button.toggleAttribute('data-empty', !count);
+    button.title = count
+      ? `Summon · ${ball.name} · ${count} left`
+      : `${ball.name} · 0 left · How to earn more`;
+    button.setAttribute('aria-label', button.title);
+  }
+  desk.querySelector('[data-act="vault"]').textContent =
+    'My balls · ' + Object.values(inventory).reduce((sum, n) => sum + n, 0);
 }
 
 export function deskDock(s) {
@@ -173,7 +195,7 @@ export function deskHome(s) {
     <dialog data-window="shop" data-set="${escapeText(s.selected)}" aria-labelledby="shop-title"></dialog>
     <dialog data-window="stats" aria-label="My stash">
       <h2>My stash</h2>
-      <div class="duo"><button data-act="vault">My balls · ${s.journey.owned.length}</button><button data-act="market">★ ${s.journey.points} points</button></div>
+      <div class="duo"><button data-act="vault">My balls</button><button data-act="market">★ ${s.journey.points} points</button></div>
       <div class="summon-list" aria-label="Summoned items" hidden></div>
       ${furniture.filter((item) => item.ball).map(({id, name, ball}) =>
         `<button type="button" class="stat-link" data-act="${statLinks[id]}"><span>${sprite(ball, 'circle')}</span>${name}<b>${counts[id]} ›</b></button>`).join('')}

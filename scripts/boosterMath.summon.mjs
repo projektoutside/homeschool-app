@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { fresh } from '../public/Games/BoosterMath/progress.mjs';
 import { ballStyles, productFor } from '../public/Games/BoosterMath/catalog.mjs';
 import { sequences } from '../public/Games/BoosterMath/summon-effects.mjs';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -36,6 +37,22 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await p.locator('dialog[open]').count(),1);
     };
     await p.goto(url);
+    const counters = () => p.locator('.ball-count b').allTextContents();
+    await p.waitForSelector('.ball-count');
+    assert.deepEqual(await counters(), ['×5','×1','×0','×0']);
+    await act('summon/purple');
+    assert.match(await p.locator('#notice').innerText(), /earn a mystery ball/);
+    assert.equal(await stage.count(), 0);
+    const profile = fresh();
+    profile.journey.rounds = 6;
+    profile.journey.draws = { blue: 2, yellow: 2, purple: 2 };
+    await act('settings');
+    await p.locator('#import').setInputFiles({
+      name:'earned.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(profile)),
+    });
+    await act('confirm');
+    await p.waitForSelector('.ball-count');
+    assert.deepEqual(await counters(), ['×5','×3','×2','×2']);
     await act('summon/purple');
     await stage.locator('canvas').waitFor();
     // Use rendered pixels to confirm the mechanism, full bloom and smoke actually run.
@@ -61,6 +78,7 @@ for (const engine of [chromium, webkit]) {
     await keep();
     await p.reload();
     await act('stash');
+    assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
     assert.match(await stash.locator('.summon-list').innerText(),new RegExp(title));
     assert.ok(await stash.locator('.summon-list .desk-package').first().isVisible());
     await act('open-summon/0');
@@ -75,6 +93,7 @@ for (const engine of [chromium, webkit]) {
     await act('results-stash');
     assert.match(await stash.locator('.summon-list').innerText(),new RegExp(title));
     await stash.locator('[data-desk=close]').tap();
+    assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
 
     await act('summon/blue');
     await stage.locator('canvas').waitFor();
@@ -123,6 +142,7 @@ for (const engine of [chromium, webkit]) {
       await checkAward(ball);
       assert.equal(await stage.locator('canvas').isVisible(),false);
       if (i === 3) {
+        assert.deepEqual(await counters(), ['×3','×0','×0','×0']);
         await award.locator('[value=open]').tap();
         await p.locator('.opening').waitFor();
         await act('all');

@@ -97,6 +97,9 @@ for (const engine of [chromium, webkit, firefox]) {
       await tap('pick/' + ((idx + Number(wrong)) % 4));
     };
     await p.goto(url);
+    await page('home');
+    const counters = () => p.locator('.ball-count b').allTextContents();
+    assert.deepEqual(await counters(), ['×5', '×1', '×0', '×0']);
     await tap('play');
     await page('choose');
     await shot('choose');
@@ -152,9 +155,10 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.waitForSelector('.loot.shown');
     await shot('reveal');
     const ball = await text('.loot h2');
-    assert.ok(
-      ['Poké Ball', 'Great Ball', 'Ultra Ball', 'Master Ball'].includes(ball),
-    );
+    const expected = [5, 1, 0, 0];
+    const index = ['Poké Ball', 'Great Ball', 'Ultra Ball', 'Master Ball'].indexOf(ball);
+    assert.ok(index >= 0);
+    expected[index]++;
     assert.equal(await p.locator('.loot-img svg').count(), 1);
     assert.match(await text('.loot'), /NEW/);
     await tap('retry-run');
@@ -164,6 +168,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('leave');
     await tap('confirm');
     await tap('home');
+    assert.deepEqual(await counters(), expected.map((n) => '×' + n));
     await tap('stash');
     await tap('vault');
     await shot('vault');
@@ -173,7 +178,7 @@ for (const engine of [chromium, webkit, firefox]) {
         .filter({ hasText: ball })
         .locator('b')
         .innerText(),
-      '×1',
+      '×' + expected[index],
     );
     await tap('ball-odds');
     assert.deepEqual(await p.locator('#dialog .ball-row b').allTextContents(), [
