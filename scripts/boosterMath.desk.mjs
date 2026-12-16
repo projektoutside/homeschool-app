@@ -22,7 +22,7 @@ for (const engine of [chromium, webkit]) {
     const shop = p.locator('[data-window=shop][open]');
     const category = name => shop.getByRole('button', {name, exact:true}).tap();
     const routes = {shop:'products', quests:'quests', rewards:'achievements', stash:'packs',
-      binder:'collection', play:'choose', dex:'prints'};
+      binder:'collection', play:'campus', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
     const locked = [...Object.keys(routes), ...counters];
     const props = ['mat','plant','lamp','pencils','stack','figure'];
@@ -197,7 +197,7 @@ for (const engine of [chromium, webkit]) {
       if (id === 'shop') await category('Card Packs');
       if (id === 'stash') await p.locator('.stat-link[data-act=packs]').tap();
       await p.locator('#shell[data-page="' + page + '"]').waitFor();
-      await p.locator('#nav [data-act=home]').tap();
+      await p.locator(page === 'campus' ? '.campus-home' : '#nav [data-act=home]').tap();
       await p.locator('collector-desk[editing]').waitFor();
       assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'keep draft after ' + id);
     }

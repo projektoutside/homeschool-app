@@ -63,7 +63,7 @@ export const avatarArt = (id) =>
 function choose(s, u) {
   const j = s.journey;
   return page(
-    top('Home', 'home', 'Choose your math') +
+    top('Back to subjects', 'campus', 'Choose your math') +
       `<div class="run-tabs">${tab('60 seconds', 'style/timed', !u.practice)}${tab('Practice · no timer', 'style/practice', !!u.practice)}</div>
     <div class="run-ops">${operators
       .map((op) => {

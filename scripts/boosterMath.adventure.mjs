@@ -62,13 +62,26 @@ for (const engine of [chromium, webkit, firefox]) {
           metrics.slice(0, 3).every((n) => n <= 1),
           [label, width, engine.name(), metrics].join(' '),
         );
-        if (['board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
+        if (['campus', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
           assert.ok(
             metrics[3] <= 1,
             [label, width, height, metrics[3], 'extra vertical space'].join(
               ' ',
             ),
           );
+        if (label === 'campus') {
+          const covered = await p.locator('.campus-building, .campus-home').evaluateAll(buttons =>
+            buttons.filter(button => {
+              const parts = [button, ...button.querySelectorAll('.campus-sign, .campus-master, b')];
+              return parts.some(el => {
+                const rect = el.getBoundingClientRect();
+                const hit = document.elementFromPoint(rect.left + rect.width/2, rect.top + rect.height/2);
+                return rect.left < 0 || rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight ||
+                  rect.width < 1 || rect.height < 1 || hit?.closest('button') !== button;
+              });
+            }).map(button => button.dataset.act));
+          assert.deepEqual(covered, [], engine.name() + ' campus at ' + width + 'x' + height);
+        }
         if (
           out &&
           (width === 390 || width === 844 || width === 320 || width === 1440) &&
@@ -101,6 +114,23 @@ for (const engine of [chromium, webkit, firefox]) {
     const counters = () => p.locator('.ball-count b').allTextContents();
     assert.deepEqual(await counters(), ['×5', '×1', '×0', '×0']);
     await tap('play');
+    await page('campus');
+    const subjects = ['Math', 'ELA', 'Science', 'Social Studies'];
+    assert.deepEqual(await p.locator('.campus-sign').allTextContents(), subjects);
+    await shot('campus');
+    for (const name of subjects.slice(1)) {
+      const button = p.getByRole('button', { name, exact: true });
+      await button.tap();
+      const dialog = p.getByRole('dialog');
+      assert.equal(await dialog.locator('strong').innerText(), name);
+      assert.equal(await dialog.locator('h2').innerText(), 'Coming Soon!');
+      await dialog.getByRole('button', { name: 'Close' }).tap();
+      await page('campus');
+    }
+    await tap('subject/math');
+    await page('choose');
+    await tap('campus');
+    await p.locator('[data-subject=math] .campus-sign').tap();
     await page('choose');
     await shot('choose');
     await tap('op/add');
@@ -127,6 +157,11 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.waitForSelector('.run-pause');
     await tap('home');
     await tap('play');
+    await page('campus');
+    await tap('subject/ela');
+    await p.keyboard.press('Escape');
+    await page('campus');
+    await tap('subject/math');
     await tap('continue');
     await answer();
     await answer(true);
@@ -206,6 +241,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('home');
     assert.equal(await text('.desk-points b'), '1,505');
     await tap('play');
+    await tap('subject/math');
     await tap('sevens');
     for (let i = 0; i < 12; i++) await answer();
     await page('finish');
@@ -283,6 +319,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.reload();
       await page('home');
       await tap('play');
+      await tap('subject/math');
       await tap('op/sub');
       await tap('level/2');
       await p.waitForSelector('.run-board .gem-orb.royal');

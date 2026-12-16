@@ -110,6 +110,39 @@ function tile(label, action, icon, tail = '', style = '') {
     'tile ' + style,
   );
 }
+const subjects = new Map([
+  ['math', 'Math'],
+  ['ela', 'ELA'],
+  ['science', 'Science'],
+  ['social', 'Social Studies'],
+]);
+
+function campus(s) {
+  const resume = s.session || (s.reveal && s.reveal.phase !== 'results') || s.journey.run;
+  return `<section class="campus" aria-labelledby="campus-title">
+    <h1 id="campus-title">Choose Your Gym</h1>
+    <div class="campus-art">
+      ${Array.from(subjects, ([id, label]) => btn(
+        `<span class="campus-master" aria-hidden="true"></span><span class="campus-sign"><b>${label}</b></span>`,
+        'subject/' + id,
+        'campus-building',
+        `data-subject="${id}"` + (id === 'math' && resume ? ' aria-description="Resume your game"' : ''),
+      )).join('')}
+    </div>
+    ${btn(glyph('back') + 'Home', 'home', 'campus-home')}
+  </section>`;
+}
+
+export function subjectPreview(id) {
+  const name = subjects.get(id);
+  if (!name) throw new Error('Unknown subject');
+  return `<div class="campus-soon" data-subject="${id}">
+    <div class="campus-portrait" aria-hidden="true"><span class="campus-master"></span></div>
+    <strong>${name}</strong>
+    <h2>Coming Soon!</h2>
+  </div>`;
+}
+
 function modeScreen(s, u) {
   return (
     heading(
@@ -1005,6 +1038,8 @@ export function screen(s, u) {
   switch (u.page) {
     case 'home':
       return deskHome(s);
+    case 'campus':
+      return campus(s);
     case 'modes':
       return modeScreen(s, u);
     case 'difficulty':

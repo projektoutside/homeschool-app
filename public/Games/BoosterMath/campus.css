@@ -1,0 +1,263 @@
+/* The illustration and its hit targets always share a coordinate system. */
+#shell[data-page="campus"] {
+  max-width: none;
+  display: block;
+  background: #060e2b;
+}
+#shell[data-page="campus"] :is(#hud, #nav) { display: none; }
+#shell[data-page="campus"] main {
+  height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.campus {
+  container: campus / size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+  background: #060e2b;
+  --map: url('art/campus-portrait.webp');
+}
+.campus::before {
+  content: '';
+  position: absolute;
+  inset: -8%;
+  background: var(--map) center / 100% 100%;
+  filter: blur(18px) brightness(.48);
+}
+.campus-art {
+  container-type: size;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(104cqw, 77cqh);
+  height: min(151cqw, 100cqh);
+}
+.campus-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--map) center / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent, #000 9% 90%, transparent);
+}
+.campus h1 {
+  position: absolute;
+  z-index: 1;
+  inset: 3.3% 0 auto;
+  font: 600 min(8.4cqw, 6cqh, 60px)/1.1 var(--display);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .38em;
+  color: #fff8dc;
+  text-shadow: 0 2px #9e4e16, 0 4px 5px #070716, 0 0 18px #ffb94885;
+  pointer-events: none;
+}
+.campus h1::before, .campus h1::after {
+  content: '';
+  width: 1.1em;
+  height: .6em;
+  background: linear-gradient(90deg, transparent, #ffe9a2 80%, #ffa443);
+  clip-path: polygon(0 44%, 58% 44%, 68% 34%, 73% 0, 79% 34%, 100% 50%, 79% 66%, 73% 100%, 68% 66%, 58% 56%, 0 56%);
+}
+.campus h1::after { transform: scaleX(-1); }
+
+.campus-building {
+  position: absolute;
+  --sign-height: clamp(30px, 6.2cqh, 70px);
+  --x: 25%;
+  --base: 46.2%;
+  left: var(--x);
+  bottom: calc(100% - var(--base));
+  translate: -50% 0;
+  width: 44%;
+  height: 34%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.campus-building:is([data-subject=ela], [data-subject=social]) { --x: 74.5%; }
+.campus-building:is([data-subject=science], [data-subject=social]) { --base: 82%; }
+.campus-building::before {
+  content: '';
+  position: absolute;
+  inset: -3%;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(ellipse, #fff6a434, #ffbf3429 55%, transparent 71%);
+  transition: opacity .16s;
+}
+.campus-building:is(:hover, :focus-visible, :active)::before { opacity: 1; }
+.campus-building:focus-visible {
+  outline: 3px solid white;
+  box-shadow: 0 0 0 5px #21265d, 0 0 24px #ffb625;
+}
+.campus-master {
+  display: block;
+  aspect-ratio: 1;
+  background: url('art/campus-masters.webp') 0 0 / 200% 200% no-repeat;
+}
+[data-subject=ela] .campus-master { background-position: 100% 0; }
+[data-subject=science] .campus-master { background-position: 0 100%; }
+[data-subject=social] .campus-master { background-position: 100% 100%; }
+.campus-building .campus-master {
+  position: absolute;
+  left: 7%;
+  bottom: calc(var(--sign-height) - 2cqh);
+  width: min(64%, 18.5cqh);
+  filter: drop-shadow(0 0 1px #fff7b4) drop-shadow(0 1px 3px #fe8a20) drop-shadow(0 3px 4px #0b081c);
+  transition: transform .18s ease-out;
+  transform-origin: 50% 100%;
+}
+.campus-building:is([data-subject=ela],[data-subject=social]) .campus-master {
+  left: auto;
+  right: 7%;
+}
+.campus-building:is(:hover, :focus-visible) .campus-master { transform: scale(1.06); }
+.campus-sign {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 96%;
+  height: var(--sign-height);
+  color: #fff;
+  font: 600 min(5.1cqw, 3.6cqh, 40px)/1 var(--display);
+  --plaque: polygon(0 50%, 7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%);
+  filter: drop-shadow(0 2px 1px #331000) drop-shadow(0 0 4px var(--room-flame));
+  transition: transform .16s, filter .16s;
+}
+.campus-sign::before, .campus-sign::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: var(--plaque);
+  background: linear-gradient(105deg, #ffe88a, #fb8310 14%, #fffac1 24%, #ffb133 55%, #fffad7 73%, #ff7d0c 90%, #ffe08b);
+}
+.campus-sign::after {
+  inset: max(2px, .11em);
+  background: linear-gradient(180deg, #59371d, #1c191f 19%, #0a0b12 66%, #100e15 83%, #452008);
+}
+.campus-sign b {
+  position: relative;
+  z-index: 1;
+  transform: skew(-8deg);
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 2px 2px #000;
+}
+[data-subject=math] .campus-sign b::before {
+  content: '';
+  display: inline-block;
+  width: .65em;
+  height: .7em;
+  margin-right: .34em;
+  background: linear-gradient(#e4ff76, #6cff1c);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.campus-building:is(:hover, :focus-visible) .campus-sign {
+  transform: translateY(-4%) scale(1.05);
+  filter: drop-shadow(0 0 4px #fff9be) drop-shadow(0 0 8px var(--room-flame));
+}
+.campus-building:active .campus-sign { transform: scale(.94); }
+.campus-home, #dialog:has(.campus-soon) button {
+  border-radius: 99px;
+  border: 1.5px solid var(--room-gold, #ffcd69);
+  box-shadow: 0 3px 5px #06061499, inset 0 1px 5px #ffab4766, 0 0 12px #ff8f384d;
+  background: linear-gradient(#362835, #0d0c16 70%);
+  color: #fff8dd;
+  font: 600 18px/1 var(--display);
+}
+.campus-home {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: 3%;
+  display: flex;
+  align-items: center;
+  padding: 0 22px 0 15px;
+  gap: 5px;
+}
+.campus-home .symbol { width: 18px; height: 18px; color: var(--room-gold); }
+
+/* Extend only the sky and water into the extra space on tall phones. */
+@container campus (max-aspect-ratio: 66/100) {
+  .campus::before {
+    inset: 0;
+    filter: none;
+    background-size: 100% 175%;
+    background-position: center top;
+    mask-image: linear-gradient(#000 10%, transparent 21%);
+  }
+  .campus::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--map) center bottom / 100% 140%;
+    mask-image: linear-gradient(transparent 77%, #000 92%);
+    filter: brightness(.66);
+  }
+  .campus h1 { top: 5%; }
+}
+@container campus (min-aspect-ratio: 77/100) and (max-aspect-ratio: 1/1) {
+  .campus-art::before { mask-image: linear-gradient(90deg, transparent, #000 4% 96%, transparent); }
+}
+@container campus (min-aspect-ratio: 1/1) {
+  .campus::before, .campus-art { --map: url('art/campus-wide.webp'); }
+  .campus-art { width: min(178cqh, 134cqw); height: min(100cqh, 75.4cqw); }
+  .campus-art::before { mask-image: linear-gradient(transparent, #000 5% 93%, transparent); }
+  .campus-building { --x: 28%; --base: 46.4%; --sign-height: max(24px, 6.8cqh); width: 26%; height: 41%; }
+  .campus-building:is([data-subject=ela], [data-subject=social]) { --x: 73.5%; }
+  .campus-building:is([data-subject=science], [data-subject=social]) { --base: 88%; }
+  .campus-building[data-subject=science] { --x: 26.5%; }
+  .campus-building .campus-master { width: 52%; }
+  .campus-sign { width: 94%; font-size: clamp(14px, 4cqh, 44px); }
+  .campus h1 { top: 2%; font-size: min(4.8cqh, 46px); }
+  .campus h1::before, .campus h1::after { width: .65em; }
+  .campus-home { top: 2.5%; bottom: auto; left: 2%; translate: 0; }
+}
+@container campus (min-aspect-ratio: 178/100) {
+  .campus-art::before { mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent); }
+}
+@container campus (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .campus-home { padding: 0 11px 0 7px; font-size: 15px; }
+  .campus h1 { font-size: max(15px, 4.6cqh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campus-building::before, .campus-building .campus-master, .campus-sign { transition: none; }
+}
+[data-motion=reduced] .campus-building::before,
+[data-motion=reduced] :is(.campus-master, .campus-sign) { transition: none; }
+
+/* Reuse each building in the existing dialog so the destination is clear. */
+#dialog:has(.campus-soon) {
+  width: min(86vw, 330px);
+  padding: 20px;
+  background: radial-gradient(ellipse at top, #293255, #110f1d 78%);
+  text-align: center;
+}
+.campus-soon strong { color: #ffcd69; font-size: 18px; }
+.campus-soon h2 { font-size: clamp(26px, 7vw, 34px); }
+.campus-portrait {
+  overflow: hidden;
+  margin: 0 auto 10px;
+  width: min(125px, 32dvh);
+  aspect-ratio: 1;
+  border: 2px solid #ffc463;
+  border-radius: 50%;
+  box-shadow: 0 0 15px #ff84135e;
+  background: url('art/campus-portrait.webp') 97% 15% / 206% auto;
+}
+.campus-portrait .campus-master { margin: 4% auto 0; width: 97%; }
+[data-subject=science] .campus-portrait { background-position: 2% 67%; }
+[data-subject=social] .campus-portrait { background-position: 96% 67%; }

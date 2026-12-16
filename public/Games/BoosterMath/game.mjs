@@ -37,6 +37,7 @@ import {
   hud,
   navigation,
   screen,
+  subjectPreview,
   albumGrid,
   binderGrid,
   cardFacts,
@@ -114,7 +115,7 @@ function scheduleAdvance() {
 }
 function draw() {
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
-  const focus=['board','finish'].includes(u.page);
+  const focus=['campus','board','finish'].includes(u.page);
   if (
     (u.page === 'round' && !state.session) ||
     (u.page === 'reveal' && !state.reveal)
@@ -266,6 +267,7 @@ function cleanHelp() {
 }
 const pages = [
   'home',
+  'campus',
   'products',
   'prints',
   'collection',
@@ -502,8 +504,17 @@ async function act(action, button) {
       await chooseSet(state.packs.find((p) => p.id !== state.selected).id);
       break;
     case 'play':
+    case 'subject':
+      if (key === 'play' && u.page === 'home') return route('campus');
+      if (key === 'subject' && arg !== 'math') return modal(subjectPreview(arg));
+      // Completed packs are already saved. Only unfinished reveals need to resume.
+      if (key === 'subject' && state.reveal?.phase === 'results')
+        await change(s => { if (s.reveal?.phase === 'results') s.reveal = null; });
       if (state.session || state.reveal || state.journey.run) resume();
-      else {u.practice=false;route('choose');}
+      else {
+        u.practice = false;
+        route('choose');
+      }
       break;
     case 'lessons':
       begin('learn');
@@ -1043,6 +1054,8 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
+  if (u.page === 'campus' && !dialog.open && e.key === 'Escape' && !e.repeat)
+    run('home');
   if (u.page === 'detail' && u.zoom && e.key === 'Escape' && !dialog.open)
     main.querySelector('.detail-art.zoom')?.click();
   if (u.page!=='board'||dialog.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
