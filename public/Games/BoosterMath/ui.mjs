@@ -253,12 +253,12 @@ function productShelf(s, u) {
    })
    .join('')}</div>`;
 }
-function cardBack(setId) {
+function cardBack(setId, style = 'card-back') {
   const id = 'sleeve:' + setId;
   const sleeve = photoIds.has(id)
     ? `<local-photo data-id="${escapeText(id)}" data-size="full" data-label="Card sleeve"></local-photo>`
     : '';
-  return `<div class="card-back" aria-hidden="true">${sleeve}</div>`;
+  return `<div class="${style}" aria-hidden="true">${sleeve}</div>`;
 }
 const extraSlots = {
   Promo: 'promo',
@@ -542,18 +542,14 @@ function reveal(s, u) {
     c = cardById[item.id];
   if (v.phase === 'opening')
     return (
-      heading(
-        'Break the seal',
-        escapeText(set.name),
-        v.summoned ? product.name + ' · ' + v.items.length + ' cards' : product
-          ? product.name +
-              ' · ' +
-              s.productOpens[v.product] +
-              ' / ' +
-              product.count
-          : 'Swipe across the foil seam or tap below.',
-      ) +
-      `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">${packImage(set, 'tearable', product)}<div class="rising-back" aria-hidden="true"></div></div>` +
+      heading('Break the seal', escapeText(set.name)) + revealTrack(v) +
+      `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">
+        ${cardBack(set.id, 'rising-back')}${packImage(set, 'tearable', product)}
+        <span class="seam-guide" aria-hidden="true"><i></i>Swipe to tear<i></i></span>
+      </div>` +
+      '<div class="pull waiting">' + (v.summoned || !product
+        ? 'Booster Pack · ' + v.items.length + ' cards'
+        : product.name + ' · ' + s.productOpens[v.product] + ' / ' + product.count) + '</div>' +
       btn('Tear open', 'tear', 'gold wide') +
       btn('Skip to results', 'all', 'link')
     );
@@ -578,18 +574,24 @@ function reveal(s, u) {
       btn('Continue learning', 'results-play', 'wide') +
       (s.packs.length ? btn('Open another earned pack', 'another', 'wide') : '')
     );
+  const card = v.flipped ? cardFace(c, true) : cardBack(set.id);
+  const last = v.index === v.items.length - 1;
   return (
     heading(
-      v.flipped ? 'Card #' + escapeText(c.num) : 'Card reveal',
-      escapeText(set.name) + ' · ' + (v.index + 1) + ' / ' + v.items.length,
+      'Card ' + (v.index + 1) + ' of ' + v.items.length,
+      escapeText(set.name),
     ) +
-    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : cardBack(set.id), v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
+    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">
+      ${btn('<span class="card-spin">' + card + '</span>', v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? last ? 'View results' : 'Next card' : 'Flip card') + '"')}
+    </div>` +
     (v.flipped
-      ? `<p class="center pull">${item.isNew ? 'New discovery' : item.tossed ? 'Auto-tossed +1' : 'Duplicate'} · ${escapeText([rarityLabel(c) || 'Unrated', cardSourceText(c)].filter(Boolean).join(' · '))} · #${escapeText(c.num)} ${marketLine(c, 'pull')}</p>`
-      : '') +
+      ? `<div class="pull" role="status"><strong>${escapeText(rarityLabel(c) || 'Unrated')}</strong>
+         <span>${item.isNew ? 'New discovery' : item.tossed ? 'Auto-tossed +1' : 'Duplicate'} · #${escapeText(c.num)}</span>
+         ${marketLine(c, 'pull')}<small>${escapeText(cardSourceText(c))}</small></div>`
+      : '<div class="pull waiting">Tap the card or swipe to flip</div>') +
     btn(
       v.flipped
-        ? v.index === v.items.length - 1
+        ? last
           ? 'View results'
           : 'Next card'
         : 'Flip card',

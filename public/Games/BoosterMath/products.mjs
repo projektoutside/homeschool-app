@@ -27,8 +27,11 @@ const wrappers = {
   'sv08.5.png': [22.7, 0, 77.2, 100],
   '30th.jpg': [23.9, 0.8, 76, 96.8],
 };
+export function boosterFrame(file) {
+  return wrappers[file.split('/').at(-1)];
+}
 export function frameBooster(img, file) {
-  const bounds = wrappers[file.split('/').at(-1)];
+  const bounds = boosterFrame(file);
   if (!bounds) return;
   const [left, top, right, bottom] = bounds;
   const height = bottom - top;

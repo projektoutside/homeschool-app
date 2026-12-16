@@ -218,10 +218,6 @@
   min-height: 150px;
   container-type: size;
 }
-.display-card :is(.card-back, .card-face.big) {
-  width: min(90cqw, 70cqh, 420px);
-  aspect-ratio: 8 / 11;
-}
 @media (max-height: 540px) and (min-width: 500px) {
   main:has(> .reveal-stage, > .opening) {
     display: grid;
@@ -230,7 +226,6 @@
     align-items: center;
     gap: 5px 14px;
   }
-  main:has(> .opening) { grid-template-rows: repeat(3, auto); }
   main:has(> .reveal-stage, > .opening) > * { grid-column: 2; }
   main:has(> .reveal-stage, > .opening) > :is(.reveal-stage, .opening) {
     grid-area: 1 / 1 / -1 / 2;
@@ -282,16 +277,6 @@
 .detail-art .big {
   transform: rotateX(var(--pitch, 0deg)) rotateY(var(--tilt, 0deg));
 }
-.reveal-stage .big {
-  animation: turn 0.48s cubic-bezier(0.2, 0.84, 0.32, 1.15);
-}
-.reveal-stage.discovery:before {
-  opacity: 0.75;
-  background:
-    repeating-conic-gradient(transparent 0 7deg, #ffe69833 9deg 11deg),
-    radial-gradient(ellipse, #fff8b3, transparent 70%);
-  mask-image: radial-gradient(ellipse, black, transparent 73%);
-}
 .pull,
 .new {
   color: var(--gold);
@@ -312,20 +297,6 @@
   inset: 0;
   background: transparent;
   border: none;
-}
-.torn .pack {
-  overflow: visible;
-}
-.torn .wrapper {
-  clip-path: polygon(
-    0 10%,
-    23% 7%,
-    40% 12%,
-    77% 6%,
-    100% 10%,
-    100% 100%,
-    0 100%
-  );
 }
 .side-packs {
   position: absolute;
@@ -588,34 +559,6 @@ card-market[data-view='detail'] {
   margin-top: 4px;
   color: #cfe0ff;
   font: 600 13px/1.4 var(--body);
-}
-.opening.torn .pack {
-  box-shadow:
-    0 0 46px color-mix(in srgb, var(--foil) 60%, transparent),
-    0 9px 11px #03082b80;
-  animation: pack-burst 0.62s ease-out both;
-}
-@keyframes pack-burst {
-  30% {
-    filter: brightness(1.45) saturate(1.15);
-  }
-  100% {
-    filter: brightness(1);
-    translate: 0 48%;
-  }
-}
-.reveal-stage.discovery .card-foil {
-  animation: holo-pulse 1.1s ease-out both;
-}
-@keyframes holo-pulse {
-  from {
-    opacity: 0.9;
-    filter: brightness(1.6);
-  }
-  to {
-    opacity: 0.55;
-    filter: brightness(1);
-  }
 }
 dialog:has(.card-lightbox) {
   width: min(94vw, 640px);

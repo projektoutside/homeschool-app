@@ -50,6 +50,10 @@ The ball sets the throw. The pack sets the reveal. Common has mint leaves, Rare 
 
 Each Gym Master win also upgrades the usual round pack to one random multi-pack prize. All packs in that prize come from the same randomly chosen featured set. Open them one at a time in **Stash** without spending balls. The prize types, weights and pack counts are in `catalog.mjs`. The wrapper photos are bundled with the game. The outer boxes use the game’s illustrations unless a matching photo is available.
 
+Swipe either way across the top of a wrapper or choose **Tear open**. Tap or swipe each card to flip it, then tap again to see the next one. **Reveal all** jumps to the results. The pack is saved before the tear, so reloading during an opening keeps the same cards.
+
+Card reveals follow each card’s printed rarity, including duplicates. Common cards glint, Uncommons have green sparks and Rares send out blue rings. Higher rarities use violet crystals, golden rays or a red starburst. Unrated cards use a neutral effect. Reduced motion and Light quality skip these animations.
+
 ## Card values
 
 Open **Pokédex → Filters** and choose **Highest price**, **Lowest price** or **Default**. Price order applies to all matching cards before the list is split into pages. The highest or lowest quoted finish sets the order. Cards without a quote always come last. Euro quotes keep their original labels and use the [ECB reference rate](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) for comparison with US dollar prices.
@@ -89,6 +93,7 @@ $env:BOOSTER_ROOT='http://127.0.0.1:43179/homeschool-app/'
 $env:BOOSTER_QA=Join-Path $env:TEMP 'BoosterMathQA'
 node scripts/boosterMath.adventure.mjs
 node scripts/boosterMath.binder.mjs
+node scripts/boosterMath.opening.mjs
 node scripts/boosterMath.browser.mjs
 node scripts/boosterMath.recovery.mjs
 ```

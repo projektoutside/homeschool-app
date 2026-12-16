@@ -780,10 +780,6 @@ input[type='range'] {
   box-shadow: 0 4px 8px #02072273;
   opacity: 0;
 }
-.opening.torn { overflow: hidden; }
-.torn .rising-back {
-  animation: rise 0.65s forwards;
-}
 #notice:not(:empty) {
   position: fixed;
   z-index: 5;
@@ -818,18 +814,6 @@ dialog form,
 @keyframes float {
   50% {
     translate: 0 -4px;
-  }
-}
-@keyframes turn {
-  from {
-    transform: rotateY(-76deg);
-    opacity: 0.45;
-  }
-}
-@keyframes rise {
-  to {
-    transform: translateY(-29%) rotate(5deg);
-    opacity: 1;
   }
 }
 [data-quality='light'] *,

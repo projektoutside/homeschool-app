@@ -53,6 +53,8 @@ import { bindPageGestures, turnPage } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
 import { deskDock, setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
 import { playSummon } from './summon.mjs';
+import { bindOpening } from './pack-opening.mjs';
+import { presentCard, readyCard } from './card-reveal.mjs';
 import {adventureController} from './adventure-controller.mjs';
 import {badges} from './progress.mjs';
 const $ = (id) => document.getElementById(id),
@@ -61,7 +63,7 @@ const $ = (id) => document.getElementById(id),
 let state,
   busy = false,
   noticeTimer,
-  openingTimer,
+  tearPack,
   paceTimer,
   advanceTimer,
   hostPaused = false,
@@ -133,6 +135,10 @@ function draw() {
   $('hud').innerHTML = focus?'':u.page === 'home' ? deskDock(state) : hud(state);
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  const opening = main.querySelector('.opening');
+  tearPack = opening && bindOpening(opening, state.settings, run, () => document.hidden || hostPaused);
+  if (u.page === 'reveal' && state.reveal.phase !== 'results')
+    readyCard(main.querySelector('.reveal-stage'), state.reveal);
   if (u.page === 'prints' && u.dex !== 'packs')
     main.querySelector('print-binder').collection = state.owned;
   if (u.page === 'home') updateDeskInventory(state);
@@ -700,39 +706,26 @@ async function act(action, button) {
     case 'reward-open':
       await takePack(u.reward.pack);
       break;
-    case 'tear': {
-      if (!state.reveal || state.reveal.phase !== 'opening' || openingTimer)
-        break;
-      cue('foil');
-      main.querySelector('.opening')?.classList.add('torn');
-      openingTimer = setTimeout(
-        () => {
-          openingTimer = null;
-          if (u.page === 'reveal' && state.reveal?.phase === 'opening')
-            run('finish-tear');
-        },
-        matchMedia('(prefers-reduced-motion: reduce)').matches ||
-          state.settings.motion === 'reduced'
-          ? 0
-          : 620,
-      );
+    case 'tear':
+      if (state.reveal?.phase === 'opening') tearPack?.();
       break;
-    }
     case 'finish-tear':
+      if (!tearPack || state.reveal?.phase !== 'opening') break;
       await change((s) => {
         if (s.reveal?.phase === 'opening') s.reveal.phase = 'reveal';
       });
       draw();
       break;
-    case 'flip':
+    case 'flip': {
+      if (state.reveal?.phase !== 'reveal' || state.reveal.flipped) break;
+      const back = main.querySelector('.display-card .card-back');
       await change((s) => {
         if (s.reveal?.phase === 'reveal') s.reveal.flipped = true;
       });
-      cue('card');
-      if (state.reveal.items[state.reveal.index].isNew)
-        cue('rare', { volume: 0.22 });
       draw();
+      presentCard(main, back, state.settings);
       break;
+    }
     case 'next-card':
       await change((s) => {
         const v = s.reveal;
@@ -1021,7 +1014,7 @@ main.addEventListener('dragstart', (e) => {
 });
 main.addEventListener('pointerdown', (e) => {
   const zone = e.target.closest('[data-swipe]');
-  if (zone)
+  if (zone && zone.dataset.swipe !== 'tear')
     gesture = {
       x: e.clientX,
       y: e.clientY,
@@ -1042,11 +1035,6 @@ main.addEventListener('pointerup', (e) => {
     Math.abs(e.clientX - x) < Math.abs(e.clientY - y)
   )
     return;
-  if (
-    kind === 'tear' &&
-    y > zone.querySelector('.pack').getBoundingClientRect().top + 65
-  )
-    return;
   // A swipe may synthesize a click on the same card.
   zone.addEventListener('click', (ev) => ev.stopPropagation(), {
     once: true,
@@ -1058,15 +1046,13 @@ main.addEventListener('pointerup', (e) => {
       ? e.clientX < x
         ? 'next-pack'
         : 'prev-pack'
-      : kind === 'tear'
-        ? 'tear'
-        : state.reveal?.flipped
-          ? 'next-card'
-          : 'flip',
+      : state.reveal?.flipped
+        ? 'next-card'
+        : 'flip',
   );
 });
 function tiltArtwork(e) {
-  const el = e.target.closest('[data-tilt],.pack,.display-card');
+  const el = e.target.closest('[data-tilt],.pack:not(.tearable),.display-card');
   if (
     !el ||
     state.settings.motion === 'reduced' ||
