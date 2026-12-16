@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
 import { ballStyles, boosterTier } from '../public/Games/BoosterMath/catalog.mjs';
 import { setById } from '../public/Games/BoosterMath/library.mjs';
-import { sequences } from '../public/Games/BoosterMath/summon-effects.mjs';
+import { sequenceFor } from '../public/Games/BoosterMath/summon-effects.mjs';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/').href;
 
@@ -21,6 +21,7 @@ for (const engine of [chromium, webkit]) {
     });
     const act = action => p.locator('[data-act="' + action + '"]:visible').first().tap();
     const stage = p.locator('dialog.summon');
+    const action = stage.locator('.summon-action');
     const award = stage.locator('.summon-award');
     const stash = p.locator('[data-window=stats][open]');
     const keep = async () => {
@@ -38,7 +39,24 @@ for (const engine of [chromium, webkit]) {
       await photo.locator('img.framed-pack').evaluate(img => img.decode());
       assert.ok(await photo.isVisible());
       assert.ok(await stage.locator('.desk-package').isHidden());
-      assert.equal(await stage.locator('.prize-crown').isVisible(), ball.id === 'purple');
+      assert.equal(await stage.getAttribute('data-tier'), tier.name);
+      assert.equal(await stage.locator('.prize-crown').isVisible(), tier.name === 'Mythical');
+      // Sample the actual seal. Each palette should occupy a visible area.
+      const tinted = await stage.locator('.summon-seal').evaluate((canvas, name) => {
+        const d = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        let matches = 0;
+        for (let i=0; i<d.length; i+=64) {
+          const r=d[i], g=d[i+1], b=d[i+2];
+          if (d[i+3] < 80) continue;
+          if (name === 'Common' && g>r+40 && g>b+20 ||
+            name === 'Rare' && b>r+70 && b>g+10 ||
+            name === 'Elite' && b>g+60 && r>g+35 ||
+            name === 'Legendary' && r>b+80 && g>b+40 ||
+            name === 'Mythical' && r>g+95 && r>b+80) matches++;
+        }
+        return matches*64/d.length;
+      }, tier.name);
+      assert.ok(tinted>.04, tier.name+' seal missing');
       assert.ok(await award.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
         el.querySelector('.gold').getBoundingClientRect().bottom <= innerHeight + 1));
       assert.equal(await p.locator('dialog[open]').count(),1);
@@ -61,9 +79,9 @@ for (const engine of [chromium, webkit]) {
     await p.waitForSelector('.ball-count');
     assert.deepEqual(await counters(), ['×5','×3','×2','×2']);
     await act('summon/purple');
-    await stage.locator('canvas').waitFor();
+    await action.waitFor();
     // Use rendered pixels to confirm the mechanism, full bloom and smoke actually run.
-    const phases = await stage.locator('canvas').evaluate(async canvas => {
+    const phases = await action.evaluate(async canvas => {
       const c = canvas.getContext('2d');
       const seen = new Set();
       const pixel = (x,y) => c.getImageData(canvas.width*x,canvas.height*y,1,1).data;
@@ -71,8 +89,8 @@ for (const engine of [chromium, webkit]) {
         await new Promise(requestAnimationFrame);
         const center = pixel(.5,.46);
         if (center[3] > 230 && center[2] > center[1]+30) seen.add('shell');
-        // The galaxy is opaque too. Detect white light, then cool gray smoke.
-        if (pixel(.1,.1).every(channel => channel > 228)) seen.add('bloom');
+        // The bloom is concentrated in the middle, keeping the corners dark.
+        if (seen.has('shell') && pixel(.5,.53).every(channel => channel > 223)) seen.add('bloom');
         if (seen.has('bloom') && center[3] > 165 && center[0] > 130 &&
             center[2] > center[0]+10 && center[2] < center[0]+56)
           seen.add('fog');
@@ -105,21 +123,26 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
 
     await act('summon/blue');
-    await stage.locator('canvas').waitFor();
+    await action.waitFor();
     await p.setViewportSize({width:844,height:390});
     await stage.locator('.summon-skip').tap();
     await checkAward(ballStyles[1]);
     await keep();
 
-    // Run each remaining effect through the reward in full motion.
-    for (const ball of ballStyles.slice(0,3)) {
-      const {hit,burst,tail} = sequences[ball.id];
+    // Pick known results in this isolated profile, including two different
+    // effects from the same ball. Restore the RNG as soon as the roll is saved.
+    for (const [index,roll,name] of [[0,.2,'Common'],[1,.14,'Rare'],[2,.22,'Elite'],[0,.98,'Legendary']]) {
+      const ball = ballStyles[index];
+      const {hit,burst,tail} = sequenceFor(ball.id, name);
+      await p.evaluate(n => { window.savedRandom = Math.random; Math.random = () => n; },roll);
       await act('summon/'+ball.id);
-      await stage.locator('canvas').waitFor();
+      await action.waitFor();
+      await p.evaluate(() => { Math.random = window.savedRandom; delete window.savedRandom; });
+      assert.equal(await stage.getAttribute('data-tier'),name);
       // Inspect actual frames. A single wall-clock sample can miss the bounce on slower devices.
       await p.waitForTimeout(hit * 1000);
       await p.waitForFunction(color => {
-        const canvas = document.querySelector('dialog.summon canvas');
+        const canvas = document.querySelector('.summon-action');
         if (!canvas || canvas.hidden) return false;
         const c = canvas.getContext('2d');
         const w = canvas.width, h = canvas.height;
@@ -151,9 +174,9 @@ for (const engine of [chromium, webkit]) {
       await p.setViewportSize({width,height});
       await act('summon/'+ball.id);
       await checkAward(ball);
-      assert.equal(await stage.locator('canvas').isVisible(),false);
+      assert.equal(await action.isVisible(),false);
       if (i === 3) {
-        assert.deepEqual(await counters(), ['×3','×0','×0','×0']);
+        assert.deepEqual(await counters(), ['×2','×0','×0','×0']);
         await award.locator('[value=open]').tap();
         await p.locator('.opening').waitFor();
         await act('all');

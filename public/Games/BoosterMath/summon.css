@@ -21,14 +21,43 @@ dialog.summon {
     radial-gradient(ellipse at 50% 49%, #0d11211f 12%, #100b2380 56%, #030411d9),
     linear-gradient(#09072266, transparent 55%, #080516bb 89%);
   --landing: 58.6%;
+  --pack-height: min(79cqw, 41cqh, 490px);
 }
 dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
-.summon canvas {
+.summon-action, .summon-lights {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+.summon-lights {
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 48% 6% at 50% var(--landing), var(--rim), transparent 88%),
+    radial-gradient(ellipse 66% 45% at 50% calc(var(--landing) - var(--pack-height) / 2), var(--aura), transparent 92%),
+    linear-gradient(180deg, #040318e8, #04021294 53%, #0c0214ad 61%, #04031ad9 92%);
+}
+.summon-lights::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: .46;
+  background:
+    linear-gradient(110deg, var(--aura), transparent 24%),
+    linear-gradient(250deg, var(--aura), transparent 24%);
+  mask-image: linear-gradient(black, transparent 61%);
+}
+.summon-seal {
+  position: absolute;
+  pointer-events: none;
+  width: calc(var(--pack-height) * 2.1);
+  height: auto;
+  aspect-ratio: 1;
+  max-width: none;
+  top: calc(var(--landing) - var(--pack-height) / 2);
+  left: 50%;
+  transform: translate(-50%,-50%);
 }
 .summon .summon-skip {
   position: absolute;
@@ -43,41 +72,31 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
 }
 .summon-prize {
   position: absolute;
+  isolation: isolate;
   bottom: calc(100% - var(--landing));
   left: 0;
   right: 0;
   margin-inline: auto;
-  width: min(84cqw, 47cqh, 650px);
+  width: calc(var(--pack-height) * .74);
   opacity: 0;
   transform-origin: bottom;
 }
 .summon-prize .product-art {
   width: 100%;
-  height: auto;
+  height: var(--pack-height);
   max-height: none;
   position: relative;
-  filter: drop-shadow(0 10px 9px #05021189) drop-shadow(0 0 9px #fffeafa6);
+  filter: brightness(calc(1 + var(--shine, 0) * 2.3)) drop-shadow(0 10px 9px #050211c9) drop-shadow(0 0 7px var(--rim));
 }
 .summon-prize local-photo img { width: 100%; object-position: bottom; }
 .prize-crown {
   position: absolute;
   left: 50%;
   bottom: 99%;
-  width: min(40%, 21cqh);
+  width: 64%;
   opacity: var(--crown, 1);
   transform: translateX(-50%) scale(var(--crown, 1));
   filter: drop-shadow(0 3px 2px #47116c) drop-shadow(0 0 9px #ffe372);
-}
-.summon[data-ball=purple] .prize-halo {
-  background:
-    radial-gradient(ellipse at 50% 45%, #fff5bc, #ffc2ff 11%, transparent 36%),
-    radial-gradient(ellipse 34% 40% at 35% 46%, #529dff, transparent),
-    radial-gradient(ellipse 34% 40% at 65% 45%, #fa4bdd, transparent),
-    radial-gradient(ellipse at center, #6611bfaa 30%, transparent 69%);
-}
-.summon[data-ball=purple] .summon-award h2 {
-  color: #fff6a8;
-  text-shadow: 0 2px 3px #180431, 0 0 13px #e74bfc;
 }
 .summon-prize::before, .summon-prize::after {
   content: '';
@@ -88,33 +107,15 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
   background: radial-gradient(ellipse, #09031d 18%, #0a0318ab 33%, transparent 65%);
 }
 .summon-prize::after {
-  inset: auto -3% -5.5%;
+  inset: auto -15% -5.5%;
   height: 11%;
   border: 1px solid #fffaca;
   box-shadow: inset 0 0 13px var(--aura), 0 0 26px 4px var(--aura);
   background: none;
   z-index: -1;
 }
-.prize-halo, .prize-halo::before {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.prize-halo {
-  z-index: -2;
-  inset: 0;
-  margin: auto;
-  height: 175%;
-  top: -88%;
-  background: radial-gradient(ellipse, #fffde1 2%, var(--aura) 24%, transparent 68%);
-}
-.prize-halo::before {
-  inset: -35%;
-  background: repeating-conic-gradient(#fff6cd70 0deg, transparent 7deg 17deg, #fff8c769 20deg, transparent 23deg 36deg);
-  mask-image: radial-gradient(ellipse, black, transparent 69%);
-}
 .summon.revealed .summon-prize { opacity: 1; }
+.summon.instant .summon-award { animation: none; }
 .summon-award {
   position: absolute;
   top: calc(var(--landing) + 4cqh);
@@ -130,6 +131,7 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
   font-size: clamp(22px, min(7.4cqw,5.2cqh), 44px);
   line-height: 1.12;
   text-wrap: balance;
+  text-shadow: 0 3px 1px #090519,0 0 8px #100410,0 0 19px var(--aura);
 }
 .summon-award p {
   color: #ffebaf;
@@ -137,11 +139,13 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
   margin: 4px auto clamp(9px, 2.3cqh, 24px);
 }
 .summon-award p b {
-  padding: 2px 10px;
+  display: inline-block;
+  padding: 2px 14px;
+  color: white;
   border-radius: 1em;
-  color: #101122;
-  background: var(--rarity);
-  text-shadow: none;
+  border: 1px solid var(--rarity);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--aura) 48%, #130a25), #0d071c);
+  box-shadow: 0 0 13px color-mix(in srgb, var(--aura) 68%, transparent), inset 0 1px 3px #ffffff4a;
 }
 .summon-award div {
   display: flex;
@@ -161,6 +165,7 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
 @media (max-height: 500px) {
   .summon-award { top: calc(var(--landing) + 2.5cqh); }
   .summon-award p { margin: 0 auto 3px; }
+  .summon-award h2 { font-size: clamp(20px, 5.2cqh, 30px); }
   .summon-award button { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {

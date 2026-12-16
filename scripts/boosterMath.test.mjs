@@ -347,7 +347,7 @@ test('every ball has the requested booster percentages, including exact roll bou
     yellow: [0, 0, 50, 35, 15],
     purple: [0, 0, 0, 0, 100],
   };
-  assert.deepEqual(boosterTiers.map(t => t.name), ['Common', 'Rare', 'Epic', 'Legendary', 'Mythical']);
+  assert.deepEqual(boosterTiers.map(t => t.name), ['Common', 'Rare', 'Elite', 'Legendary', 'Mythical']);
   for (const ball of ballStyles) {
     const counts = [0, 0, 0, 0, 0];
     for (let roll = 0; roll < 100; roll++) {

@@ -54,7 +54,7 @@ for (const engine of [chromium, firefox]) {
     const sounds = () => f.evaluate(() => window.played);
     await mute(true);
     await play();
-    await f.locator('.summon canvas').waitFor();
+    await f.locator('.summon-action').waitFor();
     await p.waitForTimeout(1200);
     assert.deepEqual(await sounds(), [], 'silent when muted by the host');
     await send('LAHS_HOST_LIFECYCLE',{phase:'pause'});
@@ -116,7 +116,9 @@ for (const engine of [chromium, firefox]) {
     const heard = await sounds();
     assert.ok(heard.includes('tap.mp3'));
     const sequence = heard.filter(id => id !== 'other' && id !== 'tap.mp3');
-    assert.deepEqual(sequence, ['fly','land','land','land','latch','charge','servo','puff','prize']
+    const tier = await f.locator('.summon').getAttribute('data-tier');
+    const finale = { Elite: ['fly','prize'], Legendary: ['prize','land'] }[tier] || ['prize'];
+    assert.deepEqual(sequence, ['fly','land','land','land','latch','charge','servo','puff',...finale]
       .map(id => id + '.mp3'));
     await f.locator('.summon [value=open]').tap();
     await f.locator('[data-act=tear]').tap();

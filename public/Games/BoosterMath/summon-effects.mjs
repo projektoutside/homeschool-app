@@ -1,18 +1,23 @@
 import {
   ease, unit, glow, line, oval, mechanicalBall, beams, sparks, impact, fog, prepareClouds,
 } from './summon-scene.mjs';
+import { reveals } from './summon-reveals.mjs';
 
 const { sin, cos, PI, min, max } = Math;
 const tau = 2*PI;
 
 // All times are seconds on the same clock as the sound cues. Bounces are
 // [seconds since the previous contact, peak height in ball radii].
-export const sequences = {
-  red:    { hit: .88, burst: 4.4, tail: 3, rate: 1.06, bounces: [[.36,.49],[.21,.15]] },
-  blue:   { hit: .96, burst: 4.55, tail: 3.2, rate: 1.02, bounces: [[.43,.32]] },
-  yellow: { hit: 1.04, burst: 4.9, tail: 3.25, rate: .97, bounces: [[.21,.09]] },
-  purple: { hit: 1.18, burst: 6.35, tail: 3.8, rate: .93, bounces: [[.34,.2]] },
+const throws = {
+  red:    { hit: .88, rate: 1.06, bounces: [[.36,.49],[.21,.15]] },
+  blue:   { hit: .96, rate: 1.02, bounces: [[.43,.32]] },
+  yellow: { hit: 1.04, rate: .97, bounces: [[.21,.09]] },
+  purple: { hit: 1.18, rate: .93, bounces: [[.34,.2]] },
 };
+export function sequenceFor(color, name) {
+  const ball = throws[color], reveal = reveals[name];
+  return { ...ball, ...reveal, name, burst: ball.hit + reveal.windup };
+}
 
 const pink = '#ff59de', cyan = '#5efaff', gold = '#ffcd46', violet = '#9850ff';
 const space = [pink, cyan, violet];
@@ -226,9 +231,9 @@ function constellation(c,t,k) {
   c.rotate(t*.24);
   const r = 1.71*k;
   c.scale(r,r);
-  ring(c,0,0,1,1,'#ffd5ff',.008);
-  ring(c,0,0,1.15,1.15,'#dc86ff',.006);
-  ring(c,0,0,.91,.91,'#79ecff',.012);
+  ring(c,0,0,1,1,'#ffd5cf',.008);
+  ring(c,0,0,1.15,1.15,'#ff3546',.006);
+  ring(c,0,0,.91,.91,'#ff6c3c',.012);
   for (let j=0;j<72;j++) {
     c.rotate(tau/72);
     if (j%9) line(c,1.05,0,j%3 ? 1.09 : 1.135,0,'#d1b9ff',.012);
@@ -242,14 +247,14 @@ function constellation(c,t,k) {
       c.strokeStyle = '#ffe5ad';
       c.lineWidth = .012;
       c.stroke();
-      star(c,1.082,0,.075,j%2 ? cyan : pink);
+      star(c,1.082,0,.075,j%2 ? '#ffbc5a' : '#ff0930');
     }
   }
   c.rotate(-t*.84);
   for (let j=0;j<8;j++) {
     c.rotate(PI/4);
-    line(c,.91,0,0,.91,j%2 ? '#62b6ff' : '#ff91fb',.007);
-    star(c,.91,0,.065,cyan);
+    line(c,.91,0,0,.91,j%2 ? '#ffc665' : '#ff3144',.007);
+    star(c,.91,0,.065,'#ff3251');
   }
   c.restore();
 }
@@ -258,7 +263,7 @@ function comet(c,t,r,side,front) {
   c.save();
   c.rotate(side*.42);
   const phase = t*(side === 1 ? 2.92 : 3.42)+side*1.63;
-  const color = side === 1 ? cyan : pink;
+  const color = side === 1 ? '#ff5624' : '#ff032f';
   const tail = [];
   for (let i=0;i<=36;i++) {
     const a = phase-(36-i)*.076;
@@ -276,14 +281,14 @@ function comet(c,t,r,side,front) {
 function galaxy(c,t,strength,warp,reach) {
   c.save();
   c.globalAlpha = strength;
-  c.fillStyle = '#060326eb';
+  c.fillStyle = '#140010eb';
   c.fillRect(-reach,-reach,2*reach,2*reach);
   c.globalCompositeOperation = 'lighter';
   c.save();
   c.rotate(-.36+t*.085);
-  glow(c,-1.35,-.48,2.96,1.12,'#2049dc',.6);
-  glow(c,1.18,.34,3.18,1.66,'#b61ac7',.53);
-  glow(c,0,0,3.3,3.3,'#5418bd',.57);
+  glow(c,-1.35,-.48,2.96,1.12,'#e40840',.6);
+  glow(c,1.18,.34,3.18,1.66,'#ff2807',.53);
+  glow(c,0,0,3.3,3.3,'#ad0025',.57);
   c.restore();
   for (let i=0; i<172; i++) {
     const p = (1+i*.618+.41*sin(i*26)+t*.094+warp*.25)%1;
@@ -292,7 +297,7 @@ function galaxy(c,t,strength,warp,reach) {
     const x = d*cos(a), y = d*sin(a);
     c.globalAlpha = strength*sin(PI*p)*(.72+.28*sin(i+t*3));
     const k = warp*(.08+.36*cos(i*8)**2);
-    const color = space[i%3];
+    const color = fire[i%3];
     if (warp>.02) line(c,x*(1-k),y*(1-k),x,y,color,.015);
     if (i%9 === 1) star(c,x,y,.08,color);
     else oval(c,x,y,.008+.016*p,.008+.016*p,i%4 ? '#fff' : color);
@@ -305,7 +310,7 @@ function portal(c,t,energy,scale,front) {
   c.globalCompositeOperation = 'lighter';
   c.globalAlpha = energy;
   if (!front) {
-    glow(c,0,0,2.9*scale,2.9*scale,violet,.68);
+    glow(c,0,0,2.9*scale,2.9*scale,'#ff0621',.68);
     constellation(c,t,scale);
   }
   for (const side of [-1,1]) comet(c,t,2.14*scale,side,front);
@@ -322,7 +327,7 @@ function nova(c,t,reach) {
   const w = .055+.32*ease(t,-.28,.04)+ease(t,0,1.63);
   for (const side of [-1,1]) {
     const x = side*w;
-    glow(c,x,0,w*2.6,reach,side<0 ? cyan : pink,.8);
+    glow(c,x,0,w*2.6,reach,side<0 ? '#ff3406' : '#ff0039',.8);
   }
   glow(c,0,0,w*2,reach,'#ffffff',.97);
   glow(c,0,0,5,.084,'#ffffff',1);
@@ -339,7 +344,7 @@ function starfall(c,s,fade) {
     const side = i%2 ? -1 : 1;
     const x = side*(.22+(.92+1.53*sin(i*4.1)**2)*sin(p*1.78));
     const y = -2.42-(2.65+1.48*cos(i))*p+5.1*p*p;
-    const color = space[i%3];
+    const color = fire[i%3];
     c.globalAlpha = sin(PI*p)*fade;
     const arc = [];
     for (let j=0;j<7;j++) {
@@ -352,8 +357,8 @@ function starfall(c,s,fade) {
   c.restore();
 }
 
-function pose(id,t,w,h) {
-  const {hit,burst,bounces} = sequences[id];
+function pose(id,t,w,h,show) {
+  const {hit,burst,bounces} = show;
   const p = unit(t/hit);
   let [x,y] = flight(id,p,w,h);
   x *= 1-ease(t,hit,hit+.48);
@@ -376,7 +381,7 @@ function pose(id,t,w,h) {
     roll *= .37;
     y -= .19*ease(s,-1.92,-.9);
   }
-  if (id === 'purple') {
+  if (show.name === 'Mythical') {
     const collapse = ease(s,-.89,-.2);
     scale *= (1+.15*lift)*(1-.81*collapse);
     y -= lift*(.78+.107*cos(4.3*t))+.36*collapse;
@@ -385,17 +390,18 @@ function pose(id,t,w,h) {
   return { x, y: y-.85+.046*squash, roll, scale, squash };
 }
 
-export function drawScene(c,w,h,style,t) {
+export function drawScene(c,w,h,style,t,show) {
   prepareClouds(t);
-  const {id,glow:color} = style;
-  const {hit,burst,tail,bounces} = sequences[id];
+  const {id} = style;
+  const {hit,burst,tail,bounces,name,light,rim} = show;
   const s = t-burst, age = t-hit;
+  const color = s < -2.74 ? style.glow : light;
   const r = min(w*.204,h*.138,205), reach = Math.hypot(w,h)/r;
-  const { x,y,roll,scale,squash } = pose(id,t,w/r,h/r);
-  const master = id === 'purple';
+  const { x,y,roll,scale,squash } = pose(id,t,w/r,h/r,show);
+  const master = name === 'Mythical';
   const opening = .08*ease(s,-2.64,-2.25)+.92*ease(s,-2.13,master ? -1 : -.38);
   const power = ease(s,-2.78,master ? -1.18 : -.17);
-  const energy = live(age,-.04,.58,burst-hit-.64,burst-hit);
+  const energy = live(age,-.04,.58,burst-hit-2.53,burst-hit-1.5);
   const fade = 1-ease(s,tail-1,tail);
   const center = y-.48*opening;
   const collapse = ease(s,-.89,-.2);
@@ -405,10 +411,24 @@ export function drawScene(c,w,h,style,t) {
   c.save();
   c.translate(w/2,h*.586);
   c.scale(r,r);
-  if (master) {
+  if (master && s > -3.12 && s < 1.08) {
     c.save();
     c.translate(0,-1.78);
-    galaxy(c,t,live(t,.41,2.54,burst+.28,burst+1.45),live(s,-1.2,-.15,.05,1.17),reach);
+    galaxy(c,t,live(s,-3.12,-1.3,.1,1.08),live(s,-1.2,-.15,.05,1.17),reach);
+    c.restore();
+  }
+  // Reflected light sweeps across the tabletop as the latch charges.
+  const wash = live(s,-2.73,-.74,1.08,tail);
+  if (wash) {
+    c.save();
+    c.globalAlpha = wash;
+    c.globalCompositeOperation = 'lighter';
+    for (const side of [-1,1]) {
+      const d = side*(1.8+.74*cos(2.8*s))*(1-.65*collapse+ease(s,.04,1.12));
+      glow(c,d,-1.15,1.74,4.6,light,.58);
+      glow(c,d,0,1.48,.25,rim,.65);
+      glow(c,d,.12,.62,1.13,light,.38);
+    }
     c.restore();
   }
   impact(c,age*1.77,color);
@@ -417,7 +437,7 @@ export function drawScene(c,w,h,style,t) {
     entrance(c,id,t/hit,w/r,h/r);
     glow(c,x,0,1.28,.211,'#0e0315',.91/(.15-y));
     glow(c,x,0,2.9,.51,color,max(energy*.71,power*.92));
-    if (age >= 0 && id === 'red') {
+    if (age >= 0 && id === 'red' && energy) {
       embers(c,age,1);
       embers(c,age-bounces[0][0],.54);
       firelight(c,t,center,energy);
@@ -427,20 +447,16 @@ export function drawScene(c,w,h,style,t) {
     } else if (energy && id === 'yellow') {
       storm(c,t,center,energy);
       impact(c,(age-.24)*1.4,'#fffac4');
-    } else if (master && portalPower) {
-      c.save();
-      c.translate(0,center);
-      portal(c,t,portalPower,radius,false);
-      c.restore();
     }
     c.save();
     // Spin about the gap between the two halves as the portal contracts.
     c.translate(x,center);
+    if (master && portalPower) portal(c,t,portalPower,radius,false);
     c.rotate(roll);
     c.scale(scale*(1+squash*.045),scale*(1-squash*.065));
     c.translate(0,.565*opening);
     glow(c,0,-.5,2.85,2.95,color,power);
-    mechanicalBall(c,style,s,power,opening);
+    mechanicalBall(c,{ ...style, glow: color },s,power,opening);
     c.restore();
     if (energy && id === 'blue') tide(c,t,y,energy,true);
     c.save();
@@ -451,26 +467,23 @@ export function drawScene(c,w,h,style,t) {
   }
 
   c.translate(0,-.85);
-  if (s >= 0) {
+  if (s >= 0 && s < 3.06) {
     c.save();
     if (master) c.translate(0,-1.23*(1-ease(s,.24,1.21)));
     fog(c,s,color);
     c.restore();
   }
-  if (id === 'red') embers(c,s-.18,.95);
-  if (id === 'blue' && age>0) bubbles(c,t,fade*ease(age,0,.63));
-  if (id === 'yellow' && age>0) shards(c,t,fade*ease(age,0,.55));
+  if (name === 'Rare' && wash) bubbles(c,t,fade*wash);
+  if (name === 'Legendary' && wash) {
+    embers(c,s-.18,.95);
+    shards(c,t,fade*wash);
+  }
   if (master) {
     c.save();
-    c.translate(0,-1.23);
+    const settle = ease(s,0,.54);
+    c.translate(0,(center+.85)*(1-settle)-1.23*settle);
     nova(c,s,reach);
     if (s>1) starfall(c,s,fade);
-    if (s>0) {
-      c.globalCompositeOperation = 'lighter';
-      const size = .45+1.51*ease(s,.02,1.78);
-      c.globalAlpha = live(s,.21,1.01,1.35,2.14);
-      constellation(c,-t,size);
-    }
     c.restore();
   }
   const strength = ease(age,.36,1.94)*fade;
@@ -479,33 +492,37 @@ export function drawScene(c,w,h,style,t) {
   // One continuous bloom masks the swap to smoke, even at low frame rates.
   const flash = ease(s,master ? -.23 : -.45,.015)*(1-ease(s,.04,.65));
   if (flash>0) {
-    glow(c,0,-.6,reach,reach,color,flash);
-    c.globalAlpha = flash;
-    c.fillStyle = '#fffefa';
-    c.fillRect(-reach,-reach,2*reach,2*reach);
+    glow(c,0,-.6,reach,reach,color,flash*.88);
+    glow(c,0,-.6,4.8,4.8,'#fffaf3',flash);
   }
   c.restore();
 }
 
-export function revealPrize(prize,id,s) {
-  const {tail} = sequences[id];
-  const rise = ease(s,.54,tail-.57);
+export function revealPrize(prize,show,s) {
+  const {name,tail,chime} = show;
+  const rise = ease(s,chime-.64,tail-.52);
   const k = 1-rise;
-  let y = 12*k, roll = 0, scale = .78+.22*rise;
-  if (id === 'red') {
-    y -= 10*sin(rise*PI);
-    roll = -8*k;
-  } else if (id === 'blue') {
-    y -= 7*sin(2*PI*rise);
-    roll = 9*k*cos(PI*rise*1.55);
-  } else if (id === 'yellow') {
-    y = -24*(1-ease(rise,.21,.78))-4*live(rise,.78,.87,.87,1);
-    scale = 1+.13*k;
+  let y = 12*k, roll = 0, yaw = 0, scale = .78+.22*rise;
+  if (name === 'Common') {
+    y -= 9*sin(rise*PI);
+    roll = -9*k;
+  } else if (name === 'Rare') {
+    y -= 12*sin(2*PI*rise);
+    roll = 15*k*cos(PI*rise*1.55);
+    yaw = -42*k;
+  } else if (name === 'Elite') {
+    yaw = 87*k-16*sin(PI*rise);
+    y = -8*sin(PI*rise);
+    scale = 1-.46*k+.16*sin(PI*rise);
+  } else if (name === 'Legendary') {
+    y = -23*(1-ease(s,1.2,1.94))-3*live(s,1.94,2.12,2.12,2.4);
+    scale = 1+.12*k;
   } else {
-    y = -23*k;
-    scale = .58+.42*rise+.18*sin(PI*rise);
-    prize.style.setProperty('--crown',ease(s,1.79,2.54));
+    y = -26*k;
+    scale = .44+.56*rise+.23*sin(PI*rise);
+    prize.style.setProperty('--crown',ease(s,2.42,3.29));
   }
-  prize.style.opacity = ease(s,.53,1.84);
-  prize.style.transform = `translateY(${y}%) rotate(${roll}deg) scale(${scale})`;
+  prize.style.opacity = ease(s,chime-.57,chime+.46);
+  prize.style.setProperty('--shine',live(s,chime-.3,chime,chime+.05,chime+.63));
+  prize.style.transform = `perspective(900px) translateY(${y}%) rotate(${roll}deg) rotateY(${yaw}deg) scale(${scale})`;
 }

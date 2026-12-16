@@ -244,8 +244,9 @@ class LocalPhoto extends HTMLElement {
     const img = new Image();
     if (bundled?.kind === 'pack') frameBooster(img, bundled.file);
     img.alt = this.dataset.label || '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
+    const summoning = this.closest('.summon-prize');
+    img.loading = summoning ? 'eager' : 'lazy';
+    img.decoding = summoning ? 'sync' : 'async';
     if (revoke) this.url = url;
     img.onerror = () => this.unavailable();
     img.src = url;

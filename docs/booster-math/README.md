@@ -39,12 +39,14 @@ The four desk counters and **My balls** show what you can spend. Every profile s
 
 **Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group. Tap any of the 16 wrapper photos to enlarge it. Selecting a set for practice leaves these odds unchanged.
 
-| Ball | Common | Rare | Epic | Legendary | Mythical |
+| Ball | Common | Rare | Elite | Legendary | Mythical |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Poké Ball | 70% | 20% | 7% | 3% | 0% |
 | Great Ball | 0% | 50% | 30% | 15% | 5% |
 | Ultra Ball | 0% | 0% | 50% | 35% | 15% |
 | Master Ball | 0% | 0% | 0% | 0% | 100% |
+
+The ball sets the throw. The pack sets the reveal. Common has mint leaves, Rare has blue waves, Elite has violet crystals, Legendary has golden wings and Mythical has a red eclipse. **Skip** goes straight to the saved pack. Reduced motion and Light quality show the result immediately.
 
 Each Gym Master win also upgrades the usual round pack to one random multi-pack prize. All packs in that prize come from the same randomly chosen featured set. Open them one at a time in **Stash** without spending balls. The prize types, weights and pack counts are in `catalog.mjs`. The wrapper photos are bundled with the game. The outer boxes use the game’s illustrations unless a matching photo is available.
 
