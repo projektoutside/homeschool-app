@@ -127,8 +127,9 @@ try {
     null,
     { timeout: 20000 },
   );
+  await click(p, 'card-info');
   const detail = await p.evaluate(() => ({
-    panel: document.querySelector('.panel')?.innerText || '',
+    panel: document.querySelector('.card-facts')?.textContent || '',
     art: document.querySelector('.detail-art .card-face')?.dataset.art,
     image: (() => {
       const img = document.querySelector('.detail-art img');
@@ -148,6 +149,7 @@ try {
   assert.equal(detail.image.width, 600);
   assert.equal(detail.image.height, 825);
   assert.ok(detail.image.src.endsWith('/high.webp'));
+  await p.locator('#dialog button[value=close]').click();
   await shot(p, 'detail-genuine');
 
   await click(p, 'inspect-card');
@@ -187,6 +189,7 @@ try {
   await p.locator('[data-field=search]').fill('');
 
   // Live update check against the real TCGdex API (incremental, up to date).
+  await p.locator('.album-options summary').click();
   await p.locator('[data-act="tcgdex-sync"]').first().click();
   await p.waitForFunction(
     () =>

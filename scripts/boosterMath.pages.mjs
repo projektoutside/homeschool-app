@@ -1,0 +1,184 @@
+// Isolated browser checks for the pocket layout, page transitions and reader.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { makePng } from './boosterMath.fixtures.mjs';
+
+const { chromium, webkit, firefox } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const base = process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/';
+const url = new URL('Games/BoosterMath/index.html', base).href;
+const folder = process.env.BOOSTER_QA;
+if (folder) await mkdir(folder, { recursive: true });
+const sizes = [[390,844], [320,568], [393,852], [844,390], [568,320], [1024,1366], [1366,1024], [1440,900]];
+
+for (const engine of [chromium, webkit, firefox]) {
+  const browser = await engine.launch(engine === chromium ? { chromiumSandbox: true } : {});
+  try {
+    const phone = engine !== firefox;
+    const ctx = await browser.newContext({
+      hasTouch: phone, isMobile: phone, serviceWorkers: 'block',
+      viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference',
+    });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    const fixture = makePng(245,337,[40,105,170]);
+    await p.route('https://assets.tcgdex.net/**', route =>
+      route.fulfill({ contentType: 'image/png', body: fixture }));
+    await p.route('https://api.tcgdex.net/**', route =>
+      route.fulfill({ json: { id: route.request().url().split('/').pop(), pricing: null } }));
+    const sel = key => p.locator('[data-act="' + key + '"]:visible').first();
+    const idle = () => p.waitForSelector('#shell[aria-busy=false]');
+    const hit = async locator => {
+      if (phone) await locator.tap();
+      else await locator.click();
+      await idle();
+    };
+    const checkViewports = async name => {
+      for (const [width, height] of sizes) {
+        await p.setViewportSize({width,height});
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const issues = await p.evaluate(() => {
+          const main = document.querySelector('main');
+          const errors = [];
+          for (const el of [document.documentElement, main, ...document.querySelectorAll('dialog[open],.book-leaf,.album,.card-reader')]) {
+            if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+              errors.push([el.className || el.nodeName, el.clientWidth, el.scrollWidth, el.clientHeight, el.scrollHeight]);
+          }
+          if (document.querySelector('dialog[open]')) return errors;
+          const limit = main.getBoundingClientRect();
+          const cards = [...main.querySelectorAll('.book-leaf .card-face')];
+          if (cards.length) {
+            const rects = cards.map(c => c.getBoundingClientRect());
+            for (const key of ['left', 'top']) {
+              const groups = [];
+              for (const rect of rects)
+                if (!groups.some(v => Math.abs(rect[key] - v) <= 1)) groups.push(rect[key]);
+              if (groups.length !== 3) errors.push([key, groups]);
+            }
+          }
+          for (const el of main.querySelectorAll('.card-face,.album-pages button,.card-reader button,.protect')) {
+            const r = el.getBoundingClientRect();
+            if (r.width < 28 || r.height < 28 || r.top < limit.top - 1 || r.bottom > limit.bottom + 1)
+              errors.push([el.className, r.width, r.height, r.top, r.bottom]);
+            if (el.matches('.card-face') && Math.abs(r.width / r.height - 600/825) > .02)
+              errors.push(['aspect',r.width/r.height]);
+          }
+          return errors;
+        });
+        if (folder && engine === chromium && (issues.length || width === 390 || width === 844))
+          await p.screenshot({ path: join(folder, 'pages-' + name + '-' + width + '.jpg') });
+        assert.deepEqual(issues, [], [engine.name(), name, width, height, JSON.stringify(issues)].join(' '));
+      }
+      await p.setViewportSize({width:390, height:844});
+      await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    };
+    const index = async (n, count = 9) => {
+      await idle();
+      const page = p.locator('.book-leaf');
+      assert.equal(await page.getAttribute('data-index'), String(n));
+      assert.equal(await page.getAttribute('data-side'), n % 2 ? 'right' : 'left');
+      assert.equal(await page.locator('.album > *').count(), 9);
+      assert.equal(await page.locator('.album-card').count(), count);
+    };
+    const cdp = engine === chromium ? await ctx.newCDPSession(p) : null;
+    const swipe = async sign => {
+      const {x,y,width,height} = await p.locator('.book-window').boundingBox();
+      const point = t => ({x: Math.round(x+width*(.5+sign*(t-.5)*.54)), y: Math.round(y+height*.5)});
+      if (cdp) {
+        const dispatch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+        await dispatch('touchStart', point(0));
+        for (const t of [.25,.5,.75,1]) await dispatch('touchMove', point(t));
+        await dispatch('touchEnd');
+      } else {
+        await p.mouse.move(point(0).x, point(0).y);
+        await p.mouse.down();
+        await p.mouse.move(point(1).x, point(1).y, {steps: 5});
+        await p.mouse.up();
+      }
+    };
+    await p.goto(url);
+    await sel('collection').waitFor();
+    await p.evaluate(async () => {
+      await (await import('./store.mjs')).transaction(s => {
+        s.owned = Object.fromEntries(Array.from({length: 28}, (_, i) =>
+          ['base1-' + (i + 1), { count: 2, date: '2026-12-15' }]));
+      });
+    });
+    await p.reload();
+    await hit(sel('collection'));
+    await index(0);
+    await checkViewports('album');
+    await p.evaluate(() => {
+      window.turns = [];
+      new MutationObserver(records => {
+        for (const r of records) {
+          const turn = r.target.dataset.turn;
+          if (turn) window.turns.push(turn);
+        }
+      }).observe(document.querySelector('main'), { subtree:true, attributes:true, attributeFilter:['data-turn'] });
+    });
+    await swipe(-1);
+    await index(0);
+    for (const target of [1, 2, 3, 2, 1, 0]) {
+      await swipe(target > Number(await p.locator('.book-leaf').getAttribute('data-index')) ? 1 : -1);
+      await index(target);
+      await sel('card/base1-' + (target * 9 + 1)).waitFor();
+    }
+    const sequence = ['slide','flip','slide','slide','flip','slide'];
+    assert.deepEqual(await p.evaluate(() => window.turns), sequence);
+    await p.keyboard.press('ArrowRight');
+    await index(1);
+    await hit(sel('card/base1-10'));
+    await checkViewports('reader');
+    await hit(sel('zoom'));
+    await p.locator('.detail-art.zoom').waitFor();
+    await p.keyboard.press('Escape');
+    await p.locator('.detail-art:not(.zoom)').waitFor();
+    await hit(sel('card-info'));
+    await checkViewports('info');
+    await p.getByRole('radio', { name: 'Set & prints' }).check();
+    await checkViewports('set');
+    await p.getByRole('radio', { name: 'Value' }).check();
+    await p.locator('.card-facts card-market').waitFor();
+    await p.locator('#dialog button[value=close]').click();
+    await hit(sel('inspect-card'));
+    await checkViewports('inspection');
+    await p.locator('#dialog button[value=close]').click();
+    await hit(sel('collection'));
+    await index(1);
+    await p.keyboard.press('ArrowLeft');
+    await index(0);
+    const search = p.locator('[data-field=search]');
+    await search.fill('charizard');
+    await index(0,1);
+    await search.press('ArrowRight');
+    await index(0,1);
+    await search.fill('');
+    await hit(sel('card/base1-4'));
+    await p.locator('.card-reader').waitFor();
+    await hit(sel('collection'));
+    await hit(sel('my-binder'));
+    await checkViewports('binder');
+    await p.emulateMedia({ reducedMotion:'reduce' });
+    const before = await p.evaluate(() => window.turns.length);
+    await swipe(1);
+    await index(1);
+    await hit(sel('binder-page/2'));
+    await index(2);
+    await hit(sel('binder-page/3'));
+    await index(3,1);
+    assert.equal(await p.locator('.page-next').isDisabled(), true);
+    await swipe(1);
+    await index(3,1);
+    await hit(sel('card/base1-1'));
+    await hit(sel('binder-return'));
+    await index(3,1);
+    assert.equal(await p.evaluate(() => window.turns.length), before);
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), '3×3 pages, swipes, reverse turns, keyboard, reduced motion, reader and page position passed');
+  } finally {
+    await browser.close();
+  }
+}

@@ -38,12 +38,15 @@ import {
   navigation,
   screen,
   albumGrid,
+  binderGrid,
+  cardFacts,
   btn,
   inspectExtra,
   inspectProduct,
   tossPreview,
   fullInspect,
 } from './ui.mjs';
+import { bindPageGestures, turnPage } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
 import { deskDock, setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
 import { playSummon } from './summon.mjs';
@@ -313,10 +316,16 @@ async function act(action, button) {
       route('my-binder');
       break;
     case 'binder-return':
-    case 'binder-page':
-      if (key === 'binder-page') u.binderPage = n;
       route('my-binder');
       break;
+    case 'binder-page':
+    case 'album-page': {
+      const binder = key === 'binder-page';
+      u[binder ? 'binderPage' : 'albumPage'] = n;
+      const html = binder ? binderGrid(state, u) : albumGrid(state, u);
+      await turnPage($('grid'), html, state.settings);
+      break;
+    }
     case 'auto-toss': {
       const enable = !state.settings.autoToss;
       const toggle = async () => {
@@ -465,6 +474,9 @@ async function act(action, button) {
       notify('Design ' + (chosen + 1) + ' selected');
       break;
     }
+    case 'card-info':
+      modal(cardFacts(state, u));
+      break;
     case 'inspect-card':
       modal(fullInspect(state, u));
       break;
@@ -485,10 +497,6 @@ async function act(action, button) {
       u.photoSet = null;
       u.photo = u.card;
       route('prints');
-      break;
-    case 'album-page':
-      u.albumPage = n;
-      route('collection');
       break;
     case 'saved-pack':
       await chooseSet(state.packs.find((p) => p.id !== state.selected).id);
@@ -721,7 +729,9 @@ async function act(action, button) {
       break;
     case 'zoom':
       u.zoom = !u.zoom;
-      draw();
+      button.classList.toggle('zoom', u.zoom);
+      button.setAttribute('aria-pressed', String(u.zoom));
+      button.setAttribute('aria-label', u.zoom ? 'Zoom out' : 'Zoom in');
       break;
     case 'protect':
     case 'favorite': {
@@ -933,6 +943,7 @@ document.addEventListener('change', async (e) => {
     if ($('grid')) $('grid').innerHTML = albumGrid(state, u);
   }
 });
+bindPageGestures(main, dialog);
 let gesture;
 main.addEventListener('dragstart', (e) => {
   if (e.target.closest('[data-swipe]')) e.preventDefault();
@@ -1032,6 +1043,8 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
+  if (u.page === 'detail' && u.zoom && e.key === 'Escape' && !dialog.open)
+    main.querySelector('.detail-art.zoom')?.click();
   if (u.page!=='board'||dialog.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
   if (e.key==='Escape') run('hold');
   if (/^[1-4]$/.test(e.key)) main.querySelectorAll('.pick')[Number(e.key)-1]?.click();

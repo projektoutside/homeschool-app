@@ -228,7 +228,7 @@ print-binder {
 }
 
 /* Changing density only reflows the existing buttons, keeping the same cards. */
-.print-list, .album {
+.print-list {
   --large: 2;
   --medium: 3;
   --small: 4;
@@ -236,11 +236,9 @@ print-binder {
   grid-template-columns: repeat(var(--medium), minmax(0, 1fr));
   gap: clamp(6px, 1vw, 12px);
 }
-#grid[data-size='large'] .album,
 print-binder[data-size='large'] .print-list {
   grid-template-columns: repeat(var(--large), minmax(0, 1fr));
 }
-#grid[data-size='small'] .album,
 print-binder[data-size='small'] .print-list {
   grid-template-columns: repeat(var(--small), minmax(0, 1fr));
   gap: clamp(5px, 0.75vw, 9px);
@@ -353,16 +351,16 @@ print-binder .card-face:has(img) .sleeve {
   }
 }
 @media (min-width: 510px) {
-  .print-list, .album { --large: 3; --medium: 4; --small: 6; }
+  .print-list { --large: 3; --medium: 4; --small: 6; }
 }
 @media (min-width: 740px) {
-  .print-list, .album { --large: 4; --medium: 6; --small: 8; }
+  .print-list { --large: 4; --medium: 6; --small: 8; }
   .gallery-options { grid-template-columns: 1fr 2fr; }
   .gallery-options .print-tabs button { flex-basis: auto; }
   .print-help { grid-column: 1 / -1; }
 }
 @media (min-width: 1000px) {
-  .print-list, .album { --large: 5; --medium: 8; --small: 12; }
+  .print-list { --large: 5; --medium: 8; --small: 12; }
 }
 @media (max-width: 999px) {
   .print-title .gallery-badge,

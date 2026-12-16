@@ -197,7 +197,7 @@ async function mainJourney() {
       await p.locator('[data-field=selected]').inputValue(),
       'base1',
     );
-    assert.equal(await p.locator('.album-card').count(), 24);
+    assert.equal(await p.locator('.album-card').count(), 9);
     await click(p, 'album-page/1');
     await click(p, 'album-page/0');
     await p.locator('summary').click();
@@ -286,7 +286,7 @@ async function mainJourney() {
     await p.reload();
     await pageIs(p, 'home');
     await click(p, 'collection');
-    assert.equal(await p.locator('.album-card').count(), 24);
+    assert.equal(await p.locator('.album-card').count(), 9);
     await p.locator('[data-field=language]').selectOption('ja');
     await p.waitForFunction(
       () => document.querySelector('[data-field=selected]').value === 'ja_S12a',

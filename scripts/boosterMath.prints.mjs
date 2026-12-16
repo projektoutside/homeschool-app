@@ -114,10 +114,14 @@ for (const engine of [chromium, webkit]) {
     await p.setViewportSize({width:344, height:805});
     assert.ok(await p.locator('.album').evaluate(grid =>
       grid.getBoundingClientRect().top - document.querySelector('main').getBoundingClientRect().top <= 120));
-    for (const [size, columns] of [['large', 2], ['medium', 3], ['small', 4]]) {
+    let previousWidth = Infinity;
+    for (const size of ['large', 'medium', 'small']) {
       await click('[data-size-choice="' + size + '"]');
       assert.equal(await p.locator('.album').evaluate(grid =>
-        getComputedStyle(grid).gridTemplateColumns.split(' ').length), columns);
+        getComputedStyle(grid).gridTemplateColumns.split(' ').length), 3);
+      const width = (await p.locator('.album .card-face').first().boundingBox()).width;
+      assert.ok(width > 0 && width < previousWidth);
+      previousWidth = width;
       assert.deepEqual(await albumIds(), originalAlbum);
       await check('album-' + size);
     }
@@ -372,8 +376,11 @@ for (const engine of [chromium, webkit]) {
     if (engine === chromium) await ctx.setOffline(false);
     await act('collection');
     await click('[data-act="card/base1-4"]');
-    await p.locator('card-market[data-view="detail"][data-priced]').waitFor();
+    await act('card-info');
     await p.getByText('5', { exact: true }).waitFor();
+    await p.getByRole('radio', { name: 'Value' }).check();
+    await p.locator('card-market[data-view="detail"][data-priced]').waitFor();
+    await click('#dialog button[value=close]');
     // Removing the local scan reveals the genuine official TCGdex card image.
     assert.equal(
       await p.locator('.detail-art .card-face[data-art="tcgdex"]').count(),

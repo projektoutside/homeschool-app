@@ -218,9 +218,6 @@
 .detail-art .big {
   transform: rotateX(var(--pitch, 0deg)) rotateY(var(--tilt, 0deg));
 }
-.zoom .big {
-  width: min(92%, 380px);
-}
 .reveal-stage .big {
   animation: turn 0.48s cubic-bezier(0.2, 0.84, 0.32, 1.15);
 }
@@ -496,8 +493,6 @@ card-market[data-view='detail'] {
   display: block;
   margin-block: 5px;
 }
-.detail-art + .panel .row > span { flex-shrink: 0; }
-.detail-art + .panel .row > strong { min-width: 0; overflow-wrap: anywhere; }
 [data-size='small'] card-market { font-size: 12px; }
 [data-size='small'] card-market .card-rank { font-size: 11px; }
 .set-meta,

@@ -557,24 +557,25 @@ export function albumGrid(s, u) {
   return cardGrid(s, u, filtered);
 }
 function cardGrid(s, u, filtered, binder = false) {
-  const perPage = 24;
+  if (!filtered.length) return '<p class="empty-pocket">No matching cards.</p>';
+  const perPage = 9;
   const last = Math.max(0, Math.ceil(filtered.length / perPage) - 1);
   const page = Math.min((binder ? u.binderPage : u.albumPage) || 0, last);
   const paging = binder ? 'binder-page/' : 'album-page/';
-  const grid = filtered
-    .slice(page * perPage, (page + 1) * perPage)
+  const cards = filtered.slice(page * perPage, (page + 1) * perPage);
+  const grid = cards
     .map((c) => {
       const own = s.owned[c.id];
       const rarity = rarityLabel(c);
       const favorite = s.favorites.includes(c.id);
       const card = btn(
-        cardFace(c) +
+        '<div class="book-art">' + cardFace(c) + '</div>' +
           '<span class="catalog-name">' +
           escapeText(c.name) +
           '</span>' +
           (binder ? '<span class="binder-print">' + escapeText(setById[c.series].code + ' · #' + c.num) + '</span>' : '') +
           marketLine(c) +
-          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${s.favorites.includes(c.id) ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
+          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${favorite ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
         'card/' + escapeText(c.id),
         'album-card ' + (own ? '' : 'unowned'),
         'aria-label="' +
@@ -584,7 +585,7 @@ function cardGrid(s, u, filtered, binder = false) {
               ' · ' +
               c.name +
               (own ? ' · ' + own.count + (own.count === 1 ? ' copy' : ' copies') : ' · missing') +
-              (s.favorites.includes(c.id) ? ' · Favorite' : '') +
+              (favorite ? ' · Favorite' : '') +
               (rarity ? ' · ' + rarity : ''),
           ) +
           '"',
@@ -596,37 +597,53 @@ function cardGrid(s, u, filtered, binder = false) {
       </div>`;
     })
     .join('');
-  return (
-    '<div class="album">' +
-    (grid || '<p class="empty-pocket">No matching cards.</p>') +
-    '</div>' +
-    (last
-      ? '<div class="album-pages">' +
-        btn('‹ Prev', paging + (page - 1), '', page ? '' : 'disabled') +
-        '<span>' +
-        (page + 1) +
-        ' / ' +
-        (last + 1) +
-        '</span>' +
-        btn(
-          'Next ›',
-          paging + (page + 1),
-          '',
-          page < last ? '' : 'disabled',
-        ) +
-        '</div>'
-      : '')
-  );
+  const side = page % 2 ? 'right' : 'left';
+  const empty = '<div class="empty-slot" aria-hidden="true"></div>'.repeat(perPage - cards.length);
+  // The facing sheet stays inert until a turn exposes it behind the moving page.
+  const facing = (page % 2 ? page - 1 : page + 1) * perPage;
+  const behind = filtered.slice(facing, facing + perPage);
+  return `<div class="book-window" role="group" aria-label="Card binder. Swipe right to go forward, left to go back.">
+      <section class="book-leaf" data-side="${side}" data-index="${page}" aria-label="Page ${page + 1}">
+        <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="album">${grid}${empty}</div>
+        <template>
+          <div class="facing-page" inert>
+            ${behind.map(c => `<div class="book-art ${s.owned[c.id] ? '' : 'unowned'}">${cardFace(c)}</div>`).join('')}
+          </div>
+        </template>
+      </section>
+    </div>
+    <div class="album-pages">
+      ${btn(glyph('back') + 'Back', paging + (page - 1), 'page-back', page ? 'aria-label="Previous page"' : 'disabled')}
+      <span role="status" aria-atomic="true">
+        <i class="spread" data-side="${side}" aria-hidden="true"></i>
+        ${page + 1} / ${last + 1}
+      </span>
+      ${btn((page % 2 ? 'Flip' : 'Next') + glyph('next'), paging + (page + 1), 'page-next',
+        page < last ? 'aria-label="Next page"' : 'disabled')}
+    </div>`;
 }
-function myBinder(s, u) {
+function binderData(s, u) {
   const ids = Object.keys(s.owned).reverse();
   const extras = commonExtras(s);
   const count = extras.reduce((sum, row) => sum + row.count, 0);
   const tab = u.binderTab || 'all';
   const shown = tab === 'stars' ? s.favorites : tab === 'extras' ? extras.map(row => row.id) : ids;
+  return { ids, count, tab, shown };
+}
+export function binderGrid(s, u, { ids, tab, shown } = binderData(s, u)) {
+  if (shown.length) return cardGrid(s, u, shown.map(id => cardById[id]), true);
+  return `<div class="binder-empty">${icon(tab === 'stars' ? 'star' : 'collection')}
+    <p>${tab === 'stars' ? 'Tap the star on a card to keep every copy.' : tab === 'extras' ? 'No extra Commons to toss.' : 'Open a pack to fill your binder.'}</p>
+    ${!ids.length ? btn('Find a pack', 'packs', 'gold') : btn('Show all cards', 'binder-tab/all')}
+  </div>`;
+}
+function myBinder(s, u) {
+  const data = binderData(s, u);
+  const { ids, tab, count } = data;
   const tabs = [['all', 'All', ids.length], ['stars', 'Stars', s.favorites.length], ['extras', 'Extras', count]];
   const auto = s.settings.autoToss;
-  return `<div class="binder-heading">
+  return `<div class="binder-tools"><div class="binder-heading">
       ${btn(glyph('back'), 'collection', 'binder-back', 'aria-label="Back to My Cards"')}
       <div><h1>My Binder</h1><small>★ ${s.journey.points.toLocaleString('en-US')} points</small></div>
       ${albumSize.controls()}
@@ -639,13 +656,8 @@ function myBinder(s, u) {
       ${btn('Auto-toss ' + (auto ? 'on' : 'off'), 'auto-toss', 'auto-toss', 'aria-pressed="' + auto + '"')}
     </div>
     ${tab === 'extras' && count ? btn('Review ' + count + (count === 1 ? ' extra' : ' extras') + ' · +' + count + ' pts', 'review-extras', 'wide gold') : ''}
-    <div id="grid" data-size="${albumSize.value}">
-      ${shown.length ? cardGrid(s, u, shown.map(id => cardById[id]), true) :
-        `<div class="binder-empty">${icon(tab === 'stars' ? 'star' : 'collection')}
-          <p>${tab === 'stars' ? 'Tap the star under a card to keep every copy.' : tab === 'extras' ? 'No extra Commons to toss.' : 'Open a pack to fill your binder.'}</p>
-          ${!ids.length ? btn('Find a pack', 'packs', 'gold') : btn('Show all cards', 'binder-tab/all')}
-        </div>`}
-    </div>`;
+    </div>
+    <div id="grid" data-size="${albumSize.value}">${binderGrid(s, u, data)}</div>`;
 }
 
 export function tossPreview(rows) {
@@ -660,6 +672,7 @@ export function tossPreview(rows) {
 
 function collection(s, u) {
   const set = albumSet(s, u);
+  const status = catalogStatus();
   const owned = collected(s, set);
   const extra = set.cards.reduce((n, c) => n + (s.owned[c.id]?.count || 0), 0) - owned;
   const archived = setById.archive.cards.some((c) => s.owned[c.id]);
@@ -731,17 +744,14 @@ function collection(s, u) {
           <div>${setStrip(set, s)}
             <small>${started.length} ${started.length === 1 ? 'set' : 'sets'} started · ${extra} extra ${extra === 1 ? 'copy' : 'copies'}${set.gap ? ' · ' + set.cards.length + ' of ' + set.gap + ' listed' : ''}</small>
           </div>
+          <div class="tcgdex-panel"><small class="tcgdex-status" data-tcgdex-status>TCGdex catalog · ${status.detailsCount.toLocaleString('en-US')} cards synced${status.imageCount ? ' · ' + status.imageCount.toLocaleString('en-US') + ' official images' : ''}${status.syncedAt ? ' · synced ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</small>${btn('Check TCGdex updates', 'tcgdex-sync', 'link')}</div>
         </div>
       </details>
     </section>
-    <div id="grid" data-size="${albumSize.value}">${albumGrid(s, u)}</div>` +
-    (() => {
-      const status = catalogStatus();
-      return `<div class="tcgdex-panel"><small class="tcgdex-status" data-tcgdex-status>TCGdex catalog · ${status.detailsCount.toLocaleString('en-US')} cards synced${status.imageCount ? ' · ' + status.imageCount.toLocaleString('en-US') + ' official images' : ''}${status.syncedAt ? ' · synced ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</small>${btn('Check TCGdex updates', 'tcgdex-sync', 'link')}</div>`;
-    })()
+    <div id="grid" data-size="${albumSize.value}">${albumGrid(s, u)}</div>`
   );
 }
-function detail(s, u) {
+export function cardFacts(s, u) {
   const c = cardById[u.card],
     set = setById[c.series],
     own = s.owned[c.id];
@@ -749,7 +759,6 @@ function detail(s, u) {
   const setInfo = setMeta(set);
   const rarity = rarityInfo(c);
   const info = [
-    row('Catalog', escapeText(c.name)),
     row(
       'Rarity',
       meta
@@ -758,7 +767,6 @@ function detail(s, u) {
           : 'Unspecified'
         : 'Not synced',
     ),
-    marketLine(c, 'detail'),
     row('Card ID', escapeText(c.id)),
     row('Artwork', escapeText(cardSourceText(c, true))),
     meta?.category ? row('Category', escapeText(meta.category)) : '',
@@ -783,6 +791,11 @@ function detail(s, u) {
             .join(' · ') || 'Not legal',
         )
       : '',
+    row(own ? 'First collected' : 'Collection', own ? own.date : 'Missing'),
+    row('Copies', own?.count || 0),
+  ];
+  const prints = [
+    row('Set', escapeText(set.name)),
     meta
       ? row(
           'Print variants',
@@ -813,25 +826,49 @@ function detail(s, u) {
     setInfo?.booster?.code
       ? row('Booster code', escapeText(setInfo.booster.code))
       : '',
-    row(own ? 'First collected' : 'Collection', own ? own.date : 'Missing'),
-    row('Copies', own?.count || 0),
-  ]
-    .filter(Boolean)
-    .join('');
-  return (
-    heading('Card #' + escapeText(c.num), escapeText(set.name)) +
-    `<div class="detail-art ${u.zoom ? 'zoom' : ''}" data-tilt>${cardFace(c, true)}</div><div class="panel">${info}</div><div class="duo">${btn(u.zoom ? 'Zoom out' : 'Zoom in', 'zoom')}${btn(s.favorites.includes(c.id) ? 'Unfavorite' : 'Favorite', 'favorite', '', own ? '' : 'disabled')}</div>` +
-    (extraCopies(s, c.id) ? btn('Toss one extra · +1 point', 'toss-one', 'wide') : '') +
-    btn('Full-screen inspection', 'inspect-card', 'wide') +
-    (set.id === 'archive'
-      ? ''
-      : btn(
-          photoIds.has(c.id) ? 'Manage image' : 'Add image',
-          'photo',
-          'wide',
-        )) +
-    (u.fromBinder ? btn('Back to My Binder', 'binder-return', 'wide') : btn('Back to album', 'collection', 'wide'))
-  );
+  ];
+  const sections = [['Card', info.join('')], ['Set & prints', prints.join('')], ['Value', marketLine(c, 'detail')]];
+  return `<div class="card-facts"><h2>${escapeText(c.name)} · #${escapeText(c.num)}</h2>
+    ${sections.map(([title, content], i) =>
+      `<label><input type="radio" name="facts" value="${i}" ${i ? '' : 'checked'}>${title}</label>
+       <div class="panel">${content}</div>`).join('')}</div>`;
+}
+function detail(s, u) {
+  const c = cardById[u.card];
+  const set = setById[c.series];
+  const own = s.owned[c.id];
+  const meta = cardMeta(c);
+  const rarity = rarityInfo(c);
+  const starred = s.favorites.includes(c.id);
+  const stats = [meta?.hp != null ? meta.hp + ' HP' : '', meta?.types?.join(' / ') || meta?.category];
+  const back = u.fromBinder ? 'binder-return' : 'collection';
+  return `<article class="card-reader">
+    <header>
+      ${btn(glyph('back'), back, 'reader-back', 'aria-label="Back to ' + (u.fromBinder ? 'My Binder' : 'My Cards') + '"')}
+      <div><h1>${escapeText(c.name)}</h1><small>${escapeText(set.name)} · #${escapeText(c.num)}</small></div>
+      ${btn(icon('star'), 'favorite', 'protect', 'aria-pressed="' + starred + '" aria-label="Favorite" ' + (own ? '' : 'disabled'))}
+    </header>
+    ${btn(cardFace(c, true), 'zoom', 'detail-art' + (u.zoom ? ' zoom' : ''),
+      'data-tilt aria-label="Zoom ' + (u.zoom ? 'out' : 'in') + '" aria-pressed="' + u.zoom + '"')}
+    <div class="reader-info">
+      <div class="reader-stats">
+        <div>
+          <strong class="rarity-${rarity?.tier || 'other'}">${escapeText(rarity?.label || 'Unrated')}</strong>
+          <small>${escapeText(stats.filter(Boolean).join(' · '))}</small>
+        </div>
+        <div>
+          ${marketLine(c, 'pull')}
+          <small>${own ? own.count + (own.count === 1 ? ' copy' : ' copies') : 'Missing'}</small>
+        </div>
+      </div>
+      <div class="reader-actions">
+        ${btn('Details', 'card-info', 'gold')}
+        ${btn(glyph('zoom') + 'Full view', 'inspect-card')}
+        ${set.id === 'archive' ? '' : btn(photoIds.has(c.id) ? 'Edit image' : 'Add image', 'photo')}
+      </div>
+      ${extraCopies(s, c.id) ? btn('Toss one extra · +1 point', 'toss-one', 'wide') : ''}
+    </div>
+  </article>`;
 }
 export function fullInspect(s, u) {
   const c = cardById[u.card],
@@ -847,7 +884,11 @@ export function fullInspect(s, u) {
   ]
     .filter(Boolean)
     .join(' · ');
-  return `<small>${escapeText(set.name)} · #${escapeText(c.num)}</small><h2>${escapeText(c.name)}</h2><div class="card-lightbox">${cardFace(c, true)}</div><p class="center">${escapeText(cardSourceText(c, true))}</p>${details ? `<p class="center lightbox-meta">${escapeText(details)}</p>` : ''}${marketLine(c, 'detail')}`;
+  return `<div class="inspection">
+    <div><small>${escapeText(set.name)} · #${escapeText(c.num)}</small><h2>${escapeText(c.name)}</h2></div>
+    <div class="card-lightbox">${cardFace(c, true)}</div>
+    <div><p>${escapeText(cardSourceText(c, true))}</p>${details ? `<p class="lightbox-meta">${escapeText(details)}</p>` : ''}</div>
+  </div>`;
 }
 function map(s) {
   return (

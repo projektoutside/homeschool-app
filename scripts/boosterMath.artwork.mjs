@@ -193,6 +193,7 @@ async function catalogJourney() {
           (img) => img.naturalWidth === 245,
         ).length >= 8,
     );
+    await p.locator('.album-options summary').click();
     assert.match(
       await p.locator('[data-tcgdex-status]').first().innerText(),
       /34,800 cards synced/,
@@ -201,9 +202,10 @@ async function catalogJourney() {
       await p.locator('[data-tcgdex-status]').first().innerText(),
       /23,820 official images/,
     );
+    await p.locator('.album-options summary').click();
     assert.equal(
       await p.locator('.album-card .card-face[data-art="tcgdex"]').count(),
-      24,
+      9,
     );
     assert.equal(await p.locator('.album-card .card-face.missing-art').count(), 0);
     await p.locator('.album-tools [data-size-choice="large"]').click();
@@ -215,7 +217,7 @@ async function catalogJourney() {
     await p.locator('.album-options summary').click();
     assert.equal(await p.locator('.set-pct').first().innerText(), '0%');
     await p.locator('[data-field=missingOnly]').check();
-    assert.equal(await p.locator('.album-card').count(), 24);
+    assert.equal(await p.locator('.album-card').count(), 9);
     await p.locator('[data-field=ownedOnly]').check();
     await p.locator('#grid').getByText('No matching cards.').waitFor();
     await p.locator('[data-field=ownedOnly]').uncheck();
@@ -232,7 +234,12 @@ async function catalogJourney() {
     await p.waitForFunction(
       () => document.querySelector('.detail-art img')?.naturalWidth === 300,
     );
-    const panel = await p.locator('.panel').innerText();
+    await click(p, 'card-info');
+    const facts = p.locator('.card-facts .panel:visible');
+    const info = await facts.innerText();
+    await p.getByRole('radio', { name: 'Set & prints' }).check();
+    const panel = info + '\n' + await facts.innerText();
+    await p.locator('#dialog button[value=close]').click();
     assert.match(panel, /Official TCGdex card image · 600 × 825 WebP · full resolution/);
     assert.match(panel, /Rarity[\s\S]*Rare/);
     assert.match(panel, /Pokemon/);
@@ -285,7 +292,9 @@ async function catalogJourney() {
     assert.equal(await missingCard.locator('.card-rank').innerText(), 'Unrated');
     await click(p, 'card/30th-c-001');
     await pageIs(p, 'detail');
-    const missingPanel = await p.locator('.panel').innerText();
+    await click(p, 'card-info');
+    const missingPanel = await facts.innerText();
+    await p.locator('#dialog button[value=close]').click();
     assert.match(missingPanel, /Missing image · neutral placeholder sleeve/);
     assert.match(missingPanel, /Rarity[\s\S]*Unspecified/);
     assert.equal(await p.locator('.detail-art img').count(), 0);
@@ -309,7 +318,7 @@ async function catalogJourney() {
         (img) => img.naturalWidth === 245,
       ),
     );
-    assert.match(await p.locator('.album-card').first().innerText(), /パラス/);
+    assert.match(await p.locator('.album-card').first().getAttribute('aria-label'), /パラス/);
     assert.ok(
       (
         await p
@@ -501,8 +510,11 @@ async function bundledJourney() {
       await p.locator('.detail-art local-photo').getAttribute('data-size'),
       'full',
     );
-    assert.match(await p.locator('.panel').innerText(), /Supplied card image/);
-    assert.match(await p.locator('.panel').innerText(), /First Edition · Holo/);
+    await click(p, 'card-info');
+    assert.match(await p.locator('.card-facts .panel:visible').innerText(), /Supplied card image/);
+    await p.getByRole('radio', { name: 'Set & prints' }).check();
+    assert.match(await p.locator('.card-facts .panel:visible').innerText(), /First Edition · Holo/);
+    await p.locator('#dialog button[value=close]').click();
     await click(p, 'inspect-card');
     await p.waitForFunction(
       () =>

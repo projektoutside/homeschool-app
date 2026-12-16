@@ -105,6 +105,7 @@ for (const engine of [chromium, webkit]) {
     await tap('auto-toss');
     await tap('confirm');
     await tap('binder-tab/all');
+    await tap('binder-page/1');
     await tap('card/base1-1');
     await tap('toss-one');
     if (engine === chromium) {

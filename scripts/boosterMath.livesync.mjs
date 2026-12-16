@@ -193,6 +193,7 @@ try {
   await pageIs(p, 'home');
   await click(p, 'collection');
   await pageIs(p, 'collection');
+  await p.locator('.album-options summary').click();
   assert.match(
     await p.locator('[data-tcgdex-status]').first().innerText(),
     /34,800 cards synced · 23,820 official images/,
@@ -231,8 +232,8 @@ try {
   await p.locator('.album-card').nth(1).waitFor();
   assert.equal(await p.locator('.album-card').count(), 2);
   await p.locator('.album-tools [data-size-choice="large"]').click();
-  assert.match(await p.locator('.album-card').first().innerText(), /Mockmon/);
-  assert.match(await p.locator('.album-card').nth(1).innerText(), /Mocktwo/);
+  assert.match(await p.locator('.album-card').first().getAttribute('aria-label'), /Mockmon/);
+  assert.match(await p.locator('.album-card').nth(1).getAttribute('aria-label'), /Mocktwo/);
   assert.equal(
     await p.locator('.album-card').first().locator('.card-face').getAttribute('data-art'),
     'tcgdex',
@@ -242,12 +243,12 @@ try {
     'missing',
   );
   assert.match(
-    await p.locator('.album-card').first().locator(':scope > small').innerText(),
-    /Missing · Common/,
+    await p.locator('.album-card').first().getAttribute('aria-label'),
+    /missing · Common/i,
   );
   assert.match(
-    await p.locator('.album-card').nth(1).locator(':scope > small').innerText(),
-    /Missing · Rare/,
+    await p.locator('.album-card').nth(1).getAttribute('aria-label'),
+    /missing · Rare/i,
   );
   await p.locator('.album-options summary').click();
   assert.match(await p.locator('.set-meta').first().innerText(), /2026-12-01/);
@@ -270,7 +271,7 @@ try {
   await p.locator('[data-field=search]').fill('999');
   await p.locator('[data-act="card/base1-999"]').waitFor();
   assert.match(
-    await p.locator('[data-act="card/base1-999"]').innerText(),
+    await p.locator('[data-act="card/base1-999"]').getAttribute('aria-label'),
     /Overlay Pikachu/,
   );
   assert.equal(
@@ -280,8 +281,8 @@ try {
     'tcgdex',
   );
   assert.match(
-    await p.locator('[data-act="card/base1-999"] > small').innerText(),
-    /Missing · Illustration Rare/,
+    await p.locator('[data-act="card/base1-999"]').getAttribute('aria-label'),
+    /missing · Illustration Rare/i,
   );
   await p.locator('[data-field=search]').fill('');
   await shot(p, 'livesync-existing-set');
@@ -290,6 +291,7 @@ try {
   await pageIs(p, 'home');
   await click(p, 'collection');
   await pageIs(p, 'collection');
+  await p.locator('.album-options summary').click();
   assert.match(
     await p.locator('[data-tcgdex-status]').first().innerText(),
     /34,803 cards synced · 23,822 official images/,
@@ -305,6 +307,7 @@ try {
   await p.locator('[data-field=search]').fill('');
 
   const before = JSON.stringify([...mock.calls.entries()]);
+  await p.locator('.album-options summary').click();
   await p.locator('[data-act="tcgdex-sync"]').first().click();
   await p.waitForFunction(
     () =>
