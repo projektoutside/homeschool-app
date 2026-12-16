@@ -606,7 +606,7 @@ function reveal(s, u) {
 }
 const check = (name, id, value) =>
   `<label class="tick"><input type="checkbox" data-field="${id}" ${value ? 'checked' : ''}>${name}</label>`;
-const albumSet = (s, u) => setById[u.archive ? 'archive' : s.selected];
+const albumSet = (s, u) => setById[u.archive ? 'archive' : u.albumSet || s.selected];
 export function albumGrid(s, u) {
   const set = albumSet(s, u);
   const query = normalize(u.search || '').trim();
@@ -694,6 +694,7 @@ function cardGrid(s, u, filtered, binder = false) {
     </div>
     <div class="album-pages">
       ${btn(glyph('back') + 'Back', paging + (page - 1), 'page-back', page ? 'aria-label="Previous page"' : 'disabled')}
+      ${btn('↻ Retry images', 'retry-images', 'retry-images')}
       <span role="status" aria-atomic="true">
         <i class="spread" data-side="${side}" aria-hidden="true"></i>
         ${page + 1} / ${last + 1}
@@ -773,7 +774,7 @@ function collection(s, u) {
                 x.cards.length,
             ]),
           ],
-          s.selected,
+          set.id,
         )
       : '') +
     (archived && !u.archive

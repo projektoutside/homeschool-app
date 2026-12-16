@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '77';
+const cacheName = prefix + '78';
 const root = new URL('./', self.location);
 const homeSong = 'audio/breath-and-wood.mp3';
 const files = [
@@ -163,17 +163,17 @@ async function songRange(response, range) {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  // Official TCGdex card images: cache first, refresh when online, serve
-  // cached copies offline and let the app fall back to neutral sleeves on error.
+  // Keep verified card responses across game updates. Never cache an opaque
+  // error page as a card image.
   if (e.request.url.startsWith('https://assets.tcgdex.net/')) {
     e.respondWith(
-      caches.open(cacheName).then(async (c) => {
+      caches.open('booster-card-art:' + self.registration.scope).then(async (c) => {
         const hit = await c.match(e.request);
         if (hit) return hit;
         try {
           const response = await fetch(e.request);
-          if (response && (response.ok || response.type === 'opaque'))
-            c.put(e.request, response.clone());
+          if (response.ok && response.headers.get('Content-Type')?.startsWith('image/'))
+            await c.put(e.request, response.clone()).catch(() => {});
           return response;
         } catch {
           return Response.error();

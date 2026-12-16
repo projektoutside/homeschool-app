@@ -104,8 +104,15 @@
 .card-face.has-tcgdex catalog-photo {
   z-index: 1;
 }
-.card-face.has-tcgdex .sleeve {
+.card-face.has-tcgdex:has(catalog-photo[data-loaded]) .sleeve,
+.card-face catalog-photo:not([data-loaded]) {
   opacity: 0;
+}
+.sleeve .offline-name {
+  margin: 6cqw 2cqw;
+  font: 600 10cqw/1.08 var(--display);
+  overflow-wrap: anywhere;
+  color: #fff6d8;
 }
 .card-face.has-tcgdex .card-foil {
   z-index: 2;

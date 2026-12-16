@@ -71,7 +71,8 @@ async function routeTcgdex(p) {
   await p.route('https://assets.tcgdex.net/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     const body = /low\.webp$/.test(pathname) ? CDN_LOW.slice() : CDN_HIGH.slice();
-    await route.fulfill({ status: 200, contentType: 'image/png', body });
+    await route.fulfill({ status: 200, contentType: 'image/png', body,
+      headers: { 'Access-Control-Allow-Origin': '*' } });
   });
 }
 
@@ -879,6 +880,59 @@ async function serviceWorkerJourney() {
   }
 }
 
+async function interruptedAlbum() {
+  const browser = await chromium.launch({ chromiumSandbox: true });
+  try {
+    const p = await browser.newPage({ viewport: {width: 360, height: 800}, serviceWorkers: 'block' });
+    p.setDefaultTimeout(10000);
+    let offline = true;
+    await p.route('https://assets.tcgdex.net/**', route => {
+      if (offline || route.request().url().endsWith('/low.webp')) return route.abort();
+      return route.fulfill({contentType: 'image/png', body: CDN_HIGH,
+        headers: {'Access-Control-Allow-Origin': '*'}});
+    });
+    await p.goto(url);
+    await pageIs(p, 'home');
+    await p.evaluate(async () => {
+      const {setById} = await import('./library.mjs');
+      const {transaction} = await import('./store.mjs');
+      await transaction(s => {
+        s.selected = 'sm12';
+        for (const c of setById.base1.cards.slice(0, 90))
+          s.owned[c.id] = {count: 1, date: '2026-12-16'};
+      });
+    });
+    await p.reload();
+    await click(p, 'collection');
+    const pictures = status => p.locator('.album catalog-photo[data-' + status + ']').nth(8)
+      .waitFor({ state: 'attached' });
+    await pictures('unavailable');
+    assert.equal(await p.locator('[data-field=selected]').inputValue(), 'base1');
+    assert.equal(await p.locator('.album-card.unowned').count(), 0);
+    assert.equal(await p.locator('.album .offline-name').count(), 9);
+    const stored = await p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
+    assert.equal(stored.selected, 'sm12');
+    assert.equal(Object.keys(stored.owned).length, 90);
+    await fit(p, 'album without connection');
+    offline = false;
+    await click(p, 'retry-images');
+    await pictures('loaded');
+    assert.equal(await p.locator('.retry-images').isVisible(), false);
+    offline = true;
+    await p.selectOption('[data-field=selected]', 'sm12');
+    await pictures('unavailable');
+    offline = false;
+    await p.evaluate(() => window.dispatchEvent(new Event('online')));
+    await pictures('loaded');
+    assert.equal(await p.locator('.album-card.unowned').count(), 9);
+    assert.equal(await p.locator('[data-field=selected]').inputValue(), 'sm12');
+    console.log('90-card profile, alternate image size, manual retry and automatic reconnect passed.');
+  } finally {
+    await browser.close();
+  }
+}
+
+await interruptedAlbum();
 await catalogJourney();
 await bundledJourney();
 await thumbnailJourney();

@@ -35,7 +35,6 @@ export const tcgdex = {
   en: await loadMeta('en'),
   ja: await loadMeta('ja'),
 };
-const failedImages = new Set();
 
 const languageOf = (id) => (String(id).startsWith('ja_') ? 'ja' : 'en');
 export function cardIdOf(cardOrId) {
@@ -59,7 +58,7 @@ export function setMeta(setOrId) {
 }
 export function cardImageUrls(cardOrId) {
   const id = cardIdOf(cardOrId);
-  if (!id || failedImages.has(id)) return null;
+  if (!id) return null;
   const meta = cardMeta(id);
   if (!meta?.image) return null;
   return {
@@ -68,14 +67,9 @@ export function cardImageUrls(cardOrId) {
     image: meta.image,
   };
 }
-export function markImageFailed(cardOrId) {
-  const id = cardIdOf(cardOrId);
-  if (!id || failedImages.has(id)) return false;
-  failedImages.add(id);
-  return true;
-}
-export function clearImageFailure(cardOrId) {
-  failedImages.delete(cardIdOf(cardOrId));
+export function retryCardImages() {
+  for (const photo of document.querySelectorAll('catalog-photo[data-unavailable]'))
+    photo.load();
 }
 export function rarityInfo(cardOrId) {
   const raw = cardMeta(cardOrId)?.rarity;
@@ -157,16 +151,17 @@ export let CatalogPhoto = null;
 if (typeof HTMLElement !== 'undefined') {
   CatalogPhoto = class extends HTMLElement {
     connectedCallback() {
-      if (this.started) return;
-      this.started = true;
-      const id = this.dataset.id;
+      if (!this.firstChild) this.load();
+    }
+    load() {
+      const urls = cardImageUrls(this.dataset.id);
+      if (!urls) return;
+      delete this.dataset.unavailable;
       const full = this.dataset.size === 'full';
-      const urls = cardImageUrls(id);
-      if (!urls) {
-        this.unavailable();
-        return;
-      }
+      const first = full ? urls.high : urls.low;
+      const alternate = full ? urls.low : urls.high;
       const img = new Image();
+      img.crossOrigin = 'anonymous';
       img.alt = this.dataset.label || '';
       img.loading = full ? 'eager' : 'lazy';
       img.decoding = 'async';
@@ -177,27 +172,17 @@ if (typeof HTMLElement !== 'undefined') {
       img.addEventListener('load', () => {
         this.dataset.loaded = 'true';
       });
-      img.addEventListener('error', () => this.unavailable());
-      img.src = full ? urls.high : urls.low;
+      img.addEventListener('error', () => {
+        // A failed thumbnail must not disable the full-size card or redraw the binder.
+        if (img.src === first && first !== alternate) {
+          img.src = alternate;
+          return;
+        }
+        this.dataset.unavailable = 'true';
+        this.replaceChildren();
+      });
+      img.src = first;
       this.replaceChildren(img);
-    }
-    unavailable() {
-      const id = this.dataset.id;
-      const changed = markImageFailed(id);
-      const inCard = !!this.closest('.card-face');
-      const parent = this.parentNode;
-      if (!inCard && parent && typeof document !== 'undefined') {
-        const note = document.createElement('small');
-        note.className = 'print-image-missing';
-        note.textContent = 'Official image unavailable offline';
-        parent.insertBefore(note, this);
-      }
-      this.replaceChildren();
-      this.remove();
-      if (changed && inCard && typeof window !== 'undefined')
-        window.dispatchEvent(
-          new CustomEvent('booster-art-missing', { detail: 'tcgdex:' + id }),
-        );
     }
   };
   if (

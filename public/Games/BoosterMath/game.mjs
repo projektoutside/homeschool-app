@@ -17,7 +17,8 @@ import {
   removePhoto,
   cycleBundledVariant,
 } from './print-binder.mjs';
-import { sets, setById, photoIds, defaultSet } from './library.mjs';
+import { sets, setById, cardById, photoIds, defaultSet } from './library.mjs';
+import { retryCardImages } from './tcgdex.mjs';
 import { syncLiveCatalog } from './tcgdex-live.mjs';
 import { currentQuestion } from './math.mjs';
 import {
@@ -292,6 +293,7 @@ async function takePack(id) {
 function resetAlbum() {
   Object.assign(u, {
     archive: false,
+    albumSet: null,
     albumPage: 0,
     search: '',
     ownedOnly: false,
@@ -335,6 +337,7 @@ const pages = [
 ];
 async function act(action, button) {
   if (action === 'energy') return showEnergy();
+  if (action === 'retry-images') return retryCardImages();
   if (action === 'guide' && ['home','settings'].includes(u.page)) {
     return showGuide(() => {
       u.guidedStart = !state.journey.gymWins?.length && !state.journey.run &&
@@ -397,6 +400,17 @@ async function act(action, button) {
     return;
   }
   if (pages.includes(key)) {
+    if (key === 'collection' && !['collection', 'detail', 'my-binder'].includes(u.page)) {
+      resetAlbum();
+      // Open a set the player has started without changing their practice pack.
+      if (!setById[state.selected].cards.some(card => state.owned[card.id])) {
+        const latest = Object.keys(state.owned).at(-1);
+        if (latest) {
+          u.albumSet = cardById[latest].series;
+          u.archive = u.albumSet === 'archive';
+        }
+      }
+    }
     if (key === 'quests') {
       if (state.daily.date !== localDay()) await sync();
       u.weekly = false;
@@ -1202,10 +1216,12 @@ for (const container of [main, dialog]) {
 document.addEventListener('visibilitychange', () => {
   document.body.classList.toggle('asleep', document.hidden);
   if(document.hidden) adventure.pause();
+  else retryCardImages();
   refreshEnergy();
   if (state) scheduleAdvance();
 });
 window.addEventListener('pageshow', refreshEnergy);
+window.addEventListener('online', retryCardImages);
 window.addEventListener('pagehide',adventure.pause);
 window.addEventListener('booster-wall-changed',()=>{
   if(state?.journey.equipped.wall)
@@ -1236,6 +1252,7 @@ window.addEventListener('message', (e) => {
   )
     return;
   hostPaused = e.data.phase !== 'resume';
+  if (!hostPaused) retryCardImages();
   refreshEnergy();
   if (hostPaused) {
     main.querySelector('collector-desk')?.interruptDrag();

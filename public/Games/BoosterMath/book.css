@@ -155,8 +155,6 @@
   aspect-ratio: 600/825;
   width: min(100cqw, 72.72cqh);
 }
-.book-art .card-face:has(catalog-photo:not([data-loaded])) .sleeve { opacity: 1; }
-.book-art .card-face.has-tcgdex .missing-flag { display: none; }
 .book-leaf .catalog-name, .book-leaf .binder-print,
 .book-leaf .album-card > small[data-copies=""]:not(:has(svg)) { display: none; }
 .book-leaf .album-card > small {
@@ -243,6 +241,15 @@
   font: 600 clamp(15px, 4vw, 18px)/1 var(--display);
 }
 .album-pages button { min-width: 29%; padding-inline: 8px; }
+.album-pages button.retry-images { display: none; }
+#grid:has(catalog-photo[data-unavailable]) .retry-images {
+  display: flex;
+  min-width: 0;
+  padding: 3px 5px;
+  font-size: 14px;
+  color: #ffda82;
+}
+#grid:has(catalog-photo[data-unavailable]) .album-pages span { display: none; }
 .album-pages .symbol { width: 18px; height: 18px; }
 .album-pages span { font-variant-numeric: tabular-nums; color: #ffe8bc; }
 .spread { display: flex; gap: 2px; }

@@ -27,7 +27,7 @@ const paths = {
   settings:
     'M3 6h5m5 0h8M3 18h9m5 0h4M3 12h1m5 0h12M13 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M9 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m8 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   gem: 'M2 9l5-6h10l5 6-10 12zM2 9h20M8 9l4-6 4 6-4 12z',
-  streak: 'M14 2 4 14h7l-1 8 10-13h-7z',
+  streak: 'M12 2c1 5-5 6-3 11-2-1-3-3-3-5-5 7-1 14 6 14 8 0 11-9 6-14 0 2-1 4-2 4 1-5-1-8-4-10Z',
   play: 'M6 3v18l15-9z',
   star: 'M12 1l3.2 7.2L23 9l-5.8 5.3 1.6 7.7-6.8-4-6.8 4 1.6-7.7L1 9l7.8-.8z',
   practice: 'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14',
@@ -67,7 +67,9 @@ export function cardFace(c, big = false, back = false) {
     set.lang === 'ja' ? 'JP' : set.lang ? set.lang.toUpperCase() : 'LEGACY';
   const art = photo ? 'photo' : remote ? 'tcgdex' : 'missing';
   return `<div class="card-face ${big ? 'big ' : ''}${photo ? 'has-photo ' : ''}${remote ? 'has-tcgdex ' : ''}${art === 'missing' ? 'missing-art' : ''}" style="${theme(set)}" data-art="${art}"${back ? ' data-back' : ''}${rarity ? ' data-rarity="' + escapeText(rarity.label) + '"' : ''}>
-    <div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${lang}</b><span class="missing-flag" aria-hidden="true">Image missing</span><strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>
+    <div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${lang}</b>${remote
+      ? '<span class="offline-name">' + escapeText(c.name) + '</span>'
+      : '<span class="missing-flag" aria-hidden="true">Image missing</span>'}<strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>
     ${photo ? '<local-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></local-photo>' : remote ? '<catalog-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></catalog-photo>' : ''}
     <div class="card-foil"></div>${rarity ? `<span class="rarity-chip rarity-${rarity.tier}" title="Rarity: ${escapeText(rarity.label)}" aria-label="Rarity: ${escapeText(rarity.label)}"><i aria-hidden="true">${rarity.short}</i><b>${escapeText(rarity.label)}</b></span>` : ''}</div>`;
 }
