@@ -215,7 +215,8 @@ function sealedProducts() {
 }
 
 function keepsakes() {
-  const sleeve = rect(140,195,paint('surf'),90,22,9) + rect(132,187,paint('foil'),94,26,8);
+  const sleeve = `<clipPath id="bm-sleeve-cut">${rect(140,193,'white',90,22,8)}</clipPath>
+    <image href="art/card-back.png" x="84" y="10" width="152" height="221.5" clip-path="url(#bm-sleeve-cut)"/>`;
   const die = `<path d="M0 25L40 0L104 14L65 41Z" fill="${paint('aura')}" stroke="#faeaff"/>
     <path d="M65 41L104 14V87L65 115Z" fill="${paint('aura-side')}" stroke="#ce81ff"/>
     <path d="M0 25L65 41V115L0 99Z" fill="${paint('aura')}" stroke="#fff"/>
@@ -228,7 +229,7 @@ function keepsakes() {
     group('Coin',use('coin',48,8,4)),
     group('Dice',`<g transform="translate(60 14) scale(1.9)">${die}</g>`),
     group('Sleeves',use('sleeve-back',-14,12)+use('sleeve-back')),
-    group('sleeve-back',sleeve+use('rays',160,120,.8)+use('ball',110,70,1.56)),
+    group('sleeve-back',sleeve),
     group('Playmat',`<clipPath id="bm-mat-edge"><path d="M0 56L42 0H242L280 56Z"/></clipPath>
       <g transform="translate(20 40) scale(1 2.8)" clip-path="url(#bm-mat-edge)">
       <image href="art/collector-room.png" x="-68" y="-395" width="416" height="724" preserveAspectRatio="none"/></g>`),

@@ -279,6 +279,7 @@
   gap: 6px;
 }
 .card-reader header { text-align: center; }
+.card-reader header > div { flex: 1; min-width: 0; }
 .card-reader h1 { font-size: clamp(21px, 5vw, 30px); overflow-wrap: anywhere; }
 .card-reader small { display: block; color: #ece1d5; font-size: 14px; }
 .card-reader header small { color: var(--room-gold); }

@@ -742,9 +742,17 @@ async function act(action, button) {
     case 'card':
       u.fromBinder = u.page === 'my-binder';
       u.card = arg;
+      u.showBack = false;
       u.zoom = false;
       route('detail');
       break;
+    case 'turn-card': {
+      const face = button.closest('.card-reader, .gallery-dialog').querySelector('.card-face');
+      const back = face.toggleAttribute('data-back');
+      if (u.page === 'detail') u.showBack = back;
+      button.setAttribute('aria-pressed', String(back));
+      break;
+    }
     case 'zoom':
       u.zoom = !u.zoom;
       button.classList.toggle('zoom', u.zoom);

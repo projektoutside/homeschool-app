@@ -42,8 +42,12 @@ for (const engine of [chromium, webkit]) {
       await page.waitForSelector('#shell[aria-busy=false]');
     };
     const progress = () => page.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
+    const checkBack = async selector => {
+      const background = await page.locator(selector).evaluate(el => getComputedStyle(el, '::after').backgroundImage);
+      assert.match(background, /\/art\/card-back\.png/);
+    };
     const check = async label => {
-      for (const [width, height] of [[390,844],[320,568],[393,852],[844,390],[1024,1366],[1366,1024],[1440,900]]) {
+      for (const [width, height] of [[390,844],[320,568],[393,852],[568,320],[844,390],[1024,1366],[1366,1024],[1440,900]]) {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => new Promise(resolve =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -54,6 +58,16 @@ for (const engine of [chromium, webkit]) {
         if (out && engine === chromium && [390,320,844,1440].includes(width))
           await page.screenshot({ path: join(out, label + '-' + width + '.jpg'), quality: 87 });
         assert.deepEqual(overflow, [], label + ' ' + width + ' ' + JSON.stringify(overflow));
+        if (label === 'card-back') {
+          const fits = await page.locator('main').evaluate(main => {
+            const box = main.getBoundingClientRect();
+            return ['.card-back', '[data-act=flip]', '[data-act=all]'].every(selector => {
+              const item = main.querySelector(selector).getBoundingClientRect();
+              return item.height > 0 && item.top >= box.top - 1 && item.bottom <= box.bottom + 1;
+            });
+          });
+          assert.ok(fits, 'card back and controls fit at ' + width + '×' + height);
+        }
       }
       await page.setViewportSize({ width: 390, height: 844 });
     };
@@ -88,7 +102,21 @@ for (const engine of [chromium, webkit]) {
     const foil = page.locator('.opening .desk-package');
     assert.equal(await foil.getAttribute('data-pack-set'), 'ja_S12a');
     assert.equal(await foil.getAttribute('data-shape'), 'booster');
+    await checkBack('.rising-back');
+    await tap('tear');
+    await checkBack('.display-card .card-back');
+    await page.evaluate(async () => {
+      const image = new Image();
+      image.src = 'art/card-back.png';
+      await image.decode();
+    });
+    await check('card-back');
+    await tap('flip');
+    await page.locator('.display-card .card-face').waitFor();
+    await tap('next-card');
+    await checkBack('.display-card .card-back');
     await page.reload();
+    await checkBack('.display-card .card-back');
     await tap('all');
     await tap('results-stash');
     assert.equal(await art.count(), 12);
@@ -120,6 +148,14 @@ for (const engine of [chromium, webkit]) {
     await tap('binder-tab/all');
     await tap('binder-page/1');
     await tap('card/base1-1');
+    await tap('turn-card');
+    await checkBack('.detail-art .card-face[data-back]');
+    await check('binder-back');
+    await tap('inspect-card');
+    await checkBack('.inspection .card-face[data-back]');
+    await page.locator('#dialog button[value=close]').tap();
+    await tap('turn-card');
+    assert.equal(await page.locator('.detail-art [data-back]').count(), 0);
     await tap('toss-one');
     if (engine === chromium) {
       // Another tab trades the only extra while this confirmation is still open.
@@ -148,6 +184,11 @@ for (const engine of [chromium, webkit]) {
     assert.match(await brightness('base1-2'), /brightness\(0\.39/);
     await check('dex');
     await page.locator('[data-entry="base1-2"]').tap();
+    await tap('turn-card');
+    await checkBack('.viewer-art .card-face[data-back]');
+    await check('dex-back');
+    await tap('turn-card');
+    assert.match(await page.locator('.viewer-art .card-face').evaluate(el => getComputedStyle(el).filter), /brightness\(0\.39/);
     await page.locator('[data-own]').tap();
     await page.locator('[data-own][aria-pressed=true]').waitFor();
     assert.equal(await page.locator('.viewer-art').getAttribute('data-collected'), 'false');
@@ -223,7 +264,7 @@ for (const engine of [chromium, webkit]) {
     await emptyStash();
     assert.equal((await progress()).opened, 15, 'past draws are saved but stay out of the bag');
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'unopened packs, empty stash, binder, confirmed tossing, reload and Pokédex passed');
+    console.log(engine.name(), 'unopened packs, empty stash, card backs, binder, confirmed tossing, reload and Pokédex passed');
   } finally {
     await browser.close();
   }

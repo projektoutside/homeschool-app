@@ -1,4 +1,4 @@
-import { btn, escapeText } from './ui.mjs';
+import { btn, escapeText, flipButton } from './ui.mjs';
 import { cardFace } from './collectibles.mjs';
 import { loadPriceIndex, marketLine, sortByPrice } from './card-market.mjs';
 import { cardSizes, glyph } from './card-views.mjs';
@@ -773,6 +773,7 @@ class PrintBinder extends HTMLElement {
       const collected = this.collection[id];
       dialog.innerHTML = `<div class="viewer-head">
         <h2 id="gallery-name" aria-live="polite">${escapeText(c.name)}</h2>
+        ${flipButton()}
         <button type="button" aria-label="Close" data-close autofocus>${glyph('close')}</button>
       </div>
       <div class="viewer-body">

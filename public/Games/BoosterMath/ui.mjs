@@ -49,6 +49,8 @@ import {
 export { escapeText };
 export const btn = (label, action, style = '', extra = '') =>
   `<button type="button" data-act="${action}" class="${style}" ${extra}>${label}</button>`;
+export const flipButton = (back = false) =>
+  btn('Flip', 'turn-card', 'turn-card', `aria-label="Flip card" aria-pressed="${back}"`);
 const heading = (title, kicker = '', sub = '') =>
   `<div class="heading">${kicker ? '<small>' + kicker + '</small>' : ''}<h1>${title}</h1>${sub ? '<p>' + sub + '</p>' : ''}</div>`;
 const progress = (a, b, label) =>
@@ -212,13 +214,12 @@ function productShelf(s, u) {
    })
    .join('')}</div>`;
 }
-function sleevePhoto(setId) {
+function cardBack(setId) {
   const id = 'sleeve:' + setId;
-  return photoIds.has(id)
-    ? '<local-photo data-id="' +
-        id +
-        '" data-size="full" data-label="Card sleeve"></local-photo>'
+  const sleeve = photoIds.has(id)
+    ? `<local-photo data-id="${escapeText(id)}" data-size="full" data-label="Card sleeve"></local-photo>`
     : '';
+  return `<div class="card-back" aria-hidden="true">${sleeve}</div>`;
 }
 const extraSlots = {
   Promo: 'promo',
@@ -542,7 +543,7 @@ function reveal(s) {
       v.flipped ? 'Card #' + escapeText(c.num) : 'Card reveal',
       escapeText(set.name) + ' · ' + (v.index + 1) + ' / ' + v.items.length,
     ) +
-    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><b>Tap to flip</b><small>${escapeText(set.name)}</small>${sleevePhoto(set.id)}</div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
+    `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : cardBack(set.id), v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
     (v.flipped
       ? `<p class="center pull">${item.isNew ? 'New discovery' : item.tossed ? 'Auto-tossed +1' : 'Duplicate'} · ${escapeText([rarityLabel(c) || 'Unrated', cardSourceText(c)].filter(Boolean).join(' · '))} · #${escapeText(c.num)} ${marketLine(c, 'pull')}</p>`
       : '') +
@@ -879,9 +880,10 @@ function detail(s, u) {
     <header>
       ${btn(glyph('back'), back, 'reader-back', 'aria-label="Back to ' + (u.fromBinder ? 'My Binder' : 'My Cards') + '"')}
       <div><h1>${escapeText(c.name)}</h1><small>${escapeText(set.name)} · #${escapeText(c.num)}</small></div>
+      ${flipButton(u.showBack)}
       ${btn(icon('star'), 'favorite', 'protect', 'aria-pressed="' + starred + '" aria-label="Favorite" ' + (own ? '' : 'disabled'))}
     </header>
-    ${btn(cardFace(c, true), 'zoom', 'detail-art' + (u.zoom ? ' zoom' : ''),
+    ${btn(cardFace(c, true, u.showBack), 'zoom', 'detail-art' + (u.zoom ? ' zoom' : ''),
       'data-tilt aria-label="Zoom ' + (u.zoom ? 'out' : 'in') + '" aria-pressed="' + u.zoom + '"')}
     <div class="reader-info">
       <div class="reader-stats">
@@ -919,8 +921,8 @@ export function fullInspect(s, u) {
     .join(' · ');
   return `<div class="inspection">
     <div><small>${escapeText(set.name)} · #${escapeText(c.num)}</small><h2>${escapeText(c.name)}</h2></div>
-    <div class="card-lightbox">${cardFace(c, true)}</div>
-    <div><p>${escapeText(cardSourceText(c, true))}</p>${details ? `<p class="lightbox-meta">${escapeText(details)}</p>` : ''}</div>
+    <div class="card-lightbox">${cardFace(c, true, u.showBack)}</div>
+    <div><p>${u.showBack ? 'Card back' : escapeText(cardSourceText(c, true))}</p>${details ? `<p class="lightbox-meta">${escapeText(details)}</p>` : ''}</div>
   </div>`;
 }
 function map(s) {

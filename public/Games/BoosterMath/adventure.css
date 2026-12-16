@@ -834,22 +834,15 @@
     inset 0 0 0 2px #fff6;
 }
 .sample.art-sleeve {
-  width: 54px;
+  position: relative;
+  width: 56px;
   height: 77px;
+  border-radius: 6% / 4.3%;
   transform: rotate(-12deg);
 }
 .goods-art .product-art {
   width: 100%;
   height: 86px;
-}
-.sample.art-sleeve::before {
-  content: '✦';
-  font-size: 32px;
-  font-style: normal;
-  color: #fff;
-  display: grid;
-  place-items: center;
-  height: 100%;
 }
 .sample.cove,
 #shell[data-wall='cove'] .wall-paper {
@@ -879,7 +872,7 @@
     radial-gradient(ellipse at 60% 110%, #40e9fd, #6727ac 31%, #0e0b38 72%);
 }
 .sample.frost,
-#shell[data-sleeve='frost'] .card-back {
+#shell[data-sleeve='frost'] :is(.card-back, .rising-back) {
   background: repeating-conic-gradient(
     from 30deg,
     #b4efff,
@@ -888,21 +881,14 @@
   );
 }
 .sample.nova,
-#shell[data-sleeve='nova'] .card-back {
+#shell[data-sleeve='nova'] :is(.card-back, .rising-back) {
   background: conic-gradient(#43fcef, #ffcd51, #ff8eda, #955af1, #43fcef);
 }
 .sample.night,
-#shell[data-sleeve='night'] .card-back {
+#shell[data-sleeve='night'] :is(.card-back, .rising-back) {
   background:
     radial-gradient(circle, #faeb81 4%, transparent 5%) 0 0/13px 18px,
     #0b2351;
-}
-#shell[data-sleeve]:not([data-sleeve='']) .card-back :is(b, small) {
-  color: #fff;
-  text-shadow: 0 1px 6px #101327;
-  background: #14152ed9;
-  border-radius: 10px;
-  padding: 3px 8px;
 }
 .sample.aurora,
 #shell[data-display='aurora'] .desk-display {

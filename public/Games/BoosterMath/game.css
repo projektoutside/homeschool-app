@@ -97,8 +97,7 @@ h2,
 .gold,
 .tile > span,
 .choice > span,
-.answer,
-.card-back b {
+.answer {
   font-family: var(--display);
   font-weight: 600;
 }
@@ -775,16 +774,13 @@ input[type='range'] {
 .rising-back {
   position: absolute;
   z-index: -1;
-  width: 21%;
-  height: 37%;
-  border: 3px double #ffde9a;
-  background: #293776;
-  display: grid;
-  place-items: center;
-  color: gold;
-  font-size: 42px;
+  height: 60%;
+  aspect-ratio: 8 / 11;
+  border-radius: 6% / 4.3%;
+  box-shadow: 0 4px 8px #02072273;
   opacity: 0;
 }
+.opening.torn { overflow: hidden; }
 .torn .rising-back {
   animation: rise 0.65s forwards;
 }
@@ -832,7 +828,7 @@ dialog form,
 }
 @keyframes rise {
   to {
-    transform: translateY(-80%) rotate(8deg);
+    transform: translateY(-29%) rotate(5deg);
     opacity: 1;
   }
 }

@@ -216,6 +216,18 @@ button.room-piece {
 [data-piece='stack'] .prop-fx {
   clip-path: polygon(0 0,100% 0,100% 30%,16% 31%,0 13%);
 }
+/* Match the angle of the top card on the 150 × 77 desk sprite. */
+:is([data-piece='stack'], [data-object='stack']) .room-sprite::after {
+  content: '';
+  position: absolute;
+  left: 49%;
+  top: 13%;
+  width: 50%;
+  aspect-ratio: 8 / 11;
+  border-radius: 6% / 4.3%;
+  background: var(--card-back-art);
+  transform: translate(-50%, -50%) matrix(.42, .18, -1, .025, 0, 0);
+}
 [data-piece='lamp'] .prop-fx {
   inset: -52% -65% -30%;
   background: radial-gradient(ellipse, #fff8c4ea, #ffb3439c 30%, transparent 68%);
