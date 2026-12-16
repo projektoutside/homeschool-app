@@ -25,7 +25,7 @@ for (const engine of [chromium, webkit, firefox]) {
     p.on('pageerror', e => errors.push(e.message));
     const fixture = makePng(245,337,[40,105,170]);
     await p.route('https://assets.tcgdex.net/**', route =>
-      route.fulfill({ contentType: 'image/png', body: fixture }));
+      route.fulfill({ contentType: 'image/png', body: fixture, headers: { 'Access-Control-Allow-Origin': '*' } }));
     await p.route('https://api.tcgdex.net/**', route =>
       route.fulfill({ json: { id: route.request().url().split('/').pop(), pricing: null } }));
     const sel = key => p.locator('[data-act="' + key + '"]:visible').first();
@@ -59,6 +59,10 @@ for (const engine of [chromium, webkit, firefox]) {
             }
           }
           for (const el of main.querySelectorAll('.card-face,.album-pages button,.card-reader button,.protect')) {
+            if (el.matches('.retry-images') && !main.querySelector('catalog-photo[data-unavailable]')) {
+              if (el.getClientRects().length) errors.push(['unexpected retry']);
+              continue;
+            }
             const r = el.getBoundingClientRect();
             if (r.width < 28 || r.height < 28 || r.top < limit.top - 1 || r.bottom > limit.bottom + 1)
               errors.push([el.className, r.width, r.height, r.top, r.bottom]);
