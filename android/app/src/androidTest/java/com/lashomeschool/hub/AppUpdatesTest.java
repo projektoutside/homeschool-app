@@ -1,6 +1,7 @@
 package com.lashomeschool.hub;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -38,6 +39,19 @@ public class AppUpdatesTest {
         app.moveToState(Lifecycle.State.RESUMED);
     }
 
+    // The WebView paints the locked screen before its native bridge call runs.
+    private void awaitPlayPrompt(ActivityScenario<MainActivity> app, FakeAppUpdateManager play) throws Exception {
+        CompletableFuture<Boolean> shown = new CompletableFuture<>();
+        long until = SystemClock.elapsedRealtime() + 5000;
+        while (!shown.isDone() && SystemClock.elapsedRealtime() < until) {
+            app.onActivity(activity -> {
+                if (play.isImmediateFlowVisible()) shown.complete(true);
+            });
+            SystemClock.sleep(50);
+        }
+        assertTrue(evaluate(app, "document.querySelector('#update-message').textContent"), shown.isDone());
+    }
+
     @Test
     public void requiredUpdateSurvivesCancellationAndRestart() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
@@ -62,14 +76,14 @@ public class AppUpdatesTest {
                 play.setUpdateAvailable(next);
                 resume(app);
                 awaitPage(app, required + " === 'Update now'");
-                assertTrue(play.isImmediateFlowVisible());
-                play.userRejectsUpdate();
+                awaitPlayPrompt(app, play);
+                app.onActivity(activity -> play.userRejectsUpdate());
                 resume(app);
                 awaitPage(app, required + " === 'Update now'");
-                assertTrue(!play.isImmediateFlowVisible());
+                app.onActivity(activity -> assertFalse(play.isImmediateFlowVisible()));
                 evaluate(app, "document.querySelector('#update-action').click()");
                 awaitPage(app, required + " === 'Update now'");
-                assertTrue(play.isImmediateFlowVisible());
+                awaitPlayPrompt(app, play);
                 assertEquals(next, prefs.getInt("requiredVersion", 0));
             }
             try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
