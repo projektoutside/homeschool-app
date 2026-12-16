@@ -378,7 +378,7 @@ async function act(action, button) {
     case 'summon': {
       if (u.page !== 'home') break;
       if (button.hasAttribute('data-empty')) {
-        notify('Beat the level 7 Gym Master to earn a mystery ball!');
+        notify('Beat a Gym Master to earn a mystery ball!');
         break;
       }
       const item = await change(s => summon(s, arg));
@@ -511,6 +511,7 @@ async function act(action, button) {
     case 'subject':
       if (arg !== 'math') return modal(subjectPreview(arg));
       u.practice = false;
+      u.gymMap = undefined;
       return route('gym');
     case 'play':
       if (u.page === 'home') return route('campus');

@@ -87,21 +87,26 @@ function question(r, score) {
     random = stream(r.seed, i);
   const d = difficulties[r.depth],
     mode = operationFor(r, i);
-  const [min, max] = mode === 'add' || mode === 'sub' ? d.range : d.table;
-  const limit = min + Math.round((max - min) * Math.min(1, score.correct / 12));
+  const stage = gymStage(r.gymLevel);
+  const additive = mode === 'add' || mode === 'sub';
+  const bounds = additive ? stage?.totals : stage?.factors;
+  const [min, max] = additive ? d.range : d.table;
+  const limit = bounds?.[1] ?? min + Math.round((max - min) * Math.min(1, score.correct / 12));
   let a, b, answer, expression;
   for (let attempt = 0; attempt < 60; attempt++) {
     if (r.style === 'sevens') {
       a = 7;
       b = 1 + (((r.seed % 12) + i * [1, 5, 7, 11][r.seed % 4]) % 12);
       answer = a * b;
-    } else if (mode === 'add' || mode === 'sub') {
-      const total = 2 + random(limit - 1);
-      b = 1 + random(total - 1);
+    } else if (additive) {
+      const low = bounds?.[0] ?? 2;
+      const total = low + random(limit - low + 1);
+      const part = bounds ? Math.ceil(total / 4) : 1;
+      b = part + random(total - 2 * part + 1);
       a = mode === 'add' ? total - b : total;
       answer = mode === 'add' ? total : total - b;
     } else {
-      const low = r.depth > 1 ? Math.floor(limit / 2) : 1;
+      const low = bounds?.[0] ?? (r.depth > 1 ? Math.floor(limit / 2) : 1);
       b = low + random(limit - low + 1);
       const factor = low + random(limit - low + 1);
       a = mode === 'div' ? factor * b : factor;

@@ -16,7 +16,7 @@ import {
 import { adventureViews, comboPrompt, scoring, odds, gymInvite } from './adventure-view.mjs';
 import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
-import { byId, goods, tiers, pace, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
+import { byId, goods, tiers, pace, levelsPerMap, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
 import { cue } from './audio.mjs';
 
 export function adventureController({
@@ -166,6 +166,19 @@ export function adventureController({
       j = s.journey,
       r = j.run;
     switch (key) {
+      case 'gym':
+        if (u.page === 'finish') u.gymMap = gymStage(j.last?.gymLevel)?.map;
+        route('gym');
+        break;
+      case 'gym-map': {
+        const map = Number(arg);
+        if (['gym', 'finish'].includes(u.page) && !r?.gymLevel && Number.isInteger(map) &&
+            gymOpen(j, map * levelsPerMap + 1)) {
+          u.gymMap = map;
+          route('gym');
+        }
+        break;
+      }
       case 'gym-level': {
         const stage = gymStage(Number(arg));
         if (u.page !== 'gym' || !stage || !gymOpen(j, stage.level)) break;
@@ -178,7 +191,8 @@ export function adventureController({
           gymInvite(stage, j.gymWins?.[stage.level - 1], replace),
           () => launch(stage.ops[0], stage.depth, 'practice', stage.level, replace),
           replace ? 'End round &amp; start level ' + stage.level
-            : stage.boss ? 'Challenge the Gym Master' : 'Start level ' + stage.level,
+            : stage.boss ? (stage.map ? 'Challenge ' + stage.name : 'Challenge the Gym Master')
+            : 'Start level ' + stage.level,
         );
         break;
       }
@@ -237,6 +251,7 @@ export function adventureController({
               await change((next) => {
                 if (next.journey.run?.seed === r.seed) next.journey.run = null;
               });
+              if (r.gymLevel) u.gymMap = gymStage(r.gymLevel).map;
               route(r.gymLevel ? 'gym' : 'choose');
             },
           );

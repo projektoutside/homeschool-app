@@ -62,14 +62,14 @@ for (const engine of [chromium, webkit, firefox]) {
           metrics.slice(0, 3).every((n) => n <= 1),
           [label, width, engine.name(), metrics].join(' '),
         );
-        if (['campus', 'gym', 'gym-board', 'gym-finish', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
+        if (['campus', 'gym', 'frost', 'gym-board', 'gym-finish', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
           assert.ok(
             metrics[3] <= 1,
             [label, width, height, metrics[3], 'extra vertical space'].join(
               ' ',
             ),
           );
-        if (label === 'campus' || label === 'gym') {
+        if (['campus', 'gym', 'frost'].includes(label)) {
           const covered = await p.locator('.campus-building, .campus-home, .gym-map button').evaluateAll(buttons =>
             buttons.filter(button => {
               const parts = [button, ...button.querySelectorAll('.campus-sign, .campus-master, .gym-node span, b')];
@@ -314,7 +314,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('finish');
       assert.equal(await text('.finish-title h1'), level === 7 ? 'Gym Champion!' : 'Level cleared!');
       assert.deepEqual(await p.locator('.finish-actions button').allTextContents(),
-        [...(level < 7 ? ['Next Level'] : []), 'Gym Map', 'Replay', 'Home']);
+        [level < 7 ? 'Next Level' : 'Next Map', 'Gym Map', 'Replay', 'Home']);
       if (level === 1) await shot('gym-finish');
       if (level !== 7) await noDraw();
       else {
@@ -336,9 +336,18 @@ for (const engine of [chromium, webkit, firefox]) {
         assert.deepEqual(credited, expected.map(n => '×' + n));
         assert.equal(await p.locator('.loot-img svg').count(), 1);
         assert.match(await text('.loot'), /NEW/);
+        await tap('gym-map/1');
+        await page('gym');
+        assert.equal(await text('#gym-title'), 'Frost Peak');
+        assert.equal(await p.locator('.gym-node:disabled').count(), 6);
+        assert.ok(await visible('gym-level/8').isEnabled());
+        assert.ok(await visible('gym-level/14').isDisabled());
+        await shot('frost');
+        await tap('gym-map/0');
+        assert.equal(await text('#gym-title'), 'Math Gym');
       }
       if (level === 1 || level === 6) continue;
-      await tap('gym');
+      if (level !== 7) await tap('gym');
       await page('gym');
       assert.equal(await p.locator('.gym-node.cleared').count(), level);
     }

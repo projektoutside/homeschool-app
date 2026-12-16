@@ -1,4 +1,4 @@
-import { fresh, migrate, valid, updateDay } from './progress.mjs';
+import { fresh, migrate, valid, updateDay, savedJourney } from './progress.mjs';
 let connection;
 function db() {
   return (connection ??= new Promise((resolve, reject) => {
@@ -45,11 +45,7 @@ export async function transaction(edit, revision) {
         if (!valid(state)) throw Error('Progress could not be saved.');
         // Keep the v1 record readable in older, still open offline tabs.
         const {journey, ...save}=state;
-        // Older tabs reject a non-null last result without a collectible.
-        const savedJourney = journey.last?.drop === null
-          ? { ...journey, last: null, lastScore: journey.last }
-          : journey;
-        table.put({...save,settings:{...save.settings,journey:savedJourney}}, 'player');
+        table.put({...save,settings:{...save.settings,journey:savedJourney(journey)}}, 'player');
       } catch (e) {
         error = e;
         tx.abort();

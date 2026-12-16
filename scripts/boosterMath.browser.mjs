@@ -334,7 +334,8 @@ async function mainJourney() {
     await click(p, 'home');
     await click(p, 'play');
     await pageIs(p, 'campus');
-    for (const asset of ['campus-portrait', 'campus-wide', 'campus-masters', 'math-gym', 'math-gym-wide'])
+    for (const asset of ['campus-portrait', 'campus-wide', 'campus-masters', 'math-gym', 'math-gym-wide',
+      'frost-peak', 'frost-peak-wide', 'master-skye'])
       assert.ok(await p.evaluate(async name => {
         const image = new Image();
         image.src = 'art/' + name + '.webp';

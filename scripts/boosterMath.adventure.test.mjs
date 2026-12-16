@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   fresh,
   migrate,
+  savedJourney,
   valid,
   settle,
   answer,
@@ -68,17 +69,25 @@ function solve(r, ok = true, delay = 550) {
   return now;
 }
 const end = (s, r, random) => settle(s, r.seed, r.since + 67000, random);
-test('gym requires six distinct wins, persists scores and tracks each mixed operation', () => {
+test('each gym requires six distinct wins and its master unlocks the next map or finishes the climb', () => {
   const s = fresh();
   delete s.journey.gymWins; // A save from before the gym.
   const launch = stage => startRun(s, stage.ops[0], stage.depth, 'practice', 10000, stage.level);
   const boss = gymLevels.at(-1);
+  assert.deepEqual(gymLevels.filter(stage => stage.boss).map(stage => stage.level), [7, 14]);
+  const roundTrip = () => {
+    const { journey, ...save } = structuredClone(s);
+    save.settings.journey = savedJourney(journey);
+    assert.ok(save.settings.journey.gymWins?.length <= 7 || !journey.gymWins);
+    assert.deepEqual(migrate(save).journey, journey);
+  };
   assert.ok(valid(s));
   assert.equal(launch(boss), false);
   assert.equal(startRun(s, 'div', 1, 'practice', 10000, 1), false);
   const play = (stage, correct) => {
     assert.ok(launch(stage));
     const r = s.journey.run;
+    roundTrip();
     assert.equal(end(s, r), undefined);
     const seen = new Set();
     for (let i = 0; i < stage.count; i++) {
@@ -88,20 +97,22 @@ test('gym requires six distinct wins, persists scores and tracks each mixed oper
     assert.equal(seen.size, stage.ops.length);
     assert.ok(valid(s));
     const before = structuredClone(s.journey.draws);
-    const winsBall = stage.level === 7 && correct >= 8;
+    const winsBall = [7, 14].includes(stage.level) && correct >= 8;
     const result = end(s, r, () => {
       assert.ok(winsBall, 'only a win against the Gym Master may roll a ball');
       return 0;
     });
     assert.equal(result.correct, correct);
     const finish = adventureViews.finish(s, { badgeLabels: {} });
-    const advance = correct >= stage.goal && stage.level < 7;
+    const advance = correct >= stage.goal && !stage.boss;
     assert.equal(finish.includes('data-act="next-level"'), advance);
+    assert.equal(finish.includes('Next Map'), stage.level === 7 && winsBall);
     if (advance) assert.ok(finish.indexOf('Next Level') < finish.indexOf('Gym Map'));
     assert.equal(!!result.drop, winsBall);
     assert.equal(summonView(s, result).includes('Mystery ball'), winsBall);
     assert.equal(adventureViews.vault(s, { set: 0 }).includes('Reveal your mystery ball'), winsBall);
-    assert.deepEqual(s.journey.draws, winsBall ? { red: 1 } : before);
+    assert.deepEqual(s.journey.draws, winsBall ? { red: (before.red ?? 0) + 1 } : before);
+    roundTrip();
     assert.equal(end(s, r), undefined);
     assert.ok(valid(s));
     assert.deepEqual(new Set(s.history.slice(-stage.count).map(h => h.mode)), new Set(stage.ops));
@@ -109,14 +120,16 @@ test('gym requires six distinct wins, persists scores and tracks each mixed oper
   for (const stage of gymLevels) {
     play(stage, stage.goal - 1);
     assert.equal(s.journey.gymWins?.length ?? 0, stage.level - 1);
-    if (!stage.boss) assert.equal(launch(boss), false);
+    if (stage.level < 14) assert.equal(launch(gymLevels[stage.level]), false);
     play(stage, stage.goal);
     assert.equal(s.journey.gymWins.length, stage.level);
     play(stage, stage.goal - 1);
     assert.equal(s.journey.gymWins[stage.level - 1], stage.goal);
     assert.ok(valid(migrate(JSON.parse(JSON.stringify(s)))));
   }
-  assert.equal(s.journey.gymWins.length, 7);
+  assert.equal(s.journey.gymWins.length, 14);
+  assert.equal(Object.keys(s.journey.gymRecords).length, 14);
+  assert.deepEqual(s.journey.draws, { red: 2 });
   assert.ok(launch(boss));
   const forged = structuredClone(s);
   forged.journey.gymWins = [5, 5, 5, 5, 5];
@@ -125,6 +138,45 @@ test('gym requires six distinct wins, persists scores and tracks each mixed oper
   assert.equal(valid(forged), false);
   assert.equal(end(forged, forged.journey.run), undefined);
   s.journey.gymWins[3] = 2;
+  assert.equal(valid(s), false);
+});
+test('a previous champion enters Frost Peak and each trail raises the math ranges', () => {
+  const s = fresh();
+  s.journey.rounds = 7;
+  s.journey.gymWins = [4, 4, 4, 4, 4, 4, 8];
+  assert.match(adventureViews.gym(migrate(s), {}), /Level 8 · Snow Trail · ready/);
+  assert.match(adventureViews.gym(s, {}), /Level 14 · Master Skye · locked/);
+  assert.doesNotMatch(adventureViews.gym(s, { gymMap: 0 }), /gym-level\/8/);
+  let prev = { totals: [0, 30], factors: [0, 6] };
+  for (const stage of gymLevels.slice(7)) {
+    for (const key of ['totals', 'factors']) {
+      assert.ok(stage[key][0] >= prev[key][0]);
+      assert.ok(stage[key][1] > prev[key][1]);
+    }
+    for (let seed = 1; seed <= 24; seed++) {
+      assert.ok(startRun(s, 'add', stage.depth, 'practice', 10000, stage.level));
+      const r = s.journey.run;
+      r.seed = seed;
+      for (let i = 0; i < stage.count; i++) {
+        const { a, b, answer, choices } = scoreRun(r).next;
+        const op = operators[(seed + i) % 4];
+        const inside = (n, [low, high]) => Number.isInteger(n) && n >= low && n <= high;
+        assert.equal(answer, { add: a+b, sub: a-b, mul: a*b, div: a/b }[op]);
+        if (op === 'add' || op === 'sub') {
+          assert.ok(inside(op === 'add' ? answer : a, stage.totals));
+        } else {
+          assert.ok(inside(b, stage.factors) && inside(op === 'mul' ? a : answer, stage.factors));
+        }
+        assert.equal(new Set(choices).size, 4);
+        solve(r);
+      }
+      s.journey.run = null;
+    }
+    s.journey.gymWins.push(stage.goal);
+    s.journey.rounds++;
+    prev = stage;
+  }
+  s.journey.gymRecords = { '014': 0 };
   assert.equal(valid(s), false);
 });
 test('all operation and difficulty pairs are reproducible, varied, accurate and bounded', () => {

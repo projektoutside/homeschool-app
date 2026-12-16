@@ -1,4 +1,15 @@
 /* Keep each trail and its seven buttons on the same coordinate grid. */
+.gym-map, #dialog:has(.gym-invite), #shell main {
+  --gym-portrait: url(art/math-gym.webp);
+  --gym-wide: url(art/math-gym-wide.webp);
+}
+.gym-map.frost, #dialog:has(.gym-invite.frost), #shell main:has(.frost) {
+  --gym-portrait: url(art/frost-peak.webp);
+  --gym-wide: url(art/frost-peak-wide.webp);
+}
+.frost .campus-master {
+  background: url(art/master-skye.webp) center bottom / contain no-repeat;
+}
 #shell[data-page="gym"] {
   display: block;
   background: #061447;
@@ -21,7 +32,7 @@
   content: '';
   position: absolute;
   inset: -7%;
-  background: url(art/math-gym.webp) center / cover;
+  background: var(--gym-portrait) center / cover;
   filter: blur(16px) brightness(.5);
 }
 .gym-trail {
@@ -37,7 +48,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: url(art/math-gym.webp) center / 100% 100%;
+  background: var(--gym-portrait) center / 100% 100%;
   mask-image: linear-gradient(transparent, black 5% 88%, transparent);
 }
 .gym-map header {
@@ -57,6 +68,7 @@
 }
 .gym-map button { touch-action: manipulation; }
 .gym-map header button,
+.gym-map .gym-switch,
 .gym-guide > div,
 #dialog:has(.gym-invite) {
   color: #fff5cf;
@@ -71,6 +83,15 @@
   font: 600 clamp(15px, 4cqw, 21px)/1 var(--display);
 }
 .gym-map header button:last-child { justify-self: end; }
+.gym-map .gym-switch {
+  position: absolute;
+  left: 3%;
+  top: max(58px, 9cqh);
+  border-radius: 24px;
+  padding: 4px 12px;
+  font: 600 clamp(15px, 3.8cqw, 20px)/1 var(--display);
+  color: #affaff;
+}
 .gym-node {
   --size: clamp(44px, min(14cqw, 8.3cqh), 96px);
   position: absolute;
@@ -93,6 +114,14 @@
 .gym-node:nth-child(5) { left: 18%; top: 42%; }
 .gym-node:nth-child(6) { left: 72%; top: 34%; }
 .gym-node:nth-child(7) { left: 50%; top: 24%; }
+.frost .gym-node { font-size: calc(var(--size) * .46); }
+.frost .gym-node:nth-child(1) { left: 78%; top: 81.5%; }
+.frost .gym-node:nth-child(2) { left: 16%; top: 70.5%; }
+.frost .gym-node:nth-child(3) { left: 80%; top: 61%; }
+.frost .gym-node:nth-child(4) { left: 16%; top: 51%; }
+.frost .gym-node:nth-child(5) { left: 77%; top: 42.5%; }
+.frost .gym-node:nth-child(6) { left: 25%; top: 34.6%; }
+.frost .gym-node:nth-child(7) { left: 50%; top: 25%; }
 .gym-node b {
   display: grid;
   place-items: center;
@@ -174,10 +203,13 @@
   white-space: nowrap;
   font-size: clamp(15px, calc(var(--size) * .33), 25px);
 }
-.gym-node:nth-child(even) span, .gym-node.boss span {
-  left: auto;
-  right: 93%;
-  border-radius: 99px 0 0 99px;
+@container atlas (aspect-ratio < 1/1) {
+  .gym-map:not(.frost) .gym-node:nth-child(even) span,
+  .frost .gym-node:nth-child(odd) span, .gym-node.boss span {
+    left: auto;
+    right: 93%;
+    border-radius: 99px 0 0 99px;
+  }
 }
 .gym-node em { font-style: normal; }
 .gym-guide {
@@ -219,7 +251,7 @@
   .gym-trail::before { mask-image: linear-gradient(90deg, transparent, black 6% 94%, transparent); }
 }
 @container atlas (min-aspect-ratio: 1/1) {
-  .gym-map::before { background-image: url(art/math-gym-wide.webp); }
+  .gym-map::before { background-image: var(--gym-wide); }
   .gym-trail {
     width: min(100cqw, 210cqh);
     height: min(100cqh, 75cqw);
@@ -227,7 +259,7 @@
     translate: -50% -50%;
   }
   .gym-trail::before {
-    background-image: url(art/math-gym-wide.webp);
+    background-image: var(--gym-wide);
     mask-image: none;
   }
   .gym-node { --size: clamp(44px, min(8.2cqw, 12cqh), 100px); }
@@ -238,15 +270,17 @@
   .gym-node:nth-child(5) { left: 38%; top: 52%; }
   .gym-node:nth-child(6) { left: 58%; top: 45%; }
   .gym-node:nth-child(7) { left: 83%; top: 38%; }
-  .gym-node:nth-child(3) span {
+  .frost .gym-node:nth-child(1) { left: 32%; top: 85%; }
+  .frost .gym-node:nth-child(2) { left: 58%; top: 73%; }
+  .frost .gym-node:nth-child(3) { left: 84%; top: 65%; }
+  .frost .gym-node:nth-child(4) { left: 65%; top: 56%; }
+  .frost .gym-node:nth-child(5) { left: 36%; top: 51%; }
+  .frost .gym-node:nth-child(6) { left: 54%; top: 41%; }
+  .frost .gym-node:nth-child(7) { left: 82%; top: 32%; }
+  .gym-node:is(:nth-child(3),:nth-child(4),.boss) span {
     left: auto;
     right: 93%;
     border-radius: 99px 0 0 99px;
-  }
-  .gym-node:is(:nth-child(2),:nth-child(6)) span {
-    right: auto;
-    left: 93%;
-    border-radius: 0 99px 99px 0;
   }
   .gym-node:not(.saved,.boss,:first-child) em { display: none; }
   .gym-node:not(.saved,.boss,:first-child) span::before { content: 'Play'; }
@@ -265,6 +299,7 @@
     font-size: clamp(14px, 1.85cqw, 24px);
   }
   .gym-map header { padding: 1.5% 2%; }
+  .gym-map .gym-switch { left: 2%; top: max(calc(1.5cqw + 54px), 12cqh); }
   .gym-map h1 { font-size: clamp(25px, 6.6cqh, 65px); }
 }
 @container atlas (min-aspect-ratio: 1/1) and (max-width: 760px) {
@@ -278,10 +313,15 @@
   .gym-guide > div { padding-block: .42em; }
   .gym-map header { padding-top: 4px; }
 }
+@container atlas (max-width: 359px) {
+  .gym-map header { grid-template-columns: auto 1fr auto; gap: 4px; }
+  .gym-map h1 { text-align: center; font-size: max(21px, 7.6cqw); }
+  .gym-map header button { padding-inline: 6px; font-size: 14px; }
+}
 #dialog:has(.gym-invite) {
   width: min(92vw, 380px);
   text-align: center;
-  background: linear-gradient(#0a143478, #081234 54%), url(art/math-gym.webp) top / cover;
+  background: linear-gradient(#0a143478, #081234 54%), var(--gym-portrait) top / cover;
 }
 .gym-invite .campus-master {
   width: min(46vw, 24dvh, 176px);
@@ -294,11 +334,11 @@
 .gym-invite b { color: #8cffe8; }
 .gym-invite small { display: block; margin-bottom: 8px; }
 #shell:is([data-page=choose],[data-page=level],[data-page=board],[data-page=finish]) main {
-  background: linear-gradient(#050d32ad, #0b1340bd 53%, #070b25e8), url(art/math-gym.webp) center 32% / cover;
+  background: linear-gradient(#050d32ad, #0b1340bd 53%, #070b25e8), var(--gym-portrait) center 32% / cover;
 }
 @media (orientation: landscape) {
   #shell:is([data-page=choose],[data-page=level],[data-page=board],[data-page=finish]) main {
-    background-image: linear-gradient(#050d32ad, #0b1340bd 53%, #070b25e8), url(art/math-gym-wide.webp);
+    background-image: linear-gradient(#050d32ad, #0b1340bd 53%, #070b25e8), var(--gym-wide);
   }
 }
 .gym-board .run-totals .campus-master {
@@ -336,6 +376,20 @@
 .gym-duel .problem:not(.good,.again) {
   background: linear-gradient(160deg, #632362, #110d38 80%);
   box-shadow: inset 0 3px 4px #ffdc7d50, 0 3px #874b16, 0 0 16px #ff9c2caa;
+}
+.frost.gym-duel .run-totals {
+  background: radial-gradient(ellipse at bottom, #13cee796, #14104a96 66%, transparent);
+}
+.frost.gym-duel .run-totals .campus-master {
+  filter: drop-shadow(0 0 2px white) drop-shadow(0 0 13px #3aeaff);
+}
+.gym-finish .finish-actions:has([data-act^="gym-map/"]) {
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 6px;
+}
+.gym-finish .finish-actions:has([data-act^="gym-map/"]) button:not(:first-child) {
+  font-size: clamp(15px, 4.1vw, 18px);
+  padding-inline: 3px;
 }
 @media (max-height: 700px) {
   .gym-board .run-totals .campus-master { width: 72px; }

@@ -27,6 +27,11 @@ export const difficulties = [
   { name: 'Expert', range: [100, 500], table: [12, 20], base: 24 },
 ];
 export const operators = ['add', 'sub', 'mul', 'div'];
+export const levelsPerMap = 7;
+export const gymMaps = [
+  { name: 'Math Gym', master: 'Gym Master', theme: '' },
+  { name: 'Frost Peak', master: 'Master Skye', theme: ' frost' },
+];
 export const gymLevels = [
   { name: 'Addition', ops: ['add'], depth: 0 },
   { name: 'Subtraction', ops: ['sub'], depth: 0 },
@@ -35,15 +40,23 @@ export const gymLevels = [
   { name: 'Division', ops: ['div'], depth: 0 },
   { name: 'Multiply & divide', ops: ['mul', 'div'], depth: 1 },
   { name: 'Gym Master', ops: operators, depth: 1, boss: true },
+  { name: 'Snow Trail', ops: operators, depth: 1, totals: [25, 40], factors: [4, 7] },
+  { name: 'Ice Bridge', ops: operators, depth: 1, totals: [35, 55], factors: [4, 8] },
+  { name: 'Snowdrift', ops: operators, depth: 2, totals: [45, 70], factors: [5, 9] },
+  { name: 'Crystal Pass', ops: operators, depth: 2, totals: [55, 85], factors: [6, 10] },
+  { name: 'Glacier', ops: operators, depth: 2, totals: [65, 100], factors: [7, 11] },
+  { name: 'High Ridge', ops: operators, depth: 3, totals: [85, 125], factors: [8, 12] },
+  { name: 'Master Skye', ops: operators, depth: 3, totals: [100, 150], factors: [9, 13], boss: true },
 ].map((stage, index) => ({
-  ...stage, level: index + 1, count: stage.boss ? 10 : 5, goal: stage.boss ? 8 : 4,
+  ...stage, level: index + 1, map: Math.floor(index / levelsPerMap),
+  count: stage.boss ? 10 : 5, goal: stage.boss ? 8 : 4,
 }));
 export const gymStage = level => Number.isInteger(level) && gymLevels[level - 1];
 export const gymOpen = (journey, level) =>
   !!gymStage(level) && level <= (journey.gymWins?.length ?? 0) + 1;
 export function nextGymStage(journey) {
   const stage = gymStage(journey.last?.gymLevel);
-  if (!stage || journey.last.correct < stage.goal) return;
+  if (!stage || stage.boss || journey.last.correct < stage.goal) return;
   if (gymOpen(journey, stage.level + 1)) return gymStage(stage.level + 1);
 }
 export function wonGymMaster(result) {

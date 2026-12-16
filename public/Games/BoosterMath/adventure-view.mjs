@@ -20,6 +20,8 @@ import {
   byId,
   allBalls,
   operators,
+  gymMaps,
+  levelsPerMap,
   gymLevels,
   gymStage,
   gymOpen,
@@ -70,10 +72,16 @@ const playerEmblem = j => j.equipped.ball
   ? sphere(byId[j.equipped.ball], j.equipped.trim)
   : '<span class="gem-orb">' + gymMaster + '</span>';
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h-3V7a3 3 0 0 0-6 0v3zM4 10h16v12H4zM11 14v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></svg>';
-function gym(s) {
+function gym(s, u = {}) {
   const j = s.journey;
   const wins = j.gymWins ?? [];
-  const next = gymLevels[wins.length];
+  const unlocked = gymOpen(j, levelsPerMap + 1);
+  const map = gymStage(j.run?.gymLevel)?.map ?? (unlocked ? u.gymMap ?? 1 : 0);
+  const { name, master, theme } = gymMaps[map];
+  const offset = map * levelsPerMap;
+  const stages = gymLevels.slice(offset, offset + levelsPerMap);
+  const cleared = Math.min(wins.length - offset, levelsPerMap);
+  const next = stages[cleared];
   const openingPack = s.reveal && s.reveal.phase !== 'results';
   const saved = j.run || s.session || openingPack;
   const inGym = j.run?.gymLevel;
@@ -81,15 +89,15 @@ function gym(s) {
   const message = openingPack ? 'Finish opening your pack!'
     : inGym ? 'Ready to finish your round?'
     : !next ? 'You beat me! Pick any level for a rematch.'
-    : next.boss ? 'Level 7 is open! Ready to face me?'
-    : !wins.length ? 'Clear all 6 levels to challenge me!'
-    : 'Nice work! ' + (6 - wins.length) + ' more to go before we face off!';
-  const nodes = gymLevels.map(({ level, name, boss }) => {
+    : next.boss ? 'Level ' + next.level + ' is open! Ready to face me?'
+    : !cleared ? (map ? 'Climb six trails to face me at the summit!' : 'Clear all 6 levels to challenge me!')
+    : 'Nice work! ' + (6 - cleared) + ' more to go before we face off!';
+  const nodes = stages.map(({ level, name, boss }) => {
     const won = level <= wins.length;
     const locked = !gymOpen(j, level);
     const current = level === active;
     const status = locked ? 'locked' : won ? 'cleared' : 'ready';
-    const label = inGym ? 'Resume' : boss ? 'Challenge' : level === 1 ? 'Start' : name;
+    const label = inGym ? 'Resume' : boss ? 'Challenge' : level === offset + 1 ? 'Start' : name;
     return button(
       `<b>${level}</b>${locked ? '<i>' + lock + '</i>' : won ? '<i>✓</i>' : ''}
        ${current ? '<span><em>' + label + '</em> ›</span>' : ''}`,
@@ -99,19 +107,21 @@ function gym(s) {
       `aria-label="Level ${level} · ${name} · ${current && inGym ? 'Resume' : status}" ${locked || openingPack || (inGym && !current) ? 'disabled' : ''}`,
     );
   }).join('');
-  return `<section class="gym-map" aria-labelledby="gym-title">
+  return `<section class="gym-map${theme}" aria-labelledby="gym-title">
     <div class="gym-trail">${nodes}</div>
-    <header>${button('‹ Gyms', 'campus')}<h1 id="gym-title">Math Gym</h1>
+    <header>${button('‹ Gyms', 'campus')}<h1 id="gym-title">${name}</h1>
       ${saved ? button('Resume', 'resume') : button('Free Play', 'choose')}</header>
+    ${unlocked && !inGym ? button(map ? '‹ Math Gym' : 'Frost Peak ›', 'gym-map/' + (1 - map), 'gym-switch') : ''}
     <div class="gym-guide">${gymMaster}<div>
-      <strong>Gym Master <small>${next ? Math.min(wins.length, 6) + ' / 6' : '★ Champion'}</small></strong>
+      <strong>${master} <small>${next ? cleared + ' / 6' : '★ Champion'}</small></strong>
       <p>${message}</p>
     </div></div>
   </section>`;
 }
 export function gymInvite(stage, best, replace) {
-  const task = stage.boss ? 'Can you beat me at all four operations?' : 'Can you clear this level?';
-  return `<div class="gym-invite">${gymMaster}
+  const task = stage.boss ? 'Can you beat me at all four operations?'
+    : stage.totals ? 'Ready for a mix of +, −, × and ÷?' : 'Can you clear this level?';
+  return `<div class="gym-invite${gymMaps[stage.map].theme}">${gymMaster}
     <strong>Level ${stage.level} · ${stage.name}</strong>
     <h2>${task}</h2>
     <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!</p>
@@ -239,7 +249,7 @@ function board(s, u) {
           ? `<div class="run-cover" role="status"><div class="countdown-number">3</div></div>`
           : ''
     }`,
-    'run-board op-' + r.mode + (stage ? ' gym-board' : '') + (stage?.boss ? ' gym-duel' : ''),
+    'run-board op-' + r.mode + (stage ? ' gym-board' + gymMaps[stage.map].theme : '') + (stage?.boss ? ' gym-duel' : ''),
   );
 }
 function shardCount(count) {
@@ -285,6 +295,11 @@ function finish(s, u) {
   const stage = gymStage(v.gymLevel);
   const passed = stage && v.correct >= stage.goal;
   const next = nextGymStage(j);
+  const nextMap = passed && stage.boss && gymMaps[stage.map + 1];
+  const message = !stage ? ''
+    : !passed ? 'Get ' + stage.goal + ' of ' + stage.count + ' right to win.'
+    : nextMap ? nextMap.name + ' unlocked!'
+    : stage.boss ? 'You beat ' + stage.name + '!' : 'Level ' + (stage.level + 1) + ' is open!';
   const result = stage && (passed ? (stage.boss ? 'Gym Champion!' : 'Level cleared!') : 'Try again!');
   const notes = [
     v.gift && !wonGymMaster(v) && bonusDesign(v.gift),
@@ -297,16 +312,17 @@ function finish(s, u) {
   return page(
     `<div class="finish-title"><small>${stage ? 'Level ' + stage.level + ' · ' + stage.name : v.style === 'sevens' ? '×7 challenge' : modes[v.mode][0] + ' · ' + difficulties[v.depth].name}</small>
     <h1>${result || (v.perfect ? 'Perfect Round' : v.record && v.prior ? 'Personal Best' : 'Round complete')}</h1>
-    ${stage ? '<small>' + (passed ? (stage.boss ? 'You beat the Gym Master!' : 'Level ' + (stage.level + 1) + ' is open!') : 'Get ' + stage.goal + ' of ' + stage.count + ' right to win.') + '</small>' : ''}
+    ${stage ? '<small>' + message + '</small>' : ''}
     <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
     <div class="run-data">${info('Correct', v.correct + '/' + v.count)}${info('Accuracy', Math.round((100 * v.correct) / v.count) + '%')}${info('Best combo', v.best)}</div>
     <div class="finish-level"><b>+${v.earned} points</b><span>+${v.xp} XP · Level ${levelOf(v.from + v.xp)}</span>${bar('Level progress', (v.from + v.xp) % 100, 100)}</div>
     ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
     ${notes.length || v.correct >= 5 ? `<div class="round-medals">${[...(v.correct >= 5 ? ['Booster pack'] : []), ...notes].map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
-    <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold') : ''}${passed
-      ? button('Gym Map', 'gym', next ? '' : 'gold') + button('Replay', 'retry-run')
+    <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold')
+      : nextMap ? button('Next Map', 'gym-map/' + (stage.map + 1), 'gold') : ''}${passed
+      ? button('Gym Map', 'gym', next || nextMap ? '' : 'gold') + button('Replay', 'retry-run')
       : button('Play Again', 'retry-run', 'gold') + (stage ? button('Gym Map', 'gym') : button('Change Challenge', 'choose'))}${button('Home', 'home')}</div>`,
-    stage ? 'finish gym-finish' : 'finish',
+    stage ? 'finish gym-finish' + gymMaps[stage.map].theme : 'finish',
   );
 }
 
@@ -314,7 +330,7 @@ function ballRow(scope, value) {
   return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b>${value(b)}</b></div>`).join('')}</div>`;
 }
 export function odds() {
-  return `<h2>Mystery ball odds</h2><p>Beat the Gym Master at level 7 to win one Mystery Ball. You can win again in a rematch.</p>
+  return `<h2>Mystery ball odds</h2><p>Beat a Gym Master at level 7 or 14 to win one Mystery Ball. You can win again in a rematch.</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
    <p>Tap a ball on your desk to use it. Each ball summons one item. You keep its design.</p>
    <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>

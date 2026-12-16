@@ -391,7 +391,7 @@ export function validJourney(j) {
     ) &&
     (j.gymRecords === undefined || (obj(j.gymRecords) &&
       Object.entries(j.gymRecords).every(([level, points]) =>
-        /^\d$/.test(level) && gymOpen(j, Number(level)) && amount(points)))) &&
+        /^[1-9]\d*$/.test(level) && gymOpen(j, Number(level)) && amount(points)))) &&
     obj(j.records) &&
     Object.entries(j.records).every(
       ([id, value]) =>

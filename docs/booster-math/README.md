@@ -2,6 +2,10 @@
 
 Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play → Math**. Clear the first six levels with at least four correct answers out of five on each. At level 7, beat the Gym Master by answering at least eight of ten questions correctly. Gym levels have no time limit.
 
+Beating the first Gym Master unlocks **Frost Peak**. Choose **Next Map** or return through **Play → Math**. Players with a saved level 7 win can go straight there. Switch between maps with **Math Gym** or **Frost Peak**.
+
+Levels 8–13 mix all four operations with bigger numbers on each trail. Get four out of five right on each to unlock level 14. At the summit, beat **Master Skye** with eight correct answers out of ten.
+
 Choose **Free Play** for timed rounds, ten-question practice, the ×7 challenge and the original lessons.
 
 ## Points and discoveries
@@ -12,7 +16,7 @@ In new timed rounds, the first correct answer starts an 8-second combo timer. Ea
 
 Timed answers earn 5 XP each and untimed answers earn 3 XP each when correct. Levels take 100 XP. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
 
-Each level 7 victory, including a rematch, earns one Mystery Ball. No other result earns a draw. The game credits the ball when you win, so revealing it or reloading the game cannot add a second ball. Each draw includes a collectible design. The three design sets have equal chances.
+Each victory over a Gym Master at level 7 or 14, including a rematch, earns one Mystery Ball. No other result earns a draw. The game credits the ball when you win, so revealing it or reloading the game cannot add a second ball. Each draw includes a collectible design. The three design sets have equal chances.
 
 | Mystery ball | Chance | Included design rarity |
 | --- | ---: | --- |

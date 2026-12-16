@@ -8,6 +8,7 @@ import {
   collected,
 } from './library.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
+import { levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
 import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts} from './vault.mjs';
 const defaultHomeMusic = 28;
@@ -514,6 +515,33 @@ export function valid(s) {
   }
   return true;
 }
+// Older offline tabs reject levels above seven and results without a draw.
+// Keep the extra map in an optional field those tabs preserve.
+export function savedJourney(j) {
+  const saved = { ...j };
+  if (j.gymWins?.length >= levelsPerMap) {
+    const extra = { wins: j.gymWins.slice(levelsPerMap), records: {} };
+    saved.gymWins = j.gymWins.slice(0, levelsPerMap);
+    if (j.gymRecords) {
+      saved.gymRecords = {};
+      for (const [level, score] of Object.entries(j.gymRecords))
+        (Number(level) > levelsPerMap ? extra.records : saved.gymRecords)[level] = score;
+    }
+    for (const key of ['run', 'last']) {
+      if (j[key]?.gymLevel > levelsPerMap) {
+        extra[key] = j[key];
+        saved[key] = null;
+      }
+    }
+    if (extra.wins.length || extra.run || extra.last || Object.keys(extra.records).length)
+      saved.gymExtension = extra;
+  }
+  if (saved.last?.drop === null) {
+    saved.lastScore = saved.last;
+    saved.last = null;
+  }
+  return saved;
+}
 export function migrate(data) {
   // Early standalone exports stored just the player name and earned XP.
   if (data?.version === 0 && typeof data.name === 'string' && nat(data.xp)) {
@@ -564,6 +592,20 @@ export function migrate(data) {
     if (record(data.journey) && Object.hasOwn(data.journey, 'lastScore')) {
       if (data.journey.last === null) data.journey.last = data.journey.lastScore;
       delete data.journey.lastScore;
+    }
+    const j = data.journey;
+    if (record(j) && Object.hasOwn(j, 'gymExtension')) {
+      const extra = j.gymExtension;
+      if (!Array.isArray(j.gymWins) || j.gymWins.length !== levelsPerMap ||
+          !record(extra) || !Array.isArray(extra.wins) || !record(extra.records) ||
+          Object.keys(extra.records).some(level => Number(level) <= levelsPerMap))
+        throw Error('Invalid gym progress.');
+      j.gymWins = j.gymWins.concat(extra.wins);
+      if (Object.keys(extra.records).length)
+        j.gymRecords = { ...j.gymRecords, ...extra.records };
+      if (!data.session && extra.run) j.run ??= extra.run;
+      if (extra.last) j.last ??= extra.last;
+      delete j.gymExtension;
     }
   }
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
