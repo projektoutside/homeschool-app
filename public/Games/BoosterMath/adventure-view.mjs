@@ -1,6 +1,7 @@
 import { modes, levelOf, productFor, gymPrizes, boosterTiers } from './catalog.mjs';
 import { escapeText, setById } from './library.mjs';
 import { productArt, prizeArt } from './products.mjs';
+import { icon } from './collectibles.mjs';
 import {
   badges,
   pace,
@@ -217,7 +218,7 @@ function board(s, u) {
     : stage && !score.count && r.gymScoring === 2 ? 'Pick the answer · ' + stage.base + ' points'
     : comboPrompt(score, combo);
   return page(
-    `<div class="run-header">${button('Ⅱ', 'hold', 'hold', 'aria-label="Pause round"')}${penalty ? `<b class="time-lost" role="status">−${penalty} ${penalty === 1 ? 'second' : 'seconds'}</b>` : `<b>${title}</b>`}
+    `<div class="run-header">${button(icon('home'), 'hold', 'hold', 'aria-label="Home menu" title="Pause and open the home menu"')}${penalty ? `<b class="time-lost" role="status">−${penalty} ${penalty === 1 ? 'second' : 'seconds'}</b>` : `<b>${title}</b>`}
     <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
     <div class="run-line"><i></i></div>
     <div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>

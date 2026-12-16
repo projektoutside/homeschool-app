@@ -277,9 +277,18 @@
   font: 600 clamp(18px, 5vw, 24px)/1.12 var(--display);
 }
 .run-header .hold {
+  display: grid;
+  place-items: center;
+  flex: none;
   height: 49px;
   width: 49px;
   padding: 6px;
+}
+.run-header .hold .symbol {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke-width: 1.5;
 }
 .run-dial {
   --dial: var(--tone);
