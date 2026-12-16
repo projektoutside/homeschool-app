@@ -193,7 +193,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.match(await text('.run-data'), /100%/);
     await p.reload();
     await page('home');
-    await tap('stash');
+    await tap('achievements');
     await tap('vault');
     assert.equal(await text('[data-act=last-result]'), 'Last round');
     await tap('last-result');
@@ -209,7 +209,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('confirm');
     await tap('home');
     assert.deepEqual(await counters(), expected.map((n) => '×' + n));
-    await tap('stash');
+    await tap('achievements');
     await tap('vault');
     await shot('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
@@ -252,7 +252,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('market');
     await tap('buy/frost');
     await tap('home');
-    await tap('stash');
+    await tap('achievements');
     await tap('packs');
     await tap('bank-open');
     await tap('tear');
@@ -276,7 +276,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.locator('#shell').getAttribute('data-sleeve'),
       'frost',
     );
-    await tap('stash');
+    await tap('achievements');
     await tap('vault');
     assert.match(await text('.wallet'), /0\/25/);
     await tap('home');
@@ -322,7 +322,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await p.reload();
         await page('home');
         const credited = await counters();
-        await tap('stash');
+        await tap('achievements');
         await tap('vault');
         assert.equal(await text('[data-act=last-result]'), 'Reveal your mystery ball');
         await tap('last-result');
@@ -354,7 +354,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('campus');
     await tap('home');
     assert.deepEqual(await counters(), expected.map(n => '×' + n));
-    await tap('stash');
+    await tap('achievements');
     await tap('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
     console.log(engine.name(), 'gym lock, pause, reload and progression passed');
@@ -417,7 +417,7 @@ for (const engine of [chromium, webkit, firefox]) {
         });
       await tap('confirm');
       await page('home');
-      await tap('stash');
+      await tap('achievements');
       await tap('vault');
       for (const id of ['b00', 'b01', 'b02', 'b03', 'b04', 'b05'])
         await tap('craft/' + id);
@@ -443,7 +443,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await answer();
       await tap('hold');
       await tap('home');
-      await tap('stash');
+      await tap('achievements');
       await tap('vault');
       assert.equal(await visible('wear/b05').innerText(), 'Unequip');
       assert.deepEqual(errors, []);

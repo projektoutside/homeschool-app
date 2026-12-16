@@ -87,7 +87,6 @@ export function setUpRoom() {
 
 const arrows = `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 3-3 3 3M5 9l-3 3 3 3m10 4-3 3-3-3m10-4 3-3-3-3M12 2v20M2 12h20"/></svg>`;
 const person = `<svg viewBox="0 0 24 24" class="symbol" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>`;
-const statLinks = { bank: 'packs', cards: 'collection', gems: 'profile', badges: 'achievements' };
 
 // Animate only the moving layer. The prop's hit area and saved position stay put.
 function propEffect({ id, rect, path }) {
@@ -148,8 +147,6 @@ export function updateDeskInventory(s) {
       : `${ball.name} · 0 left · How to earn more`;
     button.setAttribute('aria-label', button.title);
   }
-  desk.querySelector('[data-act="vault"]').textContent =
-    'My balls · ' + Object.values(inventory).reduce((sum, n) => sum + n, 0);
 }
 
 export function deskDock(s) {
@@ -160,62 +157,40 @@ export function deskDock(s) {
   </div>`;
 }
 
-function stashTile(pack, product, count, action, label) {
+function stashTile({ pack, product, left, action }) {
   const set = setById[pack];
   const round = product === 'round';
   const item = productFor(round ? 'booster' : product);
-  const opened = action.startsWith('stash-set/');
-  const lang = set.lang === 'ja' ? 'JP' : set.lang.toUpperCase();
-  const art = opened ? productFor('booster') : item;
-  const outer = opened && item.id !== 'booster' ? productArt(item, pack) : '';
+  const quantity = left > 1 ? `<b>${left} left</b>` : '';
   return `<button type="button" data-act="${escapeText(action)}" style="--tint:${item.color}">
-    <span class="stash-art">${productArt(art, pack)}${outer}<b>×${count}</b></span>
-    <span class="stash-label">${escapeText(set.name)}<small>${round ? 'Booster Pack' : item.name}</small>
-      <small>${lang} · ${escapeText(set.code)} · ${round ? rules.packSize : rules.collectorSize} cards</small>
-    </span><strong>${label} ›</strong></button>`;
+    <span class="stash-art">${productArt(item, pack)}${quantity}</span>
+    <span class="stash-label">${escapeText(set.name)}${set.lang === 'ja' ? ' · JP' : ''}<small>${item.name}</small></span>
+    <strong>Open ${round ? rules.packSize : rules.collectorSize} cards ›</strong></button>`;
 }
 
-export function showStash(s, tab, page = 0) {
+export function showStash(s, page = 0) {
   const dialog = document.querySelector('[data-window=stats]');
   const list = dialog.querySelector('.summon-list');
-  const ready = s.packs.length + s.summons.reduce((n, p) => n + p.left, 0);
-  const history = tab ? tab === 'opened' : !ready && !s.reveal && s.opened > 0;
-  const log = s.journey.packLog || [];
-  const unknown = s.opened - log.reduce((n, p) => n + p.count, 0);
+  const rows = s.summons.map((item, i) => ({ ...item, action: 'open-summon/' + i }));
   const rounds = new Map();
   for (const { id } of s.packs) rounds.set(id, (rounds.get(id) || 0) + 1);
-  const rows = history
-    ? log.map(p => [p.pack, p.product, p.count, 'stash-set/' + p.pack, 'View set'])
-    : [
-        ...s.summons.map((p, i) => [p.pack, p.product, p.left, 'open-summon/' + i, 'Open']),
-        ...Array.from(rounds, ([id, n]) => [id, 'round', n, 'stash-open/' + id, 'Open']),
-      ];
+  for (const [pack, left] of rounds)
+    rows.push({ pack, left, product: 'round', action: 'stash-open/' + pack });
+
   const batch = 12;
   const last = Math.max(0, Math.ceil(rows.length / batch) - 1);
-  const mode = history ? 'opened' : 'ready';
-  const active = !history && s.reveal;
-  const resume = active ? stashTile(active.pack, active.product || 'round', 1, 'resume', 'Resume') : '';
-  const cards = rows.slice(page * batch, (page + 1) * batch)
-    .map(([pack, product, count, action, label]) =>
-      stashTile(pack, product, count, active ? 'resume' : action, active ? 'Resume first' : label))
-    .join('');
-  const older = history && unknown ? `<small>${unknown} earlier ${unknown === 1 ? 'pack' : 'packs'} · Set details weren’t saved.</small>` : '';
-  dialog.querySelector('.stash-tabs').innerHTML = `
-    <button type="button" data-act="stash-ready/0" aria-pressed="${!history}">Ready · ${ready}</button>
-    <button type="button" data-act="stash-opened/0" aria-pressed="${history}">Opened · ${s.opened}</button>`;
-  list.innerHTML = resume + cards + older || `<small>${history ? 'Open a pack to see it here.' : 'Summon a pack or play a round to get started.'}</small>`;
-  list.setAttribute('aria-label', history ? 'Opened packs' : 'Ready to open');
+  page = clamp(page, 0, last);
+  list.innerHTML = rows.slice(page * batch, (page + 1) * batch).map(stashTile).join('');
   dialog.querySelector('.stash-pages').innerHTML = last ? `
-    <button type="button" data-act="stash-${mode}/${page - 1}" ${!page ? 'disabled' : ''}>‹ Back</button>
+    <button type="button" data-act="stash-page/${page - 1}" ${!page ? 'disabled' : ''}>‹ Back</button>
     <span>${page + 1} / ${last + 1}</span>
-    <button type="button" data-act="stash-${mode}/${page + 1}" ${page === last ? 'disabled' : ''}>Next ›</button>` : '';
+    <button type="button" data-act="stash-page/${page + 1}" ${page === last ? 'disabled' : ''}>Next ›</button>` : '';
   if (!dialog.open) dialog.showModal();
-  else dialog.querySelector('.stash-tabs [aria-pressed=true]').focus({ preventScroll: true });
+  else list.firstElementChild?.focus({ preventScroll: true });
   dialog.scrollTop = list.scrollTop = 0;
 }
 
 export function deskHome(s) {
-  const counts = { bank: s.packs.length, cards: Object.keys(s.owned).length, gems: s.gems, badges: s.badges.length };
   return `<collector-desk aria-label="Booster Math desk">
     <div class="desk-plane">
       ${totalPoints(s.journey.points)}
@@ -233,13 +208,8 @@ export function deskHome(s) {
     <dialog data-window="shop" data-set="${escapeText(s.selected)}" aria-labelledby="shop-title"></dialog>
     <dialog data-window="stats" aria-label="My stash">
       <div class="stash-title"><h2>My stash</h2><button type="button" data-desk="close" aria-label="Close">×</button></div>
-      <div class="duo"><button data-act="vault">My balls</button><button data-act="market">★ ${s.journey.points.toLocaleString('en-US')} points</button></div>
-      <div class="stash-tabs duo" role="group" aria-label="Packs"></div>
-      <div class="summon-list" role="region" tabindex="0"></div>
+      <div class="summon-list" role="group" aria-label="Unopened packs"></div>
       <div class="stash-pages"></div>
-      <div class="stash-links">${furniture.filter((item) => item.ball).map(({id, name, ball}) =>
-        `<button type="button" class="stat-link" data-act="${statLinks[id]}"><span>${sprite(ball, 'circle')}</span>${name}<b>${counts[id]}</b></button>`).join('')}</div>
-      <button type="button" data-desk="showcase">${icon('collection')} Card display</button>
     </dialog>
     <dialog data-window="showcase" aria-label="Card display">
       <h2>Card display</h2>

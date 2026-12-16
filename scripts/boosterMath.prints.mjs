@@ -326,7 +326,7 @@ for (const engine of [chromium, webkit]) {
           .locator('[data-act="product/display"] local-photo img')
           .waitFor();
         await p.reload();
-        await act('stash');
+        await act('achievements');
         await act('packs');
         assert.equal(
           await p.locator('.carousel > .pack local-photo').count(),
@@ -345,7 +345,7 @@ for (const engine of [chromium, webkit]) {
         await p.locator('[data-photo]').waitFor();
         await click('[data-close]');
         await p.reload();
-        await act('stash');
+        await act('achievements');
         await act('packs');
         await p.locator('.carousel > .pack local-photo img').waitFor();
         await act('products');

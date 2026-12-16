@@ -370,14 +370,6 @@ collector-desk .room-piece:focus-visible {
 [data-window] [data-desk='close'] { color: var(--room-gold); }
 [data-window] select { margin-top: 4px; }
 [data-window] label { text-align: left; }
-[data-window] .stat-link {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  text-transform: capitalize;
-}
-.stat-link b { margin-left: auto; }
-.stat-link span { width: 38px; height: 38px; position: relative; }
 .wall-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -191,7 +191,7 @@ async function mainJourney() {
     assert.doesNotMatch(await p.locator('main').innerText(), /mystery ball/i);
     await click(p, 'home');
     await p.reload();
-    await click(p, 'stash');
+    await click(p, 'achievements');
     await click(p, 'packs');
     await click(p, 'bank-open');
     await capture(p, '11-opening');
@@ -309,7 +309,7 @@ async function mainJourney() {
       () => document.querySelector('[data-field=selected]').value === 'ja_S12a',
     );
     await click(p, 'home');
-    await click(p, 'stash');
+    await click(p, 'achievements');
     await click(p, 'packs');
     await click(p, 'products');
     assert.equal(await p.locator('.product-tile').count(), 11);

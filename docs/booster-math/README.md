@@ -43,9 +43,9 @@ In default order the game stores up to 600 recent quotes locally, refreshes visi
 
 To refresh the bundled price list, run `node scripts/boosterMath.prices.mjs` from the repository root. It checkpoints each batch under `output/tcgdex-cache` and reuses that day's results on retry. It replaces `market-prices.json` only after checking the full catalog. Update the game’s offline cache version in `sw.js` when publishing a refreshed list.
 
-**Stash → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 800 points and permanent cosmetics. Draws are free and never sold.
+**Rewards → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 800 points and permanent cosmetics. Draws are free and never sold.
 
-**Stash → Ready** groups packs by set and product. **Opened** keeps a count of each design and opens its album without drawing again. Older saves show a separate total for openings without set details. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
+**Stash** shows only unopened packs, grouped by set and product. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
 
 **My Cards → Binder** brings together cards from every set. Tap a star to protect every copy. **Extras** lets you review extra Commons and trade them for one point each. **Auto-toss** starts off and only applies to future extra Commons once enabled. You can also trade a single extra from its card details. The last copy always stays. The Pokédex lights up cards in your game binder. **At home** tracks physical cards separately.
 

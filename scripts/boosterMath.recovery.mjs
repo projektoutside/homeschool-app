@@ -64,7 +64,7 @@ try {
   });
   await click(p, 'confirm');
   await peer.goto(url);
-  await Promise.all([click(p, 'stash'), click(peer, 'stash')]);
+  await Promise.all([click(p, 'achievements'), click(peer, 'achievements')]);
   await Promise.all([click(p, 'packs'), click(peer, 'packs')]);
   await drag(p, p.locator('.carousel'), false);
   await p.waitForFunction(

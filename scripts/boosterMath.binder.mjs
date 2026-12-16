@@ -18,7 +18,7 @@ data.owned = {
 data.favorites = ['base1-44'];
 data.settings.photosOnly = true;
 data.journey.points = 799;
-data.packs.push({ id: 'base1', xp: 50 }, { id: 'base1', xp: 0 });
+data.packs.push({ id: 'base1', xp: 50 }, { id: 'base1', xp: 0 }, { id: 'sv03.5', xp: 0 });
 data.summons = products.map((p, i) => ({
   product: p.id, pack: i % 2 === 0 ? 'ja_S12a' : 'sv03.5', left: p.count,
 }));
@@ -57,8 +57,17 @@ for (const engine of [chromium, webkit]) {
       }
       await page.setViewportSize({ width: 390, height: 844 });
     };
+    const stash = page.locator('[data-window=stats][open]');
+    const closeStash = () => stash.locator('[data-desk=close]').tap();
+    const emptyStash = async () => {
+      assert.equal(await stash.locator('.summon-list').evaluate(el => el.childElementCount), 0);
+      assert.equal(await stash.locator('button').count(), 1);
+      assert.equal((await stash.innerText()).replace(/\s+/g, ' '), 'My stash ×');
+    };
     await page.goto(url);
-    await sel('stash').waitFor();
+    await tap('stash');
+    await emptyStash();
+    await closeStash();
     await page.evaluate(async s => {
       await (await import('./store.mjs')).transaction(current => Object.assign(current, s));
     }, data);
@@ -66,6 +75,12 @@ for (const engine of [chromium, webkit]) {
     await tap('stash');
     await check('stash');
     assert.equal(await page.locator('.summon-list button').count(), 12);
+    assert.equal(await sel('stash-open/base1').locator('.stash-art b').innerText(), '2 left');
+    assert.doesNotMatch(await stash.innerText(), /Opened|Ready|points|My balls|Card display/i);
+    await tap('stash-page/1');
+    assert.equal(await stash.locator('.summon-list button').count(), 1);
+    assert.equal(await sel('stash-open/sv03.5').count(), 1);
+    await tap('stash-page/0');
     const art = page.locator('.stash-art > .product-art:first-child .desk-package');
     assert.deepEqual(await art.evaluateAll(nodes => nodes.map(n => [n.dataset.shape, n.dataset.packSet])),
       [...data.summons.map(p => [p.product, p.pack]), ['booster','base1']]);
@@ -76,13 +91,11 @@ for (const engine of [chromium, webkit]) {
     await page.reload();
     await tap('all');
     await tap('results-stash');
-    await tap('stash-opened/0');
-    await check('history');
-    assert.equal(await art.count(), 2);
-    assert.equal(await art.first().getAttribute('data-pack-set'), 'ja_S12a');
-    assert.equal(await page.locator('.stash-art > .product-art:nth-child(2) .desk-package').first().getAttribute('data-shape'), 'bundle');
+    assert.equal(await art.count(), 12);
+    assert.equal(await sel('open-summon/4').locator('.stash-art b').innerText(), (data.summons[4].left - 1) + ' left');
     assert.equal((await progress()).opened, 2);
-    await tap('stash-set/base1');
+    await closeStash();
+    await tap('collection');
     await check('album-new');
     await tap('my-binder');
     await check('binder');
@@ -175,11 +188,42 @@ for (const engine of [chromium, webkit]) {
     assert.equal(resumed.journey.points, saved.journey.points);
     await tap('home');
     await tap('stash');
-    await tap('stash-opened/0');
     assert.equal((await progress()).opened, 3);
-    assert.equal(await art.count(), 3);
+    assert.equal(await sel('stash-open/base1').locator('.stash-art b').count(), 0);
+    await closeStash();
+
+    // An older save has past openings, one earned pack and one summoned pack.
+    await page.evaluate(async () => {
+      await (await import('./store.mjs')).transaction(s => {
+        s.opened += 10;
+        s.packs = [{ id: 'base1', xp: 0 }];
+        s.summons = [{ pack: 'base1', product: 'booster', left: 1 }];
+      });
+    });
+    await page.reload();
+    await tap('stash');
+    await tap('open-summon/0');
+    await tap('home');
+    await tap('stash');
+    assert.equal(await art.count(), 1);
+    assert.equal(await sel('open-summon/0').count(), 0);
+    await tap('stash-open/base1');
+    assert.equal((await progress()).packs.length, 1, 'finish the first reveal before spending another pack');
+    await tap('all');
+    await tap('home');
+    await tap('stash');
+    await check('stash-one');
+    await tap('stash-open/base1');
+    await tap('all');
+    await tap('results-stash');
+    await emptyStash();
+    await check('stash-empty');
+    await page.reload();
+    await tap('stash');
+    await emptyStash();
+    assert.equal((await progress()).opened, 15, 'past draws are saved but stay out of the bag');
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'stash, history, binder, confirmed tossing, reload and Pokédex passed');
+    console.log(engine.name(), 'unopened packs, empty stash, binder, confirmed tossing, reload and Pokédex passed');
   } finally {
     await browser.close();
   }

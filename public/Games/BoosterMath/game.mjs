@@ -364,16 +364,22 @@ async function act(action, button) {
     case 'stash':
       showStash(state);
       break;
-    case 'stash-ready':
-    case 'stash-opened':
-      showStash(state, key.slice(6), n);
+    case 'stash-page':
+      showStash(state, n);
       break;
     case 'stash-open':
-      await takePack(arg);
-      break;
-    case 'stash-set':
-      await chooseSet(arg);
-      route('collection');
+    case 'open-summon':
+      if (state.reveal && state.reveal.phase !== 'results') {
+        resume();
+        notify('Finish your open pack first.');
+        break;
+      }
+      await change(s => {
+        if (s.reveal?.phase === 'results') s.reveal = null;
+        if (key === 'stash-open') openPack(s, arg, Math.random, photoIds);
+        else openSummon(s, n, Math.random, photoIds);
+      });
+      resume();
       break;
     case 'summon': {
       if (u.page !== 'home') break;
@@ -397,10 +403,6 @@ async function act(action, button) {
       }
       break;
     }
-    case 'open-summon':
-      await change(s => openSummon(s, n, Math.random, photoIds));
-      resume();
-      break;
     case 'tcgdex-sync': {
       notify('Checking TCGdex updates…');
       try {

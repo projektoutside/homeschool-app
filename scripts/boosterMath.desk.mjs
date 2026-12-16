@@ -21,10 +21,10 @@ for (const engine of [chromium, webkit]) {
     const style = p.locator('[data-window=style]');
     const shop = p.locator('[data-window=shop][open]');
     const category = name => shop.getByRole('button', {name, exact:true}).tap();
-    const routes = {shop:'products', quests:'quests', rewards:'achievements', stash:'packs',
+    const routes = {shop:'products', quests:'quests', rewards:'achievements',
       binder:'collection', play:'campus', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
-    const locked = [...Object.keys(routes), ...counters];
+    const locked = [...Object.keys(routes), 'stash', ...counters];
     const props = ['mat','plant','lamp','pencils','stack','figure'];
     const buttonBounds = () => Promise.all(locked.map(id => piece(id).boundingBox()));
     const wallpaper = id => p.locator('.room-backdrop[data-wall="' + id + '"]').waitFor();
@@ -150,7 +150,11 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await roomSave(), beforeTaps, 'props must not change the room');
     await p.emulateMedia({reducedMotion:'reduce'});
     await piece('stash').tap();
-    assert.equal(await p.locator('dialog[open] .stat-link').count(), 4);
+    assert.equal(await p.locator('dialog[open] .summon-list').innerText(), '');
+    assert.equal(await p.locator('dialog[open] button').count(), 1);
+    await desk('close');
+    await piece('shop').tap();
+    await category('Props');
     await desk('showcase');
     await p.locator('[data-window=showcase][open]').waitFor();
     await desk('close');
@@ -192,10 +196,13 @@ for (const engine of [chromium, webkit]) {
     await drag('lamp', 185, 422);
     await piece('lamp').press('Shift+ArrowRight');
     assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'nudge');
+    await piece('stash').tap();
+    await p.locator('dialog[open] .summon-list button').first().waitFor();
+    await desk('close');
+    assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'keep draft after stash');
     for (const [id, page] of Object.entries(routes)) {
       await piece(id).tap();
       if (id === 'shop') await category('Card Packs');
-      if (id === 'stash') await p.locator('.stat-link[data-act=packs]').tap();
       await p.locator('#shell[data-page="' + page + '"]').waitFor();
       await p.locator(page === 'campus' ? '.campus-home' : '#nav [data-act=home]').tap();
       await p.locator('collector-desk[editing]').waitFor();

@@ -48,7 +48,8 @@ try {
   });
   await p.goto(url);
   await pageIs(p, 'home');
-  await p.locator('[data-piece="stash"]').click();
+  await p.locator('[data-piece="shop"]').click();
+  await p.locator('[data-shop="props"]').click();
   await p.locator('[data-desk="showcase"]').click();
   await p.waitForFunction(
     () => {

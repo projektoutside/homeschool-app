@@ -106,7 +106,8 @@ async function catalogJourney() {
     await routeTcgdex(p);
     await p.goto(url);
     await pageIs(p, 'home');
-    await p.locator('[data-piece="stash"]').click();
+    await p.locator('[data-piece="shop"]').click();
+    await p.locator('[data-shop="props"]').click();
     await p.locator('[data-desk="showcase"]').click();
     await p.waitForFunction(() => {
       const images = [
@@ -131,7 +132,7 @@ async function catalogJourney() {
     await p.locator('[data-window="showcase"] [data-desk="close"]').click();
     await fit(p, 'art-home-390');
 
-    await click(p, 'stash');
+    await click(p, 'achievements');
     await click(p, 'packs');
     await pageIs(p, 'packs');
     assert.equal(await p.locator('.carousel > .pack').count(), 1);
@@ -346,7 +347,7 @@ async function catalogJourney() {
       await pageIs(p, 'home');
       await sleep(80);
       await fit(p, 'art-home-' + width + 'x' + height);
-      await click(p, 'stash');
+      await click(p, 'achievements');
       await click(p, 'packs');
       await pageIs(p, 'packs');
       await fit(p, 'art-packs-' + width + 'x' + height);
@@ -467,7 +468,8 @@ async function bundledJourney() {
     await routeTcgdex(p);
     await p.goto(url);
     await pageIs(p, 'home');
-    await p.locator('[data-piece="stash"]').click();
+    await p.locator('[data-piece="shop"]').click();
+    await p.locator('[data-shop="props"]').click();
     await p.locator('[data-desk="showcase"]').click();
     await p.locator('.showcase .pack local-photo img').waitFor();
     await shot(p, 'supplied-home');
@@ -629,7 +631,7 @@ async function bundledJourney() {
       buffer: Buffer.from(JSON.stringify(fixture)),
     });
     await click(p, 'confirm');
-    await click(p, 'stash');
+    await click(p, 'achievements');
     await click(p, 'packs');
     await p.locator('.carousel > .pack .wrapper local-photo img').waitFor();
     await click(p, 'bank-open');
@@ -811,7 +813,8 @@ async function serviceWorkerJourney() {
     // Reload under service-worker control so shell, metadata and images cache.
     await p.reload();
     await pageIs(p, 'home');
-    await p.locator('[data-piece="stash"]').click();
+    await p.locator('[data-piece="shop"]').click();
+    await p.locator('[data-shop="props"]').click();
     await p.locator('[data-desk="showcase"]').click();
     await p.waitForFunction(() => {
       const images = [...document.querySelectorAll('.showcase catalog-photo img')];
@@ -850,7 +853,8 @@ async function serviceWorkerJourney() {
     await pageIs(p, 'products');
     assert.equal(await p.locator('.product-tile .desk-package:visible').count(), 11);
     await click(p, 'home');
-    await p.locator('[data-piece="stash"]').click();
+    await p.locator('[data-piece="shop"]').click();
+    await p.locator('[data-shop="props"]').click();
     await p.locator('[data-desk="showcase"]').click();
     await p.waitForFunction(() => {
       const images = [...document.querySelectorAll('.showcase catalog-photo img')];

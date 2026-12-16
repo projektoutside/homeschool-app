@@ -52,6 +52,7 @@ export function shopView(page, layout, set, photo) {
       hint = 'Pick a prop to place on your desk.';
       tiles = ornaments.map(({id, name}) =>
         tile(name, `data-prop-choice="${id}"`, prop(id), '#42daa8')).join('');
+      extra = '<button type="button" data-desk="showcase">Card display</button>';
       break;
     case 'wallpaper':
       title = 'Wallpaper';
