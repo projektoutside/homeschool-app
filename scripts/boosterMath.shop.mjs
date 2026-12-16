@@ -36,9 +36,23 @@ for (const engine of [chromium,webkit]) {
     for (const {id,cost} of luckyProps) {
       await desk('luck');
       await act('shop-offer/'+id);
+      const original = await p.locator('collector-desk').elementHandle();
       await act('confirm');
       await p.locator('[data-piece="'+id+'"].picked').waitFor();
+      assert.equal(await original.evaluate(el => el.isConnected), true);
+      assert.equal(await p.locator('dialog[open]').count(), 0);
+      assert.equal(await p.locator('.desk-points b').innerText(), (wallet-cost).toLocaleString('en-US'));
+      assert.match(await p.locator('.luck-preview').innerText(), /tap Save/);
       if (id === 'star') {
+        const star = p.locator('[data-piece=star]');
+        const box = await star.boundingBox();
+        await p.mouse.move(box.x+16,box.y+16);
+        await p.mouse.down();
+        await p.mouse.move(box.x+48,box.y+34);
+        assert.equal(await star.evaluate(el => !!el.closest('collector-desk').drag?.moved),true);
+        await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+        assert.equal(await star.evaluate(el => !!el.closest('collector-desk').drag),false);
+        await p.mouse.up();
         await desk('cancel');
         assert.equal(deskLuck((await state()).journey.charms).total,0);
         await desk('luck');
@@ -49,6 +63,8 @@ for (const engine of [chromium,webkit]) {
       wallet -= cost;
       assert.equal((await state()).journey.points,wallet);
     }
+    await act('play');
+    await p.locator('[data-act="subject/math"]').waitFor();
     await p.reload();
     await home();
     const j = (await state()).journey;

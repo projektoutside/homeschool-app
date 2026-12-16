@@ -311,7 +311,9 @@ async function act(action, button) {
     return;
   }
   if (key === 'confirm') {
+    if (!dialog.open) return;
     const fn = confirmAction;
+    confirmAction = null;
     dialog.close();
     await fn?.();
     return;
@@ -326,14 +328,15 @@ async function act(action, button) {
       `<p>10 cards · Goes to your Stash</p><strong>${j.points} points · ${enough ? j.points - item.cost + ' left after buying' : item.cost - j.points + ' more needed'}</strong>`
       : rewardPreview(item,j);
     modal(preview, async () => {
+      const desk = main.querySelector('collector-desk');
+      if (desk?.shop.open) desk.shop.close();
       if (!enough) return act('quests');
       if (!await change(s => buyReward(s,arg))) return;
       cue('badge');
-      draw();
-      const desk = main.querySelector('collector-desk');
+      if (desk?.isConnected) updateDeskInventory(state);
+      else draw();
       if (item.kind === 'prop') {
-        desk.previewChoice({propChoice:arg});
-        desk.tip('Yours! Drag it and tap Save for Luck.');
+        main.querySelector('collector-desk').previewChoice({propChoice:arg}, true);
       } else if (item.kind === 'ball') {
         notify('+1 ' + item.name + ' on your desk!');
       } else {
@@ -1184,7 +1187,10 @@ window.addEventListener('message', (e) => {
   )
     return;
   hostPaused = e.data.phase !== 'resume';
-  if(hostPaused) adventure.pause();
+  if (hostPaused) {
+    main.querySelector('collector-desk')?.interruptDrag();
+    adventure.pause();
+  }
   if (state) scheduleAdvance();
 });
 dialog.addEventListener('close', () => {

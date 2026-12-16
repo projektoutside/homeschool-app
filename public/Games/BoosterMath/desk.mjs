@@ -143,6 +143,16 @@ export function updateDeskInventory(s, storeProps) {
   const desk = document.querySelector('collector-desk');
   if (!desk) return;
   desk.journey = s.journey;
+  const points = desk.points.querySelector('b');
+  points.textContent = s.journey.points.toLocaleString('en-US');
+  points.style.setProperty('--digits', points.textContent.length);
+  // Keep the live desk, draft, focus and drag handlers when a purchase completes.
+  for (const prop of luckyProps) {
+    if (!s.journey.charms?.items[prop.id] || desk.items.has(prop.id)) continue;
+    desk.plane.insertAdjacentHTML('beforeend', piece(prop));
+    desk.items.set(prop.id, desk.plane.lastElementChild);
+    desk.styleBox.querySelector('select').add(new Option(prop.name, prop.id));
+  }
   if (storeProps) {
     desk.storeProps = storeProps;
     if (!desk.editing) Object.assign(desk.layout.items, clone(s.journey.charms?.items || {}));
@@ -355,6 +365,11 @@ class CollectorDesk extends HTMLElement {
     this.plane.onpointerup = (e) => this.drop(e);
     this.plane.onpointercancel = (e) => this.drop(e, true);
     this.plane.onlostpointercapture = (e) => this.drop(e, true);
+    this.interruptDrag = () => {
+      if (this.drag) this.drop({pointerId:this.drag.pointer}, true);
+    };
+    window.addEventListener('blur', this.interruptDrag);
+    document.addEventListener('visibilitychange', this.interruptDrag);
     this.styleBox.querySelector('select').onchange = (e) => {
       this.selected = e.target.value;
       this.controls();
@@ -385,8 +400,9 @@ class CollectorDesk extends HTMLElement {
     shop.scrollTop = 0;
     shop.querySelector('.shop-tile').focus({ preventScroll: true });
   }
-  previewChoice({propChoice, paperChoice, ballChoice}) {
+  previewChoice({propChoice, paperChoice, ballChoice}, purchased = false) {
     if (this.shop.open) this.shop.close();
+    if (purchased) this.purchase = propChoice;
     if (propChoice || ballChoice) this.selected = propChoice || 'lamp';
     if (!this.editing) this.edit(true);
     if (paperChoice) {
@@ -405,9 +421,11 @@ class CollectorDesk extends HTMLElement {
       this.styleBox.querySelector('[type=file]').click();
       return;
     }
-    this.tip(propChoice ? 'Drag your prop, then tap Save' : 'Tap Save to keep it');
+    this.tip(purchased ? '' : propChoice ? 'Drag your prop, then tap Save' : 'Tap Save to keep it');
   }
   disconnectedCallback() {
+    window.removeEventListener('blur', this.interruptDrag);
+    document.removeEventListener('visibilitychange', this.interruptDrag);
     this.resize.disconnect();
     clearTimeout(this.timer);
     // Navigation stays available while editing. Only Save writes the changes.
@@ -442,7 +460,9 @@ class CollectorDesk extends HTMLElement {
     preview.hidden = !this.editing || !charms;
     if (!preview.hidden) {
       const detail = group.map(p => p.name).join(' + ') || 'Add lucky props in the shop';
-      const line = 'Preview · ' + detail + (bonus ? ' · Mix +' + bonus + '%' : '');
+      const line = this.purchase && !this.hidden(this.purchase)
+        ? names.get(this.purchase).name + ' is yours! Drag it, then tap Save.'
+        : 'Preview · ' + detail + (bonus ? ' · Mix +' + bonus + '%' : '');
       if (preview.textContent !== line) preview.textContent = line;
     }
   }
@@ -509,6 +529,7 @@ class CollectorDesk extends HTMLElement {
     paint(this.layout, this.pendingUrl || savedUrl);
   }
   edit(on, history = []) {
+    if (!on) this.purchase = null;
     if (on) for (const fx of this.querySelectorAll('.prop-fx')) {
       for (const running of fx.getAnimations()) running.cancel();
     }
@@ -532,8 +553,8 @@ class CollectorDesk extends HTMLElement {
     this.selected = el.dataset.piece;
     this.place();
     const box = this.boxes.get(this.selected);
-    this.drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, box };
-    el.setPointerCapture(e.pointerId);
+    try { el.setPointerCapture(e.pointerId); } catch { return; }
+    this.drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, box, el };
     el.focus({ preventScroll: true });
     e.preventDefault();
   }
@@ -561,8 +582,9 @@ class CollectorDesk extends HTMLElement {
   }
   drop(e, cancel = false) {
     if (!this.drag || this.drag.pointer !== e.pointerId) return;
-    const { moved } = this.drag;
+    const { moved, el } = this.drag;
     this.drag = null;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
     if (moved && cancel) this.undo();
     else this.place();
   }
@@ -647,16 +669,20 @@ class CollectorDesk extends HTMLElement {
     this.controls();
   }
   cancel() {
+    const purchase = this.purchase;
     this.uploadVersion = null;
     this.discardPhoto();
     this.layout = clone(saved);
     Object.assign(this.layout.items, clone(this.journey.charms?.items || {}));
     this.edit(false);
-    this.tip('Changes cancelled');
+    this.tip(purchase ? 'Still yours! Find it in Shop › Props.' : 'Changes cancelled');
   }
   async save() {
     if (this.saving) return;
     this.saving = true;
+    const button = this.editor.querySelector('[data-desk=save]');
+    button.disabled = true;
+    button.textContent = 'Saving…';
     this.uploadVersion = null;
     try {
       if (this.layout.wall === 'photo' && this.pendingFile) {
@@ -685,6 +711,8 @@ class CollectorDesk extends HTMLElement {
       this.tip(this.editing ? 'Could not save your desk. Try again.' : 'Kept for this visit only');
     } finally {
       this.saving = false;
+      button.textContent = 'Save';
+      button.disabled = false;
     }
   }
   clickDesk(e) {
@@ -698,6 +726,7 @@ class CollectorDesk extends HTMLElement {
       } else animateProp(b);
       return;
     }
+    if (this.drag && !this.drag.el.hasPointerCapture(this.drag.pointer)) this.interruptDrag();
     if (this.drag || this.saving) {
       e.stopPropagation();
       return;
