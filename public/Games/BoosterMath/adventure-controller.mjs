@@ -16,7 +16,7 @@ import {
 import { adventureViews, comboPrompt, scoring, odds, gymInvite } from './adventure-view.mjs';
 import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
-import { byId, goods, tiers, pace, gymStage, gymOpen } from './run-rules.mjs';
+import { byId, goods, tiers, pace, gymStage, gymOpen, wonGymMaster } from './run-rules.mjs';
 import { cue } from './audio.mjs';
 
 export function adventureController({
@@ -56,7 +56,7 @@ export function adventureController({
   }
   function update() {
     clearInterval(clock);
-    if (!['finish', 'unlocked'].includes(u.page)) stopReveal();
+    if (u.page !== 'finish') stopReveal();
     if (u.page !== 'board') {
       u.feedback = false;
       return;
@@ -288,13 +288,8 @@ export function adventureController({
       }
       case 'discover':
       case 'skip-loot': {
-        const legacy = u.page === 'unlocked',
-          loot = legacy ? u.reward : j.last;
-        if (
-          !['finish', 'unlocked'].includes(u.page) ||
-          !loot?.drop ||
-          loot.revealed
-        )
+        const loot = j.last;
+        if (u.page !== 'finish' || !wonGymMaster(loot) || !loot.drop || loot.revealed)
           break;
         const tier = byId[loot.drop.id].tier;
         if (key === 'discover' && !reduce()) {
@@ -311,12 +306,10 @@ export function adventureController({
           );
         } else {
           stopReveal();
-          if (legacy) loot.revealed = true;
-          else
-            await change((next) => {
-              if (next.journey.last?.seed === loot.seed)
-                next.journey.last.revealed = true;
-            });
+          await change((next) => {
+            if (next.journey.last?.seed === loot.seed)
+              next.journey.last.revealed = true;
+          });
           cue(['card', 'correct', 'badge', 'rare', 'prize', 'level'][tier], {
             rate: tiers[tier].pitch,
           });
@@ -330,7 +323,7 @@ export function adventureController({
         break;
       case 'vault':
         u.set = 0;
-        if (u.page === 'finish' && j.last) {
+        if (u.page === 'finish' && wonGymMaster(j.last) && j.last.drop) {
           const item = byId[j.last.drop.id];
           u.set = item.secret ? 3 : item.set;
         }

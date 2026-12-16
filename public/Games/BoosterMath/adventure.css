@@ -1160,6 +1160,9 @@
   .finish .finish-actions {
     grid-area: 3/2/5/3;
   }
+  .finish:not(:has(.loot)) .finish-actions {
+    grid-row: 1 / 5;
+  }
 }
 @keyframes fact-in {
   from {

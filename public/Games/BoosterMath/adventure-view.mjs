@@ -23,6 +23,7 @@ import {
   gymLevels,
   gymStage,
   gymOpen,
+  wonGymMaster,
   rank,
   masterySteps,
   trophyGoal,
@@ -64,6 +65,9 @@ export const avatarArt = (id) =>
     ? '<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#9ddafa" stroke="white" stroke-width="3"/><rect x="6" y="13" width="36" height="23" rx="11" fill="#192044" stroke="#65f4ff" stroke-width="3"/><path d="M14 19Q17 15 23 17M17 24v4m13-4v4" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>'
     : sphere(trophies[0], 'royal');
 const gymMaster = '<span class="campus-master" aria-hidden="true"></span>';
+const playerEmblem = j => j.equipped.ball
+  ? sphere(byId[j.equipped.ball], j.equipped.trim)
+  : '<span class="gem-orb">' + gymMaster + '</span>';
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h-3V7a3 3 0 0 0-6 0v3zM4 10h16v12H4zM11 14v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></svg>';
 function gym(s) {
   const j = s.journey;
@@ -130,7 +134,7 @@ function choose(s, u) {
       })
       .join('')}</div>
     <div class="run-more">${button('×7 Challenge', 'sevens')}${button('More math', 'lessons')}</div>
-    ${button(`${sphere(byId[j.equipped.ball])}<span>${u.practice ? 'Answer 10 at your own pace' : 'Finish a round'}<small>Win a free mystery ball</small></span><b>›</b>`, 'vault', 'run-prize')}`,
+    ${button(`${playerEmblem(j)}<span>My balls<small>${j.owned.length} / ${allBalls.length} designs</small></span><b>›</b>`, 'vault', 'run-prize')}`,
     'run-picker',
   );
 }
@@ -202,7 +206,7 @@ function board(s, u) {
     <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
     <div class="run-line"><i></i></div>
     <div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
-    ${stage ? gymMaster : sphere(byId[s.journey.equipped.ball], s.journey.equipped.trim)}
+    ${stage ? gymMaster : playerEmblem(s.journey)}
     ${stage ? `<span><small>${score.correct >= stage.goal ? 'Goal met!' : 'Goal'}</small><b>${Math.min(score.correct, stage.goal)}/${stage.goal}</b></span>` :
       `<span class="run-combo"><small>Combo · ${multiplier(combo)}×</small><b>${combo}</b></span>`}
     ${clock ? `<div class="combo-clock"><span>Combo timer</span><div><i></i></div><strong role="timer" aria-label="Combo time left">Ready</strong></div>` : ''}</div>
@@ -243,7 +247,9 @@ function shardCount(count) {
 function giftText(drop) {
   return drop.fresh ? 'NEW' : '+' + shardCount(drop.shards);
 }
+export const bonusDesign = gift => `Bonus design · ${byId[gift.id].name} ${giftText(gift)}`;
 export function summonView(s, loot, phase = 'ready') {
+  if (!wonGymMaster(loot) || !loot.drop) return '';
   const b = byId[loot.drop.id],
     ball = mysteryBallFor(b.tier),
     shown = phase === 'shown';
@@ -259,7 +265,7 @@ export function summonView(s, loot, phase = 'ready') {
       <div><h2>${ball.name}</h2>
       <span class="loot-label">${b.name} design · ${giftText(loot.drop)}</span>
       <small>${ballInventory(s.journey)[ball.id]} in your inventory</small>
-      ${loot.gift ? `<small>Bonus · ${byId[loot.gift.id].name} ${giftText(loot.gift)}</small>` : ''}
+      ${loot.gift ? `<small>${bonusDesign(loot.gift)}</small>` : ''}
       ${button('View collection ›', 'vault', 'loot-link')}</div>`
         : `<button type="button" class="loot-tap" data-act="discover" ${phase === 'opening' ? 'disabled' : ''}>
       <span class="mystery-shell">${sphere()}${phase === 'opening' ? sphere() : ''}<i></i></span><span><b>Mystery ball</b><small>${phase === 'opening' ? 'Opening…' : 'Tap to reveal'}</small></span></button>
@@ -272,13 +278,14 @@ function finish(s, u) {
     v = j.last;
   if (!v)
     return page(
-      `<h1>Ready to try?</h1><p>Answer a question to earn your ball.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}`,
+      `<h1>Ready to try?</h1><p>Answer a question to score points.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}`,
       'run-picker',
     );
   const stage = gymStage(v.gymLevel);
   const passed = stage && v.correct >= stage.goal;
   const result = stage && (passed ? (stage.boss ? 'Gym Champion!' : 'Level cleared!') : 'Try again!');
   const notes = [
+    v.gift && !wonGymMaster(v) && bonusDesign(v.gift),
     ...v.awards.map(badgeName),
     ...v.items.map((id) => goods[id].name),
     ...v.trophies.map((id) => byId[id].name),
@@ -305,13 +312,13 @@ function ballRow(scope, value) {
   return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b>${value(b)}</b></div>`).join('')}</div>`;
 }
 export function odds() {
-  return `<h2>Mystery ball odds</h2><p>One free draw for each round you play to the end. You never need to buy a draw.</p>
+  return `<h2>Mystery ball odds</h2><p>Beat the Gym Master at level 7 to win one Mystery Ball. You can win again in a rematch.</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
    <p>Tap a ball on your desk to use it. Each ball summons one item. You keep its design.</p>
    <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>
    <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
    <p>Each set is equally likely. One in ${secretEvery} Mythic drops is a secret variant. Craft one for 120 shards.</p>
-   <h2>Extra gifts</h2><p>Every ${[...guaranteed]
+   <h2>Bonus designs</h2><p>Every ${[...guaranteed]
      .reverse()
      .map(([n, i]) => n + ' rounds · ' + tiers[i].name)
      .join('<br>Every ')}. Only the highest bonus applies each round.</p>
@@ -319,6 +326,7 @@ export function odds() {
 }
 function vault(s, u) {
   const j = s.journey;
+  const pending = wonGymMaster(j.last) && !j.last.revealed;
   const inventory = ballInventory(j);
   const contents =
     u.set === 3
@@ -329,7 +337,7 @@ function vault(s, u) {
     top('Home', 'home', 'My balls', button('Odds', 'ball-odds')) +
       `${ballRow('vault', (b) => '×' + inventory[b.id])}
     <div class="wallet"><b>${j.owned.length}/${allBalls.length} designs</b><b>◆ ${shardCount(j.shards)}</b></div>
-    ${j.last && !j.run && !s.session && !s.reveal ? button(j.last.revealed ? 'Last round' : 'Reveal your mystery ball', 'last-result', j.last.revealed ? 'subtle' : 'gold') : ''}
+    ${j.last && !j.run && !s.session && !s.reveal ? button(pending ? 'Reveal your mystery ball' : 'Last round', 'last-result', pending ? 'gold' : 'subtle') : ''}
     <div class="ball-tabs">${[...sets, 'Special'].map((name, i) => tab(name, 'ball-set/' + i, u.set === i)).join('')}</div>
     ${progressLine(u.set === 3 ? 'Trophies & secrets' : sets[u.set], u.set === 3 ? 'Master a skill or craft a secret' : n === 6 ? 'Complete!' : 'Finish for +' + pace.setPoints + ' points', n, contents.length)}
     <div class="vault-grid">${contents

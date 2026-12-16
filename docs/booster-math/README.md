@@ -1,6 +1,8 @@
 # Booster Math
 
-Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play**, one of four operations and a difficulty. A short countdown starts a 60-second round. Choose **Practice** before the operation to play ten questions without a clock. The ×7 challenge covers all twelve facts. The original lessons, map, card packs and desk summons are still available.
+Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play → Math**. Clear the first six levels with at least four correct answers out of five on each. At level 7, beat the Gym Master by answering at least eight of ten questions correctly. Gym levels have no time limit.
+
+Choose **Free Play** for timed rounds, ten-question practice, the ×7 challenge and the original lessons.
 
 ## Points and discoveries
 
@@ -10,7 +12,7 @@ In new timed rounds, the first correct answer starts an 8-second combo timer. Ea
 
 Timed answers earn 5 XP each and untimed answers earn 3 XP each when correct. Levels take 100 XP. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
 
-One free draw is saved when a round ends with at least one answer. Idle timeouts and abandoned rounds give no rewards. Each draw reveals one ball with a collectible design. The three design sets have equal chances.
+Each level 7 victory, including a rematch, earns one Mystery Ball. No other result earns a draw. The game credits the ball when you win, so revealing it or reloading the game cannot add a second ball. Each draw includes a collectible design. The three design sets have equal chances.
 
 | Mystery ball | Chance | Included design rarity |
 | --- | ---: | --- |
@@ -19,7 +21,7 @@ One free draw is saved when a round ends with at least one answer. Idle timeouts
 | Ultra Ball | 18% | Rare (12%) or Epic (6%) |
 | Master Ball | 2% | Legendary (1.8%) or Mythic (0.2%) |
 
-One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Ball counts track the main draw once per round, including repeats. Older profiles count the last saved draw if available. Gifts and crafting only affect designs.
+One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Gifts and crafting only affect designs. Older profiles keep their recorded draws, including the last saved draw when no inventory counts are available.
 
 The four desk counters and **My balls** show what you can spend. Every profile starts with five Poké Balls and one Great Ball. Existing saves get this allowance plus their recorded draws. Each summon spends one matching ball and saves the whole item in Stash in a single transaction before the animation starts. Opening the remaining packs costs no more balls. Reloading or replaying a reveal never refills inventory.
 

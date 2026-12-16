@@ -41,6 +41,10 @@ export const gymLevels = [
 export const gymStage = level => Number.isInteger(level) && gymLevels[level - 1];
 export const gymOpen = (journey, level) =>
   !!gymStage(level) && level <= (journey.gymWins?.length ?? 0) + 1;
+export function wonGymMaster(result) {
+  const stage = gymStage(result?.gymLevel);
+  return stage?.boss === true && result.count === stage.count && result.correct >= stage.goal;
+}
 export const combos = [
   [20, 5, 'Unstoppable'],
   [15, 4, 'Mega Combo'],

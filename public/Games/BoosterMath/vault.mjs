@@ -2,6 +2,7 @@ import {
   gymStage,
   gymLevels,
   gymOpen,
+  wonGymMaster,
   mysteryBalls,
   mysteryBallFor,
   tiers,
@@ -168,7 +169,7 @@ export function purchase(s, id) {
 // Older profiles only kept their last draw. Crafted designs and gifts don't count.
 export function drawCounts(j) {
   if (j.draws) return j.draws;
-  if (!j.last || !j.rounds) return {};
+  if (!j.last?.drop || !j.rounds) return {};
   return { [mysteryBallFor(byId[j.last.drop.id].tier).id]: 1 };
 }
 // One starting allowance per profile. Only earned and spent counts change.
@@ -192,10 +193,13 @@ function grant(s, score, random) {
   j.week.streak = Math.max(j.week.streak, score.best);
   j.bestCombo = Math.max(j.bestCombo, score.best);
   if (score.perfect) j.perfects++;
-  const design = rollBall(random);
-  const drop = collect(j, design);
-  const ball = mysteryBallFor(design.tier);
-  j.draws[ball.id] = (j.draws[ball.id] ?? 0) + 1;
+  let drop = null;
+  if (wonGymMaster(score)) {
+    const design = rollBall(random);
+    drop = collect(j, design);
+    const ball = mysteryBallFor(design.tier);
+    j.draws[ball.id] = (j.draws[ball.id] ?? 0) + 1;
+  }
   const tier = guaranteed.find(([step]) => j.rounds % step === 0)?.[1];
   let gift = null;
   if (tier !== undefined) {
@@ -271,7 +275,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
   const record = points > prior;
   if (record && prior > 0) j.improved++;
   records[key] = Math.max(prior, points);
-  const loot = grant(s, { ...score, points }, random);
+  const loot = grant(s, { ...score, points, gymLevel: r.gymLevel }, random);
   s.xp +=
     score.correct * (r.style === 'timed' ? pace.timedXP : pace.practiceXP);
   if (score.correct >= 5) s.packs.push({ id: s.selected, xp: s.xp - before });
@@ -296,7 +300,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
     items: j.items.slice(items),
     sets: j.sets.slice(sets),
     trophies: j.owned.slice(owned).filter((id) => byId[id].op),
-    revealed: false,
+    revealed: !loot.drop,
     ...loot,
     badges: s.badges.slice(badgesBefore),
   };
@@ -343,8 +347,9 @@ function validReceipt(v, j) {
     list(v.sets, setIndex) &&
     list(v.trophies, (id) => trophies.some((b) => b.id === id)) &&
     list(v.badges, (id) => typeof id === 'string') &&
-    entry(v.drop) &&
-    j.owned.includes(v.drop.id) &&
+    // Older saves can have a real, already credited draw from any round.
+    (v.drop === null ? !wonGymMaster(v) && v.revealed :
+      entry(v.drop) && j.owned.includes(v.drop.id)) &&
     (v.gift === null || (entry(v.gift) && j.owned.includes(v.gift.id)))
   );
 }

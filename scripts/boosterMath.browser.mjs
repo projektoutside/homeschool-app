@@ -187,6 +187,8 @@ async function mainJourney() {
     await click(p, 'resume');
     await solveRound(p, 4);
     await capture(p, '10-unlocked');
+    assert.equal(await p.locator('.loot,[data-act=discover]').count(), 0);
+    assert.doesNotMatch(await p.locator('main').innerText(), /mystery ball/i);
     await click(p, 'home');
     await p.reload();
     await click(p, 'stash');

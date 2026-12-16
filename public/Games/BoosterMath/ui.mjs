@@ -14,7 +14,7 @@ import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
 import { badges, quests, commonExtras, extraCopies } from './progress.mjs';
-import {weeklyView, summonView, avatarArt} from './adventure-view.mjs';
+import {weeklyView, bonusDesign, avatarArt} from './adventure-view.mjs';
 import { marketLine } from './card-market.mjs';
 import { currentQuestion } from './math.mjs';
 import {
@@ -473,7 +473,7 @@ function unlocked(s, u) {
       escapeText(set.name),
     ) +
     `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round XP', (u.reward?.goal || 5) * rules.answerXP + (u.reward?.bonus || 0))}</div>` +
-    (u.reward?.drop?summonView(s,u.reward,u.reward.revealed?'shown':u.phase):'') +
+    (u.reward?.gift ? '<p>' + bonusDesign(u.reward.gift) + '</p>' : '') +
     (unlocked
       ? btn(
           icon('packs') + ' New · ' + unlocked.name,

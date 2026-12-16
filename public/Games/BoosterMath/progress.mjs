@@ -561,6 +561,10 @@ export function migrate(data) {
     if (data.journey === undefined)
       data.journey=data.settings.journey === undefined ? newJourney(data.xp) : data.settings.journey;
     delete data.settings.journey;
+    if (record(data.journey) && Object.hasOwn(data.journey, 'lastScore')) {
+      if (data.journey.last === null) data.journey.last = data.journey.lastScore;
+      delete data.journey.lastScore;
+    }
   }
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   data.journey.draws ??= drawCounts(data.journey);

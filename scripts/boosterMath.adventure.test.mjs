@@ -87,7 +87,17 @@ test('gym requires six distinct wins, persists scores and tracks each mixed oper
     }
     assert.equal(seen.size, stage.ops.length);
     assert.ok(valid(s));
-    assert.equal(end(s, r).correct, correct);
+    const before = structuredClone(s.journey.draws);
+    const winsBall = stage.level === 7 && correct >= 8;
+    const result = end(s, r, () => {
+      assert.ok(winsBall, 'only a win against the Gym Master may roll a ball');
+      return 0;
+    });
+    assert.equal(result.correct, correct);
+    assert.equal(!!result.drop, winsBall);
+    assert.equal(summonView(s, result).includes('Mystery ball'), winsBall);
+    assert.equal(adventureViews.vault(s, { set: 0 }).includes('Reveal your mystery ball'), winsBall);
+    assert.deepEqual(s.journey.draws, winsBall ? { red: 1 } : before);
     assert.equal(end(s, r), undefined);
     assert.ok(valid(s));
     assert.deepEqual(new Set(s.history.slice(-stage.count).map(h => h.mode)), new Set(stage.ops));
@@ -186,6 +196,8 @@ test('score, combos, bonuses, clock, interruptions and stale responses', () => {
   assert.ok(!submit(r, 1, 24, 1, r.since + 52000));
   const v = end(s, r);
   assert.equal(v.best, 20);
+  assert.equal(v.drop, null);
+  assert.deepEqual(s.journey.draws, {});
   assert.equal(v.correct, 23);
   assert.equal(v.points, expected.reduce((a, b) => a + b) + 40);
   assert.equal(v.xp, s.xp);
@@ -271,13 +283,21 @@ test('old timed saves, practice and sevens keep their original scoring', () => {
     assert.equal(validRun({ ...r, clockVersion: 999 }), false);
   }
 });
-test('only the four desk balls are awarded and replays never duplicate the saved draw', () => {
+test('Gym Master rematches award one desk ball per win and never duplicate a saved draw', () => {
   const bins = { red: 0, blue: 0, yellow: 0, purple: 0 };
   for (let i = 0; i < 10000; i++) bins[mysteryBallFor(tierAt(i)).id]++;
   assert.deepEqual(bins, { red: 5500, blue: 2500, yellow: 1800, purple: 200 });
   for (const b of mysteryBalls) assert.equal(b.weight, bins[b.id]);
   const s = fresh();
   delete s.journey.draws;
+  s.journey.gymWins = [5, 5, 5, 5, 5, 5];
+  s.journey.rounds = 6;
+  const win = () => {
+    assert.ok(startRun(s, 'add', 1, 'practice', 10000, 7));
+    const r = s.journey.run;
+    for (let i = 0; i < 10; i++) solve(r);
+    return r;
+  };
   assert.ok(valid(s));
   for (const [roll, name, id] of [
     [0, 'Poké Ball', 'red'],
@@ -287,8 +307,7 @@ test('only the four desk balls are awarded and replays never duplicate the saved
     [9800, 'Master Ball', 'purple'],
     [9999, 'Master Ball', 'purple'],
   ]) {
-    const r = begin(s);
-    solve(r);
+    const r = win();
     const result = end(s, r, (limit) => (limit === 10000 ? roll : 0));
     const saved = migrate(structuredClone(s));
     const html = summonView(saved, saved.journey.last, 'shown');
@@ -302,15 +321,25 @@ test('only the four desk balls are awarded and replays never duplicate the saved
     assert.equal(end(s, r), undefined);
   }
   assert.deepEqual(s.journey.draws, { red: 1, blue: 1, yellow: 2, purple: 2 });
+  const corrupt = structuredClone(s);
+  corrupt.journey.last.drop = null;
+  corrupt.journey.last.revealed = true;
+  assert.ok(!valid(corrupt));
   delete s.journey.draws;
   assert.match(adventureViews.vault(s, { set: 0 }), /Master Ball<\/span><b>×1/);
-  const next = begin(s);
-  solve(next);
-  end(s, next, () => 0);
+  const legacy = structuredClone(s);
+  delete legacy.journey.last.gymLevel;
+  migrate(legacy);
+  assert.deepEqual(legacy.journey.draws, { purple: 1 });
+  assert.equal(summonView(legacy, legacy.journey.last), '');
+  assert.doesNotMatch(adventureViews.vault(legacy, { set: 0 }), /Reveal your mystery ball/);
+  const repeat = end(s, win(), () => 0);
+  assert.equal(repeat.drop.shards, 1);
+  assert.match(summonView(s, repeat, 'shown'), /\+1 shard</);
   assert.deepEqual(s.journey.draws, { purple: 1, red: 1 });
   for (const draws of [
     { other: 1 },
-    { red: 8 },
+    { red: s.journey.rounds + 1 },
     { blue: -1 },
     { purple: 0.5 },
     null,
@@ -348,16 +377,17 @@ test('idle, corrupt, legacy, paused and practice saves never mint a second prize
   for (let n = 1; n < 10; n++) solve(r, true, 100000);
   const v = settle(s, r.seed, r.since + 1000000, () => 0);
   assert.equal(v.points, 305);
-  assert.ok(v.perfect && v.drop.fresh);
+  assert.ok(v.perfect);
+  assert.equal(v.drop, null);
   assert.equal(s.journey.points, 425);
   assert.ok(!end(s, r));
   const again = begin(s, 'sub', 1, 'practice');
   for (let n = 0; n < 10; n++) solve(again);
   const repeat = end(s, again, () => 0);
-  assert.equal(repeat.drop.shards, 1);
-  assert.equal(s.journey.shards, 1);
-  assert.match(summonView(s, repeat, 'shown'), /\+1 shard</);
-  assert.match(adventureViews.vault(s, { set: 0 }), /◆ 1 shard</);
+  assert.equal(repeat.drop, null);
+  assert.equal(s.journey.shards, 0);
+  assert.equal(summonView(s, repeat, 'shown'), '');
+  assert.match(adventureViews.vault(s, { set: 0 }), /◆ 0 shards</);
   assert.match(adventureViews.vault(fresh(), { set: 0 }), /◆ 0 shards</);
   assert.ok(!repeat.record);
   assert.equal(s.journey.rounds, 2);
@@ -365,9 +395,11 @@ test('idle, corrupt, legacy, paused and practice saves never mint a second prize
   while (s.session) {
     const q = currentQuestion(s.session);
     answer(s, q.seed, q.answer);
-    advance(s);
+    const reward = advance(s);
+    if (reward) assert.equal(reward.drop, null);
   }
   assert.equal(s.journey.rounds, 3);
+  assert.deepEqual(s.journey.draws, {});
   assert.ok(valid(s));
 });
 test('exact drop boundaries, secret variant, crafting, mastery, purchasing and weekly rewards', () => {
@@ -426,7 +458,8 @@ test('sevens mastery, zero duplicate grants and guaranteed rarity milestones', (
     const r = begin(s, 'mul', 1, 'sevens', round);
     for (let i = 0; i < 12; i++) solve(r, round !== 1 || i !== 4);
     const v = end(s, r, () => 0);
-    assert.equal(v.drop.id, 'b00');
+    assert.equal(v.drop, null);
+    assert.deepEqual(s.journey.draws, {});
     const tier = guaranteed.find(([step]) => round % step === 0)?.[1];
     assert.equal(balls.find((b) => b.id === v.gift?.id)?.tier, tier);
     assert.equal(s.journey.rounds, round);

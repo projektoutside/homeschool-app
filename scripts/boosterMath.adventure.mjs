@@ -112,6 +112,10 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.goto(url);
     await page('home');
     const counters = () => p.locator('.ball-count b').allTextContents();
+    const noDraw = async () => {
+      assert.equal(await p.locator('.loot, [data-act=discover], [data-act=skip-loot]').count(), 0);
+      assert.doesNotMatch(await text('main'), /mystery ball/i);
+    };
     assert.deepEqual(await counters(), ['×5', '×1', '×0', '×0']);
     await tap('play');
     await page('campus');
@@ -137,6 +141,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.locator('[data-subject=math] .campus-sign').tap();
     await tap('choose');
     await page('choose');
+    await noDraw();
     await shot('choose');
     await tap('op/add');
     await shot('level');
@@ -182,6 +187,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await p.locator('.combo-clock').count(), 0);
     for (let i = 0; i < 10; i++) await answer();
     await page('finish');
+    await noDraw();
     await shot('finish');
     assert.equal(await text('.final-score'), '305');
     assert.match(await text('.run-data'), /100%/);
@@ -189,19 +195,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('home');
     await tap('stash');
     await tap('vault');
+    assert.equal(await text('[data-act=last-result]'), 'Last round');
     await tap('last-result');
     await page('finish');
     assert.equal(await text('.final-score'), '305');
-    await tap('discover');
-    await p.waitForSelector('.loot.shown');
-    await shot('reveal');
-    const ball = await text('.loot h2');
+    await noDraw();
     const expected = [5, 1, 0, 0];
-    const index = ['Poké Ball', 'Great Ball', 'Ultra Ball', 'Master Ball'].indexOf(ball);
-    assert.ok(index >= 0);
-    expected[index]++;
-    assert.equal(await p.locator('.loot-img svg').count(), 1);
-    assert.match(await text('.loot'), /NEW/);
     await tap('retry-run');
     await page('board');
     await answer();
@@ -213,14 +212,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('stash');
     await tap('vault');
     await shot('vault');
-    assert.equal(
-      await p
-        .locator('.ball-row > div')
-        .filter({ hasText: ball })
-        .locator('b')
-        .innerText(),
-      '×' + expected[index],
-    );
+    assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
     await tap('ball-odds');
     assert.deepEqual(await p.locator('#dialog .ball-row b').allTextContents(), [
       '55%',
@@ -252,8 +244,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('sevens');
     for (let i = 0; i < 12; i++) await answer();
     await page('finish');
-    await tap('skip-loot');
-    await p.waitForSelector('.loot.shown');
+    await noDraw();
     assert.match(await text('.round-medals'), /Lucky seven/);
     await tap('choose');
     await tap('home');
@@ -287,7 +278,7 @@ for (const engine of [chromium, webkit, firefox]) {
     );
     await tap('stash');
     await tap('vault');
-    assert.match(await text('.wallet'), /[12]\/25/);
+    assert.match(await text('.wallet'), /0\/25/);
     await tap('home');
     await tap('play');
     await tap('subject/math');
@@ -317,14 +308,37 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('finish');
       assert.equal(await text('.finish-title h1'), level === 7 ? 'Gym Champion!' : 'Level cleared!');
       if (level === 1) await shot('gym-finish');
+      if (level !== 7) await noDraw();
+      else {
+        await visible('discover').waitFor();
+        await p.reload();
+        await page('home');
+        const credited = await counters();
+        await tap('stash');
+        await tap('vault');
+        assert.equal(await text('[data-act=last-result]'), 'Reveal your mystery ball');
+        await tap('last-result');
+        await tap('discover');
+        await p.waitForSelector('.loot.shown');
+        await shot('reveal');
+        const ball = await text('.loot h2');
+        const index = ['Poké Ball', 'Great Ball', 'Ultra Ball', 'Master Ball'].indexOf(ball);
+        assert.ok(index >= 0);
+        expected[index]++;
+        assert.deepEqual(credited, expected.map(n => '×' + n));
+        assert.equal(await p.locator('.loot-img svg').count(), 1);
+        assert.match(await text('.loot'), /NEW/);
+      }
       await tap('gym');
       await page('gym');
       assert.equal(await p.locator('.gym-node.cleared').count(), level);
     }
     await tap('campus');
     await tap('home');
+    assert.deepEqual(await counters(), expected.map(n => '×' + n));
     await tap('stash');
     await tap('vault');
+    assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
     console.log(engine.name(), 'gym lock, pause, reload and progression passed');
     assert.deepEqual(errors, []);
     console.log(

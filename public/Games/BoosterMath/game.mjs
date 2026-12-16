@@ -378,7 +378,7 @@ async function act(action, button) {
     case 'summon': {
       if (u.page !== 'home') break;
       if (button.hasAttribute('data-empty')) {
-        notify('Finish a math round to earn a mystery ball!');
+        notify('Beat the level 7 Gym Master to earn a mystery ball!');
         break;
       }
       const item = await change(s => summon(s, arg));
