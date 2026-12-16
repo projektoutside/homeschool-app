@@ -8,7 +8,7 @@ import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { ballInventory } from './vault.mjs';
 import { installPackaging } from './packaging.mjs';
-import { prizeArt } from './products.mjs';
+import { prizeArt, readyProducts } from './products.mjs';
 
 const key = 'booster-math-room-v1';
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -124,7 +124,7 @@ function piece(item, resume) {
   const command = group === 'prop' ? '' : `data-act="${ball ? 'summon/' + style.id : action}"`;
   const art = ball
     ? `<span class="ball-count">${counterBall(id)}<b aria-hidden="true"></b></span>`
-    : sprite(rect, path);
+    : sprite(rect, path) + (item.plate || '');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
     <span class="piece-art">${art}${group === 'prop' ? propEffect(item) : ''}</span>
   </button>`;
@@ -172,7 +172,21 @@ function stashTile({ pack, product, left, action }) {
 export function showStash(s, page = 0) {
   const dialog = document.querySelector('[data-window=stats]');
   const list = dialog.querySelector('.summon-list');
-  const rows = s.summons.map((item, i) => ({ ...item, action: 'open-summon/' + i }));
+  // Keep the saved index for each prize even when a newer single pack is first.
+  const rows = [], singles = [];
+  s.summons.forEach((item, i) => {
+    const group = productFor(item.product).count > 1 ? rows : singles;
+    group.push({ ...item, action: 'open-summon/' + i });
+  });
+  // Shelf unlocks share the shelf's remaining packs and selected set.
+  for (const item of readyProducts(s)) {
+    if (item.count === 1) continue;
+    rows.push({
+      pack: s.selected, product: item.id, left: item.count - (s.productOpens[item.id] ?? 0),
+      action: 'stash-product/' + item.id,
+    });
+  }
+  rows.push(...singles);
   const rounds = new Map();
   for (const { id } of s.packs) rounds.set(id, (rounds.get(id) || 0) + 1);
   for (const [pack, left] of rounds)
@@ -273,18 +287,14 @@ function placement(item, pos, w, h) {
     y = h * .78;
   } else if (short) {
     const positions = {
-      shop: [.105,.17], rewards: [.29,.17], quests: [.49,.17], stash: [.69,.17],
+      shop: [.105,.17], stash: [.29,.17], quests: [.49,.17],
       bank: [.895,.055], cards: [.895,.14], gems: [.895,.225], badges: [.895,.31],
     };
     x = positions[id][0] * w;
     y = positions[id][1] * h;
   } else if (wide) {
     if (id === 'shop') y = .095 * h;
-    if (id === 'rewards') y = .24 * h;
-  }
-  if (!short && w / h > .82 && id === 'stash') {
-    x = w * .72;
-    y = h * .30;
+    if (id === 'stash') y = .24 * h;
   }
   // Keep the three buttons level when a short screen brings the dock up.
   const boundary = h - Math.max(inRow && short ? 48 : 52, h * .115);
@@ -417,7 +427,7 @@ class CollectorDesk extends HTMLElement {
       if (id === 'shop') {
         box.y = Math.max(box.y, this.points.offsetTop + this.points.offsetHeight + 4 + box.h / 2);
       }
-      if (id === 'rewards' && !(w / h > 1.25 && h < 520)) {
+      if (id === 'stash' && !(w / h > 1.25 && h < 520)) {
         const shop = this.boxes.get('shop');
         box.y = Math.max(box.y, shop.y + (shop.h + box.h) / 2 + 5);
       }

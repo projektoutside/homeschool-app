@@ -168,6 +168,7 @@ async function mainJourney() {
     await click(p, 'home');
     await click(p, 'play');
     await click(p, 'subject/math');
+    await click(p, 'gym-map/0');
     await click(p, 'gym-level/1');
     assert.match(await p.locator('.gym-invite').innerText(), /ends your saved round/);
     await p.getByRole('button', { name: 'Close' }).click();
@@ -191,6 +192,7 @@ async function mainJourney() {
     assert.doesNotMatch(await p.locator('main').innerText(), /mystery ball/i);
     await click(p, 'home');
     await p.reload();
+    await click(p, 'quests');
     await click(p, 'achievements');
     await click(p, 'packs');
     await click(p, 'bank-open');
@@ -309,6 +311,7 @@ async function mainJourney() {
       () => document.querySelector('[data-field=selected]').value === 'ja_S12a',
     );
     await click(p, 'home');
+    await click(p, 'quests');
     await click(p, 'achievements');
     await click(p, 'packs');
     await click(p, 'products');
@@ -343,7 +346,7 @@ async function mainJourney() {
         return image.naturalWidth > 0;
       }, asset));
     await click(p, 'subject/math');
-    await pageIs(p, 'gym');
+    await pageIs(p, 'leaders');
     await click(p, 'choose');
     await click(p, 'lessons');
     await click(p, 'mode/add');

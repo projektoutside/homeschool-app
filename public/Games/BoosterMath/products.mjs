@@ -1,6 +1,11 @@
 import { escapeText, photoIds, setById } from './library.mjs';
 import { packagingPreview } from './packaging.mjs';
-import { productFor } from './catalog.mjs';
+import { productFor, products } from './catalog.mjs';
+
+export const readyProducts = (s) =>
+  products.filter(
+    (p) => s.solved >= p.unlock && (s.productOpens[p.id] ?? 0) < p.count,
+  );
 
 // Visible wrapper edges in the supplied photos, as percentages of the original.
 // Leave custom uploads untouched, even when they share the same set ID.

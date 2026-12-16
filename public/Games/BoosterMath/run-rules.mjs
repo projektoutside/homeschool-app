@@ -29,7 +29,7 @@ export const difficulties = [
 export const operators = ['add', 'sub', 'mul', 'div'];
 export const levelsPerMap = 7;
 export const gymMaps = [
-  { name: 'Math Gym', master: 'Gym Master', theme: '', intro: 'Clear all 6 levels to challenge me!' },
+  { name: 'Math Gym', master: 'Master Leo', theme: '', intro: 'Clear all 6 levels to challenge me!' },
   { name: 'Frost Peak', master: 'Master Skye', theme: ' frost', intro: 'Climb six trails to face me at the summit!' },
   { name: 'Ember Isle', master: 'Master Kai', theme: ' ember', intro: 'Cross six trails to reach my fire temple!' },
 ];
@@ -40,23 +40,24 @@ export const gymLevels = [
   { name: 'Multiplication', ops: ['mul'], depth: 0 },
   { name: 'Division', ops: ['div'], depth: 0 },
   { name: 'Multiply & divide', ops: ['mul', 'div'], depth: 1 },
-  { name: 'Gym Master', ops: operators, depth: 1, boss: true },
+  { ops: operators, depth: 1, boss: true },
   { name: 'Snow Trail', ops: operators, depth: 1, totals: [25, 40], factors: [4, 7] },
   { name: 'Ice Bridge', ops: operators, depth: 1, totals: [35, 55], factors: [4, 8] },
   { name: 'Snowdrift', ops: operators, depth: 2, totals: [45, 70], factors: [5, 9] },
   { name: 'Crystal Pass', ops: operators, depth: 2, totals: [55, 85], factors: [6, 10] },
   { name: 'Glacier', ops: operators, depth: 2, totals: [65, 100], factors: [7, 11] },
   { name: 'High Ridge', ops: operators, depth: 3, totals: [85, 125], factors: [8, 12] },
-  { name: 'Master Skye', ops: operators, depth: 3, totals: [100, 150], factors: [9, 13], boss: true },
+  { ops: operators, depth: 3, totals: [100, 150], factors: [9, 13], boss: true },
   { name: 'Sunset Bay', ops: operators, depth: 3, totals: [125, 180], factors: [10, 14] },
   { name: 'Palm Grove', ops: operators, depth: 3, totals: [150, 210], factors: [11, 15] },
   { name: 'Ash Falls', ops: operators, depth: 3, totals: [180, 250], factors: [12, 16] },
   { name: 'Lava Bridge', ops: operators, depth: 3, totals: [210, 300], factors: [13, 17] },
   { name: 'Flame Pass', ops: operators, depth: 3, totals: [250, 360], factors: [14, 18] },
   { name: 'Crater Rim', ops: operators, depth: 3, totals: [300, 425], factors: [15, 19] },
-  { name: 'Master Kai', ops: operators, depth: 3, totals: [360, 500], factors: [16, 20], boss: true },
+  { ops: operators, depth: 3, totals: [360, 500], factors: [16, 20], boss: true },
 ].map((stage, index) => ({
   ...stage, level: index + 1, map: Math.floor(index / levelsPerMap),
+  name: stage.boss ? gymMaps[Math.floor(index / levelsPerMap)].master : stage.name,
   base: 10 + 2 * index,
   count: stage.boss ? 10 : 5, goal: stage.boss ? 8 : 4,
 }));

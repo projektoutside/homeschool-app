@@ -45,6 +45,10 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.waitForSelector('#shell[aria-busy=false]');
     };
     const page = (id) => p.waitForSelector('#shell[data-page=' + id + ']');
+    const achievements = async () => {
+      await tap('quests');
+      await tap('achievements');
+    };
     const text = (sel) => p.locator(sel).first().innerText();
     const shot = async (label) => {
       for (const [width, height] of sizes) {
@@ -62,15 +66,15 @@ for (const engine of [chromium, webkit, firefox]) {
           metrics.slice(0, 3).every((n) => n <= 1),
           [label, width, engine.name(), metrics].join(' '),
         );
-        if (['campus', 'gym', 'frost', 'ember', 'gym-board', 'gym-finish', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
+        if (['campus', 'leaders', 'gym', 'frost', 'ember', 'gym-board', 'gym-finish', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
           assert.ok(
             metrics[3] <= 1,
             [label, width, height, metrics[3], 'extra vertical space'].join(
               ' ',
             ),
           );
-        if (['campus', 'gym', 'frost', 'ember'].includes(label)) {
-          const covered = await p.locator('.campus-building, .campus-home, .gym-map button').evaluateAll(buttons =>
+        if (['campus', 'leaders', 'gym', 'frost', 'ember'].includes(label)) {
+          const covered = await p.locator('.campus-building, .campus-home, .leader-picker button, .gym-map button').evaluateAll(buttons =>
             buttons.filter(button => {
               const parts = [button, ...button.querySelectorAll('.campus-sign, .campus-master, .gym-node span, b')];
               return parts.some(el => {
@@ -132,11 +136,19 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('campus');
     }
     await tap('subject/math');
+    await page('leaders');
+    await shot('leaders');
+    assert.deepEqual(await p.locator('.leader-info b').allTextContents(), ['Master Leo', 'Master Skye', 'Master Kai']);
+    await p.locator('.leader-face').nth(1).tap();
+    assert.match(await text('.gym-invite p'), /Beat Master Leo at level 7/);
+    await p.getByRole('button', {name:'Close'}).tap();
+    await p.locator('.leader-face').first().tap();
     await page('gym');
     await shot('gym');
     assert.equal(await p.locator('.gym-node:disabled').count(), 6);
     await tap('gym-level/1');
     await p.getByRole('button', { name: 'Close' }).tap();
+    await tap('leaders');
     await tap('campus');
     await p.locator('[data-subject=math] .campus-sign').tap();
     await tap('choose');
@@ -193,7 +205,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.match(await text('.run-data'), /100%/);
     await p.reload();
     await page('home');
-    await tap('achievements');
+    await achievements();
     await tap('vault');
     assert.equal(await text('[data-act=last-result]'), 'Last round');
     await tap('last-result');
@@ -209,7 +221,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('confirm');
     await tap('home');
     assert.deepEqual(await counters(), expected.map((n) => '×' + n));
-    await tap('achievements');
+    await achievements();
     await tap('vault');
     await shot('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
@@ -252,7 +264,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('market');
     await tap('buy/frost');
     await tap('home');
-    await tap('achievements');
+    await achievements();
     await tap('packs');
     await tap('bank-open');
     await tap('tear');
@@ -276,12 +288,13 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.locator('#shell').getAttribute('data-sleeve'),
       'frost',
     );
-    await tap('achievements');
+    await achievements();
     await tap('vault');
     assert.match(await text('.wallet'), /0\/25/);
     await tap('home');
     await tap('play');
     await tap('subject/math');
+    await tap('gym-map/0');
     // Free Play wins haven't opened any of the six gates.
     assert.equal(await p.locator('.gym-node:enabled').count(), 1);
     const lastLevel = engine === chromium ? 7 : 2;
@@ -322,7 +335,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await p.reload();
         await page('home');
         const credited = await counters();
-        await tap('achievements');
+        await achievements();
         await tap('vault');
         assert.equal(await text('[data-act=last-result]'), 'Reveal your mystery ball');
         await tap('last-result');
@@ -351,10 +364,11 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('gym');
       assert.equal(await p.locator('.gym-node.cleared').count(), level);
     }
+    await tap('leaders');
     await tap('campus');
     await tap('home');
     assert.deepEqual(await counters(), expected.map(n => '×' + n));
-    await tap('achievements');
+    await achievements();
     await tap('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
     console.log(engine.name(), 'gym lock, pause, reload and progression passed');
@@ -375,6 +389,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.reload();
       await tap('play');
       await tap('subject/math');
+      await tap('gym-map/1');
       assert.equal(await text('#gym-title'), 'Frost Peak');
       assert.equal(await visible('gym-map/2').count(), 0);
       await tap('gym-level/14');
@@ -400,6 +415,7 @@ for (const engine of [chromium, webkit, firefox]) {
       assert.equal(await text('.final-score'), '291');
       await tap('gym');
       assert.ok(await visible('gym-level/16').isEnabled());
+      await tap('leaders');
       await tap('campus');
       await tap('home');
       console.log('Frost Peak to Ember Isle, score scaling and map switching passed');
@@ -417,7 +433,7 @@ for (const engine of [chromium, webkit, firefox]) {
         });
       await tap('confirm');
       await page('home');
-      await tap('achievements');
+      await achievements();
       await tap('vault');
       for (const id of ['b00', 'b01', 'b02', 'b03', 'b04', 'b05'])
         await tap('craft/' + id);
@@ -443,7 +459,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await answer();
       await tap('hold');
       await tap('home');
-      await tap('achievements');
+      await achievements();
       await tap('vault');
       assert.equal(await visible('wear/b05').innerText(), 'Unequip');
       assert.deepEqual(errors, []);

@@ -12,7 +12,7 @@ import {
   boosterTiers,
 } from './catalog.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { productArt, productKey } from './products.mjs';
+import { productArt, productKey, readyProducts } from './products.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
@@ -178,10 +178,6 @@ function difficulty(s, u) {
     `<div class="stack">${levels.map((name, i) => btn(`<span>${name}</span><small>${['Small numbers', 'Build fluency', 'Larger numbers', 'Complex problems', 'Advanced problems'][i]}</small>`, 'depth/' + i, 'choice ' + (i === s.settings.difficulty ? 'chosen' : ''))).join('')}</div>`
   );
 }
-const readyProducts = (s) =>
-  products.filter(
-    (p) => s.solved >= p.unlock && (s.productOpens[p.id] ?? 0) < p.count,
-  );
 function shelfLink(s) {
   const ready = readyProducts(s).length;
   return btn(
@@ -536,7 +532,7 @@ function unlocked(s, u) {
     )
   );
 }
-function reveal(s) {
+function reveal(s, u) {
   const v = s.reveal,
     tossed = v.items.filter(i => i.tossed).length,
     product = productFor(v.product),
@@ -575,7 +571,7 @@ function reveal(s) {
       (v.summoned
         ? (remaining ? btn('Open next pack · ' + remaining.left, 'next-summon', 'wide') : '') +
           btn('Back to Stash', 'results-stash', 'wide')
-        : product
+        : product && !u.productFromStash
         ? btn('Back to ' + product.name, 'results-product', 'wide')
         : btn('Back to Stash', 'results-stash', 'wide')) +
       btn('My Cards', 'results-album', 'gold wide') +
@@ -1101,7 +1097,7 @@ export function screen(s, u) {
     case 'unlocked':
       return unlocked(s, u);
     case 'reveal':
-      return reveal(s);
+      return reveal(s, u);
     case 'prints':
       if (u.dex === 'packs') return `<div class="dex-packs">${packGallery(s, true)}</div>`;
       return (

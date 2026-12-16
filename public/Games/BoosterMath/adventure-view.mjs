@@ -73,6 +73,51 @@ const playerEmblem = j => j.equipped.ball
   ? sphere(byId[j.equipped.ball], j.equipped.trim)
   : '<span class="gem-orb">' + gymMaster + '</span>';
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h-3V7a3 3 0 0 0-6 0v3zM4 10h16v12H4zM11 14v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></svg>';
+function gymAction(s) {
+  const saved = s.journey.run || s.session || (s.reveal && s.reveal.phase !== 'results');
+  return saved ? button('Resume', 'resume') : button('Free Play', 'choose');
+}
+
+function leaderHint(map, j) {
+  if (!gymOpen(j, map * levelsPerMap + 1))
+    return 'Beat level ' + map * levelsPerMap;
+  const saved = gymStage(j.run?.gymLevel);
+  if (saved && saved.map !== map) return 'Finish level ' + saved.level + ' first';
+}
+
+export function leaderPreview(map, j) {
+  const { master, name, theme } = gymMaps[map];
+  const hint = gymOpen(j, map * levelsPerMap + 1) ? leaderHint(map, j)
+    : 'Beat ' + gymMaps[map - 1].master + ' at level ' + map * levelsPerMap;
+  return `<div class="gym-invite${theme}">${gymMaster}
+    <strong>${name}</strong><h2>${master}</h2>
+    <p>${hint}. Then come challenge me!</p></div>`;
+}
+
+function leaders(s) {
+  const j = s.journey;
+  const wins = j.gymWins?.length ?? 0;
+  const tiles = gymMaps.map(({ name, master, theme }, map) => {
+    const first = map * levelsPerMap + 1, last = first + levelsPerMap - 1;
+    const hint = leaderHint(map, j);
+    const status = hint ? lock + hint : j.run?.gymLevel ? 'Resume level ' + j.run.gymLevel
+      : wins >= last ? '★ Play again' : 'Play level ' + (wins + 1);
+    return button(
+      `<span class="leader-face">${gymMaster}</span>
+       <span class="leader-info"><small>${name}</small><b>${master}</b>
+       <span>Levels ${first}–${last}</span></span>
+       <span class="leader-status">${status}${hint ? '' : ' ›'}</span>`,
+      'gym-map/' + map, 'leader-card' + theme + (hint ? ' gated' : ''),
+      hint ? 'aria-haspopup="dialog"' : '',
+    );
+  }).join('');
+  return `<section class="leader-picker" aria-labelledby="leader-title">
+    <header>${button('‹ Gyms', 'campus')}<span>Math</span>${gymAction(s)}</header>
+    <h1 id="leader-title">Choose a leader</h1>
+    <div class="leader-list">${tiles}</div>
+  </section>`;
+}
+
 function gym(s, u = {}) {
   const j = s.journey;
   const wins = j.gymWins ?? [];
@@ -84,7 +129,6 @@ function gym(s, u = {}) {
   const cleared = Math.min(wins.length - offset, levelsPerMap);
   const next = stages[cleared];
   const openingPack = s.reveal && s.reveal.phase !== 'results';
-  const saved = j.run || s.session || openingPack;
   const inGym = j.run?.gymLevel;
   const active = openingPack ? null : inGym || next?.level;
   const message = openingPack ? 'Finish opening your pack!'
@@ -110,8 +154,8 @@ function gym(s, u = {}) {
   }).join('');
   return `<section class="gym-map${theme}" aria-labelledby="gym-title">
     <div class="gym-trail">${nodes}</div>
-    <header>${button('‹ Gyms', 'campus')}<h1 id="gym-title">${name}</h1>
-      ${saved ? button('Resume', 'resume') : button('Free Play', 'choose')}</header>
+    <header>${button('‹ Leaders', 'leaders')}<h1 id="gym-title">${name}</h1>
+      ${gymAction(s)}</header>
     ${!inGym && map > 0 ? button('‹ ' + gymMaps[map - 1].name, 'gym-map/' + (map - 1), 'gym-switch') : ''}
     ${!inGym && map < furthest ? button(gymMaps[map + 1].name + ' ›', 'gym-map/' + (map + 1), 'gym-switch forward') : ''}
     <div class="gym-guide">${gymMaster}<div>
@@ -478,6 +522,7 @@ function store(s) {
 export const jar = () =>
   '<span class="firefly-jar" aria-hidden="true"><i></i><i></i><i></i></span>';
 export const adventureViews = {
+  leaders,
   gym,
   choose,
   level,

@@ -13,7 +13,7 @@ import {
   unfreeze,
   submit,
 } from './sprint.mjs';
-import { adventureViews, comboPrompt, scoring, odds, packOdds, gymInvite } from './adventure-view.mjs';
+import { adventureViews, comboPrompt, scoring, odds, packOdds, gymInvite, leaderPreview } from './adventure-view.mjs';
 import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
 import { byId, goods, tiers, pace, levelsPerMap, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
@@ -172,11 +172,15 @@ export function adventureController({
         break;
       case 'gym-map': {
         const map = Number(arg);
-        if (['gym', 'finish'].includes(u.page) && !r?.gymLevel && Number.isInteger(map) &&
-            gymOpen(j, map * levelsPerMap + 1)) {
-          u.gymMap = map;
-          route('gym');
+        const first = map * levelsPerMap + 1;
+        if (!['leaders', 'gym', 'finish'].includes(u.page) || !Number.isInteger(map) || !gymStage(first)) break;
+        const savedMap = gymStage(r?.gymLevel)?.map;
+        if (!gymOpen(j, first) || (savedMap != null && savedMap !== map)) {
+          if (u.page === 'leaders') modal(leaderPreview(map, j));
+          break;
         }
+        u.gymMap = map;
+        route('gym');
         break;
       }
       case 'gym-level': {
@@ -191,7 +195,7 @@ export function adventureController({
           gymInvite(stage, j.gymWins?.[stage.level - 1], replace),
           () => launch(stage.ops[0], stage.depth, 'practice', stage.level, replace),
           replace ? 'End round &amp; start level ' + stage.level
-            : stage.boss ? (stage.map ? 'Challenge ' + stage.name : 'Challenge the Gym Master')
+            : stage.boss ? 'Challenge ' + stage.name
             : 'Start level ' + stage.level,
         );
         break;

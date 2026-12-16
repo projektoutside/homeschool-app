@@ -98,7 +98,7 @@ for (const engine of [chromium, webkit]) {
     await tap('stash-page/0');
     const art = page.locator('.stash-art > .product-art:first-child .desk-package');
     assert.deepEqual(await art.evaluateAll(nodes => nodes.map(n => [n.dataset.shape, n.dataset.packSet])),
-      [...data.summons.map(p => [p.product, p.pack]), ['booster','base1']]);
+      [...data.summons.slice(2), ...data.summons.slice(0, 2)].map(p => [p.product, p.pack]).concat([['booster','base1']]));
     await tap('open-summon/4');
     const foil = page.locator('.opening .desk-package');
     assert.equal(await foil.getAttribute('data-pack-set'), 'ja_S12a');
@@ -237,6 +237,7 @@ for (const engine of [chromium, webkit]) {
     await tap('home');
     await tap('play');
     await tap('subject/math');
+    await tap('gym-map/0');
     await page.locator('#shell[data-page=gym]').waitFor();
     assert.deepEqual((await progress()).reveal, saved.reveal);
     await tap('choose');
@@ -283,6 +284,21 @@ for (const engine of [chromium, webkit]) {
     await tap('stash');
     await emptyStash();
     assert.equal((await progress()).opened, 15, 'past draws are saved but stay out of the bag');
+    // A nearly exhausted Collector Shelf reward must have just one shared opening left.
+    await page.evaluate(async () => {
+      await (await import('./store.mjs')).transaction(s => {
+        s.solved = 15;
+        s.productOpens.blister = 2;
+      });
+    });
+    await page.reload();
+    await tap('stash');
+    assert.equal(await stash.locator('.summon-list button').count(), 1);
+    await tap('stash-product/blister');
+    await tap('all');
+    await tap('results-stash');
+    await emptyStash();
+    assert.equal((await progress()).productOpens.blister, 3);
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'unopened packs, empty stash, card backs, binder, confirmed tossing, reload and Pokédex passed');
   } finally {

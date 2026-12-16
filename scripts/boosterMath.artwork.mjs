@@ -132,6 +132,7 @@ async function catalogJourney() {
     await p.locator('[data-window="showcase"] [data-desk="close"]').click();
     await fit(p, 'art-home-390');
 
+    await click(p, 'quests');
     await click(p, 'achievements');
     await click(p, 'packs');
     await pageIs(p, 'packs');
@@ -347,6 +348,7 @@ async function catalogJourney() {
       await pageIs(p, 'home');
       await sleep(80);
       await fit(p, 'art-home-' + width + 'x' + height);
+      await click(p, 'quests');
       await click(p, 'achievements');
       await click(p, 'packs');
       await pageIs(p, 'packs');
@@ -631,6 +633,7 @@ async function bundledJourney() {
       buffer: Buffer.from(JSON.stringify(fixture)),
     });
     await click(p, 'confirm');
+    await click(p, 'quests');
     await click(p, 'achievements');
     await click(p, 'packs');
     await p.locator('.carousel > .pack .wrapper local-photo img').waitFor();

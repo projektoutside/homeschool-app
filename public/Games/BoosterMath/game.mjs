@@ -117,7 +117,7 @@ function scheduleAdvance() {
 }
 function draw() {
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
-  const focus=['campus','gym','board','finish'].includes(u.page);
+  const focus=['campus','leaders','gym','board','finish'].includes(u.page);
   if (
     (u.page === 'round' && !state.session) ||
     (u.page === 'reveal' && !state.reveal)
@@ -271,6 +271,7 @@ function cleanHelp() {
 const pages = [
   'home',
   'campus',
+  'leaders',
   'gym',
   'products',
   'prints',
@@ -287,7 +288,7 @@ async function act(action, button) {
   const [key, arg] = action.split('/');
   const n = Number(arg);
   // Visiting the gym map alone keeps the last pack summary available.
-  if (u.page === 'gym' && ['choose', 'resume'].includes(key) &&
+  if (['gym', 'leaders'].includes(u.page) && ['choose', 'resume'].includes(key) &&
       state.reveal?.phase === 'results')
     await change(s => { if (s.reveal?.phase === 'results') s.reveal = null; });
   if(await adventure.act(key,arg,button)) return;
@@ -376,6 +377,7 @@ async function act(action, button) {
       showStash(state, n);
       break;
     case 'stash-open':
+    case 'stash-product':
     case 'open-summon':
       if (state.reveal && state.reveal.phase !== 'results') {
         resume();
@@ -385,8 +387,10 @@ async function act(action, button) {
       await change(s => {
         if (s.reveal?.phase === 'results') s.reveal = null;
         if (key === 'stash-open') openPack(s, arg, Math.random, photoIds);
+        else if (key === 'stash-product') openProduct(s, arg, Math.random, photoIds);
         else openSummon(s, n, Math.random, photoIds);
       });
+      u.productFromStash = key === 'stash-product';
       resume();
       break;
     case 'summon': {
@@ -528,7 +532,7 @@ async function act(action, button) {
       if (arg !== 'math') return modal(subjectPreview(arg));
       u.practice = false;
       u.gymMap = undefined;
-      return route('gym');
+      return route('leaders');
     case 'play':
       if (u.page === 'home') return route('campus');
       if (state.session || state.reveal || state.journey.run) resume();
@@ -618,6 +622,7 @@ async function act(action, button) {
       break;
     case 'open-product':
       await change((s) => openProduct(s, arg, Math.random, photoIds));
+      u.productFromStash = false;
       resume();
       break;
     case 'packs':
@@ -1109,8 +1114,8 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
-  if (['campus', 'gym'].includes(u.page) && !dialog.open && e.key === 'Escape' && !e.repeat)
-    run(u.page === 'gym' ? 'campus' : 'home');
+  if (['campus', 'leaders', 'gym'].includes(u.page) && !dialog.open && e.key === 'Escape' && !e.repeat)
+    run({ gym: 'leaders', leaders: 'campus', campus: 'home' }[u.page]);
   if (u.page === 'detail' && u.zoom && e.key === 'Escape' && !dialog.open)
     main.querySelector('.detail-art.zoom')?.click();
   if (u.page!=='board'||dialog.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;

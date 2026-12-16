@@ -3,7 +3,7 @@ import { makePng } from './boosterMath.fixtures.mjs';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/').href;
 const sizes = [
-  [320,568], [390,844], [844,390], [768,1024], [1024,768], [1295,701],
+  [320,568], [384,824], [393,852], [390,844], [844,390], [768,1024], [1024,768], [1295,701],
   [1440,900], [1086,1448], [390,844],
 ];
 
@@ -21,7 +21,7 @@ for (const engine of [chromium, webkit]) {
     const style = p.locator('[data-window=style]');
     const shop = p.locator('[data-window=shop][open]');
     const category = name => shop.getByRole('button', {name, exact:true}).tap();
-    const routes = {shop:'products', quests:'quests', rewards:'achievements',
+    const routes = {shop:'products', quests:'quests',
       binder:'collection', play:'campus', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
     const locked = [...Object.keys(routes), 'stash', ...counters];
@@ -53,6 +53,9 @@ for (const engine of [chromium, webkit]) {
     };
     await p.goto(url);
     await home();
+    assert.equal(await piece('rewards').count(), 0);
+    assert.equal(await p.getByRole('button', {name:'Stash', exact:true}).count(), 1);
+    assert.equal(await p.locator('.room-piece.shortcut').count(), 6);
     for (const [width,height] of sizes) {
       await p.setViewportSize({width,height});
       await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -83,6 +86,11 @@ for (const engine of [chromium, webkit]) {
       assert.ok(row.every(r => r.y + r.height < dock.y), 'buttons clear the bottom controls');
       const points = await p.locator('.desk-points').boundingBox();
       assert.ok(points.y + points.height <= (await piece('shop').boundingBox()).y, 'points above shop');
+      const chest = await piece('stash').boundingBox();
+      const store = await piece('shop').boundingBox();
+      assert.ok(chest.x + chest.width / 2 < width / 2, 'single Stash on the left');
+      if (height >= 520 || width / height <= 1.25)
+        assert.ok(chest.y >= store.y + store.height, 'chest below the shop');
       await piece('shop').tap();
       assert.deepEqual(await shop.locator('.shop-name').allTextContents(), ['Props', 'Wallpaper', 'Poke Balls', 'Card Packs']);
       assert.ok(await shop.evaluate(d => d.scrollWidth <= d.clientWidth + 1 && d.scrollHeight <= d.clientHeight + 1), 'shop fits ' + width);
@@ -245,7 +253,7 @@ for (const engine of [chromium, webkit]) {
       await p.screenshot({path: process.env.BOOSTER_QA + '/custom-' + engine.name() + '.jpg'});
     await p.setViewportSize({width:844,height:390});
     await p.waitForFunction(() => document.querySelector('[data-piece=lamp]').getBoundingClientRect().x > 350);
-    for (const id of ['shop','rewards','quests','stash','binder','play','dex']) {
+    for (const id of ['shop','quests','stash','binder','play','dex']) {
       await piece(id).tap({trial:true});
     }
     await p.setViewportSize({width:390,height:844});
