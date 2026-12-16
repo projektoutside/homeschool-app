@@ -42,7 +42,7 @@ export function startRun(s, mode, depth, style, now, gymLevel) {
     return false;
   s.journey.run = {
     clockVersion: 2,
-    ...(gymLevel ? { gymLevel } : {}),
+    ...(gymLevel ? { gymLevel, gymScoring: 2 } : {}),
     mode,
     depth,
     style,
@@ -162,7 +162,8 @@ export function scoreRun(run) {
     next: null,
     lastTime: 0,
   };
-  const base = difficulties[run.depth].base;
+  // Saved answers are replayed on every load. Keep the old rate for unfinished rounds.
+  const base = run.gymScoring === 2 ? gymStage(run.gymLevel).base : difficulties[run.depth].base;
   const timedCombo = hasComboClock(run);
   for (const [pick, at] of run.answers) {
     if (
@@ -252,6 +253,7 @@ export function validRun(r) {
   if (
     !r ||
     (r.clockVersion !== undefined && r.clockVersion !== 2) ||
+    (r.gymScoring !== undefined && (r.gymScoring !== 2 || !r.gymLevel)) ||
     !validChallenge(r) ||
     !Number.isSafeInteger(r.seed) ||
     r.seed < 0 ||

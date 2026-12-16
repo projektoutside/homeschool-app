@@ -74,11 +74,12 @@ test('each gym requires six distinct wins and its master unlocks the next map or
   delete s.journey.gymWins; // A save from before the gym.
   const launch = stage => startRun(s, stage.ops[0], stage.depth, 'practice', 10000, stage.level);
   const boss = gymLevels.at(-1);
-  assert.deepEqual(gymLevels.filter(stage => stage.boss).map(stage => stage.level), [7, 14]);
+  assert.deepEqual(gymLevels.filter(stage => stage.boss).map(stage => stage.level), [7, 14, 21]);
   const roundTrip = () => {
     const { journey, ...save } = structuredClone(s);
     save.settings.journey = savedJourney(journey);
     assert.ok(save.settings.journey.gymWins?.length <= 7 || !journey.gymWins);
+    assert.ok((save.settings.journey.gymExtension?.wins.length ?? 0) <= 7);
     assert.deepEqual(migrate(save).journey, journey);
   };
   assert.ok(valid(s));
@@ -93,20 +94,25 @@ test('each gym requires six distinct wins and its master unlocks the next map or
     for (let i = 0; i < stage.count; i++) {
       seen.add(scoreRun(r).next.expression.split(' ')[1]);
       solve(r, i < correct);
+      if (i === 0) assert.equal(scoreRun(r).points, 10 + 2 * (stage.level - 1));
     }
     assert.equal(seen.size, stage.ops.length);
     assert.ok(valid(s));
     const before = structuredClone(s.journey.draws);
-    const winsBall = [7, 14].includes(stage.level) && correct >= 8;
+    const winsBall = [7, 14, 21].includes(stage.level) && correct >= 8;
+    const balance = s.journey.points;
     const result = end(s, r, () => {
       assert.ok(winsBall, 'only a win against the Gym Master may roll a ball');
       return 0;
     });
     assert.equal(result.correct, correct);
+    assert.equal(result.earned, s.journey.points - balance);
+    assert.equal(result.points, scoreRun(r).points);
+    assert.ok(result.earned >= result.points);
     const finish = adventureViews.finish(s, { badgeLabels: {} });
     const advance = correct >= stage.goal && !stage.boss;
     assert.equal(finish.includes('data-act="next-level"'), advance);
-    assert.equal(finish.includes('Next Map'), stage.level === 7 && winsBall);
+    assert.equal(finish.includes('Next Map'), stage.level < 21 && winsBall);
     if (advance) assert.ok(finish.indexOf('Next Level') < finish.indexOf('Gym Map'));
     assert.equal(!!result.drop, winsBall);
     assert.equal(summonView(s, result).includes('Mystery ball'), winsBall);
@@ -120,16 +126,16 @@ test('each gym requires six distinct wins and its master unlocks the next map or
   for (const stage of gymLevels) {
     play(stage, stage.goal - 1);
     assert.equal(s.journey.gymWins?.length ?? 0, stage.level - 1);
-    if (stage.level < 14) assert.equal(launch(gymLevels[stage.level]), false);
+    if (stage.level < 21) assert.equal(launch(gymLevels[stage.level]), false);
     play(stage, stage.goal);
     assert.equal(s.journey.gymWins.length, stage.level);
     play(stage, stage.goal - 1);
     assert.equal(s.journey.gymWins[stage.level - 1], stage.goal);
     assert.ok(valid(migrate(JSON.parse(JSON.stringify(s)))));
   }
-  assert.equal(s.journey.gymWins.length, 14);
-  assert.equal(Object.keys(s.journey.gymRecords).length, 14);
-  assert.deepEqual(s.journey.draws, { red: 2 });
+  assert.equal(s.journey.gymWins.length, 21);
+  assert.equal(Object.keys(s.journey.gymRecords).length, 21);
+  assert.deepEqual(s.journey.draws, { red: 3 });
   assert.ok(launch(boss));
   const forged = structuredClone(s);
   forged.journey.gymWins = [5, 5, 5, 5, 5];
@@ -140,7 +146,7 @@ test('each gym requires six distinct wins and its master unlocks the next map or
   s.journey.gymWins[3] = 2;
   assert.equal(valid(s), false);
 });
-test('a previous champion enters Frost Peak and each trail raises the math ranges', () => {
+test('saved champions open the newest map and each trail raises the math ranges', () => {
   const s = fresh();
   s.journey.rounds = 7;
   s.journey.gymWins = [4, 4, 4, 4, 4, 4, 8];
@@ -149,6 +155,11 @@ test('a previous champion enters Frost Peak and each trail raises the math range
   assert.doesNotMatch(adventureViews.gym(s, { gymMap: 0 }), /gym-level\/8/);
   let prev = { totals: [0, 30], factors: [0, 6] };
   for (const stage of gymLevels.slice(7)) {
+    if (stage.level === 15) {
+      assert.match(adventureViews.gym(migrate(s)), /Level 15 · Sunset Bay · ready/);
+      assert.match(adventureViews.gym(s), /Level 21 · Master Kai · locked/);
+      assert.match(adventureViews.gym(s, { gymMap: 1 }), /gym-map\/0.*\n.*gym-map\/2/);
+    }
     for (const key of ['totals', 'factors']) {
       assert.ok(stage[key][0] >= prev[key][0]);
       assert.ok(stage[key][1] > prev[key][1]);
@@ -178,6 +189,33 @@ test('a previous champion enters Frost Peak and each trail raises the math range
   }
   s.journey.gymRecords = { '014': 0 };
   assert.equal(valid(s), false);
+});
+test('new gym runs scale points, keep bonuses, and preserve earlier in-progress scores', () => {
+  const s = fresh();
+  s.journey.gymWins = gymLevels.slice(0, 20).map(stage => stage.goal);
+  s.journey.rounds = 20;
+  assert.ok(startRun(s, 'add', 3, 'practice', 10000, 14));
+  const skye = s.journey.run;
+  delete skye.gymScoring;
+  solve(skye);
+  assert.equal(scoreRun(skye).points, 24);
+  assert.equal(scoreRun(migrate(structuredClone(s)).journey.run).points, 24);
+  for (let i = 1; i < 10; i++) solve(skye);
+  assert.equal(end(s, skye, () => 0).points, 505);
+  assert.ok(startRun(s, 'add', 3, 'practice', 10000, 21));
+  const kai = s.journey.run;
+  for (const points of [50, 50, 75, 75, 100, 100, 200, 100, 100, 150]) {
+    solve(kai);
+    assert.equal(scoreRun(kai).last.points, points);
+  }
+  const result = end(s, kai, () => 0);
+  assert.equal(result.points, 1025);
+  assert.equal(s.journey.gymRecords[21], result.points);
+  assert.ok(valid(s));
+  const stored = savedJourney(s.journey);
+  assert.equal(stored.gymExtension2.last.gymLevel, 21);
+  stored.gymExtension.wins.pop();
+  assert.throws(() => migrate({ ...s, journey: stored }), /Invalid gym progress/);
 });
 test('all operation and difficulty pairs are reproducible, varied, accurate and bounded', () => {
   let checks = 0;

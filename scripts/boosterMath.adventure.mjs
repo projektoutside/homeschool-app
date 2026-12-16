@@ -62,14 +62,14 @@ for (const engine of [chromium, webkit, firefox]) {
           metrics.slice(0, 3).every((n) => n <= 1),
           [label, width, engine.name(), metrics].join(' '),
         );
-        if (['campus', 'gym', 'frost', 'gym-board', 'gym-finish', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
+        if (['campus', 'gym', 'frost', 'ember', 'gym-board', 'gym-finish', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
           assert.ok(
             metrics[3] <= 1,
             [label, width, height, metrics[3], 'extra vertical space'].join(
               ' ',
             ),
           );
-        if (['campus', 'gym', 'frost'].includes(label)) {
+        if (['campus', 'gym', 'frost', 'ember'].includes(label)) {
           const covered = await p.locator('.campus-building, .campus-home, .gym-map button').evaluateAll(buttons =>
             buttons.filter(button => {
               const parts = [button, ...button.querySelectorAll('.campus-sign, .campus-master, .gym-node span, b')];
@@ -364,6 +364,45 @@ for (const engine of [chromium, webkit, firefox]) {
       'timed pause and recover, practice, replay, sevens, loot, shop, inventory, sleeve, quests and 10 viewport widths passed',
     );
     if (engine === chromium) {
+      // Resume just before Skye's challenge and play through to the third map.
+      await p.evaluate(async () => {
+        const { transaction } = await import('./store.mjs');
+        await transaction(s => {
+          s.journey.gymWins.push(5, 5, 5, 5, 5, 5);
+          s.journey.rounds += 6;
+        });
+      });
+      await p.reload();
+      await tap('play');
+      await tap('subject/math');
+      assert.equal(await text('#gym-title'), 'Frost Peak');
+      assert.equal(await visible('gym-map/2').count(), 0);
+      await tap('gym-level/14');
+      await tap('confirm');
+      for (let i = 0; i < 10; i++) await answer();
+      await page('finish');
+      assert.equal(await text('.final-score'), '745');
+      assert.equal(await text('.finish-actions button'), 'Next Map');
+      await tap('gym-map/2');
+      assert.equal(await text('#gym-title'), 'Ember Isle');
+      assert.equal(await p.locator('.gym-node:disabled').count(), 6);
+      assert.ok(await visible('gym-level/21').isDisabled());
+      await shot('ember');
+      await tap('gym-map/1');
+      assert.ok(await visible('gym-map/0').isEnabled());
+      await tap('gym-map/2');
+      await tap('gym-level/15');
+      assert.match(await text('.gym-invite'), /38 points/);
+      await tap('confirm');
+      for (let i = 0; i < 5; i++) await answer();
+      await page('finish');
+      await noDraw();
+      assert.equal(await text('.final-score'), '291');
+      await tap('gym');
+      assert.ok(await visible('gym-level/16').isEnabled());
+      await tap('campus');
+      await tap('home');
+      console.log('Frost Peak to Ember Isle, score scaling and map switching passed');
       const data = fresh();
       data.journey.points = 50000;
       data.journey.shards = 500;

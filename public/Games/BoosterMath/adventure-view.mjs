@@ -75,9 +75,9 @@ const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0
 function gym(s, u = {}) {
   const j = s.journey;
   const wins = j.gymWins ?? [];
-  const unlocked = gymOpen(j, levelsPerMap + 1);
-  const map = gymStage(j.run?.gymLevel)?.map ?? (unlocked ? u.gymMap ?? 1 : 0);
-  const { name, master, theme } = gymMaps[map];
+  const furthest = Math.min(Math.floor(wins.length / levelsPerMap), gymMaps.length - 1);
+  const map = gymStage(j.run?.gymLevel)?.map ?? Math.min(u.gymMap ?? furthest, furthest);
+  const { name, master, theme, intro } = gymMaps[map];
   const offset = map * levelsPerMap;
   const stages = gymLevels.slice(offset, offset + levelsPerMap);
   const cleared = Math.min(wins.length - offset, levelsPerMap);
@@ -90,7 +90,7 @@ function gym(s, u = {}) {
     : inGym ? 'Ready to finish your round?'
     : !next ? 'You beat me! Pick any level for a rematch.'
     : next.boss ? 'Level ' + next.level + ' is open! Ready to face me?'
-    : !cleared ? (map ? 'Climb six trails to face me at the summit!' : 'Clear all 6 levels to challenge me!')
+    : !cleared ? intro
     : 'Nice work! ' + (6 - cleared) + ' more to go before we face off!';
   const nodes = stages.map(({ level, name, boss }) => {
     const won = level <= wins.length;
@@ -111,7 +111,8 @@ function gym(s, u = {}) {
     <div class="gym-trail">${nodes}</div>
     <header>${button('‹ Gyms', 'campus')}<h1 id="gym-title">${name}</h1>
       ${saved ? button('Resume', 'resume') : button('Free Play', 'choose')}</header>
-    ${unlocked && !inGym ? button(map ? '‹ Math Gym' : 'Frost Peak ›', 'gym-map/' + (1 - map), 'gym-switch') : ''}
+    ${!inGym && map > 0 ? button('‹ ' + gymMaps[map - 1].name, 'gym-map/' + (map - 1), 'gym-switch') : ''}
+    ${!inGym && map < furthest ? button(gymMaps[map + 1].name + ' ›', 'gym-map/' + (map + 1), 'gym-switch forward') : ''}
     <div class="gym-guide">${gymMaster}<div>
       <strong>${master} <small>${next ? cleared + ' / 6' : '★ Champion'}</small></strong>
       <p>${message}</p>
@@ -124,7 +125,8 @@ export function gymInvite(stage, best, replace) {
   return `<div class="gym-invite${gymMaps[stage.map].theme}">${gymMaster}
     <strong>Level ${stage.level} · ${stage.name}</strong>
     <h2>${task}</h2>
-    <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!</p>
+    <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!<br>
+      <b>${stage.base} points</b> per correct answer.</p>
     ${best ? '<small>Best so far · ' + best + ' / ' + stage.count + '</small>' : ''}
     ${replace ? '<p>Starting this level ends your saved round. Your cards and earned points stay safe.</p>' : ''}
   </div>`;
@@ -211,6 +213,7 @@ function board(s, u) {
     ? q.ok
       ? `${q.label || 'Great work!'} +${q.points}${q.extra ? ' · +' + q.extra + 's' : ''}`
       : `Good try! ${q.expression} = ${q.answer}`
+    : stage && !score.count && r.gymScoring === 2 ? 'Pick the answer · ' + stage.base + ' points'
     : comboPrompt(score, combo);
   return page(
     `<div class="run-header">${button('Ⅱ', 'hold', 'hold', 'aria-label="Pause round"')}${penalty ? `<b class="time-lost" role="status">−${penalty} ${penalty === 1 ? 'second' : 'seconds'}</b>` : `<b>${title}</b>`}
@@ -330,7 +333,7 @@ function ballRow(scope, value) {
   return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b>${value(b)}</b></div>`).join('')}</div>`;
 }
 export function odds() {
-  return `<h2>Mystery ball odds</h2><p>Beat a Gym Master at level 7 or 14 to win one Mystery Ball. You can win again in a rematch.</p>
+  return `<h2>Mystery ball odds</h2><p>Beat a Gym Master at level 7, 14 or 21 to win one Mystery Ball. You can win again in a rematch.</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
    <p>Tap a ball on your desk to use it. Each ball summons one item. You keep its design.</p>
    <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>

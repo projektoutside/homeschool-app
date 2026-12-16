@@ -29,8 +29,9 @@ export const difficulties = [
 export const operators = ['add', 'sub', 'mul', 'div'];
 export const levelsPerMap = 7;
 export const gymMaps = [
-  { name: 'Math Gym', master: 'Gym Master', theme: '' },
-  { name: 'Frost Peak', master: 'Master Skye', theme: ' frost' },
+  { name: 'Math Gym', master: 'Gym Master', theme: '', intro: 'Clear all 6 levels to challenge me!' },
+  { name: 'Frost Peak', master: 'Master Skye', theme: ' frost', intro: 'Climb six trails to face me at the summit!' },
+  { name: 'Ember Isle', master: 'Master Kai', theme: ' ember', intro: 'Cross six trails to reach my fire temple!' },
 ];
 export const gymLevels = [
   { name: 'Addition', ops: ['add'], depth: 0 },
@@ -47,8 +48,16 @@ export const gymLevels = [
   { name: 'Glacier', ops: operators, depth: 2, totals: [65, 100], factors: [7, 11] },
   { name: 'High Ridge', ops: operators, depth: 3, totals: [85, 125], factors: [8, 12] },
   { name: 'Master Skye', ops: operators, depth: 3, totals: [100, 150], factors: [9, 13], boss: true },
+  { name: 'Sunset Bay', ops: operators, depth: 3, totals: [125, 180], factors: [10, 14] },
+  { name: 'Palm Grove', ops: operators, depth: 3, totals: [150, 210], factors: [11, 15] },
+  { name: 'Ash Falls', ops: operators, depth: 3, totals: [180, 250], factors: [12, 16] },
+  { name: 'Lava Bridge', ops: operators, depth: 3, totals: [210, 300], factors: [13, 17] },
+  { name: 'Flame Pass', ops: operators, depth: 3, totals: [250, 360], factors: [14, 18] },
+  { name: 'Crater Rim', ops: operators, depth: 3, totals: [300, 425], factors: [15, 19] },
+  { name: 'Master Kai', ops: operators, depth: 3, totals: [360, 500], factors: [16, 20], boss: true },
 ].map((stage, index) => ({
   ...stage, level: index + 1, map: Math.floor(index / levelsPerMap),
+  base: 10 + 2 * index,
   count: stage.boss ? 10 : 5, goal: stage.boss ? 8 : 4,
 }));
 export const gymStage = level => Number.isInteger(level) && gymLevels[level - 1];

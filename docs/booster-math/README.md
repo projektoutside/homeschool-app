@@ -2,21 +2,25 @@
 
 Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play → Math**. Clear the first six levels with at least four correct answers out of five on each. At level 7, beat the Gym Master by answering at least eight of ten questions correctly. Gym levels have no time limit.
 
-Beating the first Gym Master unlocks **Frost Peak**. Choose **Next Map** or return through **Play → Math**. Players with a saved level 7 win can go straight there. Switch between maps with **Math Gym** or **Frost Peak**.
+Beating the first Gym Master unlocks **Frost Peak**. Choose **Next Map** or return through **Play → Math** to open your newest map. Use the map names at the top to revisit earlier gyms. Saved wins unlock new maps automatically.
 
 Levels 8–13 mix all four operations with bigger numbers on each trail. Get four out of five right on each to unlock level 14. At the summit, beat **Master Skye** with eight correct answers out of ten.
+
+Beating Master Skye opens **Ember Isle**. Get four out of five right on each of levels 15–20 to reach the fire temple. At level 21, **Master Kai** challenges you to get eight out of ten right. The final challenge uses addition and subtraction up to 500 and multiplication and division with factors up to 20.
 
 Choose **Free Play** for timed rounds, ten-question practice, the ×7 challenge and the original lessons.
 
 ## Points and discoveries
 
-Easy, Medium, Hard and Expert start at 10, 14, 18 and 24 points per correct answer. A streak of 1, 3, 5, 10, 15 or 20 earns 1×, 1.5×, 2×, 3×, 4× or 5× respectively. Every seventh question doubles that answer’s points. Three correct after a miss give 5 extra points. Every ten in a row adds two seconds, up to six per timed round. A perfect round of at least five answers earns 25 extra points. Five correct earn a pack.
+Gym questions start at 10 points per correct answer on level 1 and pay 2 more points with each level. Level 7 pays 22, level 14 pays 36 and level 21 pays 50 before bonuses. Rounds started before this change keep their original scoring. In Free Play, Easy, Medium, Hard and Expert start at 10, 14, 18 and 24 points per correct answer.
+
+A streak of 1, 3, 5, 10, 15 or 20 earns 1×, 1.5×, 2×, 3×, 4× or 5× respectively. Every seventh question doubles that answer’s points. Three correct after a miss give 5 extra points. Every ten in a row adds two seconds, up to six per timed round. A perfect round of at least five answers earns 25 extra points. Five correct earn a pack.
 
 In new timed rounds, the first correct answer starts an 8-second combo timer. Each step shortens the next window by 0.35 seconds down to 2 seconds. The window excludes the 0.35-second correct-answer feedback and pauses with the round. When it runs out, the same question stays playable. A correct answer still earns regular points, preserves accuracy and starts a new combo. Consecutive misses take 1, 2, 3 and then more seconds from the round clock. Any correct answer resets the penalty. Practice and ×7 remain untimed. Rounds started before this change finish under their original rules.
 
 Timed answers earn 5 XP each and untimed answers earn 3 XP each when correct. Levels take 100 XP. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
 
-Each victory over a Gym Master at level 7 or 14, including a rematch, earns one Mystery Ball. No other result earns a draw. The game credits the ball when you win, so revealing it or reloading the game cannot add a second ball. Each draw includes a collectible design. The three design sets have equal chances.
+Each victory over a Gym Master at level 7, 14 or 21, including a rematch, earns one Mystery Ball. No other result earns a draw. The game credits the ball when you win, so revealing it or reloading the game cannot add a second ball. Each draw includes a collectible design. The three design sets have equal chances.
 
 | Mystery ball | Chance | Included design rarity |
 | --- | ---: | --- |
