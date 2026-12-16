@@ -830,20 +830,15 @@
     0 3px 12px #100b2066,
     inset 0 0 0 2px #fff6;
 }
-.sample.art-sleeve,
-.sample.art-pack {
+.sample.art-sleeve {
   width: 54px;
   height: 77px;
   transform: rotate(-12deg);
 }
-.sample.art-pack {
-  background:
-    linear-gradient(#ffe388 11%, transparent 11% 90%, #ffcd64 90%),
-    conic-gradient(#ff934c, #d85c61, #752384, #ff945d);
-  border-radius: 3px;
-  position: relative;
+.goods-art .product-art {
+  width: 100%;
+  height: 86px;
 }
-.sample.art-pack::before,
 .sample.art-sleeve::before {
   content: '✦';
   font-size: 32px;

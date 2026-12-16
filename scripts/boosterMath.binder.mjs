@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fresh } from '../public/Games/BoosterMath/progress.mjs';
+import { products } from '../public/Games/BoosterMath/catalog.mjs';
+
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const base = process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/';
+const url = new URL('Games/BoosterMath/index.html', base).href;
+const out = process.env.BOOSTER_QA;
+if (out) await mkdir(out, { recursive: true });
+const copies = count => ({ count, date: '2026-12-15' });
+const data = fresh();
+data.owned = {
+  'ja_S12a-001': copies(1), 'base1-1': copies(2), 'base1-4': copies(1),
+  'base1-23': copies(2), 'base1-43': copies(4), 'base1-44': copies(2),
+};
+data.favorites = ['base1-44'];
+data.settings.photosOnly = true;
+data.journey.points = 799;
+data.packs.push({ id: 'base1', xp: 50 }, { id: 'base1', xp: 0 });
+data.summons = products.map((p, i) => ({
+  product: p.id, pack: i % 2 === 0 ? 'ja_S12a' : 'sv03.5', left: p.count,
+}));
+data.opened = 1;
+data.journey.packLog = [{ pack: 'base1', product: 'trainer', count: 1 }];
+
+for (const engine of [chromium, webkit]) {
+  const browser = await engine.launch(engine === chromium ? { chromiumSandbox: true } : {});
+  try {
+    const ctx = await browser.newContext({
+      hasTouch: true, isMobile: true, reducedMotion: 'reduce',
+      viewport: { width: 390, height: 844 }, serviceWorkers: 'block',
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    page.setDefaultTimeout(8500);
+    const sel = action => page.locator('[data-act="' + action + '"]:visible').first();
+    const tap = async action => {
+      await sel(action).tap();
+      await page.waitForSelector('#shell[aria-busy=false]');
+    };
+    const progress = () => page.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
+    const check = async label => {
+      for (const [width, height] of [[390,844],[320,568],[393,852],[844,390],[1024,1366],[1366,1024],[1440,900]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        const overflow = await page.evaluate(() =>
+          [document.documentElement, ...document.querySelectorAll('main,dialog[open],.summon-list,.album-top,.binder-heading,.binder-tabs,.pocket')]
+            .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
+            .map(el => [el.className || el.nodeName, el.scrollWidth, el.clientWidth]));
+        if (out && engine === chromium && [390,320,844,1440].includes(width))
+          await page.screenshot({ path: join(out, label + '-' + width + '.jpg'), quality: 87 });
+        assert.deepEqual(overflow, [], label + ' ' + width + ' ' + JSON.stringify(overflow));
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+    };
+    await page.goto(url);
+    await sel('stash').waitFor();
+    await page.evaluate(async s => {
+      await (await import('./store.mjs')).transaction(current => Object.assign(current, s));
+    }, data);
+    await page.reload();
+    await tap('stash');
+    await check('stash');
+    assert.equal(await page.locator('.summon-list button').count(), 12);
+    const art = page.locator('.stash-art > .product-art:first-child .desk-package');
+    assert.deepEqual(await art.evaluateAll(nodes => nodes.map(n => [n.dataset.shape, n.dataset.packSet])),
+      [...data.summons.map(p => [p.product, p.pack]), ['booster','base1']]);
+    await tap('open-summon/4');
+    const foil = page.locator('.opening .desk-package');
+    assert.equal(await foil.getAttribute('data-pack-set'), 'ja_S12a');
+    assert.equal(await foil.getAttribute('data-shape'), 'booster');
+    await page.reload();
+    await tap('all');
+    await tap('results-stash');
+    await tap('stash-opened/0');
+    await check('history');
+    assert.equal(await art.count(), 2);
+    assert.equal(await art.first().getAttribute('data-pack-set'), 'ja_S12a');
+    assert.equal(await page.locator('.stash-art > .product-art:nth-child(2) .desk-package').first().getAttribute('data-shape'), 'bundle');
+    assert.equal((await progress()).opened, 2);
+    await tap('stash-set/base1');
+    await check('album-new');
+    await tap('my-binder');
+    await check('binder');
+    await tap('binder-tab/extras');
+    await check('extras');
+    await tap('review-extras');
+    await page.locator('#dialog button[value=close]').tap();
+    assert.equal((await progress()).journey.points, 799);
+    await tap('protect/base1-43');
+    assert.equal(await sel('review-extras').count(), 0);
+    await tap('binder-tab/stars');
+    await tap('protect/base1-43');
+    await tap('binder-tab/extras');
+    await tap('review-extras');
+    await tap('confirm');
+    const after = await progress();
+    assert.equal(after.journey.points, 802);
+    assert.equal(after.owned['base1-43'].count, 1);
+    assert.equal(after.owned['base1-44'].count, 2);
+    await tap('auto-toss');
+    await tap('confirm');
+    await tap('binder-tab/all');
+    await tap('card/base1-1');
+    await tap('toss-one');
+    if (engine === chromium) {
+      // Another tab trades the only extra while this confirmation is still open.
+      const other = await ctx.newPage();
+      await other.goto(url);
+      for (const action of ['collection', 'card/base1-1', 'toss-one', 'confirm']) {
+        await other.locator('[data-act="' + action + '"]:visible').first().click();
+        await other.waitForSelector('#shell[aria-busy=false]');
+      }
+      await other.close();
+      await page.locator('[data-act=toss-one]').waitFor({ state: 'detached' });
+    }
+    await tap('confirm');
+    assert.equal((await progress()).journey.points, 803);
+    assert.equal(await sel('toss-one').count(), 0);
+    await tap('binder-return');
+    await page.reload();
+    assert.equal((await progress()).settings.autoToss, true);
+    await tap('prints');
+    await page.locator('[data-entry]').first().waitFor();
+    await page.locator('[data-options]').tap();
+    await page.locator('print-binder select').selectOption('base1');
+    await page.locator('[data-options]').tap();
+    const brightness = id => page.locator('[data-entry="' + id + '"] .card-face').evaluate(el => getComputedStyle(el).filter);
+    assert.equal(await brightness('base1-4'), 'none');
+    assert.match(await brightness('base1-2'), /brightness\(0\.39/);
+    await check('dex');
+    await page.locator('[data-entry="base1-2"]').tap();
+    await page.locator('[data-own]').tap();
+    await page.locator('[data-own][aria-pressed=true]').waitFor();
+    assert.equal(await page.locator('.viewer-art').getAttribute('data-collected'), 'false');
+    await page.locator('[data-close]').tap();
+    await page.locator('[data-options]').tap();
+    await page.locator('[data-filter=owned]').tap();
+    assert.equal(await page.locator('[data-entry]').count(), 5);
+    await tap('home');
+    await tap('stash');
+    await page.evaluate(async () => {
+      // A single local test image makes the photos-only pack deterministic.
+      const { uploadPhoto } = await import('./print-binder.mjs');
+      const canvas = document.createElement('canvas');
+      canvas.getContext('2d').fillRect(0, 0, 20, 30);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve));
+      await uploadPhoto('base1-43', new File([blob], '43.png', { type: 'image/png' }));
+    });
+    await tap('stash-open/base1');
+    await tap('all');
+    assert.equal(await page.locator('.results small').filter({ hasText: 'Tossed +1' }).count(), 5);
+    await page.reload();
+    await page.locator('.results').waitFor();
+    const saved = await progress();
+    assert.equal(saved.journey.points, 808);
+    assert.equal(saved.owned['base1-43'].count, 1);
+    await tap('results-stash');
+    await tap('stash-opened/0');
+    assert.equal((await progress()).opened, 3);
+    assert.equal(await art.count(), 3);
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), 'stash, history, binder, confirmed tossing, reload and Pokédex passed');
+  } finally {
+    await browser.close();
+  }
+}

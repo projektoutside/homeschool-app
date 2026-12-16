@@ -352,6 +352,7 @@ dialog:has(.inspect-extra) {
   height: 100%;
   pointer-events: none;
 }
+.desk-package[data-shape="booster"] { --foil-title: none; }
 :is(.wrapper, .product-art):has(local-photo img) > .desk-package { display: none; }
 .product-tile .pack-count {
   color: #ffdf91;
@@ -363,11 +364,6 @@ dialog:has(.inspect-extra) {
   height: 92%;
   transform: rotate(-9deg);
 }
-.summon-list .product-art {
-  width: clamp(46px, 16vw, 76px);
-  flex: none;
-}
-.summon-list .product-art + span { min-width: 0; overflow-wrap: anywhere; }
 .product-art local-photo, .product-art img {
   position: absolute;
   inset: 0;

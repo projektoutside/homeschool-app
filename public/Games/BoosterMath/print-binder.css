@@ -245,6 +245,10 @@ print-binder[data-size='small'] .print-list {
   grid-template-columns: repeat(var(--small), minmax(0, 1fr));
   gap: clamp(5px, 0.75vw, 9px);
 }
+[data-collected="false"] > .card-face {
+  filter: brightness(.39) saturate(.48);
+}
+[data-collected="false"] .card-foil { display: none; }
 .print-list button[data-entry] {
   align-self: stretch;
   display: flex;

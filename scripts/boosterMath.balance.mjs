@@ -50,7 +50,7 @@ for (const [description, questions, accuracy, depth] of [
     level = 0,
     allBallsAt = 0,
     gross = 0;
-  for (let round = 1; round <= 720; round++) {
+  for (let round = 1; round <= 2000; round++) {
     startRun(s, operators[round % 4], depth, 'timed', 10000);
     const r = j.run;
     r.seed = random(4294967296);
@@ -85,12 +85,12 @@ for (const [description, questions, accuracy, depth] of [
     allPaidItems: all,
     firstSet: complete,
     allBallDesigns: allBallsAt,
-    pointsAfter720: j.points,
-    shardsAfter720: j.shards,
+    pointsAfter2000: j.points,
+    shardsAfter2000: j.shards,
   });
   assert.ok(
     first > 0 &&
-      first <= 5 &&
+      first <= 15 &&
       level > 0 &&
       level < 50 &&
       all > 0 &&

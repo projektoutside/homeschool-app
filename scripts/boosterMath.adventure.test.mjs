@@ -351,7 +351,7 @@ test('exact drop boundaries, secret variant, crafting, mastery, purchasing and w
   checkGoals(s);
   assert.equal(j.owned.length, allBalls.length);
   assert.ok(j.items.includes('champion') && j.items.includes('boreal'));
-  j.points = 100000;
+  j.points = shop.reduce((sum, item) => sum + item.cost, 0);
   assert.ok(!purchase(s, 'observatory'));
   j.rounds = 100;
   for (const product of shop.filter((i) => i.cost)) {
@@ -362,6 +362,7 @@ test('exact drop boundaries, secret variant, crafting, mastery, purchasing and w
   }
   assert.equal(s.packs.length, 1);
   assert.equal(s.packs[0].id, s.selected);
+  assert.equal(j.points, 0);
   assert.ok(!purchase(s, 'constructor') && !craft(s, '__proto__'));
   j.week.solved = 45;
   assert.ok(claimWeek(j, 'solved'));

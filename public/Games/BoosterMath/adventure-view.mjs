@@ -1,5 +1,6 @@
-import { modes, levelOf } from './catalog.mjs';
+import { modes, levelOf, productFor } from './catalog.mjs';
 import { escapeText, setById } from './library.mjs';
+import { productArt } from './products.mjs';
 import {
   badges,
   pace,
@@ -340,13 +341,15 @@ function store(s) {
               ? cost.toLocaleString('en-US') + ' pts'
               : 'Locked';
         const art =
-          slot === 'trim'
-            ? sphere(byId[j.equipped.ball] || balls[0], id)
-            : slot === 'avatar'
-              ? avatarArt(id)
-              : slot === 'decor'
-                ? jar()
-                : `<i class="sample art-${slot} sample-${id} ${slot === 'pack' ? '' : id}"></i>`;
+          slot === 'pack'
+            ? productArt(productFor('booster'), s.selected)
+            : slot === 'trim'
+              ? sphere(byId[j.equipped.ball] || balls[0], id)
+              : slot === 'avatar'
+                ? avatarArt(id)
+                : slot === 'decor'
+                  ? jar()
+                  : `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
         return `<article><div class="goods-art">${art}</div><h2>${item.name}</h2><small>${slot === 'pack' ? '5 cards · ' + escapeText(setById[s.selected].name) : detail}</small>
       ${button(label, (owned ? 'wear/' : 'buy/') + id, wearing ? 'gold' : '', `aria-label="${item.name} · ${label}" ${!owned && (locked || !cost || j.points < cost) ? 'disabled' : ''}`)}</article>`;
       })

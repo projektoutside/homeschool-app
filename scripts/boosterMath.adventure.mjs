@@ -191,9 +191,20 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('ball-set/3');
     await tap('market');
     await shot('market');
+    assert.equal(await visible('buy/pack').isDisabled(), true);
+    assert.equal(await text('[data-act="buy/pack"]'), '800 pts');
+    // Add test funds to the same player without skipping the earned reward checks.
+    await p.evaluate(async () => {
+      const { transaction } = await import('./store.mjs');
+      await transaction(s => { s.journey.points += 2000; });
+    });
+    await p.reload();
+    await page('home');
+    await tap('shop');
+    await tap('market');
     await tap('buy/pack');
     await tap('home');
-    assert.equal(await text('.desk-points b'), '145');
+    assert.equal(await text('.desk-points b'), '1,505');
     await tap('play');
     await tap('sevens');
     for (let i = 0; i < 12; i++) await answer();

@@ -8,6 +8,7 @@ import {
   collected,
 } from './library.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
+import { rarityInfo } from './tcgdex.mjs';
 import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
@@ -66,6 +67,7 @@ export function fresh() {
       hints: true,
       haptics: true,
       autoAdvance: true,
+      autoToss: false,
       contrast: false,
     },
   };
@@ -262,6 +264,53 @@ export function openProduct(s, id, random = Math.random, photos = new Set()) {
   s.productOpens[id] = opened + 1;
   drawPack(s, s.selected, 0, random, photos, id);
 }
+// One row per set and outer product, newest first. Replaying a reveal never draws again.
+function recordPack(s, pack, product = 'round') {
+  const log = s.journey.packLog ??= [];
+  const index = log.findIndex(p => p.pack === pack && p.product === product);
+  const row = index < 0 ? { pack, product, count: 0 } : log.splice(index, 1)[0];
+  row.count++;
+  log.unshift(row);
+}
+
+function validPackLog(log, opened) {
+  if (log === undefined) return true;
+  if (!Array.isArray(log)) return false;
+  const keys = new Set();
+  let total = 0;
+  for (const row of log) {
+    if (!record(row) || !packOk(row.pack) ||
+        (row.product !== 'round' && !productFor(row.product)) ||
+        !nat(row.count) || !row.count) return false;
+    const key = row.product + ':' + row.pack;
+    if (keys.has(key)) return false;
+    keys.add(key);
+    total += row.count;
+  }
+  return total <= opened;
+}
+export function extraCopies(s, id) {
+  if (!Object.hasOwn(s.owned, id) || s.favorites.includes(id)) return 0;
+  return s.owned[id].count - 1;
+}
+
+function canAutoToss(s, id) {
+  return extraCopies(s, id) > 0 && rarityInfo(id)?.tier === 'common';
+}
+
+// Changing the rule affects future pulls only. Existing copies need a separate review.
+export function commonExtras(s) {
+  return Object.keys(s.owned).filter(id => canAutoToss(s, id))
+    .map(id => ({ id, count: s.owned[id].count - 1 }));
+}
+
+export function tossCopies(s, id, count) {
+  if (!Number.isSafeInteger(count) || count <= 0 || count > extraCopies(s, id)) return 0;
+  s.owned[id].count -= count;
+  s.journey.points += count;
+  return count;
+}
+
 function drawPack(s, pack, xp, random, photos, product) {
   const size = product ? rules.collectorSize : rules.packSize;
   const set = setById[pack];
@@ -280,12 +329,18 @@ function drawPack(s, pack, xp, random, photos, product) {
     const isNew = !s.owned[card.id];
     s.owned[card.id] ??= { count: 0, date: localDay() };
     s.owned[card.id].count++;
-    items.push({ id: card.id, isNew });
+    const item = { id: card.id, isNew };
+    if (s.settings.autoToss && canAutoToss(s, card.id)) {
+      tossCopies(s, card.id, 1);
+      item.tossed = true;
+    }
+    items.push(item);
   }
   const completed =
     missing.length > 0 && collected(s, set) === set.cards.length;
   if (completed) s.xp += rules.completionXP;
   s.opened++;
+  recordPack(s, pack, product);
   s.reveal = {
     pack,
     xp,
@@ -327,6 +382,7 @@ export function valid(s) {
       'stage',
     ].every((k) => nat(s[k])) ||
     !nat(s.best, 10) ||
+    !validPackLog(s.journey.packLog, s.opened) ||
     !nat(s.stage, 18) ||
     !record(s.stats) ||
     !Object.keys(modes).every((k) => {
@@ -381,6 +437,7 @@ export function valid(s) {
     !Array.isArray(d.claimed) ||
     !d.claimed.every((id) => quests.some((q) => q[0] === id)) ||
     !record(t) ||
+    (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
     !nat(t.difficulty, 4) ||
     !nat(t.music, 100) ||
     !nat(t.homeMusic, 100) ||
@@ -449,6 +506,7 @@ export function valid(s) {
           record(i) &&
           has(s.owned, i.id) &&
           cardById[i.id].series === v.pack &&
+          (i.tossed === undefined || (i.tossed === true && i.isNew === false)) &&
           typeof i.isNew === 'boolean',
       )
     )
@@ -497,6 +555,7 @@ export function migrate(data) {
   if (data?.version === 1 && record(data.settings) && data.settings.homeMusic === undefined)
     data.settings.homeMusic = defaultHomeMusic;
   if (data?.version === 1 && record(data.settings)) {
+    if (data.settings.autoToss === undefined) data.settings.autoToss = false;
     if (data.settings.haptics === undefined) data.settings.haptics=true;
     // Older builds reject new top-level keys but preserve additional settings.
     if (data.journey === undefined)
@@ -505,5 +564,7 @@ export function migrate(data) {
   }
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   data.journey.draws ??= drawCounts(data.journey);
+  if (!data.journey.packLog && data.opened && packOk(data.reveal?.pack))
+    recordPack(data, data.reveal.pack, data.reveal.product);
   return data;
 }

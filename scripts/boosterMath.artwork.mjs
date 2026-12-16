@@ -58,6 +58,16 @@ const shot = async (p, name) => {
     });
 };
 async function routeTcgdex(p) {
+  // Price text is tested in the gallery suite. Keep this visual fixture offline.
+  await p.addInitScript(() => {
+    const request = window.fetch.bind(window);
+    window.fetch = (url, init) => {
+      if (!/^https:\/\/api\.tcgdex\.net\/v2\/(en|ja)\/cards\/[^/?#]+$/.test(url))
+        return request(url, init);
+      const id = decodeURIComponent(new URL(url).pathname.split('/').pop());
+      return Promise.resolve(Response.json({ id, pricing: null }));
+    };
+  });
   await p.route('https://assets.tcgdex.net/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     const body = /low\.webp$/.test(pathname) ? CDN_LOW.slice() : CDN_HIGH.slice();
@@ -197,10 +207,9 @@ async function catalogJourney() {
     );
     assert.equal(await p.locator('.album-card .card-face.missing-art').count(), 0);
     await p.locator('.album-tools [data-size-choice="large"]').click();
-    assert.match(
-      await p.locator('[data-act="card/base1-4"] > small').innerText(),
-      /Missing · Rare/,
-    );
+    const missingRare = p.locator('[data-act="card/base1-4"]');
+    assert.equal(await missingRare.locator(':scope > small').innerText(), 'Missing');
+    assert.equal(await missingRare.locator('.card-rank').innerText(), 'Rare');
     assert.ok(await p.locator('.album-options .set-pct').isHidden());
     assert.equal(await p.locator('.album-set strong').innerText(), '0/102');
     await p.locator('.album-options summary').click();
@@ -273,10 +282,7 @@ async function catalogJourney() {
       await missingCard.locator('.missing-flag').innerText(),
       /image missing/i,
     );
-    assert.doesNotMatch(
-      await missingCard.locator(':scope > small').innerText(),
-      /· Rare/,
-    );
+    assert.equal(await missingCard.locator('.card-rank').innerText(), 'Unrated');
     await click(p, 'card/30th-c-001');
     await pageIs(p, 'detail');
     const missingPanel = await p.locator('.panel').innerText();

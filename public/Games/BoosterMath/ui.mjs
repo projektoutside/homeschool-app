@@ -13,7 +13,7 @@ import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
-import { badges, quests } from './progress.mjs';
+import { badges, quests, commonExtras, extraCopies } from './progress.mjs';
 import {weeklyView, summonView, avatarArt} from './adventure-view.mjs';
 import { marketLine } from './card-market.mjs';
 import { currentQuestion } from './math.mjs';
@@ -84,7 +84,7 @@ export function hud(s) {
   );
 }
 export function navigation(page, s) {
-  if (page === 'prints') page = 'collection';
+  if (page === 'prints' || page === 'my-binder') page = 'collection';
   if (page === 'products' || page === 'product') page = 'packs';
   return [
     ['home', 'Home'],
@@ -316,6 +316,7 @@ function packsScreen(s, u) {
     (n) => list[(index + n + list.length) % list.length],
   );
   const scans = set.cards.filter((c) => photoIds.has(c.id)).length;
+  const wrapper = productKey(productFor('booster'), set.id);
   return (
     heading(
       u.selecting ? 'Choose your pack' : 'Booster packs',
@@ -323,7 +324,7 @@ function packsScreen(s, u) {
     ) +
     picker(s) +
     `<div class="carousel scene-art" data-swipe="packs"><div class="side-packs" aria-hidden="true">${neighbors.map((p) => packImage(p)).join('')}</div>${btn('‹', 'prev-pack', 'arrow', 'aria-label="Previous set"')}${packImage(set)}${btn('›', 'next-pack', 'arrow', 'aria-label="Next set"')}</div>
- <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton('pack:' + set.id, 'pack art')}${variantButton('pack:' + set.id, 'Pack design')}${coverButton('sleeve:' + set.id, 'sleeve')}${variantButton('sleeve:' + set.id, 'Sleeve design')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
+ <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton(wrapper, 'pack art')}${variantButton(wrapper, 'Pack design')}${coverButton('sleeve:' + set.id, 'sleeve')}${variantButton('sleeve:' + set.id, 'Sleeve design')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
     (s.reveal
       ? btn('Resume opening', 'resume', 'gold wide')
       : bank
@@ -459,6 +460,7 @@ function unlocked(s, u) {
 }
 function reveal(s) {
   const v = s.reveal,
+    tossed = v.items.filter(i => i.tossed).length,
     product = productFor(v.product),
     remaining = v.summoned && s.summons.find(p => p.product === v.product && p.pack === v.pack),
     set = setById[v.pack],
@@ -486,9 +488,9 @@ function reveal(s) {
       heading(
         'Pack results',
         escapeText(set.name),
-        v.items.length + ' cards saved to your album.',
+        tossed ? (v.items.length - tossed) + ' kept · ' + tossed + ' auto-tossed · +' + tossed + ' pts' : v.items.length + ' cards saved to your album.',
       ) +
-      `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + marketLine(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
+      `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + marketLine(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : i.tossed ? 'Tossed +1' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
       (v.completed
         ? row('Set complete!', '+' + rules.completionXP + ' XP')
         : '') +
@@ -497,7 +499,7 @@ function reveal(s) {
           btn('Back to Stash', 'results-stash', 'wide')
         : product
         ? btn('Back to ' + product.name, 'results-product', 'wide')
-        : '') +
+        : btn('Back to Stash', 'results-stash', 'wide')) +
       btn('My Cards', 'results-album', 'gold wide') +
       btn('Continue learning', 'results-play', 'wide') +
       (s.packs.length ? btn('Open another earned pack', 'another', 'wide') : '')
@@ -509,7 +511,7 @@ function reveal(s) {
     ) +
     `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">${btn(v.flipped ? cardFace(c, true) : `<div class="card-back"><b>Tap to flip</b><small>${escapeText(set.name)}</small>${sleevePhoto(set.id)}</div>`, v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? 'Next card' : 'Flip card') + '"')}</div>` +
     (v.flipped
-      ? `<p class="center pull">${item.isNew ? 'New discovery' : 'Duplicate'} · ${escapeText([rarityLabel(c) || 'Unrated', cardSourceText(c)].filter(Boolean).join(' · '))} · #${escapeText(c.num)} ${marketLine(c, 'pull')}</p>`
+      ? `<p class="center pull">${item.isNew ? 'New discovery' : item.tossed ? 'Auto-tossed +1' : 'Duplicate'} · ${escapeText([rarityLabel(c) || 'Unrated', cardSourceText(c)].filter(Boolean).join(' · '))} · #${escapeText(c.num)} ${marketLine(c, 'pull')}</p>`
       : '') +
     btn(
       v.flipped
@@ -552,19 +554,25 @@ export function albumGrid(s, u) {
   if (u.sort === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name));
   else if (!u.sort || u.sort === 'owned')
     filtered.sort((a, b) => Number(!!s.owned[b.id]) - Number(!!s.owned[a.id]));
+  return cardGrid(s, u, filtered);
+}
+function cardGrid(s, u, filtered, binder = false) {
   const perPage = 24;
   const last = Math.max(0, Math.ceil(filtered.length / perPage) - 1);
-  const page = Math.min(u.albumPage || 0, last);
+  const page = Math.min((binder ? u.binderPage : u.albumPage) || 0, last);
+  const paging = binder ? 'binder-page/' : 'album-page/';
   const grid = filtered
     .slice(page * perPage, (page + 1) * perPage)
     .map((c) => {
       const own = s.owned[c.id];
       const rarity = rarityLabel(c);
-      return btn(
+      const favorite = s.favorites.includes(c.id);
+      const card = btn(
         cardFace(c) +
           '<span class="catalog-name">' +
           escapeText(c.name) +
           '</span>' +
+          (binder ? '<span class="binder-print">' + escapeText(setById[c.series].code + ' · #' + c.num) + '</span>' : '') +
           marketLine(c) +
           `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${s.favorites.includes(c.id) ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
         'card/' + escapeText(c.id),
@@ -581,15 +589,20 @@ export function albumGrid(s, u) {
           ) +
           '"',
       );
+      if (!binder) return card;
+      return `<div class="pocket">${card}
+        ${btn(icon('star') + ' ×' + own.count, 'protect/' + escapeText(c.id), 'protect',
+          'aria-pressed="' + favorite + '" aria-label="Favorite ' + escapeText(c.name) + ' · ' + own.count + ' copies"')}
+      </div>`;
     })
     .join('');
   return (
     '<div class="album">' +
-    (grid || '<p>No matching cards.</p>') +
+    (grid || '<p class="empty-pocket">No matching cards.</p>') +
     '</div>' +
     (last
       ? '<div class="album-pages">' +
-        btn('‹ Prev', 'album-page/' + (page - 1), '', page ? '' : 'disabled') +
+        btn('‹ Prev', paging + (page - 1), '', page ? '' : 'disabled') +
         '<span>' +
         (page + 1) +
         ' / ' +
@@ -597,7 +610,7 @@ export function albumGrid(s, u) {
         '</span>' +
         btn(
           'Next ›',
-          'album-page/' + (page + 1),
+          paging + (page + 1),
           '',
           page < last ? '' : 'disabled',
         ) +
@@ -605,6 +618,46 @@ export function albumGrid(s, u) {
       : '')
   );
 }
+function myBinder(s, u) {
+  const ids = Object.keys(s.owned).reverse();
+  const extras = commonExtras(s);
+  const count = extras.reduce((sum, row) => sum + row.count, 0);
+  const tab = u.binderTab || 'all';
+  const shown = tab === 'stars' ? s.favorites : tab === 'extras' ? extras.map(row => row.id) : ids;
+  const tabs = [['all', 'All', ids.length], ['stars', 'Stars', s.favorites.length], ['extras', 'Extras', count]];
+  const auto = s.settings.autoToss;
+  return `<div class="binder-heading">
+      ${btn(glyph('back'), 'collection', 'binder-back', 'aria-label="Back to My Cards"')}
+      <div><h1>My Binder</h1><small>★ ${s.journey.points.toLocaleString('en-US')} points</small></div>
+      ${albumSize.controls()}
+    </div>
+    <div class="binder-tabs" role="group" aria-label="Binder pages">
+      ${tabs.map(([key, label, n]) => btn(label + ' · ' + n, 'binder-tab/' + key, '', 'aria-pressed="' + (tab === key) + '"')).join('')}
+    </div>
+    <div class="binder-rule">
+      <div><b>Extra Commons</b><small>+1 point each. First copies and ★ cards stay.</small></div>
+      ${btn('Auto-toss ' + (auto ? 'on' : 'off'), 'auto-toss', 'auto-toss', 'aria-pressed="' + auto + '"')}
+    </div>
+    ${tab === 'extras' && count ? btn('Review ' + count + (count === 1 ? ' extra' : ' extras') + ' · +' + count + ' pts', 'review-extras', 'wide gold') : ''}
+    <div id="grid" data-size="${albumSize.value}">
+      ${shown.length ? cardGrid(s, u, shown.map(id => cardById[id]), true) :
+        `<div class="binder-empty">${icon(tab === 'stars' ? 'star' : 'collection')}
+          <p>${tab === 'stars' ? 'Tap the star under a card to keep every copy.' : tab === 'extras' ? 'No extra Commons to toss.' : 'Open a pack to fill your binder.'}</p>
+          ${!ids.length ? btn('Find a pack', 'packs', 'gold') : btn('Show all cards', 'binder-tab/all')}
+        </div>`}
+    </div>`;
+}
+
+export function tossPreview(rows) {
+  const count = rows.reduce((n, row) => n + row.count, 0);
+  return `<h2>Toss ${count} extra ${count === 1 ? 'copy' : 'copies'}?</h2>
+    <p>Keep at least one of each card. Get <b>+${count} ${count === 1 ? 'point' : 'points'}</b>. This can’t be undone.</p>
+    <div class="toss-preview">${rows.map(({ id, count }) => {
+      const c = cardById[id];
+      return `<div><span>${escapeText(c.name)}<small>${escapeText(setById[c.series].name + ' · #' + c.num)}</small></span><b>×${count}</b></div>`;
+    }).join('')}</div>`;
+}
+
 function collection(s, u) {
   const set = albumSet(s, u);
   const owned = collected(s, set);
@@ -649,7 +702,8 @@ function collection(s, u) {
     `<section class="album-tools" aria-label="My Cards controls">
       <div class="album-top">
         <div><h1>My Cards</h1><small>${unique(s).toLocaleString('en-US')} collected</small></div>
-        ${btn('Gallery ›', 'prints', 'album-gallery', 'aria-label="Browse all in Card Gallery"')}
+        ${btn('Binder', 'my-binder', 'album-gallery', 'aria-label="My Binder"')}
+        ${btn('Gallery', 'prints', 'album-catalog', 'aria-label="Browse all in Card Gallery"')}
         ${albumSize.controls()}
       </div>
       <div class="album-pick">
@@ -767,6 +821,7 @@ function detail(s, u) {
   return (
     heading('Card #' + escapeText(c.num), escapeText(set.name)) +
     `<div class="detail-art ${u.zoom ? 'zoom' : ''}" data-tilt>${cardFace(c, true)}</div><div class="panel">${info}</div><div class="duo">${btn(u.zoom ? 'Zoom out' : 'Zoom in', 'zoom')}${btn(s.favorites.includes(c.id) ? 'Unfavorite' : 'Favorite', 'favorite', '', own ? '' : 'disabled')}</div>` +
+    (extraCopies(s, c.id) ? btn('Toss one extra · +1 point', 'toss-one', 'wide') : '') +
     btn('Full-screen inspection', 'inspect-card', 'wide') +
     (set.id === 'archive'
       ? ''
@@ -775,7 +830,7 @@ function detail(s, u) {
           'photo',
           'wide',
         )) +
-    btn('Back to album', 'collection', 'wide')
+    (u.fromBinder ? btn('Back to My Binder', 'binder-return', 'wide') : btn('Back to album', 'collection', 'wide'))
   );
 }
 export function fullInspect(s, u) {
@@ -937,6 +992,8 @@ export function screen(s, u) {
       );
     case 'collection':
       return collection(s, u);
+    case 'my-binder':
+      return myBinder(s, u);
     case 'detail':
       return detail(s, u);
     case 'map':

@@ -29,7 +29,11 @@ My Cards, the Gallery and pack results show catalog rarity and estimated prices.
 
 The game stores up to 600 recent quotes locally, refreshes visible entries after 24 hours and can display saved quotes offline. Unrated means there is no listed rarity. No price means the provider has no usable quote. A connection failure displays Unavailable when there is no cached price.
 
-**Stash → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 160 and permanent cosmetics. Draws are free and never sold.
+**Stash → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 800 points and permanent cosmetics. Draws are free and never sold.
+
+**Stash → Ready** groups packs by set and product. **Opened** keeps a count of each design and opens its album without drawing again. Older saves show a separate total for openings without set details. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
+
+**My Cards → Binder** brings together cards from every set. Tap a star to protect every copy. **Extras** lets you review extra Commons and trade them for one point each. **Auto-toss** starts off and only applies to future extra Commons once enabled. You can also trade a single extra from its card details. The last copy always stays. The Pokédex lights up cards in your game binder. **At home** tracks physical cards separately.
 
 ## Run the project
 
@@ -53,6 +57,7 @@ With the preview running, use an installed Playwright runtime with Chromium, Web
 $env:BOOSTER_ROOT='http://127.0.0.1:43179/homeschool-app/'
 $env:BOOSTER_QA=Join-Path $env:TEMP 'BoosterMathQA'
 node scripts/boosterMath.adventure.mjs
+node scripts/boosterMath.binder.mjs
 node scripts/boosterMath.browser.mjs
 node scripts/boosterMath.recovery.mjs
 ```

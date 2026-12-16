@@ -280,6 +280,7 @@ const filters = [
   ['all', 'All cards'],
   ['owned', 'Owned'],
   ['missing', 'Missing'],
+  ['home', 'At home'],
   ['photos', 'My photos'],
 ];
 const view = { lang: 'en', search: '', set: '', filter: 'all', page: 0 };
@@ -294,10 +295,10 @@ const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true"
 </svg>`;
 
 function tile(c, owned) {
-  const label = [c.name, '#' + c.num, c.set.name, owned && 'Owned']
+  const label = [c.name, '#' + c.num, c.set.name, owned ? 'Owned' : 'Missing']
     .filter(Boolean)
     .join(', ');
-  return `<button type="button" data-entry="${escapeText(c.id)}" aria-label="${escapeText(label)}" aria-haspopup="dialog">
+  return `<button type="button" data-entry="${escapeText(c.id)}" data-collected="${owned}" aria-label="${escapeText(label)}" aria-haspopup="dialog">
     ${cardFace(c)}
     ${owned ? '<span class="gallery-check">' + glyph('check') + '</span>' : ''}
     <b>${escapeText(c.name)}</b>
@@ -314,13 +315,14 @@ function facts(rows) {
 }
 
 class PrintBinder extends HTMLElement {
+  collection = {};
   async connectedCallback() {
     this.innerHTML = '<p role="status">Opening catalog…</p>';
     try {
       this.data = await loadCatalog();
       const [owned] = await Promise.all([keys('owned'), refreshPhotos()]);
       if (!this.isConnected) return;
-      this.owned = new Set(owned);
+      this.atHome = new Set(owned);
       this.photos = photoIds;
       if (this.dataset.card) {
         const card = this.data.byId.get(this.dataset.card.toLowerCase());
@@ -500,9 +502,10 @@ class PrintBinder extends HTMLElement {
         c.set.lang === view.lang &&
         (!view.set || c.set.id === view.set) &&
         (view.filter === 'all' ||
-          (view.filter === 'photos'
-            ? this.photos.has(c.id)
-            : this.owned.has(c.id) === (view.filter === 'owned'))) &&
+          (view.filter === 'photos' && this.photos.has(c.id)) ||
+          (view.filter === 'home' && this.atHome.has(c.id)) ||
+          (view.filter === 'owned' && this.collection[c.id]) ||
+          (view.filter === 'missing' && !this.collection[c.id])) &&
         terms.every((term) =>
           term.startsWith('#')
             ? c.search.split(' ').includes(term)
@@ -532,7 +535,7 @@ class PrintBinder extends HTMLElement {
     grid.classList.toggle('photo-grid', view.filter === 'photos');
     grid.innerHTML = list
       .slice(start, start + pageSize)
-      .map((c) => tile(c, this.owned.has(c.id)))
+      .map((c) => tile(c, !!this.collection[c.id]))
       .join('') || `<div class="gallery-empty">
         ${badge}<h2>${view.filter === 'photos' ? 'No matching photos' : 'No cards found'}</h2>
         <p>${view.filter === 'photos' ? 'Open Filters to add photos.' : 'Try another name or look at all cards.'}</p>
@@ -725,19 +728,21 @@ class PrintBinder extends HTMLElement {
       ]);
       const type = meta?.types?.join(' / ') || meta?.category;
       const hp = meta?.hp;
-      const owned = this.owned.has(id);
+      const owned = this.atHome.has(id);
+      const collected = this.collection[id];
       dialog.innerHTML = `<div class="viewer-head">
         <h2 id="gallery-name" aria-live="polite">${escapeText(c.name)}</h2>
         <button type="button" aria-label="Close" data-close autofocus>${glyph('close')}</button>
       </div>
       <div class="viewer-body">
-        <button class="viewer-art" type="button" aria-label="Enlarge card" aria-pressed="false" ${hasArt ? '' : 'disabled'}>
+        <button class="viewer-art" type="button" data-collected="${!!collected}" aria-label="Enlarge card" aria-pressed="false" ${hasArt ? '' : 'disabled'}>
           ${cardFace(c, true)}${hasArt ? glyph('zoom') : ''}
         </button>
         <div class="viewer-info">
           <div class="viewer-overview">
             <p class="viewer-set"><span>#${escapeText(c.num)}</span> ${escapeText(c.set.name)}</p>
             <div class="viewer-stats">
+              <span>${collected ? 'In binder ×' + collected.count : 'Missing from binder'}</span>
               ${type ? '<span>' + escapeText(type) + '</span>' : ''}
               ${hp != null ? '<span>' + escapeText(hp) + ' HP</span>' : ''}
             </div>
@@ -803,8 +808,8 @@ class PrintBinder extends HTMLElement {
           await access('owned', 'readwrite', (t) =>
             owned ? t.delete(id) : t.put(true, id),
           );
-          if (owned) this.owned.delete(id);
-          else this.owned.add(id);
+          if (owned) this.atHome.delete(id);
+          else this.atHome.add(id);
         }, false);
       const removeButton = dialog.querySelector('[data-remove]');
       if (removeButton) {

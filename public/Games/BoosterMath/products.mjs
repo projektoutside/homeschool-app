@@ -3,22 +3,22 @@ import { packagingPreview } from './packaging.mjs';
 
 // Keep outer packaging separate from the single pack opened inside it.
 export function productKey(product, setId) {
-  const shared = 'product:' + product.id;
-  const scoped = shared + ':' + setId;
+  const scoped = 'product:' + product.id + ':' + setId;
   const pack = 'pack:' + setId;
-  if (product.id === 'booster' && photoIds.has(pack)) return pack;
-  if (photoIds.has(scoped)) return scoped;
-  if (photoIds.has(shared)) return shared;
-  return product.id === 'booster' ? pack : scoped;
+  // An unlabelled product photo may belong to a different set or language.
+  if (product.id !== 'booster') return scoped;
+  return photoIds.has(pack) || !photoIds.has(scoped) ? pack : scoped;
+}
+
+export function packageLayers(product, setId, full = false) {
+  const set = setById[setId];
+  const key = productKey(product, setId);
+  const photo = photoIds.has(key)
+    ? `<local-photo data-id="${escapeText(key)}" data-size="${full ? 'full' : 'thumb'}" data-label="${escapeText(set.name + ' · ' + product.name)}"></local-photo>`
+    : '';
+  return packagingPreview(product.id, setId) + photo;
 }
 
 export function productArt(product, setId, full = false) {
-  const key = productKey(product, setId);
-  const photo = photoIds.has(key)
-    ? `<local-photo data-id="${escapeText(key)}" data-size="${full ? 'full' : 'thumb'}" data-label="${escapeText(product.name)}"></local-photo>`
-    : '';
-  return `<span class="product-art">
-    ${packagingPreview(product.id, setId, setById[setId]?.code)}
-    ${photo}
-  </span>`;
+  return `<span class="product-art">${packageLayers(product, setId, full)}</span>`;
 }

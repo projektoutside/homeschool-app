@@ -1,5 +1,5 @@
-import { productKey } from './products.mjs';
-import { packagingPreview } from './packaging.mjs';
+import { productKey, packageLayers } from './products.mjs';
+import { productFor, rules } from './catalog.mjs';
 import {
   cardById,
   setById,
@@ -109,15 +109,13 @@ export function setCoverageLine(set) {
   return `<small class="set-coverage">${coverage.withImages} / ${coverage.total} official card images</small>`;
 }
 export function packImage(set, klass = '', product) {
-  const size = product ? 10 : 5;
-  const key = productKey({ id: 'booster' }, set.id);
+  const size = product ? rules.collectorSize : rules.packSize;
+  const booster = productFor('booster');
   const label = escapeText(set.name);
-  const photo = photoIds.has(key)
-    ? `<local-photo data-id="${escapeText(key)}" data-size="full" data-label="${label}"></local-photo>`
-    : '';
+  const photo = photoIds.has(productKey(booster, set.id));
   return `<div class="pack ${klass}${photo ? ' has-photo' : ''}" style="${theme(set)}" role="img" aria-label="${label} · ${size} cards">
     <div class="wrapper">
-      ${packagingPreview('booster', set.id, set.code + ' · ' + size + ' cards')}${photo}
+      ${packageLayers(booster, set.id, true)}
     </div>
   </div>`;
 }

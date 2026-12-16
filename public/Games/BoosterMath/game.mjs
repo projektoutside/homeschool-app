@@ -25,6 +25,9 @@ import {
   openProduct,
   summon,
   openSummon,
+  commonExtras,
+  extraCopies,
+  tossCopies,
   claimQuest,
   fresh,
   migrate,
@@ -38,6 +41,7 @@ import {
   btn,
   inspectExtra,
   inspectProduct,
+  tossPreview,
   fullInspect,
 } from './ui.mjs';
 import { cue, configure, unlock } from './audio.mjs';
@@ -123,6 +127,7 @@ function draw() {
   $('hud').innerHTML = focus?'':u.page === 'home' ? deskDock(state) : hud(state);
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  if (u.page === 'prints') main.querySelector('print-binder').collection = state.owned;
   if (u.page === 'home') updateDeskInventory(state);
   adventure.update();
   configure(state.settings, u.page);
@@ -301,8 +306,58 @@ async function act(action, button) {
     return;
   }
   switch (key) {
+    case 'my-binder':
+    case 'binder-tab':
+      u.binderTab = arg || 'all';
+      u.binderPage = 0;
+      route('my-binder');
+      break;
+    case 'binder-return':
+    case 'binder-page':
+      if (key === 'binder-page') u.binderPage = n;
+      route('my-binder');
+      break;
+    case 'auto-toss': {
+      const enable = !state.settings.autoToss;
+      const toggle = async () => {
+        await change(s => { s.settings.autoToss = enable; });
+        draw();
+        notify(enable ? 'New extra Commons earn 1 point each.' : 'Auto-toss is off.');
+      };
+      if (!enable) await toggle();
+      else modal('<h2>Turn on auto-toss?</h2><p>For each new pack, toss extra Common cards for 1 point each. Keep your first copy and every starred card. Cards already in your binder stay put.</p>', toggle);
+      break;
+    }
+    case 'toss-one':
+    case 'review-extras': {
+      const rows = key === 'toss-one' ? [{ id: u.card, count: 1 }] : commonExtras(state);
+      if (!rows.length || !extraCopies(state, rows[0].id)) break;
+      const revision = state.revision;
+      modal(tossPreview(rows), async () => {
+        if (revision !== state.revision) {
+          notify('Your binder changed. Review your extras again.');
+          return;
+        }
+        const points = await change(s => rows.reduce((total, row) =>
+          total + tossCopies(s, row.id, row.count), 0));
+        draw();
+        notify('+' + points + (points === 1 ? ' point' : ' points') + ' · Extras tossed');
+      });
+      break;
+    }
     case 'stash':
       showStash(state);
+      break;
+    case 'stash-ready':
+    case 'stash-opened':
+      showStash(state, key.slice(6), n);
+      break;
+    case 'stash-open':
+      await takePack(arg);
+      break;
+    case 'stash-set':
+      await chooseSet(arg);
+      route('collection');
       break;
     case 'summon': {
       if (u.page !== 'home') break;
@@ -366,7 +421,7 @@ async function act(action, button) {
       break;
     case 'cover': {
       if (
-        arg !== 'pack:' + state.selected &&
+        arg !== productKey(productFor('booster'), state.selected) &&
         arg !== 'sleeve:' + state.selected &&
         (!productFor(u.product) ||
           arg !== productKey(productFor(u.product), state.selected))
@@ -375,7 +430,7 @@ async function act(action, button) {
       const exists = photoIds.has(arg);
       modal(
         '<h2>' +
-          (arg.startsWith('pack:')
+          (arg.startsWith('pack:') || arg.startsWith('product:booster:')
             ? 'Pack art'
             : arg.startsWith('sleeve:')
               ? 'Card sleeve'
@@ -659,6 +714,7 @@ async function act(action, button) {
       } else route('collection');
       break;
     case 'card':
+      u.fromBinder = u.page === 'my-binder';
       u.card = arg;
       u.zoom = false;
       route('detail');
@@ -667,15 +723,22 @@ async function act(action, button) {
       u.zoom = !u.zoom;
       draw();
       break;
-    case 'favorite':
+    case 'protect':
+    case 'favorite': {
+      const id = key === 'protect' ? arg : u.card;
       await change((s) => {
-        if (s.owned[u.card])
-          s.favorites = s.favorites.includes(u.card)
-            ? s.favorites.filter((id) => id !== u.card)
-            : [...s.favorites, u.card];
+        if (s.owned[id])
+          s.favorites = s.favorites.includes(id)
+            ? s.favorites.filter((card) => card !== id)
+            : [...s.favorites, id];
       });
       draw();
+      if (key === 'protect') {
+        main.querySelector('[data-act="' + CSS.escape(action) + '"]')?.focus({ preventScroll: true });
+        notify(state.favorites.includes(id) ? 'Starred · All copies protected' : 'Star removed');
+      }
       break;
+    }
     case 'stage': {
       if (state.session || state.reveal) {
         resume();
@@ -786,7 +849,7 @@ main.addEventListener('toggle', (e) => {
     u.filters = e.target.open;
 }, true);
 document.addEventListener('click', (e) => {
-  const size = e.target.closest('.album-tools [data-size-choice]');
+  const size = e.target.closest(':is(.album-tools, .binder-heading) [data-size-choice]');
   if (size) {
     albumSize.choose(size, $('grid'));
     return;

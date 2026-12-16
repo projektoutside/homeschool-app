@@ -1,6 +1,6 @@
 // The shared SVG artwork is built once. The figure and badge come from the
 // supplied collector desk. These are desk previews, separate from product photos.
-import { escapeText } from './library.mjs';
+import { escapeText, setById } from './library.mjs';
 
 const colors = {
   cherry: ['#ffbf50', '#fa2449', '#6a104b', '#1c102d'],
@@ -66,9 +66,10 @@ function materials() {
 }
 
 function foil(tone) {
-  const crimp = y => rect(138,15,paint(tone),1,y) + rect(138,15,paint('crimp'),1,y);
+  const film = `var(--pack-film,${paint(tone)})`;
+  const crimp = y => rect(138,15,film,1,y) + rect(138,15,paint('crimp'),1,y);
   return group('foil-' + tone, `
-    ${rect(134,222,paint(tone),3,9,5)}${rect(134,222,paint('foil'),3,9,5)}
+    ${rect(134,222,film,3,9,5)}${rect(134,222,paint('foil'),3,9,5)}
     ${use('rays',69,117,.8)}
     <path d="M5 17L45 76L26 57L65 109L4 72M136 49L93 97L124 80L76 132L136 103M4 195L49 133L27 154L33 133L4 151" fill="${paint('pearlescent')}" opacity=".77"/>
     <path d="M3 166L33 153L103 168L137 136V222H3Z" fill="${paint('ink')}" opacity=".92"/>
@@ -79,7 +80,7 @@ function foil(tone) {
       ${word('BOOSTER',0,5,20,paint('gold'))}
     </g>
     <path d="M17 174L70 166L123 174L115 195L70 200L25 195Z" fill="#221139" stroke="${paint('gold')}" stroke-width="2"/>
-    ${word('COLLECTOR',70,189,14,paint('pearlescent'))}
+    <g style="display:var(--foil-title,initial)">${word('COLLECTOR',70,189,14,paint('pearlescent'))}</g>
     ${use('spark',27,88,.85)}${use('spark',107,125,.6)}${use('spark',122,37,.73)}
     ${crimp(1)}${crimp(224)}
     <path d="M1 16H139M1 224H139" stroke="#fff8d7" opacity=".77"/>
@@ -249,17 +250,22 @@ export function installPackaging() {
   </svg>`);
 }
 
-export function packagingPreview(type, setId = '', code = '') {
+export function packagingPreview(type, setId = '') {
   const isPack = type === 'booster';
-  let content;
-  if (isPack) {
-    const themes = Object.keys(colors);
-    const seed = Array.from(setId).reduce((sum,c) => sum + c.charCodeAt(0),0);
-    content = use('foil-' + themes[seed % themes.length]);
-    if (code) content += word(escapeText(code.toUpperCase()),70,215,10);
-  } else {
-    content = use(type);
+  const set = setById[setId];
+  const themes = Object.keys(colors);
+  const seed = Array.from(setId).reduce((sum,c) => sum + c.charCodeAt(0),0);
+  const tone = themes[seed % themes.length];
+  // Foils visible inside a sleeve, blister or box inherit the loose pack's color.
+  const film = set ? `style="--pack-film:${paint(tone)}"` : '';
+  let content = use(isPack ? 'foil-' + tone : type);
+  if (isPack && set) {
+    const title = set.name.toUpperCase();
+    const badge = set.lang === 'ja' ? 'JP' : set.lang.toUpperCase();
+    const caption = badge + ' · ' + set.code.toUpperCase();
+    content += word(escapeText(title),70,188,Math.min(14, 130 / title.length),paint('pearlescent'));
+    content += word(escapeText(caption),70,216,Math.min(12, 162 / caption.length));
   }
-  return `<svg class="desk-package" data-shape="${type}" aria-hidden="true" focusable="false"
+  return `<svg class="desk-package" data-shape="${type}" data-pack-set="${escapeText(setId)}" ${film} aria-hidden="true" focusable="false"
     viewBox="0 0 ${isPack ? 140 : 320} 240">${content}</svg>`;
 }

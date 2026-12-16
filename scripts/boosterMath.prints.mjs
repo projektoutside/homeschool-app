@@ -248,7 +248,7 @@ for (const engine of [chromium, webkit]) {
     await act('collection');
     await act('prints');
     await showFilters();
-    await click('[data-filter="owned"]');
+    await click('[data-filter="home"]');
     assert.equal(await p.locator('[data-entry]').count(), 1);
     // Select one directory, verify in-session artwork, then persist and reopen it.
     if (engine === chromium) {
@@ -389,6 +389,7 @@ for (const engine of [chromium, webkit]) {
     await act('confirm');
     assert.equal(await p.locator('.carousel .wrapper img').count(), 0);
     assert.deepEqual(errors, []);
+    await ctx.close();
     console.log(
       engine.name(),
       'search, filter, local photos, failed import, reload, scanned rewards and removal passed.',
