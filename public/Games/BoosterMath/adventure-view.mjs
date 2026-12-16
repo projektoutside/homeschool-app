@@ -23,6 +23,7 @@ import {
   gymLevels,
   gymStage,
   gymOpen,
+  nextGymStage,
   wonGymMaster,
   rank,
   masterySteps,
@@ -283,6 +284,7 @@ function finish(s, u) {
     );
   const stage = gymStage(v.gymLevel);
   const passed = stage && v.correct >= stage.goal;
+  const next = nextGymStage(j);
   const result = stage && (passed ? (stage.boss ? 'Gym Champion!' : 'Level cleared!') : 'Try again!');
   const notes = [
     v.gift && !wonGymMaster(v) && bonusDesign(v.gift),
@@ -301,8 +303,8 @@ function finish(s, u) {
     <div class="finish-level"><b>+${v.earned} points</b><span>+${v.xp} XP · Level ${levelOf(v.from + v.xp)}</span>${bar('Level progress', (v.from + v.xp) % 100, 100)}</div>
     ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
     ${notes.length || v.correct >= 5 ? `<div class="round-medals">${[...(v.correct >= 5 ? ['Booster pack'] : []), ...notes].map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
-    <div class="finish-actions">${stage && passed
-      ? button('Gym Map', 'gym', 'gold') + button('Replay', 'retry-run')
+    <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold') : ''}${passed
+      ? button('Gym Map', 'gym', next ? '' : 'gold') + button('Replay', 'retry-run')
       : button('Play Again', 'retry-run', 'gold') + (stage ? button('Gym Map', 'gym') : button('Change Challenge', 'choose'))}${button('Home', 'home')}</div>`,
     stage ? 'finish gym-finish' : 'finish',
   );

@@ -558,6 +558,9 @@
   font-size: 23px;
   margin-bottom: 4px;
 }
+.finish-actions [data-act='next-level'] + button {
+  grid-column: 1/-1;
+}
 .round-medals {
   display: flex;
   justify-content: center;

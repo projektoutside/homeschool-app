@@ -94,6 +94,10 @@ test('gym requires six distinct wins, persists scores and tracks each mixed oper
       return 0;
     });
     assert.equal(result.correct, correct);
+    const finish = adventureViews.finish(s, { badgeLabels: {} });
+    const advance = correct >= stage.goal && stage.level < 7;
+    assert.equal(finish.includes('data-act="next-level"'), advance);
+    if (advance) assert.ok(finish.indexOf('Next Level') < finish.indexOf('Gym Map'));
     assert.equal(!!result.drop, winsBall);
     assert.equal(summonView(s, result).includes('Mystery ball'), winsBall);
     assert.equal(adventureViews.vault(s, { set: 0 }).includes('Reveal your mystery ball'), winsBall);

@@ -41,6 +41,11 @@ export const gymLevels = [
 export const gymStage = level => Number.isInteger(level) && gymLevels[level - 1];
 export const gymOpen = (journey, level) =>
   !!gymStage(level) && level <= (journey.gymWins?.length ?? 0) + 1;
+export function nextGymStage(journey) {
+  const stage = gymStage(journey.last?.gymLevel);
+  if (!stage || journey.last.correct < stage.goal) return;
+  if (gymOpen(journey, stage.level + 1)) return gymStage(stage.level + 1);
+}
 export function wonGymMaster(result) {
   const stage = gymStage(result?.gymLevel);
   return stage?.boss === true && result.count === stage.count && result.correct >= stage.goal;

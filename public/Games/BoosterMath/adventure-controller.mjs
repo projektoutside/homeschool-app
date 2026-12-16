@@ -16,7 +16,7 @@ import {
 import { adventureViews, comboPrompt, scoring, odds, gymInvite } from './adventure-view.mjs';
 import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
-import { byId, goods, tiers, pace, gymStage, gymOpen, wonGymMaster } from './run-rules.mjs';
+import { byId, goods, tiers, pace, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
 import { cue } from './audio.mjs';
 
 export function adventureController({
@@ -200,6 +200,12 @@ export function adventureController({
       case 'sevens':
         await launch('mul', 1, 'sevens');
         break;
+      case 'next-level': {
+        const next = nextGymStage(j);
+        if (u.page === 'finish' && next)
+          await launch(next.ops[0], next.depth, 'practice', next.level);
+        break;
+      }
       case 'retry-run': {
         const replay = j.last || u.replay;
         if (replay) await launch(replay.mode, replay.depth, replay.style, replay.gymLevel);

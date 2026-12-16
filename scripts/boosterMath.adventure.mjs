@@ -284,11 +284,17 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('subject/math');
     // Free Play wins haven't opened any of the six gates.
     assert.equal(await p.locator('.gym-node:enabled').count(), 1);
-    for (let level = 1; level <= (engine === chromium ? 7 : 1); level++) {
-      assert.equal(await visible('gym-level/7').isDisabled(), level < 7);
-      await tap('gym-level/' + level);
-      await tap('confirm');
+    const lastLevel = engine === chromium ? 7 : 2;
+    for (let level = 1; level <= lastLevel; level++) {
+      if (level === 2 || level === 7) {
+        await tap('next-level');
+      } else {
+        assert.equal(await visible('gym-level/7').isDisabled(), true);
+        await tap('gym-level/' + level);
+        await tap('confirm');
+      }
       await page('board');
+      assert.ok((await text('.run-header b')).startsWith('Level ' + level + ' ·'));
       if (level === 1) {
         await answer();
         await tap('hold');
@@ -307,6 +313,8 @@ for (const engine of [chromium, webkit, firefox]) {
       for (let i = level === 1 ? 1 : 0; i < (level === 7 ? 10 : 5); i++) await answer();
       await page('finish');
       assert.equal(await text('.finish-title h1'), level === 7 ? 'Gym Champion!' : 'Level cleared!');
+      assert.deepEqual(await p.locator('.finish-actions button').allTextContents(),
+        [...(level < 7 ? ['Next Level'] : []), 'Gym Map', 'Replay', 'Home']);
       if (level === 1) await shot('gym-finish');
       if (level !== 7) await noDraw();
       else {
@@ -329,6 +337,7 @@ for (const engine of [chromium, webkit, firefox]) {
         assert.equal(await p.locator('.loot-img svg').count(), 1);
         assert.match(await text('.loot'), /NEW/);
       }
+      if (level === 1 || level === 6) continue;
       await tap('gym');
       await page('gym');
       assert.equal(await p.locator('.gym-node.cleared').count(), level);
