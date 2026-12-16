@@ -1123,7 +1123,7 @@
     font-size: 14px;
   }
 }
-@media (max-height: 540px) and (min-width: 580px) {
+@media (max-height: 540px) and (min-width: 560px) {
   .run-board,
   .run-picker,
   .finish {

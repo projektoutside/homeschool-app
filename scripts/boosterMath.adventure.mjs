@@ -138,7 +138,11 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('subject/math');
     await page('leaders');
     await shot('leaders');
-    assert.deepEqual(await p.locator('.leader-info b').allTextContents(), ['Master Leo', 'Master Skye', 'Master Kai']);
+    assert.deepEqual(await p.locator('.leader-info b').allTextContents(), ['Master Leo', 'Master Skye', 'Master Kai', 'Master Nova']);
+    assert.deepEqual(await p.locator('.leader-skill span').allTextContents(), ['Easy', 'Medium', 'Hard', 'Expert']);
+    await p.locator('.leader-face').last().tap();
+    assert.match(await text('.gym-invite p'), /Beat Master Kai at level 21/);
+    await p.getByRole('button', { name: 'Close' }).tap();
     await p.locator('.leader-face').nth(1).tap();
     assert.match(await text('.gym-invite p'), /Beat Master Leo at level 7/);
     await p.getByRole('button', {name:'Close'}).tap();

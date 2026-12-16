@@ -94,18 +94,26 @@ export function leaderPreview(map, j) {
     <p>${hint}. Then come challenge me!</p></div>`;
 }
 
+function mathType(stage) {
+  if (stage.ops.length === 1) return modes[stage.ops[0]][0];
+  if (stage.ops.length === 2) return stage.name;
+  return 'Mixed ' + stage.ops.map(op => modes[op][1]).join(' ');
+}
+
 function leaders(s) {
   const j = s.journey;
   const wins = j.gymWins?.length ?? 0;
-  const tiles = gymMaps.map(({ name, master, theme }, map) => {
+  const tiles = gymMaps.map(({ name, master, theme, difficulty }, map) => {
     const first = map * levelsPerMap + 1, last = first + levelsPerMap - 1;
     const hint = leaderHint(map, j);
+    const level = j.run?.gymLevel ?? wins + 1;
+    const stage = gymStage(Math.max(first, Math.min(level, last)));
     const status = hint ? lock + hint : j.run?.gymLevel ? 'Resume level ' + j.run.gymLevel
       : wins >= last ? '★ Play again' : 'Play level ' + (wins + 1);
     return button(
       `<span class="leader-face">${gymMaster}</span>
-       <span class="leader-info"><small>${name}</small><b>${master}</b>
-       <span>Levels ${first}–${last}</span></span>
+       <span class="leader-info"><small>${name} · Levels ${first}–${last}</small><b>${master}</b>
+       <span class="leader-skill"><span>${difficulty}</span>${mathType(stage)}</span></span>
        <span class="leader-status">${status}${hint ? '' : ' ›'}</span>`,
       'gym-map/' + map, 'leader-card' + theme + (hint ? ' gated' : ''),
       hint ? 'aria-haspopup="dialog"' : '',
@@ -137,7 +145,8 @@ function gym(s, u = {}) {
     : next.boss ? 'Level ' + next.level + ' is open! Ready to face me?'
     : !cleared ? intro
     : 'Nice work! ' + (6 - cleared) + ' more to go before we face off!';
-  const nodes = stages.map(({ level, name, boss }) => {
+  const nodes = stages.map(stage => {
+    const { level, name, boss } = stage;
     const won = level <= wins.length;
     const locked = !gymOpen(j, level);
     const current = level === active;
@@ -149,7 +158,7 @@ function gym(s, u = {}) {
       'gym-level/' + level,
       'gym-node ' + (locked ? 'locked' : won ? 'cleared' : 'available') +
         (current ? ' current' : '') + (boss ? ' boss' : '') + (inGym ? ' saved' : ''),
-      `aria-label="Level ${level} · ${name} · ${current && inGym ? 'Resume' : status}" ${locked || openingPack || (inGym && !current) ? 'disabled' : ''}`,
+      `aria-label="Level ${level} · ${name} · ${current && inGym ? 'Resume' : status}" title="${mathType(stage)} · ${gymMaps[map].difficulty}" ${locked || openingPack || (inGym && !current) ? 'disabled' : ''}`,
     );
   }).join('');
   return `<section class="gym-map${theme}" aria-labelledby="gym-title">
@@ -165,11 +174,13 @@ function gym(s, u = {}) {
   </section>`;
 }
 export function gymInvite(stage, best, replace) {
-  const task = stage.boss ? 'Can you beat me at all four operations?'
-    : stage.totals ? 'Ready for a mix of +, −, × and ÷?' : 'Can you clear this level?';
+  const task = stage.boss ? 'Can you beat me?' : 'Ready to play?';
+  const skill = mathType(stage);
   return `<div class="gym-invite${gymMaps[stage.map].theme}">${gymMaster}
     <strong>Level ${stage.level} · ${stage.name}</strong>
+    <small class="gym-skill">${skill === stage.name ? '' : skill + ' · '}${gymMaps[stage.map].difficulty}</small>
     <h2>${task}</h2>
+    ${stage.totals ? `<small>Add and subtract up to ${stage.totals[1].toLocaleString('en-US')}.<br>Multiply and divide with ${stage.factors.join('–')}.</small>` : ''}
     <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!<br>
       <b>${stage.base} points</b> per correct answer.</p>
     ${stage.boss ? '<small>Win a Mystery Ball and a surprise box of packs!</small>' : ''}
@@ -402,7 +413,7 @@ export function packOdds() {
     </table>`;
 }
 export function odds() {
-  return `<h2>Mystery ball odds</h2><p>Beat a Gym Master at level 7, 14 or 21 to win a Mystery Ball and a special prize. Rematches count too!</p>
+  return `<h2>Mystery ball odds</h2><p>Beat the leader on the last level of any gym to win a Mystery Ball and a special prize. Rematches count too!</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
    ${packOdds()}
    <h2>Gym prizes</h2><p>Your prize goes straight to your Stash. All packs inside share one random set.</p>

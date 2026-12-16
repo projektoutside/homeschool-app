@@ -118,7 +118,7 @@ async function mainJourney() {
     await p.keyboard.press('Tab');
     assert.equal(await p.locator(':focus').getAttribute('data-act'), 'subject/math');
     await p.keyboard.press('Enter');
-    await pageIs(p, 'gym');
+    await pageIs(p, 'leaders');
     await click(p, 'choose');
     await pageIs(p, 'choose');
     await click(p, 'lessons');
@@ -338,7 +338,8 @@ async function mainJourney() {
     await click(p, 'play');
     await pageIs(p, 'campus');
     for (const asset of ['campus-portrait', 'campus-wide', 'campus-masters', 'math-gym', 'math-gym-wide',
-      'frost-peak', 'frost-peak-wide', 'master-skye', 'ember-isle', 'ember-isle-wide', 'master-kai'])
+      'frost-peak', 'frost-peak-wide', 'master-skye', 'ember-isle', 'ember-isle-wide', 'master-kai',
+      'starfall', 'starfall-wide', 'master-nova'])
       assert.ok(await p.evaluate(async name => {
         const image = new Image();
         image.src = 'art/' + name + '.webp';

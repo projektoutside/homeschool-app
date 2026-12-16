@@ -29,9 +29,10 @@ export const difficulties = [
 export const operators = ['add', 'sub', 'mul', 'div'];
 export const levelsPerMap = 7;
 export const gymMaps = [
-  { name: 'Math Gym', master: 'Master Leo', theme: '', intro: 'Clear all 6 levels to challenge me!' },
-  { name: 'Frost Peak', master: 'Master Skye', theme: ' frost', intro: 'Climb six trails to face me at the summit!' },
-  { name: 'Ember Isle', master: 'Master Kai', theme: ' ember', intro: 'Cross six trails to reach my fire temple!' },
+  { name: 'Math Gym', master: 'Master Leo', difficulty: 'Easy', theme: '', intro: 'Clear all 6 levels to challenge me!' },
+  { name: 'Frost Peak', master: 'Master Skye', difficulty: 'Medium', theme: ' frost', intro: 'Climb six trails to face me at the summit!' },
+  { name: 'Ember Isle', master: 'Master Kai', difficulty: 'Hard', theme: ' ember', intro: 'Cross six trails to reach my fire temple!' },
+  { name: 'Starfall', master: 'Master Nova', difficulty: 'Expert', theme: ' starfall', intro: 'Cross six sky bridges to meet me at the observatory!' },
 ];
 export const gymLevels = [
   { name: 'Addition', ops: ['add'], depth: 0 },
@@ -55,6 +56,13 @@ export const gymLevels = [
   { name: 'Flame Pass', ops: operators, depth: 3, totals: [250, 360], factors: [14, 18] },
   { name: 'Crater Rim', ops: operators, depth: 3, totals: [300, 425], factors: [15, 19] },
   { ops: operators, depth: 3, totals: [360, 500], factors: [16, 20], boss: true },
+  { name: 'Moon Gate', ops: operators, depth: 3, totals: [501, 600], factors: [18, 22] },
+  { name: 'Comet Way', ops: operators, depth: 3, totals: [601, 750], factors: [20, 24] },
+  { name: 'Star Bridge', ops: operators, depth: 3, totals: [751, 900], factors: [22, 26] },
+  { name: 'Orbit Falls', ops: operators, depth: 3, totals: [901, 1100], factors: [24, 28] },
+  { name: 'Nebula', ops: operators, depth: 3, totals: [1101, 1350], factors: [26, 30] },
+  { name: 'Sky Vault', ops: operators, depth: 3, totals: [1351, 1650], factors: [28, 32] },
+  { ops: operators, depth: 3, totals: [1651, 2000], factors: [30, 35], boss: true },
 ].map((stage, index) => ({
   ...stage, level: index + 1, map: Math.floor(index / levelsPerMap),
   name: stage.boss ? gymMaps[Math.floor(index / levelsPerMap)].master : stage.name,

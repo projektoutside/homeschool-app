@@ -76,7 +76,8 @@ test('each gym requires six distinct wins and its master unlocks the next map or
   delete s.journey.gymWins; // A save from before the gym.
   const launch = stage => startRun(s, stage.ops[0], stage.depth, 'practice', 10000, stage.level);
   const boss = gymLevels.at(-1);
-  assert.deepEqual(gymLevels.filter(stage => stage.boss).map(stage => stage.level), [7, 14, 21]);
+  const bossLevels = [7, 14, 21, 28];
+  assert.deepEqual(gymLevels.filter(stage => stage.boss).map(stage => stage.level), bossLevels);
   const roundTrip = () => {
     const { journey, ...save } = structuredClone(s);
     save.settings.journey = savedJourney(journey);
@@ -101,7 +102,7 @@ test('each gym requires six distinct wins and its master unlocks the next map or
     assert.equal(seen.size, stage.ops.length);
     assert.ok(valid(s));
     const before = structuredClone(s.journey.draws);
-    const winsBall = [7, 14, 21].includes(stage.level) && correct >= 8;
+    const winsBall = bossLevels.includes(stage.level) && correct >= 8;
     const balance = s.journey.points;
     const result = end(s, r, () => {
       assert.ok(winsBall, 'only a win against the Gym Master may roll a ball');
@@ -114,7 +115,7 @@ test('each gym requires six distinct wins and its master unlocks the next map or
     const finish = adventureViews.finish(s, { badgeLabels: {} });
     const advance = correct >= stage.goal && !stage.boss;
     assert.equal(finish.includes('data-act="next-level"'), advance);
-    assert.equal(finish.includes('Next Map'), stage.level < 21 && winsBall);
+    assert.equal(finish.includes('Next Map'), stage.level < boss.level && winsBall);
     if (advance) assert.ok(finish.indexOf('Next Level') < finish.indexOf('Gym Map'));
     assert.equal(!!result.drop, winsBall);
     assert.equal(!!result.prize, winsBall);
@@ -130,16 +131,16 @@ test('each gym requires six distinct wins and its master unlocks the next map or
   for (const stage of gymLevels) {
     play(stage, stage.goal - 1);
     assert.equal(s.journey.gymWins?.length ?? 0, stage.level - 1);
-    if (stage.level < 21) assert.equal(launch(gymLevels[stage.level]), false);
+    if (stage.level < boss.level) assert.equal(launch(gymLevels[stage.level]), false);
     play(stage, stage.goal);
     assert.equal(s.journey.gymWins.length, stage.level);
     play(stage, stage.goal - 1);
     assert.equal(s.journey.gymWins[stage.level - 1], stage.goal);
     assert.ok(valid(migrate(JSON.parse(JSON.stringify(s)))));
   }
-  assert.equal(s.journey.gymWins.length, 21);
-  assert.equal(Object.keys(s.journey.gymRecords).length, 21);
-  assert.deepEqual(s.journey.draws, { red: 3 });
+  assert.equal(s.journey.gymWins.length, 28);
+  assert.equal(Object.keys(s.journey.gymRecords).length, 28);
+  assert.deepEqual(s.journey.draws, { red: 4 });
   assert.ok(launch(boss));
   const forged = structuredClone(s);
   forged.journey.gymWins = [5, 5, 5, 5, 5];
@@ -159,6 +160,11 @@ test('saved champions open the newest map and each trail raises the math ranges'
   assert.doesNotMatch(adventureViews.gym(s, { gymMap: 0 }), /gym-level\/8/);
   let prev = { totals: [0, 30], factors: [0, 6] };
   for (const stage of gymLevels.slice(7)) {
+    if (stage.level === 22) {
+      assert.match(adventureViews.gym(migrate(s)), /Level 22 · Moon Gate · ready/);
+      assert.match(adventureViews.gym(s), /Level 28 · Master Nova · locked/);
+      assert.match(adventureViews.leaders(s), /Master Nova[\s\S]*Expert[\s\S]*Play level 22/);
+    }
     if (stage.level === 15) {
       assert.match(adventureViews.gym(migrate(s)), /Level 15 · Sunset Bay · ready/);
       assert.match(adventureViews.gym(s), /Level 21 · Master Kai · locked/);
@@ -218,6 +224,9 @@ test('new gym runs scale points, keep bonuses, and preserve earlier in-progress 
   assert.ok(valid(s));
   const stored = savedJourney(s.journey);
   assert.equal(stored.gymExtension2.last.gymLevel, 21);
+  const champion = migrate({ ...s, journey: structuredClone(stored) });
+  assert.ok(startRun(champion, 'add', 3, 'practice', 10000, 22));
+  assert.equal(savedJourney(champion.journey).gymExtension3.run.gymLevel, 22);
   stored.gymExtension.wins.pop();
   assert.throws(() => migrate({ ...s, journey: stored }), /Invalid gym progress/);
 });
