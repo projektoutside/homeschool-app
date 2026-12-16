@@ -166,9 +166,15 @@ async function checkHostVoice(browser) {
   await parent.route('**/audio/guide/*.mp3', r => r.abort());
   await parent.route(wrapper, r => r.fulfill({contentType:'text/html',
     body:'<iframe width="380" height="720" src="'+url.href+'"></iframe>'}));
-  // Emulate only the device speech API. The frame, mute messages and game mixer are real.
+  // WebKit's native media player bypasses Playwright network routes. Simulate a
+  // missing guide file there too, after verifying real MP3 playback above.
   await parent.addInitScript(() => {
     const calls = window.readings = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() {
+      if (this.src.includes('/audio/guide/')) return Promise.reject(new Error('Missing clip'));
+      return play.call(this);
+    };
     Object.defineProperty(window, 'SpeechSynthesisUtterance', {
       value:class { constructor(text) { this.text = text; } },
     });
