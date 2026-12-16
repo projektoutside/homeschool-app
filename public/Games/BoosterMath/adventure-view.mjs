@@ -20,6 +20,9 @@ import {
   byId,
   allBalls,
   operators,
+  gymLevels,
+  gymStage,
+  gymOpen,
   rank,
   masterySteps,
   trophyGoal,
@@ -60,10 +63,61 @@ export const avatarArt = (id) =>
   id === 'pilot'
     ? '<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#9ddafa" stroke="white" stroke-width="3"/><rect x="6" y="13" width="36" height="23" rx="11" fill="#192044" stroke="#65f4ff" stroke-width="3"/><path d="M14 19Q17 15 23 17M17 24v4m13-4v4" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>'
     : sphere(trophies[0], 'royal');
+const gymMaster = '<span class="campus-master" aria-hidden="true"></span>';
+const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h-3V7a3 3 0 0 0-6 0v3zM4 10h16v12H4zM11 14v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></svg>';
+function gym(s) {
+  const j = s.journey;
+  const wins = j.gymWins ?? [];
+  const next = gymLevels[wins.length];
+  const openingPack = s.reveal && s.reveal.phase !== 'results';
+  const saved = j.run || s.session || openingPack;
+  const inGym = j.run?.gymLevel;
+  const active = openingPack ? null : inGym || next?.level;
+  const message = openingPack ? 'Finish opening your pack!'
+    : inGym ? 'Ready to finish your round?'
+    : !next ? 'You beat me! Pick any level for a rematch.'
+    : next.boss ? 'Level 7 is open! Ready to face me?'
+    : !wins.length ? 'Clear all 6 levels to challenge me!'
+    : 'Nice work! ' + (6 - wins.length) + ' more to go before we face off!';
+  const nodes = gymLevels.map(({ level, name, boss }) => {
+    const won = level <= wins.length;
+    const locked = !gymOpen(j, level);
+    const current = level === active;
+    const status = locked ? 'locked' : won ? 'cleared' : 'ready';
+    const label = inGym ? 'Resume' : boss ? 'Challenge' : level === 1 ? 'Start' : name;
+    return button(
+      `<b>${level}</b>${locked ? '<i>' + lock + '</i>' : won ? '<i>✓</i>' : ''}
+       ${current ? '<span><em>' + label + '</em> ›</span>' : ''}`,
+      'gym-level/' + level,
+      'gym-node ' + (locked ? 'locked' : won ? 'cleared' : 'available') +
+        (current ? ' current' : '') + (boss ? ' boss' : '') + (inGym ? ' saved' : ''),
+      `aria-label="Level ${level} · ${name} · ${current && inGym ? 'Resume' : status}" ${locked || openingPack || (inGym && !current) ? 'disabled' : ''}`,
+    );
+  }).join('');
+  return `<section class="gym-map" aria-labelledby="gym-title">
+    <div class="gym-trail">${nodes}</div>
+    <header>${button('‹ Gyms', 'campus')}<h1 id="gym-title">Math Gym</h1>
+      ${saved ? button('Resume', 'resume') : button('Free Play', 'choose')}</header>
+    <div class="gym-guide">${gymMaster}<div>
+      <strong>Gym Master <small>${next ? Math.min(wins.length, 6) + ' / 6' : '★ Champion'}</small></strong>
+      <p>${message}</p>
+    </div></div>
+  </section>`;
+}
+export function gymInvite(stage, best, replace) {
+  const task = stage.boss ? 'Can you beat me at all four operations?' : 'Can you clear this level?';
+  return `<div class="gym-invite">${gymMaster}
+    <strong>Level ${stage.level} · ${stage.name}</strong>
+    <h2>${task}</h2>
+    <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!</p>
+    ${best ? '<small>Best so far · ' + best + ' / ' + stage.count + '</small>' : ''}
+    ${replace ? '<p>Starting this level ends your saved round. Your cards and earned points stay safe.</p>' : ''}
+  </div>`;
+}
 function choose(s, u) {
   const j = s.journey;
   return page(
-    top('Back to subjects', 'campus', 'Choose your math') +
+    top('Back to Math Gym', 'gym', 'Free Play') +
       `<div class="run-tabs">${tab('60 seconds', 'style/timed', !u.practice)}${tab('Practice · no timer', 'style/practice', !!u.practice)}</div>
     <div class="run-ops">${operators
       .map((op) => {
@@ -132,7 +186,9 @@ function board(s, u) {
   const clock = hasComboClock(r);
   const combo = clock && !comboRemaining(score, at) ? 0 : score.combo;
   const penalty = old && q.penalty;
+  const stage = gymStage(r.gymLevel);
   const title =
+    stage ? 'Level ' + stage.level + ' · ' + stage.name :
     r.style === 'sevens'
       ? '×7 challenge'
       : modes[r.mode][0] + ' · ' + difficulties[r.depth].name;
@@ -146,8 +202,9 @@ function board(s, u) {
     <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
     <div class="run-line"><i></i></div>
     <div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
-    ${sphere(byId[s.journey.equipped.ball], s.journey.equipped.trim)}
-    <span class="run-combo"><small>Combo · ${multiplier(combo)}×</small><b>${combo}</b></span>
+    ${stage ? gymMaster : sphere(byId[s.journey.equipped.ball], s.journey.equipped.trim)}
+    ${stage ? `<span><small>${score.correct >= stage.goal ? 'Goal met!' : 'Goal'}</small><b>${Math.min(score.correct, stage.goal)}/${stage.goal}</b></span>` :
+      `<span class="run-combo"><small>Combo · ${multiplier(combo)}×</small><b>${combo}</b></span>`}
     ${clock ? `<div class="combo-clock"><span>Combo timer</span><div><i></i></div><strong role="timer" aria-label="Combo time left">Ready</strong></div>` : ''}</div>
     <div class="problem ${old ? (q.ok ? 'good' : 'again') : ''} ${q.double ? 'double' : ''}">
     <h1>${start || r.paused ? 'Ready?' : q.expression}</h1>
@@ -177,7 +234,7 @@ function board(s, u) {
           ? `<div class="run-cover" role="status"><div class="countdown-number">3</div></div>`
           : ''
     }`,
-    'run-board op-' + r.mode,
+    'run-board op-' + r.mode + (stage ? ' gym-board' : '') + (stage?.boss ? ' gym-duel' : ''),
   );
 }
 function shardCount(count) {
@@ -218,6 +275,9 @@ function finish(s, u) {
       `<h1>Ready to try?</h1><p>Answer a question to earn your ball.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}`,
       'run-picker',
     );
+  const stage = gymStage(v.gymLevel);
+  const passed = stage && v.correct >= stage.goal;
+  const result = stage && (passed ? (stage.boss ? 'Gym Champion!' : 'Level cleared!') : 'Try again!');
   const notes = [
     ...v.awards.map(badgeName),
     ...v.items.map((id) => goods[id].name),
@@ -226,15 +286,18 @@ function finish(s, u) {
     ...v.badges.map((k) => u.badgeLabels[k]),
   ].filter(Boolean);
   return page(
-    `<div class="finish-title"><small>${v.style === 'sevens' ? '×7 challenge' : modes[v.mode][0] + ' · ' + difficulties[v.depth].name}</small>
-    <h1>${v.perfect ? 'Perfect Round' : v.record && v.prior ? 'Personal Best' : 'Round complete'}</h1>
+    `<div class="finish-title"><small>${stage ? 'Level ' + stage.level + ' · ' + stage.name : v.style === 'sevens' ? '×7 challenge' : modes[v.mode][0] + ' · ' + difficulties[v.depth].name}</small>
+    <h1>${result || (v.perfect ? 'Perfect Round' : v.record && v.prior ? 'Personal Best' : 'Round complete')}</h1>
+    ${stage ? '<small>' + (passed ? (stage.boss ? 'You beat the Gym Master!' : 'Level ' + (stage.level + 1) + ' is open!') : 'Get ' + stage.goal + ' of ' + stage.count + ' right to win.') + '</small>' : ''}
     <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
     <div class="run-data">${info('Correct', v.correct + '/' + v.count)}${info('Accuracy', Math.round((100 * v.correct) / v.count) + '%')}${info('Best combo', v.best)}</div>
     <div class="finish-level"><b>+${v.earned} points</b><span>+${v.xp} XP · Level ${levelOf(v.from + v.xp)}</span>${bar('Level progress', (v.from + v.xp) % 100, 100)}</div>
     ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
     ${notes.length || v.correct >= 5 ? `<div class="round-medals">${[...(v.correct >= 5 ? ['Booster pack'] : []), ...notes].map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
-    <div class="finish-actions">${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}</div>`,
-    'finish',
+    <div class="finish-actions">${stage && passed
+      ? button('Gym Map', 'gym', 'gold') + button('Replay', 'retry-run')
+      : button('Play Again', 'retry-run', 'gold') + (stage ? button('Gym Map', 'gym') : button('Change Challenge', 'choose'))}${button('Home', 'home')}</div>`,
+    stage ? 'finish gym-finish' : 'finish',
   );
 }
 
@@ -359,6 +422,7 @@ function store(s) {
 export const jar = () =>
   '<span class="firefly-jar" aria-hidden="true"><i></i><i></i><i></i></span>';
 export const adventureViews = {
+  gym,
   choose,
   level,
   board,

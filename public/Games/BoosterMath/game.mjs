@@ -115,7 +115,7 @@ function scheduleAdvance() {
 }
 function draw() {
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
-  const focus=['campus','board','finish'].includes(u.page);
+  const focus=['campus','gym','board','finish'].includes(u.page);
   if (
     (u.page === 'round' && !state.session) ||
     (u.page === 'reveal' && !state.reveal)
@@ -196,10 +196,10 @@ async function persist(edit) {
 channel?.addEventListener('message', () => {
   if (!busy) sync().catch(() => notify('Could not refresh progress.'));
 });
-function modal(html, confirm) {
+function modal(html, confirm, label = 'Confirm') {
   confirmAction = confirm;
   $('dialog-body').innerHTML =
-    html + (confirm ? btn('Confirm', 'confirm', 'gold wide') : '');
+    html + (confirm ? btn(label, 'confirm', 'gold wide') : '');
   dialog.showModal();
 }
 function begin(style, mode = 'add') {
@@ -268,6 +268,7 @@ function cleanHelp() {
 const pages = [
   'home',
   'campus',
+  'gym',
   'products',
   'prints',
   'collection',
@@ -282,6 +283,10 @@ const pages = [
 async function act(action, button) {
   const [key, arg] = action.split('/');
   const n = Number(arg);
+  // Visiting the gym map alone keeps the last pack summary available.
+  if (u.page === 'gym' && ['choose', 'resume'].includes(key) &&
+      state.reveal?.phase === 'results')
+    await change(s => { if (s.reveal?.phase === 'results') s.reveal = null; });
   if(await adventure.act(key,arg,button)) return;
   if (key === 'count') {
     button.setAttribute(
@@ -503,13 +508,12 @@ async function act(action, button) {
     case 'saved-pack':
       await chooseSet(state.packs.find((p) => p.id !== state.selected).id);
       break;
-    case 'play':
     case 'subject':
-      if (key === 'play' && u.page === 'home') return route('campus');
-      if (key === 'subject' && arg !== 'math') return modal(subjectPreview(arg));
-      // Completed packs are already saved. Only unfinished reveals need to resume.
-      if (key === 'subject' && state.reveal?.phase === 'results')
-        await change(s => { if (s.reveal?.phase === 'results') s.reveal = null; });
+      if (arg !== 'math') return modal(subjectPreview(arg));
+      u.practice = false;
+      return route('gym');
+    case 'play':
+      if (u.page === 'home') return route('campus');
       if (state.session || state.reveal || state.journey.run) resume();
       else {
         u.practice = false;
@@ -1054,8 +1058,8 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
-  if (u.page === 'campus' && !dialog.open && e.key === 'Escape' && !e.repeat)
-    run('home');
+  if (['campus', 'gym'].includes(u.page) && !dialog.open && e.key === 'Escape' && !e.repeat)
+    run(u.page === 'gym' ? 'campus' : 'home');
   if (u.page === 'detail' && u.zoom && e.key === 'Escape' && !dialog.open)
     main.querySelector('.detail-art.zoom')?.click();
   if (u.page!=='board'||dialog.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;

@@ -13,10 +13,10 @@ import {
   unfreeze,
   submit,
 } from './sprint.mjs';
-import { adventureViews, comboPrompt, scoring, odds } from './adventure-view.mjs';
+import { adventureViews, comboPrompt, scoring, odds, gymInvite } from './adventure-view.mjs';
 import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
-import { byId, goods, tiers, pace } from './run-rules.mjs';
+import { byId, goods, tiers, pace, gymStage, gymOpen } from './run-rules.mjs';
 import { cue } from './audio.mjs';
 
 export function adventureController({
@@ -141,20 +141,47 @@ export function adventureController({
       .then(draw)
       .catch(() => notify('Could not save. Please try again.'));
   }
-  async function launch(mode, depth, style) {
+  async function launch(mode, depth, style, gymLevel, replace) {
     const s = read();
-    if (s.session || s.reveal || s.journey.run) return resume();
+    if (replace && replace !== s) return notify('Your round changed. Pick a level again.');
+    if ((!replace && (s.session || s.journey.run)) ||
+        (s.reveal && !(gymLevel && s.reveal.phase === 'results'))) return resume();
     lastCue = 0;
-    u.replay = { mode, depth, style };
+    u.replay = { mode, depth, style, gymLevel };
     u.feedback = false;
-    if (await change((next) => startRun(next, mode, depth, style, Date.now())))
-      route('board');
+    await change((next) => {
+      if (replace) {
+        next.session = null;
+        next.journey.run = null;
+      }
+      if (gymLevel && next.reveal?.phase === 'results') next.reveal = null;
+      // The transaction must keep the original round if the new one cannot start.
+      if (!startRun(next, mode, depth, style, Date.now(), gymLevel))
+        throw Error('Cannot start this round');
+    });
+    route('board');
   }
   async function act(key, arg, b) {
     const s = read(),
       j = s.journey,
       r = j.run;
     switch (key) {
+      case 'gym-level': {
+        const stage = gymStage(Number(arg));
+        if (u.page !== 'gym' || !stage || !gymOpen(j, stage.level)) break;
+        if (r?.gymLevel || (s.reveal && s.reveal.phase !== 'results')) {
+          resume();
+          break;
+        }
+        const replace = r || s.session ? s : null;
+        modal(
+          gymInvite(stage, j.gymWins?.[stage.level - 1], replace),
+          () => launch(stage.ops[0], stage.depth, 'practice', stage.level, replace),
+          replace ? 'End round &amp; start level ' + stage.level
+            : stage.boss ? 'Challenge the Gym Master' : 'Start level ' + stage.level,
+        );
+        break;
+      }
       case 'choose':
         if (r || s.session || s.reveal) resume();
         else route('choose');
@@ -175,7 +202,7 @@ export function adventureController({
         break;
       case 'retry-run': {
         const replay = j.last || u.replay;
-        if (replay) await launch(replay.mode, replay.depth, replay.style);
+        if (replay) await launch(replay.mode, replay.depth, replay.style, replay.gymLevel);
         else route('choose');
         break;
       }
@@ -204,7 +231,7 @@ export function adventureController({
               await change((next) => {
                 if (next.journey.run?.seed === r.seed) next.journey.run = null;
               });
-              route('choose');
+              route(r.gymLevel ? 'gym' : 'choose');
             },
           );
         break;
@@ -249,7 +276,7 @@ export function adventureController({
       }
       case 'settle': {
         if (u.page !== 'board' || !r || r.paused || asleep()) break;
-        u.replay = { mode: r.mode, depth: r.depth, style: r.style };
+        u.replay = { mode: r.mode, depth: r.depth, style: r.style, gymLevel: r.gymLevel };
         const result = await change((next) =>
           settle(next, Number(arg), Date.now()),
         );

@@ -62,17 +62,17 @@ for (const engine of [chromium, webkit, firefox]) {
           metrics.slice(0, 3).every((n) => n <= 1),
           [label, width, engine.name(), metrics].join(' '),
         );
-        if (['campus', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
+        if (['campus', 'gym', 'gym-board', 'gym-finish', 'board', 'combo', 'choose', 'level', 'finish', 'reveal'].includes(label))
           assert.ok(
             metrics[3] <= 1,
             [label, width, height, metrics[3], 'extra vertical space'].join(
               ' ',
             ),
           );
-        if (label === 'campus') {
-          const covered = await p.locator('.campus-building, .campus-home').evaluateAll(buttons =>
+        if (label === 'campus' || label === 'gym') {
+          const covered = await p.locator('.campus-building, .campus-home, .gym-map button').evaluateAll(buttons =>
             buttons.filter(button => {
-              const parts = [button, ...button.querySelectorAll('.campus-sign, .campus-master, b')];
+              const parts = [button, ...button.querySelectorAll('.campus-sign, .campus-master, .gym-node span, b')];
               return parts.some(el => {
                 const rect = el.getBoundingClientRect();
                 const hit = document.elementFromPoint(rect.left + rect.width/2, rect.top + rect.height/2);
@@ -80,7 +80,7 @@ for (const engine of [chromium, webkit, firefox]) {
                   rect.width < 1 || rect.height < 1 || hit?.closest('button') !== button;
               });
             }).map(button => button.dataset.act));
-          assert.deepEqual(covered, [], engine.name() + ' campus at ' + width + 'x' + height);
+          assert.deepEqual(covered, [], engine.name() + ' ' + label + ' at ' + width + 'x' + height);
         }
         if (
           out &&
@@ -128,9 +128,14 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('campus');
     }
     await tap('subject/math');
-    await page('choose');
+    await page('gym');
+    await shot('gym');
+    assert.equal(await p.locator('.gym-node:disabled').count(), 6);
+    await tap('gym-level/1');
+    await p.getByRole('button', { name: 'Close' }).tap();
     await tap('campus');
     await p.locator('[data-subject=math] .campus-sign').tap();
+    await tap('choose');
     await page('choose');
     await shot('choose');
     await tap('op/add');
@@ -162,6 +167,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.keyboard.press('Escape');
     await page('campus');
     await tap('subject/math');
+    await tap('resume');
     await tap('continue');
     await answer();
     await answer(true);
@@ -242,6 +248,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await text('.desk-points b'), '1,505');
     await tap('play');
     await tap('subject/math');
+    await tap('choose');
     await tap('sevens');
     for (let i = 0; i < 12; i++) await answer();
     await page('finish');
@@ -281,6 +288,44 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('stash');
     await tap('vault');
     assert.match(await text('.wallet'), /[12]\/25/);
+    await tap('home');
+    await tap('play');
+    await tap('subject/math');
+    // Free Play wins haven't opened any of the six gates.
+    assert.equal(await p.locator('.gym-node:enabled').count(), 1);
+    for (let level = 1; level <= (engine === chromium ? 7 : 1); level++) {
+      assert.equal(await visible('gym-level/7').isDisabled(), level < 7);
+      await tap('gym-level/' + level);
+      await tap('confirm');
+      await page('board');
+      if (level === 1) {
+        await answer();
+        await tap('hold');
+        await p.waitForSelector('.run-pause');
+        await p.reload();
+        await p.waitForSelector('.run-pause');
+        await tap('home');
+        await tap('play');
+        await tap('subject/math');
+        await tap('resume');
+        await tap('continue');
+        await p.waitForSelector('.pick:enabled');
+        assert.equal(await text('.run-dial'), '1/5');
+        await shot('gym-board');
+      }
+      for (let i = level === 1 ? 1 : 0; i < (level === 7 ? 10 : 5); i++) await answer();
+      await page('finish');
+      assert.equal(await text('.finish-title h1'), level === 7 ? 'Gym Champion!' : 'Level cleared!');
+      if (level === 1) await shot('gym-finish');
+      await tap('gym');
+      await page('gym');
+      assert.equal(await p.locator('.gym-node.cleared').count(), level);
+    }
+    await tap('campus');
+    await tap('home');
+    await tap('stash');
+    await tap('vault');
+    console.log(engine.name(), 'gym lock, pause, reload and progression passed');
     assert.deepEqual(errors, []);
     console.log(
       engine.name(),
@@ -320,6 +365,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('home');
       await tap('play');
       await tap('subject/math');
+      await tap('choose');
       await tap('op/sub');
       await tap('level/2');
       await p.waitForSelector('.run-board .gem-orb.royal');

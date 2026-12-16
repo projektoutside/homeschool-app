@@ -1,4 +1,4 @@
-import { pace, combos, difficulties, operators } from './run-rules.mjs';
+import { pace, combos, difficulties, operators, gymStage, gymOpen } from './run-rules.mjs';
 import { modes } from './catalog.mjs';
 import { newSeed } from './math.mjs';
 
@@ -18,22 +18,31 @@ export function comboRemaining(score, at) {
   const solving = Math.max(0, at - score.lastTime - pace.correctFeedbackMs);
   return Math.max(0, comboWindow(score.combo) - solving);
 }
-export const target = (run) => (run.style === 'sevens' ? 12 : pace.practice);
+export const target = (r) => r.gymLevel ? gymStage(r.gymLevel).count
+  : r.style === 'sevens' ? 12 : pace.practice;
 export const runKey = (r) => [r.mode, r.depth, r.style].join('-');
-export function startRun(s, mode, depth, style, now) {
+export function validChallenge({ mode, depth, style, gymLevel }) {
+  // Keep the saved round readable as untimed practice in older offline tabs.
+  if (gymLevel !== undefined) {
+    const stage = gymStage(gymLevel);
+    return !!stage && style === 'practice' && mode === stage.ops[0] && depth === stage.depth;
+  }
+  return operators.includes(mode) &&
+    Number.isInteger(depth) && !!difficulties[depth] &&
+    (style === 'timed' || style === 'practice' || (style === 'sevens' && mode === 'mul' && depth === 1));
+}
+export function startRun(s, mode, depth, style, now, gymLevel) {
   if (
     s.session ||
     s.reveal ||
     s.journey.run ||
-    !operators.includes(mode) ||
-    !Number.isInteger(depth) ||
-    !difficulties[depth] ||
-    !['timed', 'practice', 'sevens'].includes(style) ||
-    (style === 'sevens' && (mode !== 'mul' || depth !== 1))
+    !validChallenge({ mode, depth, style, gymLevel }) ||
+    (gymLevel !== undefined && !gymOpen(s.journey, gymLevel))
   )
     return false;
   s.journey.run = {
     clockVersion: 2,
+    ...(gymLevel ? { gymLevel } : {}),
     mode,
     depth,
     style,
@@ -68,11 +77,16 @@ function stream(seed, index) {
     return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
   };
 }
+export function operationFor(r, index) {
+  if (!r.gymLevel) return r.mode;
+  const { ops } = gymStage(r.gymLevel);
+  return ops[(r.seed + index) % ops.length];
+}
 function question(r, score) {
   const i = score.count,
     random = stream(r.seed, i);
   const d = difficulties[r.depth],
-    mode = r.mode;
+    mode = operationFor(r, i);
   const [min, max] = mode === 'add' || mode === 'sub' ? d.range : d.table;
   const limit = min + Math.round((max - min) * Math.min(1, score.correct / 12));
   let a, b, answer, expression;
@@ -233,11 +247,7 @@ export function validRun(r) {
   if (
     !r ||
     (r.clockVersion !== undefined && r.clockVersion !== 2) ||
-    !operators.includes(r.mode) ||
-    !Number.isInteger(r.depth) ||
-    !difficulties[r.depth] ||
-    !['timed', 'practice', 'sevens'].includes(r.style) ||
-    (r.style === 'sevens' && (r.mode !== 'mul' || r.depth !== 1)) ||
+    !validChallenge(r) ||
     !Number.isSafeInteger(r.seed) ||
     r.seed < 0 ||
     r.seed > 4294967295 ||

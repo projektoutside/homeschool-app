@@ -27,6 +27,20 @@ export const difficulties = [
   { name: 'Expert', range: [100, 500], table: [12, 20], base: 24 },
 ];
 export const operators = ['add', 'sub', 'mul', 'div'];
+export const gymLevels = [
+  { name: 'Addition', ops: ['add'], depth: 0 },
+  { name: 'Subtraction', ops: ['sub'], depth: 0 },
+  { name: 'Add & subtract', ops: ['add', 'sub'], depth: 1 },
+  { name: 'Multiplication', ops: ['mul'], depth: 0 },
+  { name: 'Division', ops: ['div'], depth: 0 },
+  { name: 'Multiply & divide', ops: ['mul', 'div'], depth: 1 },
+  { name: 'Gym Master', ops: operators, depth: 1, boss: true },
+].map((stage, index) => ({
+  ...stage, level: index + 1, count: stage.boss ? 10 : 5, goal: stage.boss ? 8 : 4,
+}));
+export const gymStage = level => Number.isInteger(level) && gymLevels[level - 1];
+export const gymOpen = (journey, level) =>
+  !!gymStage(level) && level <= (journey.gymWins?.length ?? 0) + 1;
 export const combos = [
   [20, 5, 'Unstoppable'],
   [15, 4, 'Mega Combo'],

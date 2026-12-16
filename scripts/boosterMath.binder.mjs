@@ -163,6 +163,9 @@ for (const engine of [chromium, webkit]) {
     await tap('home');
     await tap('play');
     await tap('subject/math');
+    await page.locator('#shell[data-page=gym]').waitFor();
+    assert.deepEqual((await progress()).reveal, saved.reveal);
+    await tap('choose');
     await page.locator('#shell[data-page=choose]').waitFor();
     const resumed = await progress();
     assert.equal(resumed.reveal, null);

@@ -1,5 +1,7 @@
 import {
-  operators,
+  gymStage,
+  gymLevels,
+  gymOpen,
   mysteryBalls,
   mysteryBallFor,
   tiers,
@@ -16,7 +18,7 @@ import {
   trophyGoal,
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
-import { validRun, scoreRun, runKey, expired } from './sprint.mjs';
+import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
 import { levelOf } from './catalog.mjs';
 
 export function weekKey(now = new Date()) {
@@ -31,6 +33,7 @@ export function newJourney(points = 0) {
   return {
     version: 1,
     run: null,
+    gymWins: [],
     last: null,
     points,
     shards: 0,
@@ -218,6 +221,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
     r = j.run;
   if (!r || r.seed !== seed || r.paused || now < r.since || !validRun(r))
     return;
+  if (r.gymLevel && !gymOpen(j, r.gymLevel)) return;
   const score = scoreRun(r);
   if (!expired(r, score, now)) return;
   j.run = null;
@@ -233,35 +237,40 @@ export function finishRun(s, seed, now, random = randomBelow) {
   const items = j.items.length,
     sets = j.sets.length,
     owned = j.owned.length;
-  const stats = s.stats[r.mode];
+  if (r.gymLevel && score.correct >= gymStage(r.gymLevel).goal) {
+    // One best passing score per level, always in order, even after a replay.
+    const wins = j.gymWins ??= [];
+    const index = r.gymLevel - 1;
+    wins[index] = Math.max(wins[index] ?? 0, score.correct);
+  }
   s.attempts += score.count;
-  stats.attempts += score.count;
-  stats.solved += score.correct;
-  stats.first += score.correct;
   s.solved += score.correct;
   s.streak =
     (score.correct === score.count ? s.streak : 0) + score.correctStreak;
-  if (r.mode === 'add' || r.mode === 'sub') s.daily[r.mode] += score.correct;
   s.daily.solved += score.correct;
   // The dashboard's history uses one record for each completed fact.
-  s.history = s.history
-    .concat(
-      score.outcomes.map((first) => ({
-        mode: r.mode,
-        first,
-        date: s.daily.date,
-      })),
-    )
-    .slice(-100);
+  score.outcomes.forEach((first, index) => {
+    const mode = operationFor(r, index);
+    const stats = s.stats[mode];
+    stats.attempts++;
+    if (first) {
+      stats.solved++;
+      stats.first++;
+      if (mode === 'add' || mode === 'sub') s.daily[mode]++;
+    }
+    s.history.push({ mode, first, date: s.daily.date });
+  });
+  s.history = s.history.slice(-100);
   j.sevens = [...new Set([...j.sevens, ...score.facts])];
   j.fast = Math.max(score.fast, j.fast);
   j.comebacks += score.comebacks;
-  const key = runKey(r),
-    prior = j.records[key] || 0;
+  const records = r.gymLevel ? (j.gymRecords ??= {}) : j.records;
+  const key = r.gymLevel || runKey(r),
+    prior = records[key] || 0;
   const points = score.points + (score.perfect ? pace.perfect : 0);
   const record = points > prior;
   if (record && prior > 0) j.improved++;
-  j.records[key] = Math.max(prior, points);
+  records[key] = Math.max(prior, points);
   const loot = grant(s, { ...score, points }, random);
   s.xp +=
     score.correct * (r.style === 'timed' ? pace.timedXP : pace.practiceXP);
@@ -269,6 +278,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
   checkGoals(s);
   j.last = {
     seed,
+    ...(r.gymLevel ? { gymLevel: r.gymLevel } : {}),
     mode: r.mode,
     depth: r.depth,
     style: r.style,
@@ -323,9 +333,10 @@ function validReceipt(v, j) {
     ].every((k) => amount(v[k])) &&
     v.correct <= v.count &&
     v.best <= v.correct &&
-    operators.includes(v.mode) &&
-    [0, 1, 2, 3].includes(v.depth) &&
-    ['timed', 'practice', 'sevens'].includes(v.style) &&
+    validChallenge(v) &&
+    (!v.gymLevel || (gymOpen(j, v.gymLevel) &&
+      v.count === gymStage(v.gymLevel).count &&
+      (v.correct < gymStage(v.gymLevel).goal || j.gymWins?.[v.gymLevel - 1] >= v.correct))) &&
     ['record', 'perfect', 'revealed'].every((k) => typeof v[k] === 'boolean') &&
     list(v.awards, award) &&
     list(v.items, cosmetic) &&
@@ -352,6 +363,10 @@ export function validJourney(j) {
       'comebacks',
     ].every((k) => amount(j[k])) &&
     j.perfects <= j.rounds &&
+    (j.gymWins === undefined || (Array.isArray(j.gymWins) &&
+      j.gymWins.length <= Math.min(j.rounds, gymLevels.length) &&
+      Array.from(j.gymWins).every((best, i) => Number.isInteger(best) &&
+        best >= gymLevels[i].goal && best <= gymLevels[i].count))) &&
     (j.draws === undefined ||
       (obj(j.draws) &&
         Object.entries(j.draws).every(
@@ -369,6 +384,9 @@ export function validJourney(j) {
         ? j.owned.includes(id)
         : j.items.includes(id) && goods[id].slot === slot,
     ) &&
+    (j.gymRecords === undefined || (obj(j.gymRecords) &&
+      Object.entries(j.gymRecords).every(([level, points]) =>
+        /^\d$/.test(level) && gymOpen(j, Number(level)) && amount(points)))) &&
     obj(j.records) &&
     Object.entries(j.records).every(
       ([id, value]) =>
@@ -380,7 +398,8 @@ export function validJourney(j) {
     /^\d{4}-\d{1,2}-\d{1,2}$/.test(j.week.key) &&
     weekly.every(([id]) => amount(j.week[id])) &&
     list(j.week.claimed, (key) => weekly.some(([id]) => key === id)) &&
-    (j.run === null || validRun(j.run)) &&
+    (j.run === null || (validRun(j.run) &&
+      (!j.run.gymLevel || gymOpen(j, j.run.gymLevel)))) &&
     (j.last === null || validReceipt(j.last, j)) &&
     (j.spentBalls === undefined ||
       (obj(j.spentBalls) &&

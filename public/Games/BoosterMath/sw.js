@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '47';
+const cacheName = prefix + '50';
 const root = new URL('./', self.location);
 const homeSong = 'audio/breath-and-wood.mp3';
 const files = [
@@ -29,6 +29,9 @@ const files = [
   'art/campus-wide.webp',
   'art/campus-masters.webp',
   'campus.css',
+  'math-gym.css',
+  'art/math-gym.webp',
+  'art/math-gym-wide.webp',
   'collectibles.css',
   'products.css',
   'print-binder.mjs',

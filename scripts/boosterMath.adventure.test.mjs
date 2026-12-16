@@ -29,6 +29,7 @@ import {
 } from '../public/Games/BoosterMath/sprint.mjs';
 import {
   operators,
+  gymLevels,
   difficulties,
   pace,
   ballNames,
@@ -67,6 +68,51 @@ function solve(r, ok = true, delay = 550) {
   return now;
 }
 const end = (s, r, random) => settle(s, r.seed, r.since + 67000, random);
+test('gym requires six distinct wins, persists scores and tracks each mixed operation', () => {
+  const s = fresh();
+  delete s.journey.gymWins; // A save from before the gym.
+  const launch = stage => startRun(s, stage.ops[0], stage.depth, 'practice', 10000, stage.level);
+  const boss = gymLevels.at(-1);
+  assert.ok(valid(s));
+  assert.equal(launch(boss), false);
+  assert.equal(startRun(s, 'div', 1, 'practice', 10000, 1), false);
+  const play = (stage, correct) => {
+    assert.ok(launch(stage));
+    const r = s.journey.run;
+    assert.equal(end(s, r), undefined);
+    const seen = new Set();
+    for (let i = 0; i < stage.count; i++) {
+      seen.add(scoreRun(r).next.expression.split(' ')[1]);
+      solve(r, i < correct);
+    }
+    assert.equal(seen.size, stage.ops.length);
+    assert.ok(valid(s));
+    assert.equal(end(s, r).correct, correct);
+    assert.equal(end(s, r), undefined);
+    assert.ok(valid(s));
+    assert.deepEqual(new Set(s.history.slice(-stage.count).map(h => h.mode)), new Set(stage.ops));
+  };
+  for (const stage of gymLevels) {
+    play(stage, stage.goal - 1);
+    assert.equal(s.journey.gymWins?.length ?? 0, stage.level - 1);
+    if (!stage.boss) assert.equal(launch(boss), false);
+    play(stage, stage.goal);
+    assert.equal(s.journey.gymWins.length, stage.level);
+    play(stage, stage.goal - 1);
+    assert.equal(s.journey.gymWins[stage.level - 1], stage.goal);
+    assert.ok(valid(migrate(JSON.parse(JSON.stringify(s)))));
+  }
+  assert.equal(s.journey.gymWins.length, 7);
+  assert.ok(launch(boss));
+  const forged = structuredClone(s);
+  forged.journey.gymWins = [5, 5, 5, 5, 5];
+  forged.journey.last = null;
+  forged.journey.gymRecords = {};
+  assert.equal(valid(forged), false);
+  assert.equal(end(forged, forged.journey.run), undefined);
+  s.journey.gymWins[3] = 2;
+  assert.equal(valid(s), false);
+});
 test('all operation and difficulty pairs are reproducible, varied, accurate and bounded', () => {
   let checks = 0;
   for (const mode of operators)

@@ -118,6 +118,8 @@ async function mainJourney() {
     await p.keyboard.press('Tab');
     assert.equal(await p.locator(':focus').getAttribute('data-act'), 'subject/math');
     await p.keyboard.press('Enter');
+    await pageIs(p, 'gym');
+    await click(p, 'choose');
     await pageIs(p, 'choose');
     await click(p, 'lessons');
     await capture(p, '03-modes');
@@ -166,6 +168,10 @@ async function mainJourney() {
     await click(p, 'home');
     await click(p, 'play');
     await click(p, 'subject/math');
+    await click(p, 'gym-level/1');
+    assert.match(await p.locator('.gym-invite').innerText(), /ends your saved round/);
+    await p.getByRole('button', { name: 'Close' }).click();
+    await click(p, 'resume');
     await right.click();
     await capture(p, '09-success');
     await p.reload();
@@ -178,6 +184,7 @@ async function mainJourney() {
     assert.ok(Number(await text(p, '.desk-points b')) > 0, 'correct answer adds points');
     await click(p, 'play');
     await click(p, 'subject/math');
+    await click(p, 'resume');
     await solveRound(p, 4);
     await capture(p, '10-unlocked');
     await click(p, 'home');
@@ -246,6 +253,7 @@ async function mainJourney() {
     await click(p, 'home');
     await click(p, 'play');
     await click(p, 'subject/math');
+    await click(p, 'choose');
     await click(p, 'lessons');
     await click(p, 'practice');
     await capture(p, '22-practice');
@@ -324,7 +332,7 @@ async function mainJourney() {
     await click(p, 'home');
     await click(p, 'play');
     await pageIs(p, 'campus');
-    for (const asset of ['campus-portrait', 'campus-wide', 'campus-masters'])
+    for (const asset of ['campus-portrait', 'campus-wide', 'campus-masters', 'math-gym', 'math-gym-wide'])
       assert.ok(await p.evaluate(async name => {
         const image = new Image();
         image.src = 'art/' + name + '.webp';
@@ -332,6 +340,8 @@ async function mainJourney() {
         return image.naturalWidth > 0;
       }, asset));
     await click(p, 'subject/math');
+    await pageIs(p, 'gym');
+    await click(p, 'choose');
     await click(p, 'lessons');
     await click(p, 'mode/add');
     await click(p, 'depth/0');
@@ -368,6 +378,7 @@ async function mobileAndHost() {
       await pageIs(p, 'home');
       await p.locator('[data-act=play]').tap();
       await p.locator('[data-act="subject/math"]').tap();
+      await click(p, 'choose');
       await click(p, 'lessons');
       await click(p, 'mode/add');
       await click(p, 'depth/0');
