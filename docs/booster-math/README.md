@@ -41,7 +41,7 @@ The four desk counters and **My balls** show what you can spend. Every profile s
 
 Choose **How to play** on the desk, or use **Settings → How to play** to resume or replay. The four chapters use practice controls and a sample card. They do not spend balls, award prizes, change the desk or write to the player's game save. Finishing opens the real gym picker. Players with a fresh game see the path to Level 1 highlighted.
 
-The tour remembers the step, selected practice ball, voice preference and dismissal on this device. Narration uses the device speech engine where available. Read along or choose **Listen** to repeat a line. Host mute and pause stop playback. Short viewports and large text can scroll inside the tour.
+The tour remembers the step, selected practice ball, voice preference and dismissal on this device. Each step plays one local Kai recording in `audio/guide/` and falls back to device speech if the recording is unavailable. Choose **Listen** to repeat a line. Host mute and pause stop playback. Short viewports and large text can scroll inside the tour.
 
 ## Poke Shop and desk Luck
 

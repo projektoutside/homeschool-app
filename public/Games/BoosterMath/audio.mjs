@@ -44,13 +44,54 @@ export function stopGuideVoice() {
   if (!narrator) return;
   const current = narrator;
   narrator = null;
-  current.cancel();
+  current.cancel?.();
   applyMix();
 }
 
-export function readGuide(text, onError) {
+export async function readGuide(id, text, onError) {
   stopGuideVoice();
   if (quiet() || !settings.sound || !host.sound) return onError('Sound is muted');
+  if (context && effectsBus) {
+    const current = narrator = {};
+    const key = 'guide/' + id;
+    const buffer = await load(key);
+    // Keep only the playing clip decoded. The worker caches the small MP3s.
+    buffers.delete(key);
+    if (current !== narrator) return;
+    if (buffer && context.state !== 'closed') {
+      const voice = play(buffer, effectsBus, 1, {
+        onEnd() {
+          if (narrator !== current) return;
+          narrator = null;
+          applyMix();
+        },
+      });
+      current.cancel = () => stop(voice);
+      applyMix();
+      return;
+    }
+    narrator = null;
+  } else {
+    // Some WebKit ports can play MP3s but have no AudioContext or speech engine.
+    const track = new Audio('audio/guide/' + id + '.mp3');
+    const current = narrator = { cancel: () => track.pause() };
+    track.volume = settings.sound / 100 * host.sound;
+    track.onended = () => {
+      if (current !== narrator) return;
+      narrator = null;
+      applyMix();
+    };
+    applyMix();
+    try {
+      await track.play();
+      return;
+    } catch {
+      if (current !== narrator) return;
+      narrator = null;
+      applyMix();
+    }
+  }
+  // A browser with an incomplete offline cache can still read the caption.
   try {
     const synth = window.speechSynthesis;
     if (!synth) return onError('Voice unavailable');

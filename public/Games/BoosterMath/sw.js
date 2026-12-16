@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '75';
+const cacheName = prefix + '76';
 const root = new URL('./', self.location);
 const homeSong = 'audio/breath-and-wood.mp3';
 const files = [
@@ -85,6 +85,10 @@ const files = [
   'ui.mjs',
   'audio.mjs',
   homeSong,
+  ...[
+    'play', 'math', 'leo', 'path', 'sum', 'combo', 'quests', 'ball', 'prize',
+    'stash', 'tear', 'flip', 'binder', 'star', 'dex', 'shop', 'place', 'luck', 'ready',
+  ].map(id => 'audio/guide/' + id + '.mp3'),
   ...[
     'fly',
     'land',
@@ -230,7 +234,8 @@ self.addEventListener('fetch', (e) => {
           });
         }
         const range = e.request.headers.get('Range');
-        return path === homeSong && range ? songRange(hit, range) : hit;
+        return range && (path === homeSong || path.startsWith('audio/guide/'))
+          ? songRange(hit, range) : hit;
       }),
     );
     return;

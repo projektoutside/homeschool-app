@@ -10,6 +10,30 @@ for (const engine of [chromium, webkit]) {
     page.setDefaultTimeout(13000);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
+    await page.addInitScript(() => {
+      const clips = window.guideClips = [];
+      if (!window.AudioBufferSourceNode) {
+        const play = HTMLMediaElement.prototype.play, pause = HTMLMediaElement.prototype.pause;
+        HTMLMediaElement.prototype.play = async function() {
+          await play.call(this);
+          if (this.src.includes('/audio/guide/')) clips.push(this.duration);
+        };
+        HTMLMediaElement.prototype.pause = function() {
+          if (this.src.includes('/audio/guide/')) clips.push('stopped');
+          return pause.call(this);
+        };
+        return;
+      }
+      const {start, stop} = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function(...args) {
+        if (this.buffer?.duration > 2 && !this.loop) clips.push(this.buffer.duration);
+        return start.apply(this,args);
+      };
+      AudioBufferSourceNode.prototype.stop = function(...args) {
+        if (this.buffer?.duration > 2 && !this.loop) clips.push('stopped');
+        return stop.apply(this,args);
+      };
+    });
     const state = () => page.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
     const step = id => page.locator('#guide[open][data-lesson="'+id+'"]').waitFor();
     const tap = selector => page.locator(selector).tap();
@@ -32,7 +56,11 @@ for (const engine of [chromium, webkit]) {
     const saved = await state();
     await act('guide');
     await step('play');
+    await page.waitForFunction(() => window.guideClips[0] > 7);
+    await press('repeat');
+    await page.waitForFunction(() => window.guideClips[2] > 7);
     await press('voice');
+    assert.equal(await page.evaluate(() => window.guideClips.at(-1)), 'stopped');
     for (const [width,height] of [[320,568],[393,852],[844,390],[768,1024],[1024,768],[1440,900],[390,844]]) {
       await page.setViewportSize({width,height});
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -135,6 +163,7 @@ async function checkHostVoice(browser) {
   parent.setDefaultTimeout(12000);
   parent.on('pageerror', e => issues.push(e.message));
   const wrapper = new URL('guide-host.html', url.origin).href;
+  await parent.route('**/audio/guide/*.mp3', r => r.abort());
   await parent.route(wrapper, r => r.fulfill({contentType:'text/html',
     body:'<iframe width="380" height="720" src="'+url.href+'"></iframe>'}));
   // Emulate only the device speech API. The frame, mute messages and game mixer are real.
@@ -158,8 +187,10 @@ async function checkHostVoice(browser) {
   await frame.locator('.guide-invite').waitFor();
   assert.equal(await last(),undefined);
   await frame.locator('[data-act=guide]').click();
+  await frame.waitForFunction(() => window.readings.length > 0);
   assert.match(await last(),/teammate/);
   await press('next');
+  await frame.waitForFunction(() => window.readings.length === 3);
   assert.deepEqual(await frame.evaluate(() => window.readings.slice(1)),['cancel','Pick the Math Gym. The other gyms are coming soon!']);
   await send('APP_SOUND_SETTINGS_UPDATE',{payload:{muted:true}});
   await frame.waitForFunction(() => window.readings.at(-1) === 'cancel');
@@ -168,6 +199,7 @@ async function checkHostVoice(browser) {
   assert.match(await frame.locator('.guide-message').innerText(),/muted/);
   await send('APP_SOUND_SETTINGS_UPDATE',{payload:{muted:false}});
   await press('repeat');
+  await frame.waitForFunction(() => window.readings.at(-1)?.includes('Master Leo'));
   assert.match(await last(),/Master Leo/);
   await send('LAHS_HOST_LIFECYCLE',{phase:'pause'});
   await frame.locator('.host-paused').waitFor();
@@ -175,6 +207,7 @@ async function checkHostVoice(browser) {
   await send('LAHS_HOST_LIFECYCLE',{phase:'resume'});
   await frame.locator('.host-paused').waitFor({state:'detached'});
   await press('repeat');
+  await frame.waitForFunction(() => window.readings.at(-1)?.includes('Master Leo'));
   assert.match(await last(),/Master Leo/);
   await parent.keyboard.press('Escape');
   await frame.locator('#guide').waitFor({state:'hidden'});

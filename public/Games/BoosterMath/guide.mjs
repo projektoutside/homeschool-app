@@ -127,7 +127,7 @@ function scene(id, label) {
 function speak() {
   stopGuideVoice();
   if (!voice) return;
-  readGuide(steps[index][3], message => {
+  readGuide(steps[index][0], steps[index][3], message => {
     guide.querySelector('.guide-message').textContent = message;
   });
 }
