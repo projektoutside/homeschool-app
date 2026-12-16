@@ -4,6 +4,28 @@ import { productArt } from './products.mjs';
 import { luckyProps, deskLuck, offer, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { ballInventory } from './vault.mjs';
+import { maxEnergy, refillMs } from './energy.mjs';
+
+const bolt = `<svg class="energy-bolt" viewBox="0 0 34 40" aria-hidden="true">
+  <path d="M17 3 4 23h11l-4 15 20-24H20l7-11Z" fill="#ea7810" stroke="#ff990f" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M16 2 3 22h12l-4 15 19-24H19l7-11Z" fill="#ffce23" stroke="#fff6a0" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M16 2 3 22l13-6 10-14Z" fill="#fff78a"/>
+  <path d="M15 22 30 13 11 37Z" fill="#ffab12"/>
+  <path d="M3 22 16 2h10l-9 3Z" fill="white"/>
+</svg>`;
+
+export const energyMeter = `<button type="button" class="desk-energy" data-act="energy" aria-haspopup="dialog">
+  ${bolt}<b data-bolt-count></b><span data-refill></span>
+</button>`;
+
+export const energyInfo = `<section class="energy-info">
+  <h2>Energy</h2>
+  <div>${bolt}<b data-bolt-count></b></div>
+  <div class="energy-cells" aria-hidden="true">${'<i></i>'.repeat(maxEnergy)}</div>
+  <strong data-refill></strong>
+  <p>Starting a level or trying again costs 1 bolt. Resuming is free.</p>
+  <p>You get 1 bolt back every ${refillMs / 60000} minutes, even when the game is closed.</p>
+</section>`;
 
 export function ballArt(id) {
   const style = ballStyles.find(b => b.id === id);

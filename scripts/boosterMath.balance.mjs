@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { refillMs } from '../public/Games/BoosterMath/energy.mjs';
 import { fresh, settle, valid } from '../public/Games/BoosterMath/progress.mjs';
 import {
   expired,
@@ -51,7 +52,7 @@ for (const [description, questions, accuracy, depth] of [
     allBallsAt = 0,
     gross = 0;
   for (let round = 1; round <= 2000; round++) {
-    startRun(s, operators[round % 4], depth, 'timed', 10000);
+    startRun(s, operators[round % 4], depth, 'timed', round * refillMs);
     const r = j.run;
     r.seed = random(4294967296);
     for (let k = 1; k <= questions; k++) {

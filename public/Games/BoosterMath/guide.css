@@ -44,6 +44,12 @@
   margin:-6px 0 -4px -10px;
   filter:drop-shadow(0 0 2px #ffca73);
 }
+@container (max-width: 430px) and (max-height: 760px) {
+  .guide-invite { top: 37%; }
+}
+@container (max-width: 365px) {
+  .guide-invite { left: 42%; }
+}
 @media (max-height:515px) and (min-aspect-ratio:5/4) {
   .guide-invite { top:35%; left:42%; }
   .guide-invite .campus-master { display:none; }

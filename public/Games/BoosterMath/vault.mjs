@@ -1,3 +1,4 @@
+import { validEnergy } from './energy.mjs';
 import {
   gymStage,
   gymLevels,
@@ -399,6 +400,7 @@ export function validJourney(j) {
   return !!(
     obj(j) &&
     j.version === 1 &&
+    validEnergy(j.energy) &&
     [
       'points',
       'shards',

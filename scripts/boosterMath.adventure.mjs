@@ -115,6 +115,8 @@ for (const engine of [chromium, webkit, firefox]) {
     };
     await p.goto(url);
     await page('home');
+    const energy = () => text('.desk-energy [data-bolt-count]');
+    assert.equal(await energy(), '10/10');
     const counters = () => p.locator('.ball-count b').allTextContents();
     const noDraw = async () => {
       assert.equal(await p.locator('.loot, [data-act=discover], [data-act=skip-loot]').count(), 0);
@@ -224,6 +226,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('leave');
     await tap('confirm');
     await tap('home');
+    assert.equal(await energy(), '7/10', 'two starts and a retry, with no charge to resume');
     assert.deepEqual(await counters(), expected.map((n) => '×' + n));
     await achievements();
     await tap('vault');
@@ -305,6 +308,17 @@ for (const engine of [chromium, webkit, firefox]) {
     const lastLevel = engine === chromium ? 7 : 2;
     for (let level = 1; level <= lastLevel; level++) {
       if (level === 2 || level === 7) {
+        if (level === 7) {
+          // Four Free Play starts and six gym levels used all ten bolts.
+          await p.clock.install();
+          await tap('next-level');
+          await page('finish');
+          assert.equal(await text('.energy-info h2'), 'Out of energy');
+          assert.equal(await text('.energy-info [data-bolt-count]'), '0/10');
+          await p.clock.fastForward('15:00');
+          assert.equal(await text('.energy-info [data-bolt-count]'), '1/10');
+          await p.locator('#dialog [value=close]').click();
+        }
         await tap('next-level');
       } else {
         assert.equal(await visible('gym-level/7').isDisabled(), true);
@@ -339,6 +353,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await visible('discover').waitFor();
         await p.reload();
         await page('home');
+        assert.equal(await energy(), '0/10', 'the leader used the regenerated bolt');
         const credited = await counters();
         await achievements();
         await tap('vault');
@@ -403,6 +418,8 @@ for (const engine of [chromium, webkit, firefox]) {
         await transaction(s => {
           s.journey.gymWins.push(5, 5, 5, 5, 5, 5);
           s.journey.rounds += 6;
+          // The six intervening levels take place on another day.
+          s.journey.energy.since -= 24 * 60 * 60 * 1000;
         });
       });
       await p.reload();

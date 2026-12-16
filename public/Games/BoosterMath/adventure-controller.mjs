@@ -18,6 +18,7 @@ import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
 import { byId, goods, tiers, pace, levelsPerMap, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
 import { cue } from './audio.mjs';
+import { energyStatus, OutOfEnergy } from './energy.mjs';
 
 export function adventureController({
   u,
@@ -146,9 +147,6 @@ export function adventureController({
     if (replace && replace !== s) return notify('Your round changed. Pick a level again.');
     if ((!replace && (s.session || s.journey.run)) ||
         (s.reveal && !(gymLevel && s.reveal.phase === 'results'))) return resume();
-    lastCue = 0;
-    u.replay = { mode, depth, style, gymLevel };
-    u.feedback = false;
     await change((next) => {
       if (replace) {
         next.session = null;
@@ -159,6 +157,9 @@ export function adventureController({
       if (!startRun(next, mode, depth, style, Date.now(), gymLevel))
         throw Error('Cannot start this round');
     });
+    lastCue = 0;
+    u.replay = { mode, depth, style, gymLevel };
+    u.feedback = false;
     route('board');
   }
   async function act(key, arg, b) {
@@ -197,6 +198,7 @@ export function adventureController({
           resume();
           break;
         }
+        if (!energyStatus(j).bolts) throw new OutOfEnergy();
         const replace = r || s.session ? s : null;
         modal(
           gymInvite(stage, j.gymWins?.[stage.level - 1], replace),

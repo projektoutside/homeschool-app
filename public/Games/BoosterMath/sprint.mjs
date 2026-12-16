@@ -1,6 +1,7 @@
 import { pace, combos, difficulties, operators, gymStage, gymOpen } from './run-rules.mjs';
 import { modes } from './catalog.mjs';
 import { newSeed } from './math.mjs';
+import { spendBolt } from './energy.mjs';
 
 export const roundBudget = (score) => (pace.seconds + score.bonusTime) * 1000;
 export const totalTime = (score) =>
@@ -40,6 +41,7 @@ export function startRun(s, mode, depth, style, now, gymLevel) {
     (gymLevel !== undefined && !gymOpen(s.journey, gymLevel))
   )
     return false;
+  spendBolt(s.journey, now);
   s.journey.run = {
     clockVersion: 2,
     ...(gymLevel ? { gymLevel, gymScoring: 2 } : {}),

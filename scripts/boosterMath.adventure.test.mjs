@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { refillMs } from '../public/Games/BoosterMath/energy.mjs';
 import {
   fresh,
   claimQuest,
@@ -59,8 +60,8 @@ import {
   checkGoals,
 } from '../public/Games/BoosterMath/vault.mjs';
 
-function begin(s, mode = 'add', depth = 0, style = 'timed', seed = 1) {
-  assert.equal(startRun(s, mode, depth, style, 10000), true);
+function begin(s, mode = 'add', depth = 0, style = 'timed', seed = 1, now = 10000) {
+  assert.equal(startRun(s, mode, depth, style, now), true);
   const r = s.journey.run;
   r.seed = seed;
   return r;
@@ -109,7 +110,11 @@ test('Leo gives a second multi-pack once per day only after a real victory', () 
 test('each gym requires six distinct wins and its master unlocks the next map or finishes the climb', () => {
   const s = fresh();
   delete s.journey.gymWins; // A save from before the gym.
-  const launch = stage => startRun(s, stage.ops[0], stage.depth, 'practice', 10000, stage.level);
+  let now = 10000;
+  const launch = stage => {
+    now += refillMs;
+    return startRun(s, stage.ops[0], stage.depth, 'practice', now, stage.level);
+  };
   const boss = gymLevels.at(-1);
   const bossLevels = [7, 14, 21, 28];
   assert.deepEqual(gymLevels.filter(stage => stage.boss).map(stage => stage.level), bossLevels);
@@ -194,6 +199,7 @@ test('saved champions open the newest map and each trail raises the math ranges'
   assert.match(adventureViews.gym(s, {}), /Level 14 · Master Skye · locked/);
   assert.doesNotMatch(adventureViews.gym(s, { gymMap: 0 }), /gym-level\/8/);
   let prev = { totals: [0, 30], factors: [0, 6] };
+  let now = 10000;
   for (const stage of gymLevels.slice(7)) {
     if (stage.level === 22) {
       assert.match(adventureViews.gym(migrate(s)), /Level 22 · Moon Gate · ready/);
@@ -210,7 +216,8 @@ test('saved champions open the newest map and each trail raises the math ranges'
       assert.ok(stage[key][1] > prev[key][1]);
     }
     for (let seed = 1; seed <= 24; seed++) {
-      assert.ok(startRun(s, 'add', stage.depth, 'practice', 10000, stage.level));
+      now += refillMs;
+      assert.ok(startRun(s, 'add', stage.depth, 'practice', now, stage.level));
       const r = s.journey.run;
       r.seed = seed;
       for (let i = 0; i < stage.count; i++) {
@@ -630,7 +637,7 @@ test('exact drop boundaries, secret variant, crafting, mastery, purchasing and w
 test('sevens mastery, zero duplicate grants and guaranteed rarity milestones', () => {
   const s = fresh();
   for (let round = 1; round <= 100; round++) {
-    const r = begin(s, 'mul', 1, 'sevens', round);
+    const r = begin(s, 'mul', 1, 'sevens', round, round * refillMs);
     for (let i = 0; i < 12; i++) solve(r, round !== 1 || i !== 4);
     const v = end(s, r, () => 0);
     assert.equal(v.drop, null);

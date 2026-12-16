@@ -184,6 +184,7 @@ export function gymInvite(stage, best, replace) {
     ${stage.totals ? `<small>Add and subtract up to ${stage.totals[1].toLocaleString('en-US')}.<br>Multiply and divide with ${stage.factors.join('–')}.</small>` : ''}
     <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!<br>
       <b>${stage.base} points</b> per correct answer.</p>
+    <small class="gym-cost">1 energy bolt to start</small>
     ${stage.boss ? '<small>Win a Mystery Ball and a surprise box of packs!</small>' : ''}
     ${best ? '<small>Best so far · ' + best + ' / ' + stage.count + '</small>' : ''}
     ${replace ? '<p>Starting this level ends your saved round. Your cards and earned points stay safe.</p>' : ''}

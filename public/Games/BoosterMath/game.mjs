@@ -8,7 +8,8 @@ import {
 import { productKey } from './products.mjs';
 import { buyReward } from './vault.mjs';
 import { offer } from './luck.mjs';
-import { rewardPreview } from './desk-shop.mjs';
+import { rewardPreview, energyInfo } from './desk-shop.mjs';
+import { energyStatus, maxEnergy, OutOfEnergy } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
 import {
   refreshPhotos,
@@ -94,6 +95,29 @@ function notify(text) {
   $('notice').textContent = text;
   noticeTimer = setTimeout(() => ($('notice').textContent = ''), 3200);
 }
+let refillTimer;
+function refreshEnergy() {
+  clearTimeout(refillTimer);
+  const meter = main.querySelector('.desk-energy');
+  const popup = dialog.open && dialog.querySelector('.energy-info');
+  if ((!meter && !popup) || document.hidden || hostPaused) return;
+  const { bolts, wait } = energyStatus(state.journey);
+  const seconds = Math.ceil(wait / 1000);
+  const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  const count = bolts + '/' + maxEnergy;
+  if (meter) {
+    meter.setAttribute('aria-label', 'Energy ' + count + (wait ? ' · Next bolt in ' + time : ' · Full'));
+    meter.querySelector('[data-bolt-count]').textContent = count;
+    meter.querySelector('[data-refill]').textContent = wait ? time : '';
+  }
+  if (popup) {
+    popup.querySelector('h2').textContent = bolts ? 'Energy' : 'Out of energy';
+    popup.querySelector('[data-bolt-count]').textContent = count;
+    popup.querySelector('[data-refill]').textContent = wait ? 'Next bolt in ' + time : 'Energy full!';
+    popup.querySelectorAll('i').forEach((cell, i) => cell.toggleAttribute('data-filled', i < bolts));
+  }
+  if (wait) refillTimer = setTimeout(refreshEnergy, wait % 1000 || 1000);
+}
 function route(page) {
   u.page = page;
   main.scrollTop = 0;
@@ -149,6 +173,7 @@ function draw() {
     return state.journey;
   });
   if (u.page === 'home') guidePrompt(main.querySelector('collector-desk'));
+  refreshEnergy();
   if (u.guidedStart) {
     const target = {campus:'[data-subject=math] .campus-sign',
       leaders:'[data-act="gym-map/0"]', gym:'.gym-node.current'}[u.page];
@@ -224,6 +249,10 @@ function modal(html, confirm, label = 'Confirm') {
     html + (confirm ? btn(label, 'confirm', 'gold wide') : '');
   dialog.showModal();
 }
+function showEnergy() {
+  modal(energyInfo);
+  refreshEnergy();
+}
 function begin(style, mode = 'add') {
   if(state.journey.run) return resume();
   if (state.reveal) return resume();
@@ -238,6 +267,7 @@ function begin(style, mode = 'add') {
     route('modes');
   };
   if (state.session) {
+    if (!energyStatus(state.journey).bolts) return showEnergy();
     modal(
       '<h2>Start a different round?</h2><p>Your earned XP and cards are saved. This will end the current round.</p>',
       async () => {
@@ -304,6 +334,7 @@ const pages = [
   'challenges',
 ];
 async function act(action, button) {
+  if (action === 'energy') return showEnergy();
   if (action === 'guide' && ['home','settings'].includes(u.page)) {
     return showGuide(() => {
       u.guidedStart = !state.journey.gymWins?.length && !state.journey.run &&
@@ -989,7 +1020,8 @@ async function run(action, button) {
       cue('tap');
     await act(action, button);
   } catch (e) {
-    if (e.message !== 'conflict')
+    if (e instanceof OutOfEnergy) showEnergy();
+    else if (e.message !== 'conflict')
       notify('Action could not be saved. Please retry.');
   } finally {
     busy = false;
@@ -1170,8 +1202,10 @@ for (const container of [main, dialog]) {
 document.addEventListener('visibilitychange', () => {
   document.body.classList.toggle('asleep', document.hidden);
   if(document.hidden) adventure.pause();
+  refreshEnergy();
   if (state) scheduleAdvance();
 });
+window.addEventListener('pageshow', refreshEnergy);
 window.addEventListener('pagehide',adventure.pause);
 window.addEventListener('booster-wall-changed',()=>{
   if(state?.journey.equipped.wall)
@@ -1202,6 +1236,7 @@ window.addEventListener('message', (e) => {
   )
     return;
   hostPaused = e.data.phase !== 'resume';
+  refreshEnergy();
   if (hostPaused) {
     main.querySelector('collector-desk')?.interruptDrag();
     adventure.pause();
@@ -1209,6 +1244,7 @@ window.addEventListener('message', (e) => {
   if (state) scheduleAdvance();
 });
 dialog.addEventListener('close', () => {
+  refreshEnergy();
   if (state) scheduleAdvance();
 });
 try {

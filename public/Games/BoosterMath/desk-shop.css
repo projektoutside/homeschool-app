@@ -25,8 +25,85 @@
 .desk-points b {
   margin-left: auto;
   color: #ffdb61;
-  font-size: min(1.32em, calc(min(50cqw, 260px) / var(--digits)));
+  font-size: min(1.32em, calc(min(44cqw, 260px) / var(--digits)));
   font-variant-numeric: tabular-nums;
+}
+.desk-plane .desk-energy {
+  position: absolute;
+  top: clamp(3px, .65cqh, 8px);
+  right: max(3%, 13.35% - 72px);
+  z-index: 2200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1cqw, 8px);
+  height: clamp(25px, 3.75cqh, 44px);
+  min-height: 0;
+  min-width: clamp(80px, 22cqw, 142px);
+  padding: 0 clamp(6px, 2cqw, 14px) 0 3px;
+  border: 1.5px solid #ffce63;
+  border-radius: 24px 10px 10px 24px;
+  background: linear-gradient(#463020, #100f1b 62%, #191524);
+  box-shadow: inset 0 1px #fff5, 0 0 5px #ff8300, 0 2px 6px #12050aca;
+  font: 600 clamp(15px, min(5cqw, 2.45cqh), 24px)/1 var(--display);
+  color: #fff9e7;
+  text-shadow: 0 2px 2px #05040a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.energy-bolt {
+  flex: none;
+  height: 108%;
+  filter: drop-shadow(0 0 4px #ff9522ae);
+}
+.desk-energy .energy-bolt { max-height: 8cqw; }
+.desk-energy [data-refill]:empty { display: none; }
+.desk-energy [data-refill] {
+  border-left: 1px solid #ffc87080;
+  padding-left: .4em;
+  color: #ffdb72;
+  font-size: max(12px, .76em);
+}
+.energy-info {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 10px 2px;
+}
+.energy-info h2, .energy-info p { margin: 0; }
+.energy-info > div:first-of-type {
+  display: flex;
+  height: 56px;
+  align-items: center;
+  gap: 8px;
+  font: 600 42px/1 var(--display);
+  color: #fff5d1;
+}
+.energy-cells {
+  display: flex;
+  width: 90%;
+  gap: 4px;
+  transform: skewX(-10deg);
+}
+.energy-cells i {
+  flex: 1;
+  height: 16px;
+  background: #0d101d;
+  border: 1px solid #655365;
+  border-radius: 3px;
+}
+.energy-cells [data-filled] {
+  background: linear-gradient(#fff69b, #ffca28 48%, #ff9318);
+  border-color: #ffdc6b;
+  box-shadow: 0 0 6px #ffa92666;
+}
+.energy-info strong, .gym-invite .gym-cost {
+  color: #ffdb72;
+  font: 600 18px/1.2 var(--display);
+}
+@container (min-aspect-ratio: 5/4) and (max-height: 520px) {
+  .desk-plane .desk-energy { right: 20%; }
 }
 .lamp-ball {
   position: absolute;
@@ -200,4 +277,5 @@ dialog[data-window="shop"] {
   .shop-art { height: 26dvh; }
   .shop-caption { font-size: 16px; padding-block: 6px; }
   .desk-points { font-size: 12px; min-width: min(33%, 184px); }
+  .desk-points b { font-size: min(1.32em, calc(33cqw / var(--digits))); }
 }

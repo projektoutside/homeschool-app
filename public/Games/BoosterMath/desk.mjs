@@ -3,7 +3,7 @@ import { icon, showcase } from './collectibles.mjs';
 import { escapeText, setById } from './library.mjs';
 import { ballStyles, boosterTier, productFor, rules } from './catalog.mjs';
 import { rasterFile } from './photo-library.mjs';
-import { ballArt, shopView, totalPoints } from './desk-shop.mjs';
+import { ballArt, shopView, totalPoints, energyMeter } from './desk-shop.mjs';
 import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { ballInventory } from './vault.mjs';
@@ -234,6 +234,7 @@ export function deskHome(s) {
   return `<collector-desk aria-label="Booster Math desk">
     <div class="desk-plane">
       ${totalPoints(s.journey.points)}
+      ${energyMeter}
       <button class="luck-readout" type="button" data-desk="luck"></button>
       <div class="luck-preview" role="status" hidden></div>
       ${s.journey.equipped.decor?jar():''}
@@ -340,6 +341,7 @@ class CollectorDesk extends HTMLElement {
     this.items = new Map([...this.querySelectorAll('[data-piece]')].map((el) => [el.dataset.piece, el]));
     this.plane = this.querySelector('.desk-plane');
     this.points = this.querySelector('.desk-points');
+    this.energy = this.querySelector('.desk-energy');
     this.luckLabel = this.querySelector('.luck-readout');
     this.luckPreview = this.querySelector('.luck-preview');
     this.shop = this.querySelector('[data-window=shop]');
@@ -482,6 +484,7 @@ class CollectorDesk extends HTMLElement {
     const { clientWidth: w, clientHeight: h } = this.plane;
     if (!w || !h) return;
     if (!moving) this.boxes = new Map();
+    let counterShift = 0;
     for (const [id, el] of this.items) {
       if (moving && id !== this.selected) continue;
       const prop = movable.has(id);
@@ -489,6 +492,11 @@ class CollectorDesk extends HTMLElement {
       el.hidden = this.hidden(id);
       if (el.hidden) continue;
       const box = placement(names.get(id), pos, w, h);
+      if (id === 'bank' && !(w / h > 1.25 && h < 520)) {
+        const top = this.energy.offsetTop + this.energy.offsetHeight + 4;
+        counterShift = Math.max(0, top - (box.y - box.h / 2));
+      }
+      if (names.get(id).ball) box.y += counterShift;
       if (id === 'shop') {
         box.y = Math.max(box.y, this.points.offsetTop + this.points.offsetHeight + 4 + box.h / 2);
       }

@@ -7,6 +7,7 @@ import {
   collected,
 } from './library.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
+import { spendBolt } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
 import { deskLuck, packChances } from './luck.mjs';
@@ -131,6 +132,7 @@ export function claimQuest(s, id, random) {
 export function start(
   s,
   { mode, depth, pack, style = 'learn', pace = 120, stage = null },
+  now = Date.now(),
 ) {
   if (
     s.session ||
@@ -141,6 +143,7 @@ export function start(
     !levels[depth]
   )
     return;
+  spendBolt(s.journey, now);
   s.session = {
     mode,
     depth,
@@ -148,7 +151,7 @@ export function start(
     style,
     stage,
     pace,
-    started: Date.now(),
+    started: now,
     seed: newSeed(),
     warmup: depth === 0 && s.stats[mode].solved < 5,
     tried: [],
@@ -626,6 +629,8 @@ export function migrate(data) {
     }
   }
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
+  // A clock correction or a save from another device must not freeze refills.
+  if (data.journey.energy?.since > Date.now()) data.journey.energy.since = Date.now();
   data.journey.draws ??= drawCounts(data.journey);
   if (!data.journey.packLog && data.opened && packOk(data.reveal?.pack))
     recordPack(data, data.reveal.pack, data.reveal.product);

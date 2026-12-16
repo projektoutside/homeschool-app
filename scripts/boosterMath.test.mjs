@@ -11,6 +11,7 @@ import {
   maxPhotoBytes,
 } from '../public/Games/BoosterMath/photo-library.mjs';
 import assert from 'node:assert/strict';
+import { refillMs } from '../public/Games/BoosterMath/energy.mjs';
 import {
   modes,
   levels,
@@ -260,7 +261,7 @@ test('packs favor scans within a set, guarantee progress and pay completion XP o
     const photos = new Set([set.cards.at(-1).id]);
     let completed = 0;
     for (let n = 0; n <= set.cards.length; n++) {
-      start(s, { mode: 'mixed', depth: 4, pack });
+      start(s, { mode: 'mixed', depth: 4, pack }, n * refillMs);
       for (let j = 0; j < 5; j++) solve(s);
       const xp = s.xp;
       const count = Object.keys(s.owned).length;
