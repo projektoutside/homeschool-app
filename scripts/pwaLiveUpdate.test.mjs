@@ -19,6 +19,15 @@ test('vite build emits app-version metadata and the generated service worker', a
   assert.match(config, /__APP_BUILD_ID__/);
 });
 
+test('start the Hub only after the required version check and library gate', async () => {
+  const main = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8');
+  const worker = await readFile(new URL('../src/service-worker.js', import.meta.url), 'utf8');
+  const android = await readFile(new URL('../android/app/src/main/java/com/lashomeschool/hub/MainActivity.java', import.meta.url), 'utf8');
+  assert.match(main, /await initializeUpdateGate\(\)\s+await initializeGameAssetGate\(\)\s+renderApp\(\)/);
+  assert.match(worker, /if \(isVersionRequest && url.searchParams.has\('launch'\)\) return/);
+  assert.match(android, /registerPlugin\(AppUpdatesPlugin.class\)/);
+});
+
 test('native shell removes service workers so Play asset delivery serves packaged content', async () => {
   const hook = await readFile(new URL('../src/hooks/usePWA.ts', import.meta.url), 'utf8');
 

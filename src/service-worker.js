@@ -86,6 +86,9 @@ self.addEventListener('fetch', (event) => {
   const isLiveContentRequest = isLiveContentPath(url.pathname);
   const isVersionRequest = url.pathname.endsWith('/app-version.json');
 
+  // A launch check must never report a cached response as a live version.
+  if (isVersionRequest && url.searchParams.has('launch')) return;
+
   if (isHtmlRequest || isLiveContentRequest || isVersionRequest) {
     const networkRequest = new Request(event.request, { cache: 'no-store' });
 

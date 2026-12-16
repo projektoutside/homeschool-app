@@ -31,6 +31,8 @@ const getBuildId = (): string => {
     || `local-${Date.now()}`;
 };
 
+const buildId = getBuildId();
+
 const getCommitMessage = (): string => {
   return process.env.APP_COMMIT_MESSAGE
     || readGitValue('git log -1 --pretty=%s')
@@ -45,7 +47,6 @@ const createLiveUpdateMetadataPlugin = (): Plugin => ({
   name: 'homeschool-live-update-metadata',
   apply: 'build',
   generateBundle() {
-    const buildId = getBuildId();
     const builtAt = process.env.APP_BUILD_TIME || new Date().toISOString();
     const commitMessage = getCommitMessage();
     const repoUrl = `${githubRepoUrl}/commit/${buildId}`;
@@ -113,6 +114,7 @@ const createPublicPreviewReloadPlugin = (): Plugin => ({
 // https://vite.dev/config/
 export default defineConfig({
   base,
+  define: { __APP_BUILD_ID__: JSON.stringify(buildId) },
   optimizeDeps: {
     // Embedded games own their imports; only scan the React app entry.
     entries: ['index.html'],

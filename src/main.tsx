@@ -8,6 +8,7 @@ import { PointsProvider } from './context/PointsContext'
 import { StaminaProvider } from './context/StaminaContext'
 import { SoundSettingsProvider } from './context/SoundSettingsContext'
 import { initializeGameAssetGate } from './features/gameAssets/gameAssetDelivery'
+import { initializeUpdateGate } from './features/updates/updateGate'
 
 const renderApp = () => {
   createRoot(document.getElementById('root')!).render(
@@ -28,6 +29,7 @@ const renderApp = () => {
 }
 
 const bootstrapApp = async () => {
+  await initializeUpdateGate()
   await initializeGameAssetGate()
   renderApp()
 }

@@ -66,6 +66,7 @@ export const useNativeShell = ({ isNativeApp, nativePlatform }: NativeShellOptio
 
         void import('@capacitor/app').then(({ App }) => {
             void App.addListener('backButton', () => {
+                if (document.querySelector('#app-update-gate[open]')) return;
                 window.history.back();
             }).then((listener) => {
                 backButtonListener = listener;
