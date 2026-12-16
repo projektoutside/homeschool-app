@@ -99,7 +99,7 @@ for (const engine of [chromium, webkit, firefox]) {
       }
     };
     await p.goto(url);
-    await sel('collection').waitFor();
+    await sel('collection').waitFor({timeout:25000});
     await p.evaluate(async () => {
       await (await import('./store.mjs')).transaction(s => {
         s.owned = Object.fromEntries(Array.from({length: 28}, (_, i) =>

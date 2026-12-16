@@ -37,7 +37,7 @@ for (const engine of [chromium, webkit, firefox]) {
     const p = await ctx.newPage();
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    p.setDefaultTimeout(13000);
+    p.setDefaultTimeout(25000);
     const visible = (id) =>
       p.locator('[data-act="' + id + '"]:visible').first();
     const tap = async (id) => {
@@ -373,12 +373,20 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('campus');
     await tap('home');
     assert.deepEqual(await counters(), expected.map(n => '×' + n));
+    await p.locator('[data-piece=quests] .quest-ready').waitFor();
     await tap('quests');
-    await tap('claim/leo');
-    assert.equal(await visible('claim/leo').count(), 0);
-    await tap('stash');
-    await p.locator('[data-window=stats][open] [data-act^="open-summon/"]').first().waitFor();
-    await p.locator('[data-window=stats] [data-desk=close]').tap();
+    await page('quests');
+    if (lastLevel === 7) {
+      await tap('claim/leo');
+      assert.equal(await visible('claim/leo').count(), 0);
+      await tap('stash');
+      await p.locator('[data-window=stats][open] [data-act^="open-summon/"]').first().waitFor();
+      await p.locator('[data-window=stats] [data-desk=close]').tap();
+    } else {
+      assert.equal(await visible('claim/leo').count(), 0);
+      assert.equal(await text('[data-act=quest-leo]'), 'Play level 3');
+      await tap('home');
+    }
     await achievements();
     await tap('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));

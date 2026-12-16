@@ -854,6 +854,8 @@ async function serviceWorkerJourney() {
     await click(p, 'shop');
     await click(p, 'products');
     await pageIs(p, 'products');
+    assert.equal(await p.locator('.pack-option').count(), 16);
+    await click(p, 'show-shelf');
     assert.equal(await p.locator('.product-tile .desk-package:visible').count(), 11);
     await click(p, 'home');
     await p.locator('[data-piece="shop"]').click();

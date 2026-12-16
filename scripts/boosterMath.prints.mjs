@@ -386,7 +386,7 @@ for (const engine of [chromium, webkit]) {
     await p.locator('[data-field=photosOnly]').check();
     await p.locator('[data-field=photosOnly][checked]').waitFor();
     await act('bank-open');
-    await p.locator('.opening local-photo img').waitFor();
+    await p.locator('.opening .wrapper local-photo[data-id="pack:base1"] img').waitFor();
     await act('tear');
     if (engine === chromium)
       await p.locator('.card-back [data-id="sleeve:base1"] img').waitFor();
