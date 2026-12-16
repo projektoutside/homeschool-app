@@ -1110,19 +1110,6 @@ dialog form,
   border-radius: 10px;
 }
 
-.quest {
-  grid-template-columns: auto 1fr;
-  align-items: center;
-}
-.quest > .symbol {
-  color: var(--gold);
-  grid-row: span 2;
-  width: 36px;
-  height: 36px;
-}
-.quest button {
-  grid-column: 1/-1;
-}
 .medal > .symbol {
   color: var(--muted);
   flex-shrink: 0;

@@ -30,6 +30,7 @@ import {
   extraCopies,
   tossCopies,
   claimQuest,
+  localDay,
   fresh,
   migrate,
 } from './progress.mjs';
@@ -317,6 +318,10 @@ async function act(action, button) {
     return;
   }
   if (pages.includes(key)) {
+    if (key === 'quests') {
+      if (state.daily.date !== localDay()) await sync();
+      u.weekly = false;
+    }
     if (key === 'products' && u.page !== 'product') {
       u.shopShelf = u.page === 'home';
       u.showShelf = false;
@@ -376,7 +381,7 @@ async function act(action, button) {
       break;
     }
     case 'stash':
-      if (u.page === 'finish') route('home');
+      if (u.page !== 'home') route('home');
       showStash(state);
       break;
     case 'stash-page':
@@ -829,11 +834,35 @@ async function act(action, button) {
       await launch();
       break;
     }
-    case 'claim':
-      await change((s) => claimQuest(s, arg));
-      cue('badge');
+    case 'quest-tab':
+      u.weekly = arg === 'week';
       draw();
       break;
+    case 'quest-play':
+      if (u.page !== 'quests' || !['solved','add','sub'].includes(arg)) break;
+      if (state.session || state.journey.run || (state.reveal && state.reveal.phase !== 'results')) {
+        resume();
+        break;
+      }
+      await change(s => {
+        if (s.reveal?.phase === 'results') s.reveal = null;
+        start(s, {mode: arg === 'sub' ? 'sub' : 'add', depth:0, pack:s.selected});
+      });
+      cleanHelp();
+      resume();
+      break;
+    case 'claim': {
+      const reward = await change((s) => claimQuest(s, arg));
+      draw();
+      if (reward) {
+        cue('badge');
+        if (arg === 'leo') {
+          const prize = productFor(reward.product);
+          notify(prize.name + ' · ' + prize.count + ' packs saved to Stash!');
+        } else notify('+15 XP · +3 gems');
+      }
+      break;
+    }
     case 'avatar':
       await change((s) => {
         delete s.journey.equipped.avatar;

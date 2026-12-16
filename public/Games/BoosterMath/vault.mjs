@@ -1,6 +1,7 @@
 import {
   gymStage,
   gymLevels,
+  levelsPerMap,
   gymOpen,
   wonGymMaster,
   mysteryBalls,
@@ -230,6 +231,16 @@ export function stashProduct(s, pack, product) {
   s.summons.unshift(item);
   return item;
 }
+export function awardGymPrize(s, random = randomBelow) {
+  const { product } = prizeAt(gymPrizes, random(100));
+  const pack = boosterSets[random(boosterSets.length)];
+  stashProduct(s, pack, product);
+  return { product: product.id, pack };
+}
+export function validGymPrize(prize) {
+  return obj(prize) && gymPrizes.some(({product}) => product.id === prize.product) &&
+    boosterSets.includes(prize.pack);
+}
 export function finishRun(s, seed, now, random = randomBelow) {
   const j = s.journey,
     r = j.run;
@@ -289,10 +300,8 @@ export function finishRun(s, seed, now, random = randomBelow) {
   s.xp +=
     score.correct * (r.style === 'timed' ? pace.timedXP : pace.practiceXP);
   if (loot.drop) {
-    const { product } = prizeAt(gymPrizes, random(100));
-    const pack = boosterSets[random(boosterSets.length)];
-    stashProduct(s, pack, product);
-    loot.prize = { product: product.id, pack };
+    loot.prize = awardGymPrize(s, random);
+    if (r.gymLevel === levelsPerMap) s.daily.leo ??= 'ready';
   } else if (score.correct >= 5) {
     s.packs.push({ id: s.selected, xp: s.xp - before });
   }
@@ -364,9 +373,7 @@ function validReceipt(v, j) {
     list(v.sets, setIndex) &&
     list(v.trophies, (id) => trophies.some((b) => b.id === id)) &&
     list(v.badges, (id) => typeof id === 'string') &&
-    (v.prize === undefined || (wonGymMaster(v) && obj(v.prize) &&
-      gymPrizes.some(({ product }) => product.id === v.prize.product) &&
-      boosterSets.includes(v.prize.pack))) &&
+    (v.prize === undefined || (wonGymMaster(v) && validGymPrize(v.prize))) &&
     // Older saves can have a real, already credited draw from any round.
     (v.drop === null ? !wonGymMaster(v) && v.revealed :
       entry(v.drop) && j.owned.includes(v.drop.id)) &&

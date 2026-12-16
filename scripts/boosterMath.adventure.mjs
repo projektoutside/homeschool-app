@@ -280,6 +280,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('all');
     await tap('results-album');
     await tap('quests');
+    await tap('quest-tab/week');
     await tap('week/streak');
     assert.equal(await visible('week/streak').isDisabled(), true);
     await tap('achievements');

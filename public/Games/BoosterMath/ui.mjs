@@ -12,7 +12,8 @@ import {
   boosterTiers,
 } from './catalog.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { productArt, productKey, readyProducts } from './products.mjs';
+import { productArt, productKey, readyProducts, prizeArt } from './products.mjs';
+import { levelsPerMap } from './run-rules.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
@@ -977,17 +978,41 @@ function map(s) {
     `<div class="trail">${series.map((set, i) => `<section class="region" data-series="${set.id}"><small>${icon(set.id)} Region ${i + 1}</small><h2>${set.region}</h2><div class="stages">${[0, 1, 2].map((n) => btn((i * 3 + n < s.stage ? '✓ ' : '') + 'Stage ' + (n + 1), 'stage/' + (i * 3 + n), '', i * 3 + n > s.stage ? 'disabled' : '')).join('')}</div></section>`).join('')}</div>`
   );
 }
-function questsView(s) {
-  return (
-    heading('Daily quests', 'Optional objectives', s.daily.date) +
-    quests
-      .map(
-        ([id, label, goal]) =>
-          `<div class="panel quest">${icon('quests')}${row(label, Math.min(s.daily[id], goal) + ' / ' + goal)}${progress(s.daily[id], goal, label)}${btn(s.daily.claimed.includes(id) ? 'Claimed' : 'Claim 15 XP + 3 gems', 'claim/' + id, 'wide', s.daily[id] < goal || s.daily.claimed.includes(id) ? 'disabled' : '')}</div>`,
-      )
-      .join('') +
-    '<div class="duo">' + btn('Challenges', 'challenges') + btn('Achievements', 'achievements') + '</div>' + weeklyView(s)
-  );
+function dailyQuests(s) {
+  const { leo } = s.daily;
+  const level = Math.min((s.journey.gymWins?.length ?? 0) + 1, levelsPerMap);
+  const resume = s.session || s.journey.run || (s.reveal && s.reveal.phase !== 'results');
+  const claimed = leo && leo !== 'ready';
+  const prize = claimed && productFor(leo.product);
+  const next = resume ? 'Resume game' : level === levelsPerMap ? 'Challenge Leo' : 'Play level ' + level;
+  const action = claimed ? btn('Open Stash', 'stash') : leo
+    ? btn('Claim bundle', 'claim/leo', 'gold') : btn(next, 'quest-leo', 'gold');
+  return `<div class="leo-daily">
+    ${claimed ? '<span class="prize-art">' + prizeArt(prize, leo.pack) + '</span>' : '<span class="campus-master"></span>'}
+    <div><small>${claimed ? 'Won today' : leo ? 'You did it!' : 'Level 7 • Gym leader'}</small>
+    <h2>${claimed ? prize.name : 'Beat Master Leo'}</h2>
+    <p>${claimed ? prize.count + ' packs' : leo ? 'Your bonus is ready!' : 'Win a mystery bundle!'}</p>${action}</div>
+  </div><div class="daily-list">${quests.map(([id, label, goal], i) => {
+    const count = Math.min(s.daily[id], goal);
+    const done = s.daily.claimed.includes(id);
+    const reward = count === goal;
+    return `<div class="daily-task" data-task="${id}">
+      <span aria-hidden="true">${['★','+','−'][i]}</span>
+      <div><b>${label}</b><small>15 XP · 3 gems</small>
+      <div>${progress(count, goal, label)} ${count}/${goal}</div></div>
+      ${done ? btn('✓ Done', '', '', 'disabled') : reward ? btn('Claim','claim/' + id,'gold')
+        : btn(resume ? 'Resume' : 'Play', 'quest-play/' + id)}
+    </div>`;
+  }).join('')}</div>`;
+}
+function questsView(s, u) {
+  const today = !u.weekly;
+  const done = Number(!!s.daily.leo) + quests.filter(([id,,goal]) => s.daily[id] >= goal).length;
+  return `<div class="quest-heading"><h1>Quests</h1><b>${done} / 4 done today</b></div>
+    <div class="duo quest-switch">${btn('Today', 'quest-tab/day', today ? 'gold' : '', `aria-pressed="${today}"`)}
+    ${btn('This week', 'quest-tab/week', today ? '' : 'gold', `aria-pressed="${!today}"`)}</div>
+    ${today ? dailyQuests(s) : weeklyView(s)}
+    <div class="duo quest-more">${btn('Challenges', 'challenges') + btn('Achievements', 'achievements')}</div>`;
 }
 function achievementView(s) {
   return (
@@ -1120,7 +1145,7 @@ export function screen(s, u) {
     case 'map':
       return map(s);
     case 'quests':
-      return questsView(s);
+      return questsView(s, u);
     case 'achievements':
       return achievementView(s);
     case 'dashboard':

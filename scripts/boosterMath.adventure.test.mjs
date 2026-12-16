@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   fresh,
+  claimQuest,
+  readyQuests,
+  updateDay,
   migrate,
   savedJourney,
   valid,
@@ -71,6 +74,38 @@ function solve(r, ok = true, delay = 550) {
   return now;
 }
 const end = (s, r, random) => settle(s, r.seed, r.since + 67000, random);
+test('Leo gives a second multi-pack once per day only after a real victory', () => {
+  const s = fresh();
+  s.journey.rounds = 6;
+  s.journey.gymWins = [5, 5, 5, 5, 5, 5];
+  function play(correct) {
+    assert.ok(startRun(s, 'add', 1, 'practice', 10000, 7));
+    const r = s.journey.run;
+    for (let i = 0; i < 10; i++) solve(r, i < correct);
+    end(s, r, () => 0);
+    assert.ok(valid(s));
+  }
+  play(7);
+  assert.equal(claimQuest(s, 'leo'), undefined);
+  assert.equal(valid({...s, daily:{...s.daily, leo:'ready'}}), false);
+  play(8);
+  assert.equal(migrate(structuredClone(s)).daily.leo, 'ready');
+  const ready = readyQuests(s);
+  const prize = claimQuest(s, 'leo', () => 0);
+  assert.deepEqual(prize, {product:'blister', pack:boosterSets[0]});
+  assert.equal(s.summons[0].left, 6);
+  assert.equal(readyQuests(s), ready - 1);
+  play(10);
+  assert.equal(claimQuest(s, 'leo'), undefined);
+  assert.deepEqual(migrate(structuredClone(s)).daily.leo, prize);
+  s.daily.date = '2025-01-01';
+  updateDay(s);
+  assert.equal(readyQuests(s), 0);
+  assert.equal(claimQuest(s, 'leo'), undefined);
+  play(10);
+  assert.equal(claimQuest(s, 'leo', n => n - 1).product, 'case');
+  assert.ok(valid(s));
+});
 test('each gym requires six distinct wins and its master unlocks the next map or finishes the climb', () => {
   const s = fresh();
   delete s.journey.gymWins; // A save from before the gym.

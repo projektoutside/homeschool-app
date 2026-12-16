@@ -12,6 +12,8 @@ Beat Master Kai to visit **Starfall**. Clear levels 22–27 with four out of fiv
 
 Choose **Free Play** for timed rounds, ten-question practice, the ×7 challenge and the original lessons.
 
+**Quests → Today** has three short math goals and a bonus for beating Master Leo at level 7. Play leads to the next unlocked level or resumes an unfinished game. Win or rematch Leo and claim a second random multi-pack in Quests that day. It goes to the Stash along with the usual gym prize. Daily goals refresh at local midnight. Use **This week** for longer goals.
+
 ## Points and discoveries
 
 Gym questions start at 10 points per correct answer on level 1 and pay 2 more points with each level. Levels 7, 14, 21 and 28 pay 22, 36, 50 and 64 before bonuses. Rounds started before this change keep their original scoring. In Free Play, Easy, Medium, Hard and Expert start at 10, 14, 18 and 24 points per correct answer.

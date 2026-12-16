@@ -1,0 +1,84 @@
+.finish .finish-actions:has([data-act=quests]) {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+}
+.finish .finish-actions:has([data-act=quests]) button {
+  grid-column:span 2; margin-bottom:0; padding-inline:3px;
+}
+.finish .finish-actions:has([data-act=quests]) button:nth-child(-n+2) {
+  grid-column:span 3; font-size:clamp(16px,4.5vw,20px);
+}
+.quest-ready {
+  position:absolute; right:0; top:5%; background:linear-gradient(#ff6160,#b2093c);
+  color:white; border:2px solid #ffe077; box-shadow:0 2px 6px #07091d;
+  border-radius:50%; width:26px; line-height:22px; font: bold 16px/22px var(--display);
+}
+#shell[data-page=quests] main {
+  gap:clamp(8px,1.5vh,16px); padding:clamp(10px,2vh,20px) clamp(10px,3vw,22px);
+}
+.quest-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.quest-heading h1 { margin:0; font-size:clamp(24px,4vh,32px); }
+.quest-heading b { color:var(--gold); font-size:14px; }
+.quest-switch button, .quest-more button { padding-inline:4px; font-size:16px; min-height:44px; }
+.leo-daily {
+  display:grid; align-items:center; grid-template-columns:38% 1fr; border-radius:20px;
+  border:2px solid #ffcc61; box-shadow: inset 0 0 12px #fea53055, 0 4px 12px #0006;
+  background:linear-gradient(100deg, #070f2c08, #070d2ad4 44%, #080e30f7), var(--gym-wide) center/cover;
+}
+.leo-daily > div { padding:clamp(10px,1.7vh,22px) 8px; }
+.leo-daily small { color:#ffda75; font-size:14px; }
+.leo-daily h2 { font:600 clamp(20px,5.4vw,27px)/1.2 var(--display); margin:2px 0; }
+.leo-daily p { margin:0 0 9px; font-size:15px; color:#fff; }
+.leo-daily button { padding-inline:8px; width:100%; max-width:215px; min-height:44px; }
+.leo-daily .campus-master { width:105%; max-width:205px; align-self:end; justify-self:end; border-radius:0 0 0 20px; }
+.leo-daily .prize-art { height:110px; margin-left:6px; }
+.leo-daily .product-art { height:100%; }
+.daily-list { display:grid; gap:clamp(6px,1.3vh,14px); }
+.daily-task {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:clamp(7px,2.8vw,16px);
+  background:linear-gradient(115deg,#28386b,#0a102d); border:1px solid #586598;
+  border-radius:16px; padding:clamp(8px,1.4vh,15px) clamp(8px,2.3vw,16px);
+}
+.daily-task > span {
+  --hue:39; display:grid; place-items:center; height:clamp(34px,11.5vw,54px); aspect-ratio:1;
+  font:600 26px/1 var(--display); border-radius:50%; color:white;
+  background:radial-gradient(ellipse at 45% 25%,hsl(var(--hue) 99% 71%), hsl(var(--hue) 90% 38%) 70%);
+  text-shadow:0 2px 3px #09102e99; box-shadow:inset 0 1px 3px #fff,0 3px 4px #090b22;
+}
+.daily-task[data-task=add] > span { --hue:165; }
+.daily-task[data-task=sub] > span { --hue:261; }
+.daily-task b { display:block; font:600 clamp(16px,4.6vw,20px)/1.2 var(--display); }
+.daily-task small { color:#ffd880; font-size:14px; }
+.daily-task > div > div { display:flex; align-items:center; gap:7px; font-size:14px; }
+.daily-task progress { min-width:0; flex:1; margin:0; height:8px; }
+.daily-task button { min-width:clamp(72px,21vw,100px); padding:8px 6px; min-height:44px; font-size:16px; }
+.daily-task button:disabled { opacity:1; color:#83ffcf; background:#072339; }
+@media (max-height:740px) {
+  #shell[data-page=quests] #nav .nav-art { display:none; }
+  .leo-daily .campus-master { max-width:136px; }
+  .daily-task { padding-block:6px; }
+}
+@media (min-width:720px) and (orientation:landscape) {
+  #shell[data-page=quests] main:has(.daily-list) {
+    display:grid; grid-template-columns:2fr 3fr; align-content:center; align-content:safe center;
+  }
+  .quest-heading, .quest-more { grid-column:1/-1; }
+  .daily-list { grid-column:2; grid-row:2/4; }
+  .leo-daily { grid-template-columns:32% 1fr; }
+  .leo-daily .campus-master { align-self:center; }
+}
+@media(max-width:355px) {
+  .daily-task { gap:6px; }
+  .daily-task > span { height:30px; }
+  .quest-more button { font-size:14px; }
+}
+@media(max-height:665px) {
+  #shell[data-page=quests] main { padding-block:6px; gap:6px; }
+  .daily-task { padding-block:4px; }
+  .daily-task > div { display:grid; grid-template-columns:1fr auto; align-items:center; }
+  .daily-task > div > b { grid-column:1/-1; }
+  .daily-task > div > div { margin-left:4px; }
+  .daily-task progress { width:0; }
+  .daily-task small { font-size:12px; }
+  .leo-daily > div { padding-block:5px; }
+  .leo-daily p { margin-bottom:4px; }
+}

@@ -183,9 +183,16 @@ export function adventureController({
         route('gym');
         break;
       }
+      case 'quest-leo':
       case 'gym-level': {
-        const stage = gymStage(Number(arg));
-        if (u.page !== 'gym' || !stage || !gymOpen(j, stage.level)) break;
+        const daily = key === 'quest-leo';
+        if (u.page !== (daily ? 'quests' : 'gym')) break;
+        const stage = gymStage(daily ? Math.min((j.gymWins?.length ?? 0)+1, levelsPerMap) : Number(arg));
+        if (!stage || !gymOpen(j, stage.level)) break;
+        if (daily && (s.session || r)) {
+          resume();
+          break;
+        }
         if (r?.gymLevel || (s.reveal && s.reveal.phase !== 'results')) {
           resume();
           break;

@@ -7,6 +7,7 @@ import { ballArt, shopView, totalPoints } from './desk-shop.mjs';
 import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { ballInventory } from './vault.mjs';
+import { readyQuests } from './progress.mjs';
 import { installPackaging } from './packaging.mjs';
 import { prizeArt, readyProducts } from './products.mjs';
 
@@ -116,7 +117,7 @@ function animateProp(button) {
   });
 }
 
-function piece(item, resume) {
+function piece(item, resume, rewards) {
   const { id, name, action, rect, path, ball } = item;
   const style = ball && ballStyles.find(b => b.counter === id);
   const label = ball ? style.name : id === 'play' && resume ? 'Play · Resume' : name;
@@ -127,6 +128,7 @@ function piece(item, resume) {
     : sprite(rect, path) + (item.plate || '');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
     <span class="piece-art">${art}${group === 'prop' ? propEffect(item) : ''}</span>
+    ${id === 'quests' && rewards ? '<span class="quest-ready">' + rewards + '</span>' : ''}
   </button>`;
 }
 
@@ -210,7 +212,7 @@ export function deskHome(s) {
     <div class="desk-plane">
       ${totalPoints(s.journey.points)}
       ${s.journey.equipped.decor?jar():''}
-      ${furniture.map((item) => piece(item, s.session || s.reveal || s.journey.run)).join('')}
+      ${furniture.map((item) => piece(item, s.session || s.reveal || s.journey.run, item.id === 'quests' && readyQuests(s))).join('')}
     </div>
     <div class="desk-edit-bar" hidden>
       <button type="button" data-desk="cancel">Cancel</button>

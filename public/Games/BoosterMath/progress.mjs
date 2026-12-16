@@ -9,7 +9,7 @@ import {
 import { currentQuestion, newSeed } from './math.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
-import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct} from './vault.mjs';
+import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct, awardGymPrize, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -88,10 +88,14 @@ export function settle(s,seed,now,random) {
   return receipt;
 }
 export const quests = [
-  ['solved', 'Solve five questions', 5],
-  ['add', 'Solve three additions', 3],
-  ['sub', 'Solve three subtractions', 3],
+  ['solved', 'Get 5 right', 5],
+  ['add', 'Add 3 times', 3],
+  ['sub', 'Subtract 3 times', 3],
 ];
+export function readyQuests(s) {
+  return Number(s.daily.leo === 'ready') + quests.filter(([id,,goal]) =>
+    s.daily[id] >= goal && !s.daily.claimed.includes(id)).length;
+}
 export const badges = [
   ['answer', 'First light', (s) => s.solved > 0],
   ['pack', 'Seal breaker', (s) => s.opened > 0],
@@ -108,13 +112,19 @@ export function milestones(s) {
       s.xp += 15;
     }
 }
-export function claimQuest(s, id) {
+export function claimQuest(s, id, random) {
   updateDay(s);
+  if (id === 'leo' && s.daily.leo === 'ready') {
+    const prize = awardGymPrize(s, random);
+    s.daily.leo = prize;
+    return prize;
+  }
   const quest = quests.find((q) => q[0] === id);
   if (quest && s.daily[id] >= quest[2] && !s.daily.claimed.includes(id)) {
     s.daily.claimed.push(id);
     s.gems += 3;
     s.xp += 15;
+    return true;
   }
 }
 export function start(
@@ -425,6 +435,8 @@ export function valid(s) {
   if (
     !record(d) ||
     !date(d.date) ||
+    (d.leo !== undefined && (!s.journey.gymWins?.[levelsPerMap-1] ||
+      (d.leo !== 'ready' && !validGymPrize(d.leo)))) ||
     !quests.every(([id]) => nat(d[id])) ||
     !Array.isArray(d.claimed) ||
     !d.claimed.every((id) => quests.some((q) => q[0] === id)) ||

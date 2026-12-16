@@ -392,7 +392,8 @@ function finish(s, u) {
     ${gymPrize(s, v.prize)}
     ${notes.length ? `<div class="round-medals">${notes.map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
     <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold')
-      : nextMap ? button('Next Map', 'gym-map/' + (stage.map + 1), 'gold') : ''}${passed
+      : nextMap ? button('Next Map', 'gym-map/' + (stage.map + 1), 'gold') : ''}${v.gymLevel === levelsPerMap && s.daily.leo === 'ready'
+      ? button('Claim daily bundle', 'quests', 'gold') : ''}${passed
       ? button('Gym Map', 'gym', next || nextMap ? '' : 'gold') + button('Replay', 'retry-run')
       : button('Play Again', 'retry-run', 'gold') + (stage ? button('Gym Map', 'gym') : button('Change Challenge', 'choose'))}${button('Home', 'home')}</div>`,
     stage ? 'finish gym-finish' + gymMaps[stage.map].theme : 'finish',
