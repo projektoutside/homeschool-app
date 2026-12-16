@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
-import { products } from '../public/Games/BoosterMath/catalog.mjs';
+import { boosterSets, products } from '../public/Games/BoosterMath/catalog.mjs';
+import { setById } from '../public/Games/BoosterMath/library.mjs';
 
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/';
@@ -52,7 +53,7 @@ for (const engine of [chromium, webkit]) {
         await page.evaluate(() => new Promise(resolve =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         const overflow = await page.evaluate(() =>
-          [document.documentElement, ...document.querySelectorAll('main,dialog[open],.summon-list,.album-top,.binder-heading,.binder-tabs,.pocket')]
+          [document.documentElement, ...document.querySelectorAll('main,dialog[open],.summon-list,.album-top,.binder-heading,.binder-tabs,.pocket,.dex-heading,.print-tools,.dex-packs')]
             .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
             .map(el => [el.className || el.nodeName, el.scrollWidth, el.clientWidth]));
         if (out && engine === chromium && [390,320,844,1440].includes(width))
@@ -175,6 +176,25 @@ for (const engine of [chromium, webkit]) {
     await page.reload();
     assert.equal((await progress()).settings.autoToss, true);
     await tap('prints');
+    const packs = page.locator('.dex-packs .pack-option');
+    assert.deepEqual(await packs.evaluateAll(els => els.map(el => el.dataset.act)),
+      boosterSets.map(id => 'browse-pack/' + id));
+    await check('dex-packs');
+    await tap('browse-pack/sv03.5');
+    const shown = page.locator('[data-entry]');
+    await shown.first().waitFor();
+    const ids = () => shown.evaluateAll(els => els.map(el => el.dataset.entry));
+    const expected = setById['sv03.5'].cards.map(c => c.id);
+    assert.deepEqual(await ids(), expected.slice(0, 24));
+    await check('dex-pack');
+    await page.locator('.print-tools [data-step="1"]').tap();
+    assert.deepEqual(await ids(), expected.slice(24, 48));
+    await page.locator('[data-options]').tap();
+    await page.locator('[data-filter=owned]').tap();
+    await page.locator('[data-reset]').tap();
+    assert.deepEqual(await ids(), expected.slice(0, 24));
+    await tap('back-to-packs');
+    await tap('browse-pack/all');
     await page.locator('[data-entry]').first().waitFor();
     await page.locator('[data-options]').tap();
     await page.locator('print-binder select').selectOption('base1');

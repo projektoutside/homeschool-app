@@ -133,7 +133,8 @@ function draw() {
   $('hud').innerHTML = focus?'':u.page === 'home' ? deskDock(state) : hud(state);
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
-  if (u.page === 'prints') main.querySelector('print-binder').collection = state.owned;
+  if (u.page === 'prints' && u.dex !== 'packs')
+    main.querySelector('print-binder').collection = state.owned;
   if (u.page === 'home') updateDeskInventory(state);
   adventure.update();
   configure(state.settings, u.page);
@@ -314,6 +315,7 @@ async function act(action, button) {
       u.showShelf = false;
     }
     if (key === 'prints') {
+      u.dex = u.page === 'home' ? 'packs' : '';
       u.photo = null;
       u.photoSet = null;
     }
@@ -443,6 +445,7 @@ async function act(action, button) {
       break;
     }
     case 'set-photos':
+      u.dex = '';
       u.photo = null;
       u.photoSet = state.selected;
       route('prints');
@@ -513,6 +516,7 @@ async function act(action, button) {
       );
       break;
     case 'photo':
+      u.dex = '';
       u.photoSet = null;
       u.photo = u.card;
       route('prints');
@@ -577,6 +581,20 @@ async function act(action, button) {
         route('packs');
       }
       break;
+    case 'browse-pack':
+      if (u.page !== 'prints' || (arg !== 'all' && !boosterTier(arg))) break;
+      u.dexScroll = main.scrollTop;
+      u.dex = arg;
+      route('prints');
+      break;
+    case 'back-to-packs': {
+      const previous = u.dex;
+      u.dex = 'packs';
+      route('prints');
+      main.scrollTop = u.dexScroll || 0;
+      main.querySelector(`[data-act="browse-pack/${previous}"]`)?.focus({ preventScroll: true });
+      break;
+    }
     case 'show-shelf':
     case 'show-boosters':
       u.showShelf = key === 'show-shelf';

@@ -66,7 +66,7 @@ const cardsBrief = {
       id: 'base1-999',
       localId: '999',
       name: 'Overlay Pikachu',
-      image: 'https://assets.tcgdex.net/en/mock/xnew/999',
+      image: 'https://assets.tcgdex.net/en/base/base1/999',
     },
     {
       id: 'xnew-001',
@@ -109,7 +109,7 @@ const details = {
     rarity: 'Illustration Rare',
     hp: 70,
     types: ['Lightning'],
-    image: 'https://assets.tcgdex.net/en/mock/xnew/999',
+    image: 'https://assets.tcgdex.net/en/base/base1/999',
   }),
   'xnew-001': detail('xnew-001', '1', 'Mockmon', {
     hp: 60,

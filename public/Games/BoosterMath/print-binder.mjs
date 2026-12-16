@@ -14,7 +14,8 @@ import {
   bundledChoice,
 } from './library.mjs';
 import { planPhotos, rasterFile } from './photo-library.mjs';
-import { frameBooster } from './products.mjs';
+import { frameBooster, productArt } from './products.mjs';
+import { boosterTier, productFor } from './catalog.mjs';
 import {
   cardImageUrls,
   rarityInfo,
@@ -31,7 +32,7 @@ let choicesLoaded = false;
 const pageSize = 24;
 const choiceKey = 'booster-math-design-choice';
 function loadCatalog() {
-  if (!catalog) {
+  if (!catalog || catalog.entries.length !== cards.length) {
     const entries = cards.map((c) => {
       const set = setById[c.series];
       const search = normalize(
@@ -291,7 +292,8 @@ const orders = [
   ['high', 'Highest price'],
   ['low', 'Lowest price'],
 ];
-const view = { lang: 'en', search: '', set: '', filter: 'all', order: 'default', page: 0 };
+const newView = lang => ({ lang, search: '', set: '', filter: 'all', order: 'default', page: 0 });
+const galleryView = newView('en');
 let priceBook;
 const gallerySize = cardSizes('booster-math-gallery-size');
 const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true">
@@ -303,7 +305,7 @@ const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true"
   <path fill="#fff8bd" d="m55 0 2.4 7L64 9l-6.6 2L55 18l-2-7-7-2 7-2zM10 43l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
 </svg>`;
 
-function tile(c, owned) {
+function tile(c, owned, sorted) {
   const label = [c.name, '#' + c.num, c.set.name, owned ? 'Owned' : 'Missing']
     .filter(Boolean)
     .join(', ');
@@ -312,7 +314,7 @@ function tile(c, owned) {
     ${owned ? '<span class="gallery-check">' + glyph('check') + '</span>' : ''}
     <b>${escapeText(c.name)}</b>
     <small><span>#${escapeText(c.num)}</span> · ${escapeText(c.set.name)}</small>
-    ${marketLine(c, 'tile', view.order !== 'default')}
+    ${marketLine(c, 'tile', sorted)}
   </button>`;
 }
 
@@ -326,6 +328,9 @@ function facts(rows) {
 class PrintBinder extends HTMLElement {
   collection = {};
   async connectedCallback() {
+    const dex = this.dataset.dex;
+    this.pack = boosterTier(dex) ? setById[dex] : null;
+    const view = this.view = dex ? newView(this.pack?.lang || this.dataset.lang) : galleryView;
     this.innerHTML = '<p role="status">Opening catalog…</p>';
     try {
       this.data = await loadCatalog();
@@ -356,7 +361,7 @@ class PrintBinder extends HTMLElement {
           filter: 'all',
           page: 0,
         });
-      if (this.dataset.lang !== view.lang)
+      if (!this.pack && this.dataset.lang !== view.lang)
         Object.assign(view, {
           lang: this.dataset.lang,
           set: '',
@@ -370,6 +375,7 @@ class PrintBinder extends HTMLElement {
     }
   }
   render() {
+    const { view, pack } = this;
     const list = sets.filter((set) => set.lang === view.lang);
     const date = list[0].date;
     const optionsOpen =
@@ -379,16 +385,22 @@ class PrintBinder extends HTMLElement {
       .map((s) => [s.name, s.cards.length, s.gap]);
     const status = catalogStatus();
     this.dataset.size = gallerySize.value;
-    this.innerHTML = `<div class="print-tools">
+    const back = btn('‹ Packs', 'back-to-packs');
+    const heading = this.dataset.dex ? `<div class="dex-heading">
+      ${back}
+      ${pack ? productArt(productFor('booster'), pack.id) : ''}
+      <h1>${pack ? escapeText(pack.name) : 'All cards'}</h1>
+    </div>` : '';
+    this.innerHTML = heading + `<div class="print-tools">
       <div class="print-title">
-        ${badge}<div><h1><span>Card </span>Gallery</h1>
+        ${this.dataset.dex ? '' : badge}<div>${this.dataset.dex ? '' : '<h1><span>Card </span>Gallery</h1>'}
           <p class="print-summary" aria-live="polite"></p>
           <p class="mini-page"></p>
         </div>
       </div>
       <button type="button" class="search-toggle" aria-expanded="false" aria-controls="gallery-search" aria-label="Find a card" title="Find a card">${glyph('search')}</button>
       <label class="search-box">${glyph('search')}<input id="gallery-search" aria-label="Find a card" type="search" maxlength="90" placeholder="Search" value="${escapeText(view.search)}"></label>
-      <select aria-label="Card set"><option value="">All sets</option>${list.map((set) => `<option value="${escapeText(set.id)}" ${view.set === set.id ? 'selected' : ''}>${escapeText(set.name)} · ${escapeText(set.id)}</option>`).join('')}</select>
+      ${pack ? '' : `<select aria-label="Card set"><option value="">All sets</option>${list.map((set) => `<option value="${escapeText(set.id)}" ${view.set === set.id ? 'selected' : ''}>${escapeText(set.name)} · ${escapeText(set.id)}</option>`).join('')}</select>`}
       <button type="button" data-options aria-expanded="${!!optionsOpen}" aria-controls="gallery-filters" aria-label="Filters" title="Filters">${glyph('filters')}<span>Filters</span></button>
       ${gallerySize.controls()}
       <div class="print-pages"></div>
@@ -400,10 +412,10 @@ class PrintBinder extends HTMLElement {
             </div>
             <p role="status" class="price-note"></p>
           </div>
-          <div class="print-tabs" role="group" aria-label="Language">${Object.entries(languages)
+          ${pack ? '' : `<div class="print-tabs" role="group" aria-label="Language">${Object.entries(languages)
             .map(([id, title]) =>
               `<button type="button" data-lang="${id}" aria-pressed="${id === view.lang}">${title}</button>`)
-            .join('')}</div>
+            .join('')}</div>`}
           <div class="print-tabs" role="group" aria-label="Show cards">${filters.map(([id, title]) => `<button type="button" data-filter="${id}" aria-pressed="${view.filter === id}">${title}</button>`).join('')}</div>
     <details class="print-help"><summary>Add your own photos</summary>
       <div class="folder-tools">
@@ -423,7 +435,7 @@ class PrintBinder extends HTMLElement {
     <p class="import-note" role="status"></p>
     <div class="print-list"></div>
     <div class="print-pages bottom-pages"></div>
-    ${btn('‹ My Cards', 'collection', 'gallery-return')}
+    ${this.dataset.dex ? back : btn('‹ My Cards', 'collection', 'gallery-return')}
     <p class="print-sync" data-tcgdex-status>TCGdex · ${count(status.detailsCount)} cards · ${count(status.imageCount)} card images${status.syncedAt ? ' · synced ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</p>
     <details class="print-about"><summary>About this catalog · ${escapeText(date)}</summary>
     <p>Each card number has one listing. A card can have several finishes. Sets without listings and digital Pocket sets are excluded. These counts differ from the reported totals.</p>
@@ -457,7 +469,7 @@ class PrintBinder extends HTMLElement {
       view.search = input.value;
       this.update(0);
     };
-    this.querySelector('select').onchange = (e) => {
+    if (!pack) this.querySelector('select').onchange = (e) => {
       view.set = e.target.value;
       this.update(0);
     };
@@ -512,6 +524,7 @@ class PrintBinder extends HTMLElement {
     this.update(view.page);
   }
   async changeOrder(order) {
+    const { view } = this;
     const request = this.orderRequest = {};
     if (order !== 'default' && view.order === 'default') {
       this.querySelector('.price-note').textContent = 'Loading prices…';
@@ -534,8 +547,13 @@ class PrintBinder extends HTMLElement {
     this.update(0);
   }
   update(page) {
+    const { view, pack } = this;
     const terms = normalize(view.search).trim().split(/\s+/);
-    const list = this.data.entries.filter(
+    // A pack checklist uses the same print IDs as the draw, even after a filter reset.
+    const pool = pack
+      ? pack.cards.map(c => this.data.byId.get(c.id.toLowerCase()))
+      : this.data.entries;
+    const list = pool.filter(
       (c) =>
         c.set.lang === view.lang &&
         (!view.set || c.set.id === view.set) &&
@@ -578,11 +596,11 @@ class PrintBinder extends HTMLElement {
     grid.classList.toggle('photo-grid', view.filter === 'photos');
     grid.innerHTML = list
       .slice(start, start + pageSize)
-      .map((c) => tile(c, !!this.collection[c.id]))
+      .map((c) => tile(c, !!this.collection[c.id], sorted))
       .join('') || `<div class="gallery-empty">
         ${badge}<h2>${view.filter === 'photos' ? 'No matching photos' : 'No cards found'}</h2>
         <p>${view.filter === 'photos' ? 'Open Filters to add photos.' : 'Try another name or look at all cards.'}</p>
-        <button type="button" data-reset>Show all cards</button></div>`;
+        <button type="button" data-reset>${pack ? 'Show this whole pack' : 'Show all cards'}</button></div>`;
     const reset = grid.querySelector('[data-reset]');
     if (reset) reset.onclick = () => {
       this.orderRequest = null;
@@ -699,9 +717,10 @@ class PrintBinder extends HTMLElement {
         : omitted
           ? ' Check file names, formats and duplicates.'
           : '');
-    this.update(view.page);
+    this.update(this.view.page);
   }
   showCard(c) {
+    const { view } = this;
     const dialog = document.createElement('dialog');
     dialog.className = 'print-detail gallery-dialog';
     dialog.setAttribute('aria-labelledby', 'gallery-name');

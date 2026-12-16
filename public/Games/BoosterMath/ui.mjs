@@ -193,22 +193,34 @@ function shelfLink(s) {
     'shelf-link',
   );
 }
-function packGallery(s) {
-  return `<div class="shelf-header"><h1>Card Packs</h1>${btn('‹ Shop', 'shop')}</div>
-    <div class="pack-guide">${btn('Ball odds', 'pack-odds')}${btn('Collector shelf ›', 'show-shelf')}</div>
-    <div class="pack-gallery">${boosterTiers.map(tier => {
-      const balls = ballStyles.filter(b => tier.odds[b.id]);
-      return `<section style="--accent:${tier.color}">
-        <h2>${tier.name}<small>${balls.map(ball =>
-          `<span title="${ball.name}">${counterBall(ball.counter, 'packs-' + tier.name)}${tier.odds[ball.id]}%</span>`
-        ).join('')}</small></h2>
-        <div>${tier.sets.map(id => btn(
-          productArt(productFor('booster'), id) + '<b>' + escapeText(setById[id].name) + '</b>',
-          'preview-booster/' + id, 'pack-option',
-          `aria-label="${escapeText(setById[id].name)} · ${tier.name}" aria-pressed="${s.selected === id}"`
-        )).join('')}</div>
-      </section>`;
-    }).join('')}</div>`;
+function packGallery(s, dex = false) {
+  const title = dex
+    ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Pick a pack to see its cards.</p></div>
+        ${btn('All cards ›', 'browse-pack/all')}</div>`
+    : `<div class="shelf-header"><h1>Card Packs</h1>${btn('‹ Shop', 'shop')}</div>
+       <div class="pack-guide">${btn('Ball odds', 'pack-odds')}${btn('Collector shelf ›', 'show-shelf')}</div>`;
+  const groups = boosterTiers.map(tier => {
+    const odds = dex ? '' : ballStyles.filter(ball => tier.odds[ball.id]).map(ball =>
+      `<span title="${ball.name}">${counterBall(ball.counter, 'packs-' + tier.name)}${tier.odds[ball.id]}%</span>`
+    ).join('');
+    const tiles = tier.sets.map(id => {
+      const set = setById[id];
+      const name = escapeText(set.name);
+      const art = productArt(productFor('booster'), id) + '<b>' + name + '</b>';
+      if (dex) {
+        const have = collected(s, set);
+        const total = set.cards.length;
+        return btn(art + `<small>${have === total ? '✓ ' : ''}${have} / ${total}</small>`,
+          'browse-pack/' + id, 'pack-option', `aria-label="${name} · ${have} of ${total} collected"`);
+      }
+      return btn(art, 'preview-booster/' + id, 'pack-option',
+        `aria-label="${name} · ${tier.name}" aria-pressed="${s.selected === id}"`);
+    });
+    return `<section style="--accent:${tier.color}">
+      <h2>${tier.name}${odds ? '<small>' + odds + '</small>' : ''}</h2>
+      <div>${tiles.join('')}</div></section>`;
+  });
+  return title + `<div class="pack-gallery">${groups.join('')}</div>`;
 }
 export function inspectBooster(id) {
   const tier = boosterTier(id);
@@ -1091,8 +1103,9 @@ export function screen(s, u) {
     case 'reveal':
       return reveal(s);
     case 'prints':
+      if (u.dex === 'packs') return `<div class="dex-packs">${packGallery(s, true)}</div>`;
       return (
-        '<print-binder data-lang="' +
+        '<print-binder data-dex="' + escapeText(u.dex || '') + '" data-lang="' +
         setById[s.selected].lang +
         '" data-set="' +
         escapeText(u.photoSet || '') +

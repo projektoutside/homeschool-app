@@ -180,36 +180,68 @@ function recount(lang) {
   meta.missingDetailCount = missing;
 }
 
+// A print is identified by language, exact expansion code and collector number.
+// Normalize numeric padding only. sv03 and sv03.5 are different expansions.
+const numberKey = value => String(value).replace(/^0+(?=\d)/, '');
+function matchesPrint(lang, apiId, detail) {
+  const split = apiId.lastIndexOf('-');
+  const code = apiId.slice(0, split);
+  const number = numberKey(apiId.slice(split + 1));
+  if (split < 1 || !number || detail?.localId == null || numberKey(detail.localId) !== number) return false;
+  if (!detail.image) return !detail.low && !detail.high;
+  const path = /^https:\/\/assets\.tcgdex\.net\/([^/]+)\/[^/]+\/([^/]+)\/([^/]+)$/.exec(detail.image);
+  return !!path && path[1] === lang && path[2] === code && numberKey(path[3]) === number &&
+    (!detail.low || detail.low === detail.image + '/low.webp') &&
+    (!detail.high || detail.high === detail.image + '/high.webp');
+}
+
+// Retain older save references even when the cached image is wrong. Only add
+// the card to the playable set after its details pass validation.
+const pendingPrints = new Set();
+function mergeCard(target, card) {
+  if (!target || typeof card?.id !== 'string' || card.series !== target.id) return;
+  const id = card.id;
+  const split = id.lastIndexOf('-');
+  if ((cardById[id] && !pendingPrints.has(id)) || split < 1 ||
+      target.id !== id.slice(0, split) || numberKey(card.num) !== numberKey(id.slice(split + 1))) return;
+  const detail = tcgdex[target.lang]?.cards[id];
+  if (!detail) {
+    pendingPrints.add(id);
+    cardById[id] = card;
+    return;
+  }
+  pendingPrints.delete(id);
+  const verified = { ...card, name: detail.name || card.name };
+  target.cards.push(verified);
+  cards.push(verified);
+  cardById[id] = verified;
+}
+
 function mergeOverlay(overlay) {
   for (const lang of ['en', 'ja']) {
     const meta = tcgdex[lang];
     if (!meta) continue;
-    Object.assign(meta.cards, overlay.meta[lang].cards || {});
+    for (const [id, detail] of Object.entries(overlay.meta[lang].cards)) {
+      if (id.startsWith('ja_') !== (lang === 'ja')) continue;
+      const apiId = lang === 'ja' ? id.slice(3) : id;
+      if (!meta.cards[id] && matchesPrint(lang, apiId, detail)) meta.cards[id] = detail;
+    }
     Object.assign(meta.sets, overlay.meta[lang].sets || {});
     recount(lang);
   }
   for (const item of overlay.addedSets || []) {
-    if (!item?.set?.id || setById[item.set.id]) continue;
-    const newSet = {
-      ...item.set,
-      cards: (item.cards || []).map((card) => ({ ...card })),
-    };
-    sets.unshift(newSet);
-    setById[newSet.id] = newSet;
-    for (const card of newSet.cards) {
-      if (cardById[card.id]) continue;
-      cards.push(card);
-      cardById[card.id] = card;
+    if (!item?.set?.id || !Array.isArray(item.cards)) continue;
+    const existing = setById[item.set.id];
+    const target = existing || { ...item.set, cards: [] };
+    for (const card of item.cards) mergeCard(target, card);
+    if (!existing && target.cards.length) {
+      sets.unshift(target);
+      setById[target.id] = target;
     }
   }
   for (const item of overlay.addedCards || []) {
     const card = item?.card;
-    if (!card?.id || cardById[card.id]) continue;
-    const target = setById[card.series];
-    if (!target) continue;
-    target.cards.push(card);
-    cards.push(card);
-    cardById[card.id] = card;
+    mergeCard(setById[card?.series], card);
   }
 }
 
@@ -342,12 +374,11 @@ export async function syncLiveCatalog(options = {}) {
             while (setIndex < changedList.length) {
               const [setId] = changedList[setIndex++];
               try {
-                setDetails.set(
-                  setId,
-                  await request(
-                    base + '/' + lang + '/sets/' + encodeURIComponent(setId),
-                  ),
+                const detail = await request(
+                  base + '/' + lang + '/sets/' + encodeURIComponent(setId),
                 );
+                if (detail.id !== setId) throw new Error('Mismatched set');
+                setDetails.set(setId, detail);
               } catch (error) {
                 summary.errors.push(lang + ' set ' + setId + ': ' + error.message);
               }
@@ -420,6 +451,12 @@ export async function syncLiveCatalog(options = {}) {
       for (const candidate of candidates) {
         const raw = details.get(candidate.gameId);
         if (!raw) continue;
+        if (raw.id !== candidate.apiId || raw.set?.id !== candidate.setId ||
+            numberKey(raw.localId) !== numberKey(candidate.num) ||
+            !matchesPrint(lang, candidate.apiId, raw)) {
+          summary.errors.push(lang + ' mismatched print ' + candidate.apiId);
+          continue;
+        }
         const meta = compactDetail(raw);
         if (!meta.name && candidate.name) meta.name = candidate.name;
         overlay.meta[lang].cards[candidate.gameId] = meta;

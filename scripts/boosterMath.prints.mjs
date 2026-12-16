@@ -334,6 +334,7 @@ for (const engine of [chromium, webkit]) {
         );
         await act('home');
         await act('prints');
+        await act('browse-pack/all');
         await choose();
         await click('[data-save]');
         await p.getByText(/4 added · 2 skipped/).waitFor();

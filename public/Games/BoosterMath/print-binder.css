@@ -1,6 +1,61 @@
 #shell[data-page='prints'] main {
   padding: 10px clamp(8px, 2.2vw, 24px);
 }
+.dex-packs {
+  width: min(100%, 1020px);
+  margin-inline: auto;
+  padding: 6px clamp(2px, 1vw, 12px) 0;
+}
+.dex-packs .shelf-header { margin-bottom: 14px; }
+.dex-packs .shelf-header p {
+  font: 700 clamp(13px, 3.6vw, 16px)/1.3 var(--body);
+  color: #ddd9f7;
+}
+.dex-packs .shelf-header button,
+.dex-heading button { flex: none; padding-inline: 12px; }
+.dex-packs .pack-gallery h2::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  opacity: .55;
+}
+.dex-packs .pack-option {
+  grid-template-rows: auto 1fr auto;
+  gap: 5px;
+}
+.dex-packs .pack-option small {
+  color: color-mix(in srgb, var(--accent) 70%, white);
+  font: 800 13px/1.2 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.dex-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.dex-heading .product-art {
+  flex: 0 0 30px;
+  height: 48px;
+  transform: rotate(-7deg);
+}
+.dex-heading h1 {
+  font-size: clamp(20px, 5.9vw, 30px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+@media (min-width: 800px) {
+  .print-tools:not(:has(select)) {
+    grid-template-areas: 'title find filters sizes pages';
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+}
+@media (max-width: 400px) {
+  .dex-packs .pack-gallery section > div:has(:nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 print-binder {
   --rim: #a7c4ff61;
   --panel: #10183bea;
