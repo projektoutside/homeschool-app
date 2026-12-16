@@ -1,6 +1,8 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '78';
+const cacheName = prefix + '79';
+const oldArt = 'booster-card-art:' + self.registration.scope;
+const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
 const homeSong = 'audio/breath-and-wood.mp3';
 const files = [
@@ -82,6 +84,7 @@ const files = [
   'catalog.mjs',
   'math.mjs',
   'progress.mjs',
+  'save-slot.mjs',
   'store.mjs',
   'ui.mjs',
   'audio.mjs',
@@ -132,10 +135,19 @@ self.addEventListener('install', (e) =>
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
-      for (const key of await caches.keys())
-        if (key.startsWith(prefix) && key !== cacheName)
+      const keys = await caches.keys();
+      // Only a tab controlled by the old game can still show the previous collection.
+      const upgrading = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 79);
+      const openGames = upgrading ? await self.clients.matchAll({ type: 'window' }) : [];
+      for (const key of keys)
+        if (key === oldArt || (key.startsWith(prefix) && key !== cacheName))
           await caches.delete(key);
       await self.clients.claim();
+      for (const client of openGames) {
+        const page = new URL(client.url);
+        if (page.origin === root.origin && [root.pathname, root.pathname + 'index.html'].includes(page.pathname))
+          client.navigate(client.url).catch(() => {});
+      }
     })(),
   ),
 );
@@ -167,7 +179,7 @@ self.addEventListener('fetch', (e) => {
   // error page as a card image.
   if (e.request.url.startsWith('https://assets.tcgdex.net/')) {
     e.respondWith(
-      caches.open('booster-card-art:' + self.registration.scope).then(async (c) => {
+      caches.open(cardArt).then(async (c) => {
         const hit = await c.match(e.request);
         if (hit) return hit;
         try {

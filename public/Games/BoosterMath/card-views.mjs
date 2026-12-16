@@ -1,3 +1,4 @@
+import { saveKey } from './save-slot.mjs';
 const sizes = ['large', 'medium', 'small'];
 function sizeButton(size, index, current) {
   const side = index + 1;
@@ -52,4 +53,4 @@ export function cardSizes(key) {
   };
 }
 
-export const albumSize = cardSizes('booster-math-album-size');
+export const albumSize = cardSizes(saveKey('album-size'));

@@ -79,7 +79,35 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await stash.locator('button').count(), 1);
       assert.equal((await stash.innerText()).replace(/\s+/g, ' '), 'My stash ×');
     };
+    // Seed a previous installation without starting the new game first.
+    await page.route(url, route => route.fulfill({contentType: 'text/html', body: '<main></main>'}), {times: 1});
     await page.goto(url);
+    await page.evaluate(old => new Promise((resolve, reject) => {
+      localStorage.setItem('hub-test', 'unchanged');
+      localStorage.setItem('booster-math-guide-v1', JSON.stringify({dismissed:true}));
+      const request = indexedDB.open('booster-math', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('progress');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('progress', 'readwrite');
+        tx.objectStore('progress').put(old, 'player');
+        tx.onabort = () => reject(tx.error);
+        tx.oncomplete = () => { db.close(); resolve(); };
+      };
+    }), data);
+    await page.reload();
+    await page.waitForSelector('.guide-invite');
+    assert.deepEqual((await progress()).owned, {});
+    assert.equal((await progress()).journey.points, 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('hub-test')), 'unchanged');
+    await page.evaluate(async () => {
+      const { transaction } = await import('./store.mjs');
+      await transaction(s => { s.owned['base1-1'] = {count:1, date:'2026-12-16'}; });
+    });
+    await page.reload();
+    await page.waitForSelector('.desk-energy');
+    assert.equal((await progress()).owned['base1-1'].count, 1);
     await tap('stash');
     await emptyStash();
     await closeStash();

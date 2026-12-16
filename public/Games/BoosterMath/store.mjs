@@ -1,8 +1,9 @@
+import { saveKey } from './save-slot.mjs';
 import { fresh, migrate, valid, updateDay, savedJourney } from './progress.mjs';
 let connection;
 function db() {
   return (connection ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('booster-math', 1);
+    const request = indexedDB.open(saveKey('progress'), 1);
     request.onupgradeneeded = () =>
       request.result.createObjectStore('progress');
     request.onerror = () => {
@@ -15,7 +16,7 @@ function db() {
 export async function transaction(edit, revision) {
   const database = await db();
   return new Promise((resolve, reject) => {
-    const tx = database.transaction('progress', 'readwrite'),
+    const tx = database.transaction('progress', 'readwrite', { durability: 'strict' }),
       table = tx.objectStore('progress'),
       request = table.get('player');
     let state,

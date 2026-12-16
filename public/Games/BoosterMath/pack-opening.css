@@ -164,7 +164,6 @@ main:has(> .opening, > .reveal-stage) .heading h1 {
 }
 .card-spin .big:has(catalog-photo:not([data-loaded])) .sleeve { opacity: 1; }
 .card-spin catalog-photo:not([data-loaded]) { visibility: hidden; }
-.card-spin .big:has(catalog-photo:not([data-loaded])) .missing-flag { display: none; }
 .card-spin .big:has(catalog-photo:not([data-loaded])) .sleeve::after {
   content: 'Loading artwork…';
   margin-top: 5cqw;

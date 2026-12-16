@@ -217,7 +217,7 @@ try {
     /34,803 cards synced · 23,822 official images/,
   );
   const overlay = await p.evaluate(() =>
-    JSON.parse(localStorage.getItem('booster-math-tcgdex-live') || 'null'),
+    JSON.parse(localStorage.getItem('booster-math:fresh-start:catalog') || 'null'),
   );
   assert.equal(overlay.addedCards.length, 1);
   assert.equal(overlay.addedSets.length, 1);

@@ -109,6 +109,10 @@
   opacity: 0;
 }
 .sleeve .offline-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 6cqw 2cqw;
   font: 600 10cqw/1.08 var(--display);
   overflow-wrap: anywhere;
@@ -395,21 +399,6 @@
     radial-gradient(circle at 50% 36%, #27345e, #0c142f 74%);
   border: 1px dashed #9fb4e588;
   color: #e6efff;
-}
-.missing-flag {
-  display: inline-grid;
-  place-items: center;
-  max-width: 92%;
-  margin: 3.4cqw 0 1.6cqw;
-  padding: 1.5cqw 3.6cqw;
-  border-radius: 99px;
-  border: 1px solid #ffb86c99;
-  background: #2b1a2ecc;
-  color: #ffd6a3;
-  font: 800 5.4cqw/1.15 var(--body);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-align: center;
 }
 .card-face.missing-art .sleeve strong {
   font-size: 19cqw;

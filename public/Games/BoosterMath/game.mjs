@@ -1,3 +1,4 @@
+import { saveKey } from './save-slot.mjs';
 import {
   series,
   modes,
@@ -89,7 +90,7 @@ const adventure=adventureController({u,main,read:()=>state,change,draw,route,run
 // Do not ask older tabs that predate the stash field to revalidate this save.
 const channel =
   typeof BroadcastChannel === 'function'
-    ? new BroadcastChannel('booster-math-changes-v2')
+    ? new BroadcastChannel(saveKey('changes'))
     : null;
 function notify(text) {
   clearTimeout(noticeTimer);

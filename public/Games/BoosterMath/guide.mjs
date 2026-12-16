@@ -1,3 +1,4 @@
+import { saveKey } from './save-slot.mjs';
 import { cue, readGuide, stopGuideVoice, unlock } from './audio.mjs';
 import { ballStyles, productFor } from './catalog.mjs';
 import { icon } from './collectibles.mjs';
@@ -50,7 +51,7 @@ const steps = [
 ];
 const chapters = [['Gym', 'play'], ['Prizes', 'quests'], ['Cards', 'flip'], ['Desk', 'shop']]
   .map(([name, id]) => [name, steps.findIndex(step => step[0] === id)]);
-const key = 'booster-math-guide-v1';
+const key = saveKey('guide');
 const guide = document.getElementById('guide');
 let index = 0, voice = true, dismissed = false, startGame;
 let ball = ballStyles[0];

@@ -1,3 +1,4 @@
+import { saveKey } from './save-slot.mjs';
 // On-demand incremental TCGdex refresh for the running game.
 // It checks the official API for new sets/cards, caches an overlay in local
 // storage, deduplicates by card ID and keeps the offline snapshot when the
@@ -5,7 +6,7 @@
 import { sets, cards, setById, cardById } from './library.mjs';
 import { tcgdex } from './tcgdex.mjs';
 
-const storageKey = 'booster-math-tcgdex-live';
+const storageKey = saveKey('catalog');
 const defaultBase = 'https://api.tcgdex.net/v2';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const compact = (value) => {

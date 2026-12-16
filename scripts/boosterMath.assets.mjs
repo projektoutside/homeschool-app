@@ -1112,7 +1112,7 @@ export function renderReport(result, applyStats = null) {
     '## Notes',
     '',
     '- Supplied images are copied byte-for-byte; the game uses `object-fit: contain` so full card borders and proportions are preserved. Foil/shine effects are separate overlays.',
-    '- Missing cards render a neutral numbered sleeve with an explicit "Image missing" indicator; no unrelated creature artwork is used.',
+    '- Cards without an image show their name and number; no unrelated creature artwork is used.',
     '- Matched images load automatically from `asset-library.json` with no per-card uploads. Re-running the pipeline resumes by skipping identical installed files.',
   );
   return lines.join('\n') + '\n';

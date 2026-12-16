@@ -1,8 +1,9 @@
+import { saveKey } from './save-slot.mjs';
 import { escapeText } from './library.mjs';
 import { cardLanguage, rarityInfo } from './tcgdex.mjs';
 
 const day = 86400000;
-const storageKey = 'booster-math-market-v1';
+const storageKey = saveKey('market');
 const maxEntries = 600;
 const prices = new Map();
 const inFlight = new Map();

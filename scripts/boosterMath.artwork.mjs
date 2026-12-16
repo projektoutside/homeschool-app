@@ -288,24 +288,22 @@ async function catalogJourney() {
     await p.locator('.album-card .card-face[data-art="missing"]').waitFor();
     const missingCard = p.locator('[data-act="card/30th-c-001"]');
     assert.equal(await missingCard.locator('catalog-photo').count(), 0);
-    assert.match(
-      await missingCard.locator('.missing-flag').innerText(),
-      /image missing/i,
-    );
+    assert.ok((await missingCard.locator('.offline-name').innerText()).trim());
+    assert.doesNotMatch(await missingCard.innerText(), /image missing/i);
     assert.equal(await missingCard.locator('.card-rank').innerText(), 'Unrated');
     await click(p, 'card/30th-c-001');
     await pageIs(p, 'detail');
     await click(p, 'card-info');
     const missingPanel = await facts.innerText();
     await p.locator('#dialog button[value=close]').click();
-    assert.match(missingPanel, /Missing image · neutral placeholder sleeve/);
+    assert.match(missingPanel, /Card details only/);
     assert.match(missingPanel, /Rarity[\s\S]*Unspecified/);
     assert.equal(await p.locator('.detail-art img').count(), 0);
     assert.equal(await p.locator('.detail-art .rarity-chip').count(), 0);
     await click(p, 'inspect-card');
     assert.match(
       await p.locator('#dialog').innerText(),
-      /Missing image · neutral placeholder sleeve/,
+      /Card details only/,
     );
     await shot(p, 'catalog-missing-inspection');
     await p.locator('#dialog button[value=close]').click();
@@ -728,7 +726,7 @@ async function thumbnailJourney() {
     const stored = await p.evaluate(
       () =>
         new Promise((resolve, reject) => {
-          const request = indexedDB.open('booster-math-print-binder', 1);
+          const request = indexedDB.open('booster-math:fresh-start:photos', 1);
           request.onerror = () => reject(request.error);
           request.onsuccess = () => {
             const tx = request.result.transaction('photos', 'readonly');

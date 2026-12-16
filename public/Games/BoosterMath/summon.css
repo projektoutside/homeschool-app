@@ -190,7 +190,7 @@ dialog[data-window=stats] {
   max-height: 65dvh;
   grid-auto-rows: max-content;
 }
-.summon-list:empty { min-height: min(22dvh, 180px); }
+.summon-list:empty { display: block; min-height: min(22dvh, 180px); }
 .summon-list button:only-child {
   grid-column: 1 / -1;
   width: min(100%, 210px);

@@ -141,14 +141,14 @@ for (const engine of [chromium, webkit]) {
     await shop.waitFor();
     await desk('close');
     // Simulate a room saved by the previous version, including old button edits.
-    await p.evaluate(ids => localStorage.setItem('booster-math-room-v1', JSON.stringify({
+    await p.evaluate(ids => localStorage.setItem('booster-math:fresh-start:layout', JSON.stringify({
       wall:'lagoon', items:Object.fromEntries(ids.map(id => [id,{x:.5,y:.5,size:1.3,hidden:true}]))
     })), locked);
     await p.reload();
     await home();
     await wallpaper('lagoon');
     assert.deepEqual(await buttonBounds(), bounds, 'ignore old button changes');
-    const roomSave = () => p.evaluate(() => localStorage.getItem('booster-math-room-v1'));
+    const roomSave = () => p.evaluate(() => localStorage.getItem('booster-math:fresh-start:layout'));
     const beforeTaps = await roomSave();
     const running = id => piece(id).locator('.prop-fx').evaluate(fx => fx.getAnimations().length);
     await piece('lamp').tap();
@@ -246,7 +246,7 @@ for (const engine of [chromium, webkit]) {
     await home();
     await wallpaper('cosmos');
     assert.deepEqual(await buttonBounds(), bounds, 'fixed after reload');
-    const savedIds = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('booster-math-room-v1')).items));
+    const savedIds = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('booster-math:fresh-start:layout')).items));
     assert.deepEqual(savedIds.sort(), ['lamp','pencils']);
     assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'remember placement');
     assert.equal(await piece('pencils').isVisible(), false);

@@ -1,3 +1,4 @@
+import { saveKey } from './save-slot.mjs';
 import { furniture, ornaments, shortcuts, sprite, roomBackground, walls } from './desk-art.mjs';
 import { icon, showcase } from './collectibles.mjs';
 import { escapeText, setById } from './library.mjs';
@@ -13,7 +14,7 @@ import { propArt } from './prop-art.mjs';
 import { installPackaging } from './packaging.mjs';
 import { prizeArt, readyProducts } from './products.mjs';
 
-const key = 'booster-math-room-v1';
+const key = saveKey('layout');
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const defaults = () => ({ wall: 'studio', light: true, items: {} });
 const names = new Map(furniture.map((item) => [item.id, item]));
@@ -51,7 +52,7 @@ async function wallStore(file) {
   // Keep the bytes for WebKit versions that can't persist a Blob.
   const photo = file && { type: file.type, bytes: await file.arrayBuffer() };
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('booster-math-room', 1);
+    const request = indexedDB.open(saveKey('walls'), 1);
     request.onupgradeneeded = () => request.result.createObjectStore('images');
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {

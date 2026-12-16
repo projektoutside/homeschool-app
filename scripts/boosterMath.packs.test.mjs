@@ -111,7 +111,7 @@ test('a conflicting sync response or cached image cannot change the featured pac
   });
   assert.equal(result.newCards, 0);
   assert.equal(result.errors.length, bad.length);
-  const key = 'booster-math-tcgdex-live';
+  const key = 'booster-math:fresh-start:catalog';
   const overlay = JSON.parse(memory.get(key));
   const art = cardImageUrls('sv03-001');
   overlay.meta.en.cards['sv03-001'] = cardMeta('sv02-001');

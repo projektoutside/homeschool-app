@@ -1,3 +1,4 @@
+import { saveKey } from './save-slot.mjs';
 import { btn, escapeText, flipButton } from './ui.mjs';
 import { cardFace } from './collectibles.mjs';
 import { loadPriceIndex, marketLine, sortByPrice } from './card-market.mjs';
@@ -30,7 +31,7 @@ const folderPhotos = new Map();
 let savedPhotos = new Set();
 let choicesLoaded = false;
 const pageSize = 24;
-const choiceKey = 'booster-math-design-choice';
+const choiceKey = saveKey('design-choice');
 function loadCatalog() {
   if (!catalog || catalog.entries.length !== cards.length) {
     const entries = cards.map((c) => {
@@ -140,7 +141,7 @@ export function bundledPhotoUrl(id) {
 async function access(store, mode, action) {
   if (!storage)
     storage = new Promise((resolve, reject) => {
-      const req = indexedDB.open('booster-math-print-binder', 1);
+      const req = indexedDB.open(saveKey('photos'), 1);
       req.onupgradeneeded = () => {
         req.result.createObjectStore('photos');
         req.result.createObjectStore('owned');
@@ -296,7 +297,7 @@ const orders = [
 const newView = lang => ({ lang, search: '', set: '', filter: 'all', order: 'default', page: 0 });
 const galleryView = newView('en');
 let priceBook;
-const gallerySize = cardSizes('booster-math-gallery-size');
+const gallerySize = cardSizes(saveKey('gallery-size'));
 const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true">
   <g stroke-width="2.5" stroke-linejoin="round">
     <rect x="7" y="11" width="32" height="42" rx="6" fill="#6870ff" stroke="#babaff" transform="rotate(-17 23 32)"/>

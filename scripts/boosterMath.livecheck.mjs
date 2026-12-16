@@ -181,7 +181,7 @@ try {
   await p.locator('[data-field=search]').fill('001');
   await p.waitForTimeout(150);
   await p.locator('.album-card').first().waitFor();
-  await p.locator('.album-card .missing-flag').first().waitFor();
+  await p.locator('.album-card .missing-art .offline-name').first().waitFor();
   const missing = await p.evaluate(() => ({
     art: document.querySelector('.album-card .card-face')?.dataset.art,
     label: document.querySelector('.album-card')?.getAttribute('aria-label'),
