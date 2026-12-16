@@ -49,6 +49,60 @@ export function priceText(quote) {
   return low === high ? low : low + '–' + high;
 }
 
+// Compare ranges in one currency, but keep the original quotes for display.
+export function buildPriceIndex({ date, usdPerEuro, quotes }, recent = prices) {
+  const asOf = Date.parse(date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(asOf) ||
+      !money(usdPerEuro) || !quotes || !Object.keys(quotes).length)
+    throw Error('Invalid price list');
+  const index = new Map();
+  for (const [id, row] of Object.entries(quotes)) {
+    const saved = recent.get(id);
+    let quote;
+    if (saved && saved.time > asOf) quote = saved.quote;
+    else if (row) {
+      const [unit, ...entries] = row;
+      if (!Object.hasOwn(formats, unit) || !entries.length ||
+          !entries.every(([name, n]) => typeof name === 'string' && money(n)))
+        throw Error('Invalid market quote');
+      quote = { unit, entries, listDate: date };
+    }
+    if (!quote) continue;
+    const rate = quote.unit === 'EUR' ? usdPerEuro : 1;
+    const values = quote.entries.map(([, n]) => n * rate);
+    index.set(id, { quote, high: Math.max(...values), low: Math.min(...values) });
+  }
+  return index;
+}
+
+export function sortByPrice(cards, order, index) {
+  const descending = order === 'high';
+  cards.sort((a, b) => {
+    const left = index.get(a.id), right = index.get(b.id);
+    if (!left || !right) return Number(!!right) - Number(!!left);
+    return descending ? right.high - left.high : left.low - right.low;
+  });
+}
+
+// Freeze the quotes used to rank a gallery so pages and details agree even
+// while previously visible cards finish their live requests.
+let priceList, ranked;
+export async function loadPriceIndex() {
+  if (!priceList) {
+    const response = await fetch(new URL('market-prices.json', import.meta.url));
+    if (!response.ok) throw Error('Price list unavailable');
+    const data = await response.json();
+    ranked = buildPriceIndex(data);
+    priceList = data;
+  } else {
+    ranked = buildPriceIndex(priceList);
+  }
+  const date = new Date(priceList.date).toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  });
+  return { index: ranked, date };
+}
+
 function readCache() {
   try {
     const rows = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -92,7 +146,8 @@ function remember(id, quote) {
 
 export function priceRequest(id) {
   const lang = cardLanguage(id);
-  const code = decodeURIComponent(id.replace(/^ja_/, ''));
+  // Some provider IDs contain a literal escape sequence, such as exu-%3F.
+  const code = id.replace(/^ja_/, '');
   return {
     code,
     url:
@@ -160,7 +215,7 @@ function requestPrice(el) {
   }
 }
 
-export function marketLine(c, view = 'tile') {
+export function marketLine(c, view = 'tile', useRanking = false) {
   if (c.series === 'archive') return '';
   const rarity = rarityInfo(c);
   const rank =
@@ -172,7 +227,7 @@ export function marketLine(c, view = 'tile') {
         '</span>'
       : '';
   return (
-    '<card-market data-card="' +
+    '<card-market ' + (useRanking ? 'data-ranked ' : '') + 'data-card="' +
     escapeText(c.id) +
     '" data-view="' +
     view +
@@ -197,6 +252,8 @@ if (typeof customElements !== 'undefined') {
     'card-market',
     class extends HTMLElement {
       connectedCallback() {
+        if (this.hasAttribute('data-ranked'))
+          return this.show(ranked.get(this.dataset.card)?.quote);
         if (observer) observer.observe(this);
         else requestPrice(this);
       }
@@ -213,7 +270,9 @@ if (typeof customElements !== 'undefined') {
           quote?.unit === 'USD'
             ? 'TCGplayer market · USD'
             : 'Cardmarket trend · EUR';
-        const date = quote?.updated?.match?.(/^\d{4}-\d{2}-\d{2}/)?.[0];
+        const date = quote?.listDate
+          ? 'Price list ' + quote.listDate
+          : quote?.updated?.match?.(/^\d{4}-\d{2}-\d{2}/)?.[0];
         const note = [
           source,
           date,

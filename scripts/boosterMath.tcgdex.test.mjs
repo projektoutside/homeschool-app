@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   marketQuote,
   priceRequest,
   priceText,
   marketLine,
+  buildPriceIndex,
+  sortByPrice,
 } from '../public/Games/BoosterMath/card-market.mjs';
 import {
   catalogStatus,
@@ -41,12 +44,57 @@ test('quotes use real market prices by finish and keep separate currencies', () 
   assert.equal(priceText(marketQuote(null)), 'No price');
   assert.equal(marketLine({series:'archive'}), '');
 });
+test('price order compares ranges numerically, converts euros and puts missing prices last', () => {
+  const date = '2026-01-01';
+  const book = buildPriceIndex({ date, usdPerEuro: 1.2, quotes: {
+    a: ['USD', ['Normal', 2], ['Holo', 100]],
+    b: ['USD', ['Normal', 10]],
+    c: ['EUR', ['Standard', 9]],
+    d: null,
+    e: ['USD', ['Normal', 10]],
+    f: ['USD', ['Normal', 220]],
+  } }, new Map([
+    ['a', { time: Date.parse(date) - 1, quote: null }],
+    ['f', { time: Date.parse(date) + 1, quote: { unit: 'USD', entries: [['Standard', 1]] } }],
+  ]));
+  const ids = order => {
+    const rows = ['d', 'a', 'b', 'c', 'e', 'f', 'unlisted'].map(id => ({ id }));
+    sortByPrice(rows, order, book);
+    return rows.map(({ id }) => id);
+  };
+  assert.deepEqual(ids('high'), ['a', 'c', 'b', 'e', 'f', 'd', 'unlisted']);
+  assert.deepEqual(ids('low'), ['f', 'a', 'b', 'e', 'c', 'd', 'unlisted']);
+  assert.equal(priceText(book.get('c').quote), '€9.00');
+  assert.throws(() => buildPriceIndex({ date, usdPerEuro: 0, quotes: { a: null } }));
+});
 test('every card can request its own language and print, including encoded IDs', () => {
   const urls = new Set(cards.map((c) => priceRequest(c.id).url));
   assert.equal(urls.size, cards.length);
   assert.ok(urls.has('https://api.tcgdex.net/v2/en/cards/base1-4'));
   assert.ok(urls.has('https://api.tcgdex.net/v2/ja/cards/SV1S-001'));
-  assert.ok(urls.has('https://api.tcgdex.net/v2/en/cards/exu-%3F'));
+  assert.ok(urls.has('https://api.tcgdex.net/v2/en/cards/exu-%253F'));
+});
+test('offline price list covers the entire catalog before pagination', async () => {
+  const url = new URL('../public/Games/BoosterMath/market-prices.json', import.meta.url);
+  const data = JSON.parse(await readFile(url, 'utf8'));
+  assert.equal(Object.keys(data.quotes).length, cards.length);
+  assert.ok(cards.every(c => Object.hasOwn(data.quotes, c.id)));
+  const index = buildPriceIndex(data);
+  for (const japanese of [true, false]) {
+    const group = cards.filter(c => c.id.startsWith('ja_') === japanese);
+    const priced = group.filter(c => index.has(c.id)).length;
+    assert.ok(priced > 24);
+    for (const order of ['high', 'low']) {
+      const rows = [...group];
+      sortByPrice(rows, order, index);
+      assert.ok(rows.slice(priced).every(c => !index.has(c.id)));
+      for (let i = 1; i < priced; i++) {
+        const previous = index.get(rows[i - 1].id)[order];
+        const current = index.get(rows[i].id)[order];
+        assert.ok(order === 'high' ? previous >= current : previous <= current);
+      }
+    }
+  }
 });
 test('runtime metadata covers every catalog record with synced facts', () => {
   assert.equal(cards.length, 34800);

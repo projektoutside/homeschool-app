@@ -35,9 +35,13 @@ The four desk counters and **My balls** show what you can spend. Every profile s
 
 ## Card values
 
+Open **Pokédex → Filters** and choose **Highest price**, **Lowest price** or **Default**. Price order applies to all matching cards before the list is split into pages. The highest or lowest quoted finish sets the order. Cards without a quote always come last. Euro quotes keep their original labels and use the [ECB reference rate](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) for comparison with US dollar prices.
+
 My Cards, the Gallery and pack results show catalog rarity and estimated prices. Open a card to see prices by printing, currency and source date. Visible cards request [TCGdex market data](https://tcgdex.dev/markets-prices) by language and card ID. TCGplayer market prices are in USD. When those are unavailable, Cardmarket trends are shown in EUR. A range covers multiple quoted printings. Physical card condition and edition affect actual sale prices. These estimates do not affect game points.
 
-The game stores up to 600 recent quotes locally, refreshes visible entries after 24 hours and can display saved quotes offline. Unrated means there is no listed rarity. No price means the provider has no usable quote. A connection failure displays Unavailable when there is no cached price.
+In default order the game stores up to 600 recent quotes locally, refreshes visible entries after 24 hours and can display saved quotes offline. Price sorting uses the dated offline list plus newer cached quotes. The order and card details use the same prices until you return to Default. Unrated means there is no listed rarity. No price means the provider has no usable quote. A connection failure displays Unavailable when there is no cached price.
+
+To refresh the bundled price list, run `node scripts/boosterMath.prices.mjs` from the repository root. It checkpoints each batch under `output/tcgdex-cache` and reuses that day's results on retry. It replaces `market-prices.json` only after checking the full catalog. Update the game’s offline cache version in `sw.js` when publishing a refreshed list.
 
 **Stash → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 800 points and permanent cosmetics. Draws are free and never sold.
 

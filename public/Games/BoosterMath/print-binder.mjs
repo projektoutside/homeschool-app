@@ -1,6 +1,6 @@
 import { btn, escapeText } from './ui.mjs';
 import { cardFace } from './collectibles.mjs';
-import { marketLine } from './card-market.mjs';
+import { loadPriceIndex, marketLine, sortByPrice } from './card-market.mjs';
 import { cardSizes, glyph } from './card-views.mjs';
 
 import {
@@ -283,7 +283,13 @@ const filters = [
   ['home', 'At home'],
   ['photos', 'My photos'],
 ];
-const view = { lang: 'en', search: '', set: '', filter: 'all', page: 0 };
+const orders = [
+  ['default', 'Default'],
+  ['high', 'Highest price'],
+  ['low', 'Lowest price'],
+];
+const view = { lang: 'en', search: '', set: '', filter: 'all', order: 'default', page: 0 };
+let priceBook;
 const gallerySize = cardSizes('booster-math-gallery-size');
 const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true">
   <g stroke-width="2.5" stroke-linejoin="round">
@@ -303,7 +309,7 @@ function tile(c, owned) {
     ${owned ? '<span class="gallery-check">' + glyph('check') + '</span>' : ''}
     <b>${escapeText(c.name)}</b>
     <small><span>#${escapeText(c.num)}</span> · ${escapeText(c.set.name)}</small>
-    ${marketLine(c)}
+    ${marketLine(c, 'tile', view.order !== 'default')}
   </button>`;
 }
 
@@ -385,6 +391,12 @@ class PrintBinder extends HTMLElement {
       <div class="print-pages"></div>
       <div class="gallery-options" id="gallery-filters" ${optionsOpen ? '' : 'hidden'}>
           <p class="filter-count"></p>
+          <div class="price-sort">
+            <div class="print-tabs" role="group" aria-label="Sort cards">
+              ${orders.map(([id, title]) => `<button type="button" data-order="${id}" aria-pressed="${view.order === id}">${title}</button>`).join('')}
+            </div>
+            <p role="status" class="price-note"></p>
+          </div>
           <div class="print-tabs" role="group" aria-label="Language">${Object.entries(languages)
             .map(([id, title]) =>
               `<button type="button" data-lang="${id}" aria-pressed="${id === view.lang}">${title}</button>`)
@@ -459,7 +471,8 @@ class PrintBinder extends HTMLElement {
     this.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
-      const { filter, entry, step, batch, sizeChoice } = b.dataset;
+      const { filter, entry, step, batch, sizeChoice, order } = b.dataset;
+      if (order) return this.changeOrder(order);
       if (sizeChoice) return gallerySize.choose(b, this);
       if (b.dataset.lang) {
         Object.assign(view, {
@@ -495,6 +508,28 @@ class PrintBinder extends HTMLElement {
     }
     this.update(view.page);
   }
+  async changeOrder(order) {
+    const request = this.orderRequest = {};
+    if (order !== 'default' && view.order === 'default') {
+      this.querySelector('.price-note').textContent = 'Loading prices…';
+      try {
+        this.loadingPrices ??= loadPriceIndex();
+        const book = await this.loadingPrices;
+        if (!this.isConnected || request !== this.orderRequest) return;
+        priceBook = book;
+      } catch {
+        if (this.isConnected && request === this.orderRequest)
+          this.querySelector('.price-note').textContent = 'Prices unavailable. Try again later.';
+        return;
+      } finally {
+        this.loadingPrices = null;
+      }
+    }
+    view.order = order;
+    this.querySelectorAll('[data-order]').forEach(el =>
+      el.setAttribute('aria-pressed', String(el.dataset.order === order)));
+    this.update(0);
+  }
   update(page) {
     const terms = normalize(view.search).trim().split(/\s+/);
     const list = this.data.entries.filter(
@@ -512,6 +547,11 @@ class PrintBinder extends HTMLElement {
             : c.search.includes(term),
         ),
     );
+    const sorted = view.order !== 'default';
+    if (sorted) sortByPrice(list, view.order, priceBook.index);
+    this.querySelector('.price-note').textContent = sorted
+      ? priceBook.date + ' · Ranked in USD · No price last'
+      : '';
     this.results = list;
     const pages = Math.ceil(list.length / pageSize);
     view.page = Math.max(0, Math.min(page, pages - 1));
@@ -529,7 +569,7 @@ class PrintBinder extends HTMLElement {
     this.querySelector('.search-toggle').classList.toggle('filtered', !!view.search);
     this.querySelector('[data-options]').classList.toggle(
       'filtered',
-      !!view.set || view.lang !== 'en' || view.filter !== 'all',
+      !!view.set || view.lang !== 'en' || view.filter !== 'all' || sorted,
     );
     const grid = this.querySelector('.print-list');
     grid.classList.toggle('photo-grid', view.filter === 'photos');
@@ -542,7 +582,8 @@ class PrintBinder extends HTMLElement {
         <button type="button" data-reset>Show all cards</button></div>`;
     const reset = grid.querySelector('[data-reset]');
     if (reset) reset.onclick = () => {
-      Object.assign(view, { filter: 'all', page: 0, search: '', set: '' });
+      this.orderRequest = null;
+      Object.assign(view, { filter: 'all', order: 'default', page: 0, search: '', set: '' });
       this.render();
       this.closest('main').scrollTop = 0;
       const search = this.querySelector('input[type=search]');
@@ -747,7 +788,7 @@ class PrintBinder extends HTMLElement {
               ${hp != null ? '<span>' + escapeText(hp) + ' HP</span>' : ''}
             </div>
           </div>
-          ${marketLine(c, 'detail')}
+          ${marketLine(c, 'detail', view.order !== 'default')}
           <dl class="print-facts">${mainFacts}</dl>
           <details class="viewer-extra">
             <summary>More details</summary>
