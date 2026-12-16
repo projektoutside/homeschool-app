@@ -5,6 +5,7 @@ import {
   rules,
   levelOf,
   productFor,
+  boosterTier,
 } from './catalog.mjs';
 import { productKey } from './products.mjs';
 import { albumSize } from './card-views.mjs';
@@ -44,6 +45,7 @@ import {
   btn,
   inspectExtra,
   inspectProduct,
+  inspectBooster,
   tossPreview,
   fullInspect,
 } from './ui.mjs';
@@ -307,7 +309,10 @@ async function act(action, button) {
     return;
   }
   if (pages.includes(key)) {
-    if (key === 'products' && u.page !== 'product') u.shopShelf = u.page === 'home';
+    if (key === 'products' && u.page !== 'product') {
+      u.shopShelf = u.page === 'home';
+      u.showShelf = false;
+    }
     if (key === 'prints') {
       u.photo = null;
       u.photoSet = null;
@@ -362,6 +367,7 @@ async function act(action, button) {
       break;
     }
     case 'stash':
+      if (u.page === 'finish') route('home');
       showStash(state);
       break;
     case 'stash-page':
@@ -393,9 +399,13 @@ async function act(action, button) {
       $('shell').setAttribute('aria-busy', 'false');
       configure(state.settings, 'summon');
       try {
-        const open = await playSummon(arg, item, state.settings, !!state.reveal, () => hostPaused);
+        const unfinished = state.reveal && state.reveal.phase !== 'results';
+        const open = await playSummon(arg, item, state.settings, unfinished, () => hostPaused);
         if (open) {
-          if (!state.reveal) await change(s => openSummon(s, 0, Math.random, photoIds));
+          if (!unfinished) await change(s => {
+            if (s.reveal?.phase === 'results') s.reveal = null;
+            openSummon(s, 0, Math.random, photoIds);
+          });
           resume();
         }
       } finally {
@@ -566,6 +576,18 @@ async function act(action, button) {
         u.selecting = true;
         route('packs');
       }
+      break;
+    case 'show-shelf':
+    case 'show-boosters':
+      u.showShelf = key === 'show-shelf';
+      route('products');
+      break;
+    case 'preview-booster':
+      if (u.page === 'products' && boosterTier(arg))
+        modal(inspectBooster(arg), async () => {
+          await chooseSet(arg);
+          notify('Set selected for practice packs.');
+        }, 'Use for practice packs');
       break;
     case 'product':
       if (productFor(arg)) {

@@ -15,6 +15,9 @@ import {
   modes,
   levels,
   products,
+  ballStyles,
+  prizeAt,
+  boosterTiers,
   levelOf,
 } from '../public/Games/BoosterMath/catalog.mjs';
 import {
@@ -337,13 +340,40 @@ test('starter balls, old rewards and spending survive reloads without free refil
     assert.throws(() => migrate(old));
   }
 });
-test('all eleven summon results spend one matching ball per item and leave learning rewards alone', () => {
-  const pools = {
-    red: ['booster'], blue: ['sleeved', 'blister', 'tin', 'bundle'],
-    yellow: ['collection', 'trainer', 'display'], purple: ['premium', 'ultra', 'case'],
+test('every ball has the requested booster percentages, including exact roll boundaries', () => {
+  const expected = {
+    red: [70, 20, 7, 3, 0],
+    blue: [0, 50, 30, 15, 5],
+    yellow: [0, 0, 50, 35, 15],
+    purple: [0, 0, 0, 0, 100],
   };
-  for (const [color, ids] of Object.entries(pools)) {
-    ids.forEach((id, i) => {
+  assert.deepEqual(boosterTiers.map(t => t.name), ['Common', 'Rare', 'Epic', 'Legendary', 'Mythical']);
+  for (const ball of ballStyles) {
+    const counts = [0, 0, 0, 0, 0];
+    for (let roll = 0; roll < 100; roll++) {
+      const group = prizeAt(ball.boosters, roll);
+      counts[boosterTiers.findIndex(t => t.name === group.name)]++;
+    }
+    assert.deepEqual(counts, expected[ball.id]);
+    assert.equal(ball.boosters.reduce((sum, b) => sum + b.chance, 0), 100);
+  }
+});
+test('each ball spends once for a single photographed booster from its own tier', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  const base = new URL('../public/Games/BoosterMath/', import.meta.url);
+  const { assets } = JSON.parse(await readFile(new URL('asset-library.json', base), 'utf8'));
+  const pools = [
+    ['red', 0, ['sv03', 'sv02', 'sv05']],
+    ['blue', .499999, ['sv07', 'sv09', 'sv06']],
+    ['yellow', .499999, ['sv08', 'swsh11', 'me02']],
+    ['yellow', .50, ['sv10', 'me02.5', 'sv03.5', 'me06']],
+    ['purple', 0, ['swsh7', 'sv08.5', '30th']],
+  ];
+  for (const [color, roll, ids] of pools) {
+    for (const [i, id] of ids.entries()) {
+      const art = assets.find(a => a.id === 'pack:' + id);
+      assert.equal(art.kind, 'pack');
+      for (const path of [art.file, art.thumb]) assert.ok((await stat(new URL(path, base))).size);
       const s = fresh();
       delete s.summons;
       assert.deepEqual(migrate(s).summons, []);
@@ -352,36 +382,39 @@ test('all eleven summon results spend one matching ball per item and leave learn
       const balance = ballInventory(s.journey);
       start(s, {mode:'add',depth:0,pack:s.selected});
       const before = structuredClone(s.session);
-      const pick = () => (i+.5)/ids.length;
-      const result = summon(s, color, pick);
+      const draw = () => {
+        const rolls = [roll, (i+.5)/ids.length];
+        return summon(s, color, () => rolls.shift());
+      };
+      const result = draw();
       assert.deepEqual(ballInventory(s.journey), {...balance, [color]: balance[color] - 1});
-      assert.equal(result.product, id);
-      assert.equal(result.left, products.find(p => p.id === id).count);
-      const total = result.left;
-      summon(s, color, pick);
+      assert.deepEqual(result, { product: 'booster', pack: id, left: 1 });
+      draw();
       assert.equal(s.summons.length, 1);
-      assert.equal(result.left, total*2);
+      assert.equal(result.left, 2);
       openSummon(s, 0, () => .1);
       openSummon(s, 0, () => .1);
-      assert.equal(result.left, total*2-1);
+      assert.equal(result.left, 1);
       assert.deepEqual(ballInventory(s.journey), {...balance, [color]: balance[color] - 2});
       assert.equal(s.reveal.items.length, 10);
-      assert.equal(s.reveal.product, id);
+      assert.ok(s.reveal.items.every(item => cardById[item.id].series === id));
+      assert.equal(s.reveal.product, 'booster');
       assert.equal(s.reveal.pack, result.pack);
       assert.deepEqual(migrate(structuredClone(s)),s);
       assert.deepEqual(s.productOpens, {});
       assert.deepEqual(s.packs, []);
       assert.deepEqual(s.session, before);
-    });
+    }
   }
 });
-test('random boosters stay in the chosen language, malformed summons are rejected', () => {
+test('featured boosters preserve the album language and reject malformed summons', () => {
   const s = fresh();
   s.selected = sets.find(set => set.lang === 'ja').id;
   const a = summon(s, 'red', () => 0);
   const b = summon(s, 'red', () => .999999);
   assert.notEqual(a.pack,b.pack);
-  for (const item of [a,b]) assert.equal(setById[item.pack].lang,'ja');
+  for (const item of [a,b]) assert.equal(setById[item.pack].lang,'en');
+  assert.equal(setById[s.selected].lang, 'ja');
   assert.equal(summon(s,'unknown'),undefined);
   openSummon(s, 0);
   assert.deepEqual(s.summons,[a]);

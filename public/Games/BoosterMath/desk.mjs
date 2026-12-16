@@ -1,14 +1,14 @@
 import { furniture, ornaments, shortcuts, sprite, roomBackground, walls } from './desk-art.mjs';
 import { icon, showcase } from './collectibles.mjs';
 import { escapeText, setById } from './library.mjs';
-import { ballStyles, productFor, rules } from './catalog.mjs';
+import { ballStyles, boosterTier, productFor, rules } from './catalog.mjs';
 import { rasterFile } from './photo-library.mjs';
 import { ballArt, shopView, totalPoints } from './desk-shop.mjs';
 import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { ballInventory } from './vault.mjs';
 import { installPackaging } from './packaging.mjs';
-import { productArt } from './products.mjs';
+import { prizeArt } from './products.mjs';
 
 const key = 'booster-math-room-v1';
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -143,7 +143,7 @@ export function updateDeskInventory(s) {
     value.style.setProperty('--length', value.textContent.length);
     button.toggleAttribute('data-empty', !count);
     button.title = count
-      ? `Summon · ${ball.name} · ${count} left`
+      ? `Summon · ${ball.name} · ${count} left · ${ball.packOdds}`
       : `${ball.name} · 0 left · How to earn more`;
     button.setAttribute('aria-label', button.title);
   }
@@ -161,10 +161,11 @@ function stashTile({ pack, product, left, action }) {
   const set = setById[pack];
   const round = product === 'round';
   const item = productFor(round ? 'booster' : product);
+  const tier = item.id === 'booster' && boosterTier(pack);
   const quantity = left > 1 ? `<b>${left} left</b>` : '';
-  return `<button type="button" data-act="${escapeText(action)}" style="--tint:${item.color}">
-    <span class="stash-art">${productArt(item, pack)}${quantity}</span>
-    <span class="stash-label">${escapeText(set.name)}${set.lang === 'ja' ? ' · JP' : ''}<small>${item.name}</small></span>
+  return `<button type="button" data-act="${escapeText(action)}" style="--tint:${tier ? tier.color : item.color}">
+    <span class="stash-art prize-art">${prizeArt(item, pack)}${quantity}</span>
+    <span class="stash-label">${escapeText(set.name)}${set.lang === 'ja' ? ' · JP' : ''}<small>${tier ? tier.name + ' pack' : item.name}</small></span>
     <strong>Open ${round ? rules.packSize : rules.collectorSize} cards ›</strong></button>`;
 }
 

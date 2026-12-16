@@ -7,7 +7,11 @@ import {
   rules,
   products,
   productFor,
+  ballStyles,
+  boosterTier,
+  boosterTiers,
 } from './catalog.mjs';
+import { counterBall } from './counter-balls.mjs';
 import { productArt, productKey } from './products.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
@@ -189,12 +193,39 @@ function shelfLink(s) {
     'shelf-link',
   );
 }
+function packGallery(s) {
+  return `<div class="shelf-header"><h1>Card Packs</h1>${btn('‹ Shop', 'shop')}</div>
+    <div class="pack-guide">${btn('Ball odds', 'pack-odds')}${btn('Collector shelf ›', 'show-shelf')}</div>
+    <div class="pack-gallery">${boosterTiers.map(tier => {
+      const balls = ballStyles.filter(b => tier.odds[b.id]);
+      return `<section style="--accent:${tier.color}">
+        <h2>${tier.name}<small>${balls.map(ball =>
+          `<span title="${ball.name}">${counterBall(ball.counter, 'packs-' + tier.name)}${tier.odds[ball.id]}%</span>`
+        ).join('')}</small></h2>
+        <div>${tier.sets.map(id => btn(
+          productArt(productFor('booster'), id) + '<b>' + escapeText(setById[id].name) + '</b>',
+          'preview-booster/' + id, 'pack-option',
+          `aria-label="${escapeText(setById[id].name)} · ${tier.name}" aria-pressed="${s.selected === id}"`
+        )).join('')}</div>
+      </section>`;
+    }).join('')}</div>`;
+}
+export function inspectBooster(id) {
+  const tier = boosterTier(id);
+  return `<div class="package-viewer">
+    <h2>${escapeText(setById[id].name)}</h2>
+    ${productArt(productFor('booster'), id, true)}
+    <small>${tier.name} · English</small>
+  </div>`;
+}
 function productShelf(s, u) {
+  if (u.shopShelf && !u.showShelf) return packGallery(s);
   const next = products.find((p) => p.unlock > s.solved);
-  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>${u.shopShelf ? 'Card Packs' : 'Collector Shelf'}</h1></div>${u.shopShelf ? btn('‹ Shop', 'shop') : btn('‹ Packs', 'packs')}</div>
+  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>Collector Shelf</h1></div>${u.shopShelf ? btn('‹ Card Packs', 'show-boosters') : btn('‹ Packs', 'packs')}</div>
  ${next ? `<div class="next-unlock">${next.unlock - s.solved} more to unlock ${next.name}${progress(s.solved, next.unlock, 'Next product')}</div>` : '<p>All 11 rewards unlocked!</p>'}
  <div class="product-grid">${products
    .map((p) => {
+     const tier = p.id === 'booster' && boosterTier(s.selected);
      const opened = s.productOpens[p.id] ?? 0,
        locked = s.solved < p.unlock;
      const status = locked
@@ -205,11 +236,11 @@ function productShelf(s, u) {
            ? p.count - opened + ' left'
            : 'Ready!';
      return btn(
-       `<span>${p.tier}</span>${productArt(p, s.selected)}<b>${p.name}</b>
+       `<span>${tier ? tier.name : p.tier}</span>${productArt(p, s.selected)}<b>${p.name}</b>
         <span class="pack-status"><span class="pack-count">${p.count} ${p.count === 1 ? 'pack' : 'packs'}</span><small>${status}</small></span>`,
        'product/' + p.id,
        'product-tile ' + (locked ? 'locked' : ''),
-       `style="--accent:${p.color}"`,
+       `style="--accent:${tier ? tier.color : p.color}"`,
      );
    })
    .join('')}</div>`;
@@ -292,6 +323,7 @@ function productDetail(s, id) {
   const locked = s.solved < p.unlock,
     empty = opened === p.count;
   const index = products.indexOf(p);
+  const tier = id === 'booster' && boosterTier(s.selected);
   const set = setById[s.selected];
   const contents =
     p.count === 1
@@ -299,8 +331,8 @@ function productDetail(s, id) {
       : id === 'case'
         ? '6 boxes · 216 packs · 10 cards per pack'
         : p.count + ' packs · 10 cards each';
-  return `<div class="product-view" style="--accent:${p.color}">
- <div class="shelf-header">${btn('‹ Shelf', 'products')}<small>${p.tier} · ${index + 1} / ${products.length}</small></div>
+  return `<div class="product-view" style="--accent:${tier ? tier.color : p.color}">
+ <div class="shelf-header">${btn('‹ Shelf', 'products')}<small>${tier ? tier.name : p.tier} · ${index + 1} / ${products.length}</small></div>
  <div class="product-stage" data-tilt>
    ${btn('‹', 'product/' + products.at(index - 1).id, 'arrow', 'aria-label="Previous item"')}
    ${productArt(p, s.selected, true)}

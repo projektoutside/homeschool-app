@@ -20,7 +20,7 @@ import {
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
-import { levelOf } from './catalog.mjs';
+import { levelOf, boosterSets, gymPrizes, prizeAt } from './catalog.mjs';
 
 export function weekKey(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -220,6 +220,16 @@ export function lessonReward(s, lesson) {
   checkGoals(s);
   return result;
 }
+// Merge only identical products from the same print set. The newest comes first.
+export function stashProduct(s, pack, product) {
+  const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id);
+  const item = index < 0
+    ? { product: product.id, pack, left: 0 }
+    : s.summons.splice(index, 1)[0];
+  item.left += product.count;
+  s.summons.unshift(item);
+  return item;
+}
 export function finishRun(s, seed, now, random = randomBelow) {
   const j = s.journey,
     r = j.run;
@@ -278,7 +288,14 @@ export function finishRun(s, seed, now, random = randomBelow) {
   const loot = grant(s, { ...score, points, gymLevel: r.gymLevel }, random);
   s.xp +=
     score.correct * (r.style === 'timed' ? pace.timedXP : pace.practiceXP);
-  if (score.correct >= 5) s.packs.push({ id: s.selected, xp: s.xp - before });
+  if (loot.drop) {
+    const { product } = prizeAt(gymPrizes, random(100));
+    const pack = boosterSets[random(boosterSets.length)];
+    stashProduct(s, pack, product);
+    loot.prize = { product: product.id, pack };
+  } else if (score.correct >= 5) {
+    s.packs.push({ id: s.selected, xp: s.xp - before });
+  }
   checkGoals(s);
   j.last = {
     seed,
@@ -347,6 +364,9 @@ function validReceipt(v, j) {
     list(v.sets, setIndex) &&
     list(v.trophies, (id) => trophies.some((b) => b.id === id)) &&
     list(v.badges, (id) => typeof id === 'string') &&
+    (v.prize === undefined || (wonGymMaster(v) && obj(v.prize) &&
+      gymPrizes.some(({ product }) => product.id === v.prize.product) &&
+      boosterSets.includes(v.prize.pack))) &&
     // Older saves can have a real, already credited draw from any round.
     (v.drop === null ? !wonGymMaster(v) && v.revealed :
       entry(v.drop) && j.owned.includes(v.drop.id)) &&

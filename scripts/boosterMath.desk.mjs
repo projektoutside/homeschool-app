@@ -115,7 +115,19 @@ for (const engine of [chromium, webkit]) {
     await desk('shop-back');
     await category('Card Packs');
     await p.locator('#shell[data-page=products]').waitFor();
+    assert.equal(await p.locator('.pack-option').count(), 16);
+    await p.locator('[data-act=pack-odds]').tap();
+    assert.deepEqual(await p.locator('.pack-odds tbody tr td:last-child').allTextContents(),
+      ['—', '—', '—', '—', '100%']);
+    await p.locator('#dialog [value=close]').tap();
+    await p.locator('[data-act="preview-booster/30th"]').tap();
+    const preview = p.locator('#dialog .package-viewer');
+    assert.equal(await preview.locator('h2').innerText(), '30th Celebration');
+    await preview.locator('local-photo[data-id="pack:30th"] img.framed-pack').evaluate(img => img.decode());
+    await p.locator('#dialog [value=close]').tap();
+    await p.locator('[data-act=show-shelf]').tap();
     assert.equal(await p.locator('.product-tile').count(), 11);
+    await p.locator('[data-act=show-boosters]').tap();
     await p.locator('.shelf-header [data-act=shop]').tap();
     await shop.waitFor();
     await desk('close');

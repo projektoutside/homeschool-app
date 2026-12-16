@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '61';
+const cacheName = prefix + '63';
 const root = new URL('./', self.location);
 const homeSong = 'audio/breath-and-wood.mp3';
 const files = [
@@ -100,6 +100,13 @@ self.addEventListener('install', (e) =>
     (async () => {
       const cache = await caches.open(cacheName);
       await cache.addAll(files.map((f) => new URL(f, root).href));
+      // Always have the summon wrappers, even for a first draw offline.
+      const manifest = await cache.match(new URL('asset-library.json', root).href);
+      const { assets } = await manifest.json();
+      const packs = assets.filter(asset => asset.kind === 'pack')
+        .flatMap(asset => [asset.file, asset.thumb])
+        .filter(path => path?.startsWith('assets/library/packaging/pack/'));
+      await cache.addAll([...new Set(packs)].map(path => new URL(path, root).href));
       await self.skipWaiting();
     })(),
   ),

@@ -119,12 +119,39 @@ export const products = [
   extras,
 }));
 export const productFor = (id) => products.find((p) => p.id === id);
-export const ballStyles = [
-  { id: 'red', name: 'Poké Ball', counter: 'bank', rewards: ['booster'], glow: '#ff7949' },
-  { id: 'blue', name: 'Great Ball', counter: 'cards', rewards: ['sleeved', 'blister', 'tin', 'bundle'], glow: '#38ceff' },
-  { id: 'yellow', name: 'Ultra Ball', counter: 'gems', rewards: ['collection', 'trainer', 'display'], glow: '#ffce36' },
-  { id: 'purple', name: 'Master Ball', counter: 'badges', rewards: ['premium', 'ultra', 'case'], glow: '#db76ff' },
+// Chances are per ball. Each set in the winning tier is equally likely.
+export const boosterTiers = [
+  { name: 'Common', color: '#55e5a3', sets: ['sv03', 'sv02', 'sv05'], odds: { red: 70 } },
+  { name: 'Rare', color: '#62bcff', sets: ['sv07', 'sv09', 'sv06'], odds: { red: 20, blue: 50 } },
+  { name: 'Epic', color: '#c28aff', sets: ['sv08', 'swsh11', 'me02'], odds: { red: 7, blue: 30, yellow: 50 } },
+  { name: 'Legendary', color: '#ffad51', sets: ['sv10', 'me02.5', 'sv03.5', 'me06'], odds: { red: 3, blue: 15, yellow: 35 } },
+  { name: 'Mythical', color: '#ff667b', sets: ['swsh7', 'sv08.5', '30th'], odds: { blue: 5, yellow: 15, purple: 100 } },
 ];
+export const boosterTier = (id) => boosterTiers.find(tier => tier.sets.includes(id));
+export const boosterSets = boosterTiers.flatMap(tier => tier.sets);
+// Larger boxes are rarer. Never award a single or a sleeve for a Gym Master.
+export const gymPrizes = [
+  ['blister', 22], ['tin', 20], ['bundle', 18], ['collection', 14],
+  ['trainer', 10], ['premium', 7], ['display', 5], ['ultra', 3], ['case', 1],
+].map(([id, chance]) => ({ product: productFor(id), chance }));
+export function prizeAt(choices, roll) {
+  for (const choice of choices) {
+    if (roll < choice.chance) return choice;
+    roll -= choice.chance;
+  }
+  throw Error('Invalid prize roll');
+}
+export const ballStyles = [
+  { id: 'red', name: 'Poké Ball', counter: 'bank', glow: '#ff7949' },
+  { id: 'blue', name: 'Great Ball', counter: 'cards', glow: '#38ceff' },
+  { id: 'yellow', name: 'Ultra Ball', counter: 'gems', glow: '#ffce36' },
+  { id: 'purple', name: 'Master Ball', counter: 'badges', glow: '#db76ff' },
+].map(ball => {
+  const boosters = boosterTiers.filter(tier => tier.odds[ball.id])
+    .map(tier => ({ ...tier, chance: tier.odds[ball.id] }));
+  const odds = boosters.map(tier => tier.chance + '% ' + tier.name);
+  return { ...ball, boosters, packOdds: odds.join(' · ') };
+});
 export const rules = {
   packSize: 5,
   collectorSize: 10,

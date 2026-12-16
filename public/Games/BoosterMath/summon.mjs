@@ -1,4 +1,4 @@
-import { ballStyles, productFor } from './catalog.mjs';
+import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { escapeText, setById } from './library.mjs';
 import { productArt } from './products.mjs';
 import { cue, stopSummonAudio } from './audio.mjs';
@@ -28,10 +28,12 @@ const crown = `
 
 function scene(ball, item, resume) {
   const product = productFor(item.product);
+  const tier = boosterTier(item.pack);
   const dialog = document.createElement('dialog');
   dialog.className = 'summon';
   dialog.dataset.ball = ball.id;
   dialog.style.setProperty('--aura',ball.glow);
+  dialog.style.setProperty('--rarity', tier.color);
   dialog.setAttribute('aria-label',ball.name + ' summon');
   dialog.innerHTML = `
     <div class="summon-prize" aria-hidden="true">
@@ -42,11 +44,11 @@ function scene(ball, item, resume) {
     <canvas aria-hidden="true"></canvas>
     <button class="summon-skip" type="button">Skip ›</button>
     <section class="summon-award" hidden>
-      <h2>${product.name}</h2>
-      <p>${escapeText(setById[item.pack].name)} · ${product.count} ${product.count === 1 ? 'pack' : 'packs'}</p>
+      <h2>${escapeText(setById[item.pack].name)}</h2>
+      <p><b>${tier.name}</b> · 1 booster pack</p>
       <div>
         <button type="button" value="keep">Keep in Stash</button>
-        <button type="button" value="open" class="gold">${resume ? 'Resume opening' : product.count > 1 ? 'Open first pack' : 'Open pack'}</button>
+        <button type="button" value="open" class="gold">${resume ? 'Resume opening' : 'Open pack'}</button>
       </div>
     </section>`;
   return dialog;
@@ -104,7 +106,7 @@ export function playSummon(color, item, settings, resume, paused) {
     prize.removeAttribute('style');
     award.hidden = false;
     dialog.classList.add('revealed');
-    dialog.setAttribute('aria-label', 'Summoned ' + productFor(item.product).name);
+    dialog.setAttribute('aria-label', 'Summoned ' + award.querySelector('h2').textContent);
     award.querySelector('.gold').focus({preventScroll:true});
   }
   function animate(now) {

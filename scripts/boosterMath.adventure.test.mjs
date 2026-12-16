@@ -6,11 +6,13 @@ import {
   savedJourney,
   valid,
   settle,
+  openSummon,
   answer,
   start,
   advance,
 } from '../public/Games/BoosterMath/progress.mjs';
 import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
+import { boosterSets, gymPrizes, prizeAt } from '../public/Games/BoosterMath/catalog.mjs';
 import {
   adventureViews,
   summonView,
@@ -115,6 +117,8 @@ test('each gym requires six distinct wins and its master unlocks the next map or
     assert.equal(finish.includes('Next Map'), stage.level < 21 && winsBall);
     if (advance) assert.ok(finish.indexOf('Next Level') < finish.indexOf('Gym Map'));
     assert.equal(!!result.drop, winsBall);
+    assert.equal(!!result.prize, winsBall);
+    assert.equal(finish.includes('class="gym-prize"'), winsBall);
     assert.equal(summonView(s, result).includes('Mystery ball'), winsBall);
     assert.equal(adventureViews.vault(s, { set: 0 }).includes('Reveal your mystery ball'), winsBall);
     assert.deepEqual(s.journey.draws, winsBall ? { red: (before.red ?? 0) + 1 } : before);
@@ -377,6 +381,38 @@ test('old timed saves, practice and sevens keep their original scoring', () => {
     assert.equal(validRun({ ...r, clockVersion: 999 }), false);
   }
 });
+test('every special Gym prize pays once, keeps the chosen wrapper and opens one pack at a time', () => {
+  assert.equal(gymPrizes.reduce((n, p) => n + p.chance, 0), 100);
+  const outcomes = new Map();
+  for (let roll = 0; roll < 100; roll++) outcomes.set(prizeAt(gymPrizes, roll).product, roll);
+  assert.equal(outcomes.size, 9);
+  for (const [product, roll] of outcomes) {
+    assert.ok(product.count > 1);
+    const s = fresh();
+    s.journey.rounds = 6;
+    s.journey.gymWins = [5, 5, 5, 5, 5, 5];
+    assert.ok(startRun(s, 'add', 1, 'practice', 10000, 7));
+    const r = s.journey.run;
+    for (let i = 0; i < 10; i++) solve(r);
+    const result = end(s, r, limit => limit === 100 ? roll : limit - 1);
+    const prize = { product: product.id, pack: boosterSets.at(-1) };
+    assert.deepEqual(result.prize, prize);
+    assert.equal(s.packs.length, 0);
+    assert.equal(end(s, r), undefined);
+    assert.deepEqual(s.summons, [{ ...prize, left: product.count }]);
+    const saved = migrate(structuredClone(s));
+    openSummon(saved, 0, () => .1);
+    assert.equal(saved.summons[0].left, product.count - 1);
+    assert.equal(saved.reveal.pack, prize.pack);
+    assert.equal(saved.reveal.product, product.id);
+    assert.equal(saved.reveal.items.length, 10);
+    assert.ok(valid(saved));
+    for (const bad of [null, { ...prize, product: 'sleeved' }, { ...prize, pack: 'unknown' }]) {
+      saved.journey.last.prize = bad;
+      assert.equal(valid(saved), false);
+    }
+  }
+});
 test('Gym Master rematches award one desk ball per win and never duplicate a saved draw', () => {
   const bins = { red: 0, blue: 0, yellow: 0, purple: 0 };
   for (let i = 0; i < 10000; i++) bins[mysteryBallFor(tierAt(i)).id]++;
@@ -422,6 +458,7 @@ test('Gym Master rematches award one desk ball per win and never duplicate a sav
   delete s.journey.draws;
   assert.match(adventureViews.vault(s, { set: 0 }), /Master Ball<\/span><b>×1/);
   const legacy = structuredClone(s);
+  delete legacy.journey.last.prize;
   delete legacy.journey.last.gymLevel;
   migrate(legacy);
   assert.deepEqual(legacy.journey.draws, { purple: 1 });

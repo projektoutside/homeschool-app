@@ -568,6 +568,25 @@
   flex-wrap: wrap;
   font-size: 14px;
 }
+.finish .gym-prize {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  text-align: left;
+  border: 1px solid #ffcf71;
+  border-radius: 16px;
+  background: linear-gradient(108deg, #704025, #241733 42%, #191730);
+  font: 600 17px/1.12 var(--display);
+}
+.gym-prize .prize-art {
+  flex: 0 0 clamp(62px, 19vw, 88px);
+  height: 58px;
+}
+.gym-prize .product-art { height: 100%; }
+.gym-prize small { display: block; margin-top: 3px; font-size: 13px; }
+.gym-prize strong { margin-left: auto; color: var(--room-gold); white-space: nowrap; }
 .loot {
   display: flex;
   align-items: center;

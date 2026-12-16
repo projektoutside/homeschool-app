@@ -14,6 +14,7 @@ import {
   bundledChoice,
 } from './library.mjs';
 import { planPhotos, rasterFile } from './photo-library.mjs';
+import { frameBooster } from './products.mjs';
 import {
   cardImageUrls,
   rarityInfo,
@@ -232,13 +233,15 @@ class LocalPhoto extends HTMLElement {
       this.show(
         new URL((!full && bundled.thumb) || bundled.file, import.meta.url).href,
         false,
+        bundled,
       );
     } catch {
       this.unavailable();
     }
   }
-  show(url, revoke) {
+  show(url, revoke, bundled) {
     const img = new Image();
+    if (bundled?.kind === 'pack') frameBooster(img, bundled.file);
     img.alt = this.dataset.label || '';
     img.loading = 'lazy';
     img.decoding = 'async';

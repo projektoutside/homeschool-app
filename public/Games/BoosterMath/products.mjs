@@ -1,5 +1,42 @@
 import { escapeText, photoIds, setById } from './library.mjs';
 import { packagingPreview } from './packaging.mjs';
+import { productFor } from './catalog.mjs';
+
+// Visible wrapper edges in the supplied photos, as percentages of the original.
+// Leave custom uploads untouched, even when they share the same set ID.
+const wrappers = {
+  'sv03.png': [23.3, 0.2, 77.4, 99.8],
+  'sv02.png': [23.2, 5, 73.6, 95],
+  'sv05.png': [22.8, 0, 77.2, 100],
+  'sv07.jpg': [22.8, 2.2, 77.2, 97.8],
+  'sv09.png': [22.8, 0, 77.3, 100],
+  'sv06.jpg': [24.3, 2.6, 75.6, 97.2],
+  'sv08.png': [26.8, 7.4, 73.2, 92.6],
+  'swsh11.png': [21.3, 2.8, 73.8, 96.4],
+  'me02.jpg': [27.3, 8, 72.8, 92],
+  'sv10.jpg': [24.1, 3.5, 75.9, 96.2],
+  'me02.5.png': [0, 0, 100, 100],
+  'sv03.5.jpg': [24.8, 3.5, 75.2, 96.5],
+  'me06.png': [25.7, 5, 74.3, 95],
+  'swsh7.jpg': [26.3, 6.3, 73.7, 93.8],
+  'sv08.5.png': [22.7, 0, 77.2, 100],
+  '30th.jpg': [23.9, 0.8, 76, 96.8],
+};
+export function frameBooster(img, file) {
+  const bounds = wrappers[file.split('/').at(-1)];
+  if (!bounds) return;
+  const [left, top, right, bottom] = bounds;
+  const height = bottom - top;
+  const inset = (right - left) * 0.022;
+  const a = top + height * 0.07, b = top + height * 0.17;
+  const c = bottom - height * 0.17, d = bottom - height * 0.07;
+  const edge = (x, inner) => [[x, top], [x, a], [inner, b], [inner, c], [x, d], [x, bottom]];
+  const outline = [...edge(left, left + inset), ...edge(right, right - inset).reverse()];
+  img.className = 'framed-pack';
+  img.style.setProperty('--fit', 100 / height);
+  img.style.transform = `translate(${-(left + right) / 2}%, ${-(top + bottom) / 2}%)`;
+  img.style.clipPath = `polygon(${outline.map(([x,y]) => x + '% ' + y + '%').join(',')})`;
+}
 
 // Keep outer packaging separate from the single pack opened inside it.
 export function productKey(product, setId) {
@@ -21,4 +58,11 @@ export function packageLayers(product, setId, full = false) {
 
 export function productArt(product, setId, full = false) {
   return `<span class="product-art">${packageLayers(product, setId, full)}</span>`;
+}
+
+export function prizeArt(product, setId) {
+  const outer = productArt(product, setId);
+  const booster = productFor('booster');
+  if (product.count === 1 || !photoIds.has(productKey(booster, setId))) return outer;
+  return outer + productArt(booster, setId);
 }

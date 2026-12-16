@@ -1,5 +1,5 @@
 import { furniture, ornaments, sprite, walls } from './desk-art.mjs';
-import { ballStyles, productFor } from './catalog.mjs';
+import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { productArt } from './products.mjs';
 
 export function ballArt(id) {
@@ -39,7 +39,7 @@ function categories(setId) {
     tile('Props', 'data-shop="props"', props, '#30d496'),
     tile('Wallpaper', 'data-shop="wallpaper"', paper, '#af84ff'),
     tile('Poke Balls', 'data-shop="balls"', balls, '#ff6560'),
-    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), setId), '#53bdff'),
+    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#53bdff'),
     '<button type="button" class="point-shop" data-act="market">★ Point shop</button>',
   ].join('');
 }

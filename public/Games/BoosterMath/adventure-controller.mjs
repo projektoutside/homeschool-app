@@ -13,7 +13,7 @@ import {
   unfreeze,
   submit,
 } from './sprint.mjs';
-import { adventureViews, comboPrompt, scoring, odds, gymInvite } from './adventure-view.mjs';
+import { adventureViews, comboPrompt, scoring, odds, packOdds, gymInvite } from './adventure-view.mjs';
 import { claimWeek, purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
 import { byId, goods, tiers, pace, levelsPerMap, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
@@ -228,6 +228,9 @@ export function adventureController({
       }
       case 'scoring':
         modal(scoring());
+        break;
+      case 'pack-odds':
+        modal(packOdds());
         break;
       case 'ball-odds':
         modal(odds());

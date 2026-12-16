@@ -1,6 +1,6 @@
-import { modes, levelOf, productFor } from './catalog.mjs';
+import { modes, levelOf, productFor, gymPrizes, boosterTiers } from './catalog.mjs';
 import { escapeText, setById } from './library.mjs';
-import { productArt } from './products.mjs';
+import { productArt, prizeArt } from './products.mjs';
 import {
   badges,
   pace,
@@ -127,6 +127,7 @@ export function gymInvite(stage, best, replace) {
     <h2>${task}</h2>
     <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!<br>
       <b>${stage.base} points</b> per correct answer.</p>
+    ${stage.boss ? '<small>Win a Mystery Ball and a surprise box of packs!</small>' : ''}
     ${best ? '<small>Best so far · ' + best + ' / ' + stage.count + '</small>' : ''}
     ${replace ? '<p>Starting this level ends your saved round. Your cards and earned points stay safe.</p>' : ''}
   </div>`;
@@ -287,6 +288,17 @@ export function summonView(s, loot, phase = 'ready') {
     }
   </div>`;
 }
+function gymPrize(s, prize) {
+  if (!prize) return '';
+  const product = productFor(prize.product);
+  const name = escapeText(setById[prize.pack].name);
+  const stored = s.summons.some(p => p.pack === prize.pack && p.product === prize.product);
+  const label = `<span><b>${product.name}</b><small>${name} · ${product.count} packs</small></span>`;
+  const content = `<span class="prize-art">${prizeArt(product, prize.pack)}</span>` + label;
+  return stored
+    ? button(content + '<strong>Stash ›</strong>', 'stash', 'gym-prize')
+    : `<div class="gym-prize">${content}<strong>Opened</strong></div>`;
+}
 function finish(s, u) {
   const j = s.journey,
     v = j.last;
@@ -305,6 +317,7 @@ function finish(s, u) {
     : stage.boss ? 'You beat ' + stage.name + '!' : 'Level ' + (stage.level + 1) + ' is open!';
   const result = stage && (passed ? (stage.boss ? 'Gym Champion!' : 'Level cleared!') : 'Try again!');
   const notes = [
+    v.correct >= 5 && !v.prize && 'Booster pack',
     v.gift && !wonGymMaster(v) && bonusDesign(v.gift),
     ...v.awards.map(badgeName),
     ...v.items.map((id) => goods[id].name),
@@ -320,7 +333,8 @@ function finish(s, u) {
     <div class="run-data">${info('Correct', v.correct + '/' + v.count)}${info('Accuracy', Math.round((100 * v.correct) / v.count) + '%')}${info('Best combo', v.best)}</div>
     <div class="finish-level"><b>+${v.earned} points</b><span>+${v.xp} XP · Level ${levelOf(v.from + v.xp)}</span>${bar('Level progress', (v.from + v.xp) % 100, 100)}</div>
     ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
-    ${notes.length || v.correct >= 5 ? `<div class="round-medals">${[...(v.correct >= 5 ? ['Booster pack'] : []), ...notes].map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
+    ${gymPrize(s, v.prize)}
+    ${notes.length ? `<div class="round-medals">${notes.map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
     <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold')
       : nextMap ? button('Next Map', 'gym-map/' + (stage.map + 1), 'gold') : ''}${passed
       ? button('Gym Map', 'gym', next || nextMap ? '' : 'gold') + button('Replay', 'retry-run')
@@ -332,10 +346,22 @@ function finish(s, u) {
 function ballRow(scope, value) {
   return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b>${value(b)}</b></div>`).join('')}</div>`;
 }
+export function packOdds() {
+  return `<h2>Ball odds</h2><p>One ball gives one English pack. Each pack in the winning group has the same chance.</p>
+    <table class="pack-odds">
+      <thead><tr><th scope="col">Pack</th>${mysteryBalls.map(b =>
+        `<th scope="col" aria-label="${b.name}">${counterBall(b.counter, 'pack-table')}${b.name.split(' ')[0]}</th>`
+      ).join('')}</tr></thead>
+      <tbody>${boosterTiers.map(tier => `<tr><th scope="row" style="color:${tier.color}">${tier.name}</th>
+        ${mysteryBalls.map(b => `<td>${tier.odds[b.id] ? tier.odds[b.id] + '%' : '—'}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>`;
+}
 export function odds() {
-  return `<h2>Mystery ball odds</h2><p>Beat a Gym Master at level 7, 14 or 21 to win one Mystery Ball. You can win again in a rematch.</p>
+  return `<h2>Mystery ball odds</h2><p>Beat a Gym Master at level 7, 14 or 21 to win a Mystery Ball and a special prize. Rematches count too!</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
-   <p>Tap a ball on your desk to use it. Each ball summons one item. You keep its design.</p>
+   ${packOdds()}
+   <h2>Gym prizes</h2><p>Your prize goes straight to your Stash. All packs inside share one random set.</p>
+   <div class="run-data">${gymPrizes.map(({product, chance}) => info(product.name, chance + '%')).join('')}</div>
    <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>
    <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
    <p>Each set is equally likely. One in ${secretEvery} Mythic drops is a secret variant. Craft one for 120 shards.</p>

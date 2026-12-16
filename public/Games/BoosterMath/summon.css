@@ -136,6 +136,13 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
   font-size: clamp(14px, 2.5cqh, 21px);
   margin: 4px auto clamp(9px, 2.3cqh, 24px);
 }
+.summon-award p b {
+  padding: 2px 10px;
+  border-radius: 1em;
+  color: #101122;
+  background: var(--rarity);
+  text-shadow: none;
+}
 .summon-award div {
   display: flex;
   gap: min(3cqw,16px);

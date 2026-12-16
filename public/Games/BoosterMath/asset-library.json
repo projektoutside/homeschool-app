@@ -1,13 +1,115 @@
 {
   "version": 2,
-  "generated": "2026-12-15T04:13:28.868Z",
+  "generated": "2026-12-16T08:06:22.942Z",
   "note": "Genuine supplied card and packaging images matched to TCGdex records. Cards without a supplied image use a neutral numbered sleeve with an image-missing indicator.",
-  "sources": [],
-  "assets": [],
+  "sources": [
+    {
+      "kind": "directory",
+      "files": 16
+    }
+  ],
+  "assets": [
+    {
+      "id": "pack:30th",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/30th.jpg",
+      "thumb": "assets/library/packaging/pack/30th.thumb.webp"
+    },
+    {
+      "id": "pack:me02",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/me02.jpg",
+      "thumb": "assets/library/packaging/pack/me02.thumb.webp"
+    },
+    {
+      "id": "pack:me02.5",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/me02.5.png",
+      "thumb": "assets/library/packaging/pack/me02.5.thumb.webp"
+    },
+    {
+      "id": "pack:me06",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/me06.png",
+      "thumb": "assets/library/packaging/pack/me06.thumb.webp"
+    },
+    {
+      "id": "pack:sv02",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv02.png",
+      "thumb": "assets/library/packaging/pack/sv02.thumb.webp"
+    },
+    {
+      "id": "pack:sv03",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv03.png",
+      "thumb": "assets/library/packaging/pack/sv03.thumb.webp"
+    },
+    {
+      "id": "pack:sv03.5",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv03.5.jpg",
+      "thumb": "assets/library/packaging/pack/sv03.5.thumb.webp"
+    },
+    {
+      "id": "pack:sv05",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv05.png",
+      "thumb": "assets/library/packaging/pack/sv05.thumb.webp"
+    },
+    {
+      "id": "pack:sv06",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv06.jpg",
+      "thumb": "assets/library/packaging/pack/sv06.thumb.webp"
+    },
+    {
+      "id": "pack:sv07",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv07.jpg",
+      "thumb": "assets/library/packaging/pack/sv07.thumb.webp"
+    },
+    {
+      "id": "pack:sv08",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv08.png",
+      "thumb": "assets/library/packaging/pack/sv08.thumb.webp"
+    },
+    {
+      "id": "pack:sv08.5",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv08.5.png",
+      "thumb": "assets/library/packaging/pack/sv08.5.thumb.webp"
+    },
+    {
+      "id": "pack:sv09",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv09.png",
+      "thumb": "assets/library/packaging/pack/sv09.thumb.webp"
+    },
+    {
+      "id": "pack:sv10",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/sv10.jpg",
+      "thumb": "assets/library/packaging/pack/sv10.thumb.webp"
+    },
+    {
+      "id": "pack:swsh11",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/swsh11.png",
+      "thumb": "assets/library/packaging/pack/swsh11.thumb.webp"
+    },
+    {
+      "id": "pack:swsh7",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/swsh7.jpg",
+      "thumb": "assets/library/packaging/pack/swsh7.thumb.webp"
+    }
+  ],
   "counts": {
-    "assets": 0,
+    "assets": 16,
     "cards": 0,
-    "packaging": 0,
+    "packaging": 16,
     "englishCards": 0,
     "japaneseCards": 0,
     "variants": 0
@@ -34,14 +136,14 @@
     },
     "packaging": {
       "productsWithPhotos": 0,
-      "packDesigns": 0,
+      "packDesigns": 1,
       "sleeveDesigns": 0
     }
   },
   "apply": {
-    "installed": 0,
+    "installed": 16,
     "reused": 0,
-    "thumbnails": 0,
+    "thumbnails": 16,
     "failed": 0
   }
 }

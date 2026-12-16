@@ -31,7 +31,20 @@ Each victory over a Gym Master at level 7, 14 or 21, including a rematch, earns 
 
 One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Gifts and crafting only affect designs. Older profiles keep their recorded draws, including the last saved draw when no inventory counts are available.
 
-The four desk counters and **My balls** show what you can spend. Every profile starts with five Poké Balls and one Great Ball. Existing saves get this allowance plus their recorded draws. Each summon spends one matching ball and saves the whole item in Stash in a single transaction before the animation starts. Opening the remaining packs costs no more balls. Reloading or replaying a reveal never refills inventory.
+The four desk counters and **My balls** show what you can spend. Every profile starts with five Poké Balls and one Great Ball. Existing saves get this allowance plus their recorded draws. Each summon spends one ball and saves one ten-card English booster in Stash before the animation starts. Reloading never repeats the award.
+
+## Booster packs and Gym prizes
+
+**Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group. Tap any of the 16 wrapper photos to enlarge it. Selecting a set for practice leaves these odds unchanged.
+
+| Ball | Common | Rare | Epic | Legendary | Mythical |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Poké Ball | 70% | 20% | 7% | 3% | 0% |
+| Great Ball | 0% | 50% | 30% | 15% | 5% |
+| Ultra Ball | 0% | 0% | 50% | 35% | 15% |
+| Master Ball | 0% | 0% | 0% | 0% | 100% |
+
+Each Gym Master win also upgrades the usual round pack to one random multi-pack prize. All packs in that prize come from the same randomly chosen featured set. Open them one at a time in **Stash** without spending balls. The prize types, weights and pack counts are in `catalog.mjs`. The wrapper photos are bundled with the game. The outer boxes use the game’s illustrations unless a matching photo is available.
 
 ## Card values
 

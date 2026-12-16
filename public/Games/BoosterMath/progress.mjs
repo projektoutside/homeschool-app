@@ -1,8 +1,7 @@
-import { modes, levels, rules, challenges, productFor, ballStyles } from './catalog.mjs';
+import { modes, levels, rules, challenges, productFor, ballStyles, prizeAt } from './catalog.mjs';
 import {
   cardById,
   setById,
-  sets,
   oldPacks,
   defaultSet,
   collected,
@@ -10,7 +9,7 @@ import {
 import { currentQuestion, newSeed } from './math.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
-import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts} from './vault.mjs';
+import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -233,18 +232,10 @@ export function openPack(s, pack, random = Math.random, photos = new Set()) {
 export function summon(s, color, random = Math.random) {
   const ball = ballStyles.find(b => b.id === color);
   if (!ball || ballInventory(s.journey)[color] < 1) return;
-  const pick = list => list[Math.floor(random() * list.length)];
-  const product = productFor(pick(ball.rewards));
-  const language = setById[s.selected].lang;
-  const pack = color === 'red'
-    ? pick(sets.filter(set => set.lang === language && set.cards.length >= rules.collectorSize)).id
-    : s.selected;
-  const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id);
-  const item = index < 0
-    ? { product: product.id, pack, left: 0 }
-    : s.summons.splice(index, 1)[0];
-  item.left += product.count;
-  s.summons.unshift(item);
+  const tier = prizeAt(ball.boosters, random() * 100);
+  const pack = tier.sets[Math.floor(random() * tier.sets.length)];
+  if (!setById[pack] || setById[pack].cards.length < rules.collectorSize) return;
+  const item = stashProduct(s, pack, productFor('booster'));
   const spent = s.journey.spentBalls ??= {};
   spent[color] = (spent[color] ?? 0) + 1;
   return item;

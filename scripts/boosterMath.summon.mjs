@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
-import { ballStyles, productFor } from '../public/Games/BoosterMath/catalog.mjs';
+import { ballStyles, boosterTier } from '../public/Games/BoosterMath/catalog.mjs';
+import { setById } from '../public/Games/BoosterMath/library.mjs';
 import { sequences } from '../public/Games/BoosterMath/summon-effects.mjs';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/').href;
@@ -28,9 +29,15 @@ for (const engine of [chromium, webkit]) {
     };
     const checkAward = async ball => {
       await award.waitFor();
-      assert.ok(ball.rewards.map(id => productFor(id).name).includes(await award.locator('h2').innerText()));
-      assert.ok(await stage.locator('.product-art').isVisible());
-      assert.ok(await stage.locator('.desk-package').isVisible());
+      const photo = stage.locator('local-photo');
+      const id = (await photo.getAttribute('data-id')).split(':')[1];
+      const tier = boosterTier(id);
+      assert.ok(tier.odds[ball.id] > 0);
+      assert.equal(await award.locator('h2').innerText(), setById[id].name);
+      assert.equal(await award.locator('p').innerText(), tier.name + ' · 1 booster pack');
+      await photo.locator('img.framed-pack').evaluate(img => img.decode());
+      assert.ok(await photo.isVisible());
+      assert.ok(await stage.locator('.desk-package').isHidden());
       assert.equal(await stage.locator('.prize-crown').isVisible(), ball.id === 'purple');
       assert.ok(await award.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
         el.querySelector('.gold').getBoundingClientRect().bottom <= innerHeight + 1));
@@ -75,23 +82,25 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(phases,['shell','bloom','fog']);
     await checkAward(ballStyles[3]);
     const title = await award.locator('h2').innerText();
+    const slot = await stage.locator('local-photo').getAttribute('data-id');
     await keep();
     await p.reload();
     await act('stash');
     assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
     assert.match(await stash.locator('.summon-list').innerText(),new RegExp(title));
-    assert.ok(await stash.locator('.summon-list .desk-package').first().isVisible());
+    assert.equal(await stash.locator('.summon-list local-photo').getAttribute('data-id'), slot);
+    await stash.locator('img.framed-pack').evaluate(img => img.decode());
+    assert.equal(await stash.locator('.stash-art b').count(), 0);
     await act('open-summon/0');
     await p.locator('.opening').waitFor();
+    assert.equal(await p.locator('.opening local-photo').getAttribute('data-id'), slot);
     await p.reload();
     await act('all');
     await p.locator('.results').waitFor();
     assert.equal(await p.locator('.results .card-face').count(),10);
-    await act('next-summon');
-    await p.locator('.opening').waitFor();
-    await act('all');
+    assert.equal(await p.locator('[data-act=next-summon]').count(), 0);
     await act('results-stash');
-    assert.match(await stash.locator('.summon-list').innerText(),new RegExp(title));
+    assert.equal(await stash.locator('.summon-list button').count(), 0);
     await stash.locator('[data-desk=close]').tap();
     assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
 
@@ -107,8 +116,11 @@ for (const engine of [chromium, webkit]) {
       const {hit,burst,tail} = sequences[ball.id];
       await act('summon/'+ball.id);
       await stage.locator('canvas').waitFor();
-      await p.waitForTimeout((hit+.88)*1000);
-      const effect = await stage.locator('canvas').evaluate(canvas => {
+      // Inspect actual frames. A single wall-clock sample can miss the bounce on slower devices.
+      await p.waitForTimeout(hit * 1000);
+      await p.waitForFunction(color => {
+        const canvas = document.querySelector('dialog.summon canvas');
+        if (!canvas || canvas.hidden) return false;
         const c = canvas.getContext('2d');
         const w = canvas.width, h = canvas.height;
         const r = Math.min(w*.204,h*.138);
@@ -121,9 +133,8 @@ for (const engine of [chromium, webkit]) {
           if (blue>180 && red<90) palette.blue++;
           if (red>200 && green>150 && blue<100) palette.yellow++;
         }
-        return Object.keys(palette).filter(key => palette[key]>90);
-      });
-      assert.ok(effect.includes(ball.id), 'missing '+ball.id+' effect');
+        return palette[color] > 90;
+      }, ball.id, { polling: 100, timeout: (burst + tail + 6) * 1000 });
       await award.waitFor({timeout:(burst+tail+6)*1000});
       await checkAward(ball);
       await keep();
