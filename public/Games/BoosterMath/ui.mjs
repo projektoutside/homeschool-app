@@ -1069,6 +1069,7 @@ function settings(s) {
   const t = s.settings;
   return (
     heading('Settings', 'Play preferences') +
+    btn('How to play · Practice tour', 'guide', 'wide gold') +
     `<div class="panel stack">${Object.entries({
       homeMusic: 'Home music · Breath and Wood',
       music: 'Game music volume',

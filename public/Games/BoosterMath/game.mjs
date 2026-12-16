@@ -53,6 +53,7 @@ import {
 } from './ui.mjs';
 import { bindPageGestures, turnPage } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
+import { showGuide, guidePrompt } from './guide.mjs';
 import { deskDock, setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
 import { playSummon } from './summon.mjs';
 import { bindOpening } from './pack-opening.mjs';
@@ -147,6 +148,13 @@ function draw() {
     await change(s => { s.journey.charms.items = items; });
     return state.journey;
   });
+  if (u.page === 'home') guidePrompt(main.querySelector('collector-desk'));
+  if (u.guidedStart) {
+    const target = {campus:'[data-subject=math] .campus-sign',
+      leaders:'[data-act="gym-map/0"]', gym:'.gym-node.current'}[u.page];
+    if (target) main.querySelector(target)?.classList.add('guide-target');
+    else u.guidedStart = false;
+  }
   adventure.update();
   configure(state.settings, u.page);
   scheduleAdvance();
@@ -296,6 +304,13 @@ const pages = [
   'challenges',
 ];
 async function act(action, button) {
+  if (action === 'guide' && ['home','settings'].includes(u.page)) {
+    return showGuide(() => {
+      u.guidedStart = !state.journey.gymWins?.length && !state.journey.run &&
+        !state.session && (!state.reveal || state.reveal.phase === 'results');
+      route('campus');
+    });
+  }
   const [key, arg] = action.split('/');
   const n = Number(arg);
   // Visiting the gym map alone keeps the last pack summary available.

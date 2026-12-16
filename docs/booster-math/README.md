@@ -37,6 +37,12 @@ One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th compl
 
 The four desk counters and **My balls** show what you can spend. Every profile starts with five Poké Balls and one Great Ball. Existing saves get this allowance plus their recorded draws. Each summon spends one ball and saves one ten-card English booster in Stash before the animation starts. Reloading never repeats the award.
 
+## First practice tour
+
+Choose **How to play** on the desk, or use **Settings → How to play** to resume or replay. The four chapters use practice controls and a sample card. They do not spend balls, award prizes, change the desk or write to the player's game save. Finishing opens the real gym picker. Players with a fresh game see the path to Level 1 highlighted.
+
+The tour remembers the step, selected practice ball, voice preference and dismissal on this device. Narration uses the device speech engine where available. Read along or choose **Listen** to repeat a line. Host mute and pause stop playback. Short viewports and large text can scroll inside the tour.
+
 ## Poke Shop and desk Luck
 
 Spend game points on a ball, an exact ten-card pack or one of ten lucky props. **More prizes** keeps the earlier five-card practice packs, cosmetics and milestone rewards. The four free lamp colors are separate from the ball inventory. Bought packs go to Stash. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
@@ -102,6 +108,8 @@ With the preview running, use an installed Playwright runtime with Chromium, Web
 $env:BOOSTER_ROOT='http://127.0.0.1:43179/homeschool-app/'
 $env:BOOSTER_QA=Join-Path $env:TEMP 'BoosterMathQA'
 node scripts/boosterMath.adventure.mjs
+node scripts/boosterMath.guide.mjs
+node scripts/boosterMath.shop.mjs
 node scripts/boosterMath.binder.mjs
 node scripts/boosterMath.opening.mjs
 node scripts/boosterMath.browser.mjs
