@@ -14,6 +14,7 @@ import {
 import { counterBall } from './counter-balls.mjs';
 import { productArt, productKey, readyProducts, prizeArt } from './products.mjs';
 import { levelsPerMap } from './run-rules.mjs';
+import { deskLuck, offer, packChances } from './luck.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
@@ -194,11 +195,12 @@ function packGallery(s, dex = false) {
   const title = dex
     ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Pick a pack to see its cards.</p></div>
         ${btn('All cards ›', 'browse-pack/all')}</div>`
-    : `<div class="shelf-header"><h1>Card Packs</h1>${btn('‹ Shop', 'shop')}</div>
+    : `<div class="shelf-header"><div><h1>Card Packs</h1><p>★ ${s.journey.points.toLocaleString('en-US')} points</p></div>${btn('‹ Shop', 'shop')}</div>
        <div class="pack-guide">${btn('Ball odds', 'pack-odds')}${btn('Collector shelf ›', 'show-shelf')}</div>`;
+  const luck = deskLuck(s.journey.charms).total;
   const groups = boosterTiers.map(tier => {
     const odds = dex ? '' : ballStyles.filter(ball => tier.odds[ball.id]).map(ball =>
-      `<span title="${ball.name}">${counterBall(ball.counter, 'packs-' + tier.name)}${tier.odds[ball.id]}%</span>`
+      `<span title="${ball.name}">${counterBall(ball.counter, 'packs-' + tier.name)}${packChances(ball,luck).find(t => t.name === tier.name).chance}%</span>`
     ).join('');
     const tiles = tier.sets.map(id => {
       const set = setById[id];
@@ -210,7 +212,7 @@ function packGallery(s, dex = false) {
         return btn(art + `<small>${have === total ? '✓ ' : ''}${have} / ${total}</small>`,
           'browse-pack/' + id, 'pack-option', `aria-label="${name} · ${have} of ${total} collected"`);
       }
-      return btn(art, 'preview-booster/' + id, 'pack-option',
+      return btn(art + '<small>★ ' + offer(id).cost.toLocaleString('en-US') + '</small>', 'preview-booster/' + id, 'pack-option',
         `aria-label="${name} · ${tier.name}" aria-pressed="${s.selected === id}"`);
     });
     return `<section style="--accent:${tier.color}">

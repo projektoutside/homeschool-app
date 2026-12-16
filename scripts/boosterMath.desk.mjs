@@ -111,6 +111,7 @@ for (const engine of [chromium, webkit]) {
     await wallpaper('studio');
     await piece('shop').tap();
     await category('Poke Balls');
+    await shop.locator('[data-shop=lamps]').tap();
     await category('Master Ball');
     await piece('lamp').locator('.lamp-ball').waitFor();
     await desk('save');

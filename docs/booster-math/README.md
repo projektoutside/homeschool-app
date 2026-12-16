@@ -37,6 +37,14 @@ One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th compl
 
 The four desk counters and **My balls** show what you can spend. Every profile starts with five Poké Balls and one Great Ball. Existing saves get this allowance plus their recorded draws. Each summon spends one ball and saves one ten-card English booster in Stash before the animation starts. Reloading never repeats the award.
 
+## Poke Shop and desk Luck
+
+Spend game points on a ball, an exact ten-card pack or one of ten lucky props. **More prizes** keeps the earlier five-card practice packs, cosmetics and milestone rewards. The four free lamp colors are separate from the ball inventory. Bought packs go to Stash. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
+
+Place a lucky prop and tap **Save**. Tap the Luck number below the Master Ball to get back to Props. Reorder any number of lucky props from left to right. The best group of up to three neighbors counts, ignoring hidden items and ordinary decorations. Each pair or trio has a bonus fixed by a random seed in that player's save. Moving a group back restores its bonus. The maximum possible rating is 30%.
+
+For example, 10% Luck moves a tenth of each eligible pack group up one step. The regular ball changes from 70% Common to 63% Common. It still tops out at Legendary. A Master Ball always gives a Mythical pack. Luck does not change gym prizes or individual card pulls. The table below shows the starting odds at zero Luck.
+
 ## Booster packs and Gym prizes
 
 **Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group. Tap any of the 16 wrapper photos to enlarge it. Selecting a set for practice leaves these odds unchanged.

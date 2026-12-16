@@ -2,6 +2,7 @@ import { modes, levelOf, productFor, gymPrizes, boosterTiers } from './catalog.m
 import { escapeText, setById } from './library.mjs';
 import { productArt, prizeArt } from './products.mjs';
 import { icon } from './collectibles.mjs';
+import { deskLuck, packChances } from './luck.mjs';
 import {
   badges,
   pace,
@@ -403,20 +404,21 @@ function finish(s, u) {
 function ballRow(scope, value) {
   return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b>${value(b)}</b></div>`).join('')}</div>`;
 }
-export function packOdds() {
-  return `<h2>Ball odds</h2><p>One ball gives one English pack. Each pack in the winning group has the same chance.</p>
+export function packOdds(j) {
+  const {total} = deskLuck(j?.charms);
+  return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls always give Mythical packs.</p>
     <table class="pack-odds">
       <thead><tr><th scope="col">Pack</th>${mysteryBalls.map(b =>
         `<th scope="col" aria-label="${b.name}">${counterBall(b.counter, 'pack-table')}${b.name.split(' ')[0]}</th>`
       ).join('')}</tr></thead>
       <tbody>${boosterTiers.map(tier => `<tr><th scope="row" style="color:${tier.color}">${tier.name}</th>
-        ${mysteryBalls.map(b => `<td>${tier.odds[b.id] ? tier.odds[b.id] + '%' : '—'}</td>`).join('')}</tr>`).join('')}</tbody>
+        ${mysteryBalls.map(b => `<td>${tier.odds[b.id] ? packChances(b,total).find(t => t.name === tier.name).chance + '%' : '—'}</td>`).join('')}</tr>`).join('')}</tbody>
     </table>`;
 }
-export function odds() {
+export function odds(j) {
   return `<h2>Mystery ball odds</h2><p>Beat the leader on the last level of any gym to win a Mystery Ball and a special prize. Rematches count too!</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
-   ${packOdds()}
+   ${packOdds(j)}
    <h2>Gym prizes</h2><p>Your prize goes straight to your Stash. All packs inside share one random set.</p>
    <div class="run-data">${gymPrizes.map(({product, chance}) => info(product.name, chance + '%')).join('')}</div>
    <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>

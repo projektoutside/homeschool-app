@@ -161,7 +161,7 @@ export const trophies = operators.map((op, i) => ({
 export const allBalls = [...balls, ...secrets, ...trophies];
 export const byId = Object.fromEntries(allBalls.map((b) => [b.id, b]));
 export const shop = [
-  ['pack', 'Booster pack', 'pack', 800, 'Five cards for the selected set'],
+  ['pack', 'Practice pack', 'pack', 800, 'Five cards for the selected set'],
   ['comet', 'Comet trail', 'effect', 1150, 'Sparkles on correct answers'],
   ['cove', 'Ocean lights', 'wall', 1600, 'Glowing waves on your wall'],
   ['frost', 'Ice crystal', 'sleeve', 1300, 'An icy card back'],

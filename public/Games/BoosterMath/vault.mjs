@@ -21,7 +21,8 @@ import {
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
-import { levelOf, boosterSets, gymPrizes, prizeAt } from './catalog.mjs';
+import { levelOf, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
+import { validCharms, offer } from './luck.mjs';
 
 export function weekKey(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -167,20 +168,35 @@ export function purchase(s, id) {
   }
   return true;
 }
+export function buyReward(s, id, random = randomBelow) {
+  const j = s.journey;
+  const item = offer(id);
+  if (!item || item.cost > j.points) return false;
+  if (item.kind === 'prop') {
+    const charms = j.charms ??= {seed:random(1000000000), items:{}};
+    if (charms.items[id]) return false;
+    charms.items[id] = {hidden:true};
+  } else if (item.kind === 'ball') {
+    const bought = j.boughtBalls ??= {};
+    bought[id] = (bought[id] ?? 0) + 1;
+  } else stashProduct(s, id, productFor('booster'));
+  j.points -= item.cost;
+  return true;
+}
 // Older profiles only kept their last draw. Crafted designs and gifts don't count.
 export function drawCounts(j) {
   if (j.draws) return j.draws;
   if (!j.last?.drop || !j.rounds) return {};
   return { [mysteryBallFor(byId[j.last.drop.id].tier).id]: 1 };
 }
-// One starting allowance per profile. Only earned and spent counts change.
+// Keep purchases separate from real Mystery Ball wins.
 const starterBalls = { red: 5, blue: 1, yellow: 0, purple: 0 };
 export function ballInventory(j) {
   const earned = drawCounts(j);
   return Object.fromEntries(
     mysteryBalls.map(({ id }) => [
       id,
-      starterBalls[id] + (earned[id] ?? 0) - (j.spentBalls?.[id] ?? 0),
+      starterBalls[id] + (earned[id] ?? 0) + (j.boughtBalls?.[id] ?? 0) - (j.spentBalls?.[id] ?? 0),
     ]),
   );
 }
@@ -211,7 +227,6 @@ function grant(s, score, random) {
 }
 // The existing five- and ten-question lessons retain their pack and XP rules.
 export function lessonReward(s, lesson) {
-  const j = s.journey;
   const result = grant(s, {
     points: 0,
     correct: lesson.done,
@@ -399,6 +414,9 @@ export function validJourney(j) {
       j.gymWins.length <= Math.min(j.rounds, gymLevels.length) &&
       Array.from(j.gymWins).every((best, i) => Number.isInteger(best) &&
         best >= gymLevels[i].goal && best <= gymLevels[i].count))) &&
+    validCharms(j.charms) &&
+    (j.boughtBalls === undefined || (obj(j.boughtBalls) &&
+      Object.entries(j.boughtBalls).every(([id,n]) => Object.hasOwn(starterBalls,id) && amount(n)))) &&
     (j.draws === undefined ||
       (obj(j.draws) &&
         Object.entries(j.draws).every(

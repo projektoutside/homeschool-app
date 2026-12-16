@@ -332,7 +332,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('finish');
       assert.equal(await text('.finish-title h1'), level === 7 ? 'Gym Champion!' : 'Level cleared!');
       assert.deepEqual(await p.locator('.finish-actions button').allTextContents(),
-        [level < 7 ? 'Next Level' : 'Next Map', 'Gym Map', 'Replay', 'Home']);
+        [...(level < 7 ? ['Next Level'] : ['Next Map','Claim daily bundle']), 'Gym Map', 'Replay', 'Home']);
       if (level === 1) await shot('gym-finish');
       if (level !== 7) await noDraw();
       else {
@@ -373,6 +373,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('campus');
     await tap('home');
     assert.deepEqual(await counters(), expected.map(n => '×' + n));
+    await tap('quests');
+    await tap('claim/leo');
+    assert.equal(await visible('claim/leo').count(), 0);
+    await tap('stash');
+    await p.locator('[data-window=stats][open] [data-act^="open-summon/"]').first().waitFor();
+    await p.locator('[data-window=stats] [data-desk=close]').tap();
     await achievements();
     await tap('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));

@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { luckyProps, deskLuck, packChances } from '../public/Games/BoosterMath/luck.mjs';
+import { ballStyles } from '../public/Games/BoosterMath/catalog.mjs';
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const url = new URL('Games/BoosterMath/index.html',process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/');
+for (const engine of [chromium,webkit]) {
+  const browser = await engine.launch(engine === chromium ? {chromiumSandbox:true} : {});
+  try {
+    const p = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+    const issues = [];
+    p.on('pageerror',e => issues.push(e.message));
+    p.setDefaultTimeout(14000);
+    const tap = async sel => {
+      await p.locator(sel).first().tap();
+      await p.locator('#shell:not([aria-busy=true])').waitFor();
+    };
+    const act = id => tap('[data-act="'+id+'"]:visible');
+    const desk = id => tap('[data-desk="'+id+'"]:visible');
+    const home = () => p.locator('collector-desk:not([editing])').waitFor();
+    const state = () => p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
+    await p.goto(url.href);
+    await home();
+    await desk('luck');
+    await act('shop-offer/star');
+    assert.match(await p.locator('#dialog').innerText(),/90 more needed/);
+    await act('confirm');
+    await p.locator('.daily-list').waitFor();
+    assert.equal((await state()).journey.charms,undefined);
+    await p.evaluate(async () => {
+      const {transaction} = await import('./store.mjs');
+      await transaction(s => {s.journey.points=36000;});
+    });
+    await p.reload();
+    await home();
+    let wallet=36000;
+    for (const {id,cost} of luckyProps) {
+      await desk('luck');
+      await act('shop-offer/'+id);
+      await act('confirm');
+      await p.locator('[data-piece="'+id+'"].picked').waitFor();
+      if (id === 'star') {
+        await desk('cancel');
+        assert.equal(deskLuck((await state()).journey.charms).total,0);
+        await desk('luck');
+        await tap('[data-prop-choice=star]');
+      }
+      await desk('save');
+      await home();
+      wallet -= cost;
+      assert.equal((await state()).journey.points,wallet);
+    }
+    await p.reload();
+    await home();
+    const j = (await state()).journey;
+    assert.equal(Object.keys(j.charms.items).length,10);
+    const score = deskLuck(j.charms);
+    assert.ok((await p.locator('.luck-readout').innerText()).endsWith(score.total+'%'));
+    await desk('arrange');
+    const star = p.locator('[data-piece=star]');
+    await star.press('Shift+ArrowRight');
+    await desk('style');
+    await desk('hide');
+    await desk('close');
+    await desk('save');
+    await home();
+    const saved = (await state()).journey.charms;
+    assert.ok(saved.items.star.hidden && saved.items.star.x>0);
+    await p.reload();
+    await home();
+    assert.ok(await star.isHidden());
+    await act('shop');
+    await tap('[data-shop=balls]');
+    await act('shop-offer/blue');
+    const expected=packChances(ballStyles[1],deskLuck(saved).total).map(t=>t.chance+'%');
+    assert.deepEqual(await p.locator('#dialog .row b').allTextContents(),expected);
+    await act('confirm');
+    assert.equal((await state()).journey.boughtBalls.blue,1);
+    await act('shop');
+    await act('products');
+    for(const [width,height] of [[320,568],[844,390],[1024,768],[390,844]]) {
+      await p.setViewportSize({width,height});
+      const overflow=await p.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(overflow<=1,'pack list overflow '+overflow+'px at '+width);
+    }
+    await act('preview-booster/sv03');
+    await act('shop-offer/sv03');
+    await act('confirm');
+    const after = await state();
+    assert.equal(after.journey.points,wallet-350-400);
+    assert.deepEqual(after.summons[0],{pack:'sv03',product:'booster',left:1});
+    assert.deepEqual(issues,[]);
+    console.log(engine.name(),'all ten props, cancel, hide, save, odds, ball, pack and balance passed');
+  } finally { await browser.close(); }
+}

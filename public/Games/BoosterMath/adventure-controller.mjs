@@ -241,10 +241,10 @@ export function adventureController({
         modal(scoring());
         break;
       case 'pack-odds':
-        modal(packOdds());
+        modal(packOdds(s.journey));
         break;
       case 'ball-odds':
-        modal(odds());
+        modal(odds(s.journey));
         break;
       case 'hold':
         pause();

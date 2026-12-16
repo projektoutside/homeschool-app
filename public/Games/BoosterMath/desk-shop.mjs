@@ -1,6 +1,9 @@
 import { furniture, ornaments, sprite, walls } from './desk-art.mjs';
 import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { productArt } from './products.mjs';
+import { luckyProps, deskLuck, offer, packChances } from './luck.mjs';
+import { propArt } from './prop-art.mjs';
+import { ballInventory } from './vault.mjs';
 
 export function ballArt(id) {
   const style = ballStyles.find(b => b.id === id);
@@ -24,59 +27,105 @@ export function totalPoints(xp) {
   </div>`;
 }
 
-function tile(name, action, art, tone, selected = false) {
-  return `<button type="button" class="shop-tile" ${action} style="--tint:${tone}"${selected ? ' aria-pressed="true"' : ''}>
+const points = n => '★ ' + n.toLocaleString('en-US');
+function tile(name, action, art, tone, note = '', selected = false) {
+  return `<button type="button" class="shop-tile" ${action} aria-label="${name}" style="--tint:${tone}"${selected ? ' aria-pressed="true"' : ''}>
     <span class="shop-art" aria-hidden="true">${art}</span>
-    <span class="shop-name">${name}</span>
+    <span class="shop-caption"><span class="shop-name">${name}</span>${note && '<small>' + note + '</small>'}</span>
   </button>`;
 }
 
 function categories(setId) {
-  const props = `<span class="shop-props">${prop('plant')}${prop('pencils')}</span>`;
+  const props = '<span class="shop-twins">' + propArt(luckyProps[0],'title') + propArt(luckyProps[2],'title') + '</span>';
   const paper = '<span class="shop-landscape"><i></i></span>';
   const balls = `<span class="shop-balls">${ballArt('blue')}${ballArt('yellow')}${ballArt('red')}</span>`;
   return [
-    tile('Props', 'data-shop="props"', props, '#30d496'),
-    tile('Wallpaper', 'data-shop="wallpaper"', paper, '#af84ff'),
-    tile('Poke Balls', 'data-shop="balls"', balls, '#ff6560'),
-    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#53bdff'),
-    '<button type="button" class="point-shop" data-act="market">★ Point shop</button>',
+    tile('Props', 'data-shop="props"', props, '#55edc4','Boost your Luck'),
+    tile('Wallpaper', 'data-shop="wallpaper"', paper, '#cb9eff','Free room styles'),
+    tile('Poke Balls', 'data-shop="balls"', balls, '#ff8985','Summon a pack'),
+    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Pick your set'),
   ].join('');
 }
 
-export function shopView(page, layout, set, photo) {
+function propShelf(j, items) {
+  const charms = luckyProps.map(item => {
+    const {id, name, color, luck, cost} = item;
+    const owned = j.charms?.items[id];
+    const active = items[id] && !items[id].hidden;
+    const action = owned ? `data-prop-choice="${id}"` : `data-act="shop-offer/${id}"`;
+    const note = owned ? active ? 'On desk · Edit' : 'Place on desk' : points(cost);
+    const badge = `<span class="luck-tag">+${luck}% Luck</span>`;
+    return tile(name, action, badge + propArt(item,'shop'),color,note);
+  });
+  return charms.join('') + '<h3>Starter props</h3>' + ornaments.filter(p => !p.luck).map(({id, name}) =>
+    tile(name, `data-prop-choice="${id}"`, prop(id), '#79caff', items[id]?.hidden ? 'Place on desk' : 'Edit')).join('');
+}
+
+function ballShelf(j) {
+  const inventory = ballInventory(j);
+  const {total} = deskLuck(j.charms);
+  return ballStyles.map(ball => {
+    const {id, name, glow} = ball;
+    const odds = packChances(ball,total);
+    const note = odds.length === 1 ? 'Always Mythical' : odds[0].name + ' or better';
+    return tile(name, `data-act="shop-offer/${id}"`,
+      ballArt(id) + `<span class="luck-tag">×${inventory[id]}</span>`, glow, note + '<br>' + points(offer(id).cost));
+  }).join('');
+}
+
+export function rewardPreview(item, j) {
+  const {id, kind, name, cost} = item;
+  const affordable = j.points >= cost;
+  const art = kind === 'prop' ? propArt(item,'preview') : ballArt(id);
+  const text = kind === 'prop' ? `+${item.luck}% Luck. Place it with other lucky props, then save your desk.` :
+    'One random pack. Tap the ball on your desk to summon.';
+  const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
+  return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${name}</h2><p>${text}</p>
+    ${chances.map(t => `<div class="row" style="color:${t.color}">${t.name}<b>${t.chance}%</b></div>`).join('')}
+    <strong>${points(j.points)} · ${affordable ? points(j.points-cost) + ' left after buying' : points(cost-j.points) + ' more needed'}</strong></div>`;
+}
+
+export function shopView(page, layout, set, photo, j) {
+  const score = deskLuck(j.charms);
   let title, hint, tiles, extra = '';
   switch (page) {
     case 'props':
       title = 'Props';
-      hint = 'Pick a prop to place on your desk.';
-      tiles = ornaments.map(({id, name}) =>
-        tile(name, `data-prop-choice="${id}"`, prop(id), '#42daa8')).join('');
+      hint = 'Your best 3 neighbors count. Save your desk for a chance to upgrade each summon!';
+      tiles = propShelf(j, layout.items);
       extra = '<button type="button" data-desk="showcase">Card display</button>';
       break;
     case 'wallpaper':
       title = 'Wallpaper';
-      hint = 'Pick a background to try.';
+      hint = 'Try a look for free. Tap Save to keep it.';
       tiles = walls.map(({id, name, paint}) =>
-        tile(name, `data-paper-choice="${id}"`, `<span class="shop-paper" data-sample="${id}" style="background-image:${paint}"></span>`, '#ba91ff', layout.wall === id)).join('');
-      if (photo) tiles += tile('My photo', 'data-paper-choice="photo"', `<span class="shop-paper" style="background-image:url('${photo}')"></span>`, '#ba91ff', layout.wall === 'photo');
+        tile(name, `data-paper-choice="${id}"`, `<span class="shop-paper" data-sample="${id}" style="background-image:${paint}"></span>`, '#ba91ff','',layout.wall === id)).join('');
+      if (photo) tiles += tile('My photo', 'data-paper-choice="photo"', `<span class="shop-paper" style="background-image:url('${photo}')"></span>`, '#ba91ff','',layout.wall === 'photo');
       extra = '<button type="button" data-desk="shop-photo">Choose a photo…</button>';
       break;
     case 'balls':
       title = 'Poke Balls';
-      hint = 'Pick a ball for your desk lamp.';
-      tiles = ballStyles.map(({id, name}, i) =>
-        tile(name, `data-ball-choice="${id}"`, ballArt(id), ['#ff6555','#56bfff','#ffce47','#bd84ff'][i], (layout.items.lamp?.ball || 'red') === id)).join('');
+      hint = 'Pick a ball to see its pack chances.';
+      tiles = ballShelf(j);
+      extra = '<button type="button" data-shop="lamps">Change lamp color · Free</button>';
+      break;
+    case 'lamps':
+      title = 'Desk lamp';
+      hint = 'Try a color for free. Your ball count stays the same.';
+      tiles = ballStyles.map(({id, name, glow}) =>
+        tile(name, `data-ball-choice="${id}"`, ballArt(id), glow, '', (layout.items.lamp?.ball || 'red') === id)).join('');
       break;
     default:
       title = 'Poke Shop';
       tiles = categories(set);
+      extra = '<div class="duo shop-more"><button type="button" data-act="quests">Earn points</button><button type="button" data-act="market">More prizes ›</button></div>';
   }
   return `<div class="shop-header">
     ${page ? '<button type="button" data-desk="shop-back" aria-label="Back to shop">‹</button>' : ''}
     <h2 id="shop-title">${title}</h2>
     <button type="button" data-desk="close" aria-label="Close shop">×</button>
   </div>
+  <div class="shop-wallet"><b>${points(j.points)} points</b><span>✦ Luck ${score.total}%</span></div>
   ${hint ? '<p>' + hint + '</p>' : ''}
   <div class="shop-grid">${tiles}</div>${extra}`;
 }

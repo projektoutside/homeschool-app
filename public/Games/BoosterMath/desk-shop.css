@@ -111,7 +111,7 @@ dialog[data-window="shop"] {
   container-type: size;
   pointer-events: none;
 }
-.shop-name {
+.shop-caption {
   display: block;
   padding: 9px 2px 10px;
   font: 600 clamp(16px, 4.9vw, 21px)/1.1 var(--display);
@@ -198,6 +198,6 @@ dialog[data-window="shop"] {
   [data-category="props"] .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   [data-category="props"] .shop-art { height: 14dvh; }
   .shop-art { height: 26dvh; }
-  .shop-name { font-size: 16px; padding-block: 6px; }
+  .shop-caption { font-size: 16px; padding-block: 6px; }
   .desk-points { font-size: 12px; min-width: min(33%, 184px); }
 }

@@ -9,6 +9,7 @@ import {
 import { currentQuestion, newSeed } from './math.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
+import { deskLuck, packChances } from './luck.mjs';
 import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct, awardGymPrize, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
@@ -242,7 +243,10 @@ export function openPack(s, pack, random = Math.random, photos = new Set()) {
 export function summon(s, color, random = Math.random) {
   const ball = ballStyles.find(b => b.id === color);
   if (!ball || ballInventory(s.journey)[color] < 1) return;
-  const tier = prizeAt(ball.boosters, random() * 100);
+  const chances = packChances(ball, deskLuck(s.journey.charms).total);
+  // Use whole hundredths of a percent so fractional Luck odds cannot lose the last roll.
+  const tier = prizeAt(chances.map(t => ({...t, chance:Math.round(t.chance * 100)})),
+    Math.floor(random() * 10000));
   const pack = tier.sets[Math.floor(random() * tier.sets.length)];
   if (!setById[pack] || setById[pack].cards.length < rules.collectorSize) return;
   const item = stashProduct(s, pack, productFor('booster'));

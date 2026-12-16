@@ -1,3 +1,4 @@
+import { luckyProps } from './luck.mjs';
 // The supplied portrait is an atlas. Coordinates are in its original 1086 × 1448 space.
 export const walls = [
   { id: 'studio', name: 'Studio', paint: 'linear-gradient(135deg,#40393f,#1c233c)' },
@@ -44,6 +45,7 @@ export const shortcuts = [
 ];
 
 export const ornaments = [
+  ...luckyProps,
   { id: 'mat', name: 'Playmat', rect: [177,790,732,113],
     path: '177,898 183,888 284,791 798,791 901,885 908,899 904,902 182,902' },
   { id: 'plant', name: 'Plant', rect: [758,598,159,163],
