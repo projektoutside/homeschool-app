@@ -53,6 +53,8 @@ for (const engine of [chromium, webkit]) {
     };
     await p.goto(url);
     await home();
+    const balances = p.locator('.desk-dock strong');
+    assert.deepEqual(await balances.allTextContents(), ['$0.00', '$0.00']);
     assert.deepEqual(await p.locator('.room-piece.prop').evaluateAll(els => els.map(el => el.dataset.piece)), ['figure']);
     assert.match(await p.locator('.luck-readout').innerText(), /Luck 3%/);
     // Players with the original starter desk keep all six of their decorations.
@@ -87,6 +89,13 @@ for (const engine of [chromium, webkit]) {
       }));
       assert.deepEqual(icons, counters.map(() => true), 'four smaller icons stay centered in their original tap areas');
       const dock = await p.locator('.desk-dock').boundingBox();
+      const amounts = await balances.evaluateAll(nodes => nodes.map(el => {
+        const r = el.getBoundingClientRect();
+        const panel = el.parentElement;
+        return r.width > 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth &&
+          panel.scrollWidth <= panel.clientWidth + 1;
+      }));
+      assert.deepEqual(amounts, [true, true], 'home balances fit ' + width);
       const plane = await p.locator('.desk-plane').boundingBox();
       const row = await Promise.all(['binder','play','dex'].map(id => piece(id).boundingBox()));
       const centers = row.map(r => r.y + r.height / 2);

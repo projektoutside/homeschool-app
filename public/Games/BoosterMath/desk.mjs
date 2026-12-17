@@ -7,6 +7,7 @@ import { rasterFile } from './photo-library.mjs';
 import { ballArt, shopView, totalPoints, energyMeter } from './desk-shop.mjs';
 import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
+import { cardBalances } from './card-market.mjs';
 import { ballInventory } from './vault.mjs';
 import { readyQuests } from './progress.mjs';
 import { deskLuck, ownsProp, packChances } from './luck.mjs';
@@ -178,9 +179,12 @@ export function updateDeskInventory(s, storeProps) {
 
 export function deskDock(s) {
   return `<div class="desk-dock">
-    <button type="button" data-act="profile" title="Player profile">${s.journey.equipped.avatar?avatarArt(s.journey.equipped.avatar):person}<span>${escapeText(s.name)}</span></button>
-    <button type="button" data-desk="arrange">${arrows} Edit desk</button>
-    <button type="button" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
+    <div class="desk-controls">
+      <button type="button" data-act="profile" title="Player profile">${s.journey.equipped.avatar?avatarArt(s.journey.equipped.avatar):person}<span>${escapeText(s.name)}</span></button>
+      <button type="button" data-desk="arrange">${arrows} Edit desk</button>
+      <button type="button" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
+    </div>
+    ${cardBalances(s)}
   </div>`;
 }
 
@@ -288,7 +292,7 @@ export function deskHome(s) {
 }
 
 // Default anchors follow the reference. Keep circular objects round as the room widens.
-function placement(item, pos, w, h) {
+function placement(item, pos, w, h, dockSpace) {
   const { id, rect, ball } = item;
   const [left, top, width, height] = rect;
   const prop = movable.has(id);
@@ -328,7 +332,7 @@ function placement(item, pos, w, h) {
     if (id === 'stash') y = .24 * h;
   }
   // Keep the three buttons level when a short screen brings the dock up.
-  const boundary = h - Math.max(inRow && short ? 48 : 52, h * .115);
+  const boundary = h - Math.max(inRow && short ? 48 : 52, h * .115, dockSpace);
   const xmin = pw / 2 + 3, xmax = w - xmin;
   const ymin = prop ? h * .51 - ph / 2 : ph / 2 + 3;
   const ymax = boundary - (inRow ? rowHeight * scale : ph) / 2;
@@ -356,6 +360,7 @@ class CollectorDesk extends HTMLElement {
     this.history = [];
     this.resize = new ResizeObserver(() => this.place());
     this.resize.observe(this.plane);
+    this.resize.observe(this.dock);
     if (draft) {
       this.pendingFile = draft.photo;
       if (this.pendingFile) this.pendingUrl = URL.createObjectURL(this.pendingFile);
@@ -486,7 +491,10 @@ class CollectorDesk extends HTMLElement {
   place(moving = false) {
     const { clientWidth: w, clientHeight: h } = this.plane;
     if (!w || !h) return;
-    if (!moving) this.boxes = new Map();
+    if (!moving) {
+      this.boxes = new Map();
+      this.dockSpace = this.plane.getBoundingClientRect().bottom - this.dock.getBoundingClientRect().top + 5;
+    }
     let counterShift = 0;
     for (const [id, el] of this.items) {
       if (moving && id !== this.selected) continue;
@@ -494,7 +502,7 @@ class CollectorDesk extends HTMLElement {
       const pos = prop ? this.layout.items[id] || {} : {};
       el.hidden = this.hidden(id);
       if (el.hidden) continue;
-      const box = placement(names.get(id), pos, w, h);
+      const box = placement(names.get(id), pos, w, h, this.dockSpace);
       if (id === 'bank' && !(w / h > 1.25 && h < 520)) {
         const top = this.energy.offsetTop + this.energy.offsetHeight + 4;
         counterShift = Math.max(0, top - (box.y - box.h / 2));
@@ -547,7 +555,7 @@ class CollectorDesk extends HTMLElement {
     this.editing = on;
     this.toggleAttribute('editing', on);
     this.editor.hidden = !on;
-    this.dock.hidden = on;
+    this.dock.inert = on;
     this.history = history;
     this.editor.querySelector('[data-desk=undo]').disabled = !history.length;
     this.place();

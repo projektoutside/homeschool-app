@@ -21,7 +21,7 @@ import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
 import { badges, quests, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
 import {weeklyView, bonusDesign, avatarArt} from './adventure-view.mjs';
-import { cashText, marketLine } from './card-market.mjs';
+import { cardBalances, cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
 import { currentQuestion } from './math.mjs';
 import {
@@ -768,7 +768,6 @@ function myBinder(s, u) {
   const data = binderData(s, u);
   const { ids, tab, count, saved } = data;
   const score = s.journey.points.toLocaleString('en-US');
-  const cash = cashText(s.journey.cashCents);
   const tabs = [['saved', 'Saved', saved.length], ['all', 'All cards', ids.length],
     ['stars', 'Stars', s.favorites.length], ['extras', 'Extras', count]];
   const auto = s.settings.autoSellTiers.length > 0 || s.settings.autoToss || s.settings.autoSellCents > 0;
@@ -810,8 +809,7 @@ function myBinder(s, u) {
   return `<div class="binder-tools">
     <div class="binder-totals">
       <div>Score<strong class="${score.length > 8 ? 'long-total' : ''}">${score}</strong></div>
-      <div class="cash" title="In-game cash earned from selling cards">Cash<strong class="${cash.length > 9 ? 'long-total' : ''}">${cash}</strong></div>
-      <div class="card-value">Card value<strong id="card-value">${ids.length ? '…' : cashText(0)}</strong></div>
+      ${cardBalances(s)}
     </div>
     <div class="binder-heading">
       <h1>${picking ? 'All cards' : 'Binder'}</h1>

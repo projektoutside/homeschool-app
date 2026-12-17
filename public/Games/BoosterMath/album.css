@@ -202,8 +202,9 @@
   overflow-wrap: anywhere;
 }
 .binder-totals strong.long-total { font-size: clamp(12px, 12.5cqw, 18px); }
-.binder-totals .cash strong { color: #79ffac; }
-.binder-totals .card-value strong { color: #73caff; }
+:is(.binder-totals, .desk-dock) .cash { --balance: #79ffac; }
+:is(.binder-totals, .desk-dock) .card-value { --balance: #73caff; }
+.binder-totals :is(.cash, .card-value) strong { color: var(--balance); }
 .binder-heading { flex-wrap: wrap; }
 .binder-heading .symbol { width: 18px; height: 18px; }
 .binder-heading h1 { flex: 1; font-size: clamp(22px, 6vw, 27px); }

@@ -42,6 +42,14 @@ const formats = Object.fromEntries(
   ]),
 );
 export const cashText = cents => formats.USD.format(cents / 100);
+
+export function cardBalances(s) {
+  const cash = cashText(s.journey.cashCents);
+  const value = Object.keys(s.owned).length ? '…' : cashText(0);
+  return `<div class="cash" title="In-game cash earned from selling cards">Cash<strong class="${cash.length > 9 ? 'long-total' : ''}">${cash}</strong></div>
+    <div class="card-value">Card value<strong id="card-value">${value}</strong></div>`;
+}
+
 export function priceText(quote) {
   if (!quote) return 'No price';
   const amounts = quote.entries.map(([, value]) => value);
@@ -154,6 +162,17 @@ function readCache() {
 }
 
 let saveTimer;
+function savePrices() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify([...prices]));
+  } catch {
+    /* Keep the in-memory copy when storage is full. */
+  }
+}
+
 function remember(id, quote) {
   prices.delete(id);
   prices.set(id, { quote, time: Date.now() });
@@ -164,13 +183,7 @@ function remember(id, quote) {
   }
   marketUpdates.dispatchEvent(new Event('change'));
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([...prices]));
-    } catch {
-      /* Keep the in-memory copy when storage is full. */
-    }
-  }, 250);
+  saveTimer = setTimeout(savePrices, 250);
 }
 
 export function priceRequest(id) {
@@ -268,6 +281,7 @@ export function marketLine(c, view = 'tile', useRanking = false) {
 
 if (typeof customElements !== 'undefined') {
   readCache();
+  window.addEventListener('pagehide', savePrices);
   const observer =
     typeof IntersectionObserver === 'undefined'
       ? null

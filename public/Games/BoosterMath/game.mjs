@@ -179,8 +179,8 @@ function draw() {
   $('hud').innerHTML = focus || inBinder ? '' : u.page === 'home' ? deskDock(state) : hud(state);
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
-  if (u.page === 'my-binder' && Object.keys(state.owned).length)
-    loadMarket().then(updateBinderValue, updateBinderValue);
+  if ((u.page === 'home' || u.page === 'my-binder') && Object.keys(state.owned).length)
+    loadMarket().then(updateCardValue, updateCardValue);
   const opening = main.querySelector('.opening');
   tearPack = opening && bindOpening(opening, state.settings, run, () => document.hidden || hostPaused);
   if (u.page === 'reveal' && state.reveal.phase !== 'results')
@@ -308,7 +308,7 @@ async function launch() {
   await change((s) => start(s, { ...u, pack: s.selected }));
   resume();
 }
-function updateBinderValue() {
+function updateCardValue() {
   const value = $('card-value');
   if (!value) return;
   const { cents, unpriced } = collectionValue(state.owned, availablePrices());
@@ -317,7 +317,7 @@ function updateBinderValue() {
   value.title = 'All copies at their starting price in USD' +
     (unpriced ? ' · ' + unpriced + ' without a price' : '');
 }
-marketUpdates.addEventListener('change', updateBinderValue);
+marketUpdates.addEventListener('change', updateCardValue);
 
 // Show the receipt beside the controls so the three updated balances stay visible.
 function saleReceipt(points, cents) {

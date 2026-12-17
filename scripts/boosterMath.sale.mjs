@@ -79,6 +79,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(Object.keys(s.owned).length,5);
       await tap('results-home');
     }
+    assert.deepEqual(await p.locator('.desk-dock strong').allTextContents(), ['$0.50', '$0.50']);
     await tap('my-binder');
     assert.equal(await p.locator('.cash strong').innerText(), '$0.50');
     assert.equal(await p.locator('#card-value').innerText(), '$0.50');
