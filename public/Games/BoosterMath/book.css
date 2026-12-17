@@ -122,6 +122,54 @@
   gap: clamp(4px, 1.5cqw, 10px);
 }
 .book-leaf .pocket { position: relative; container-type: size; }
+.empty-slot { position: relative; }
+#shell .book-leaf .add-slot {
+  gap: 6px;
+  font-size: clamp(12px, 3.6cqw, 16px);
+  color: #b8ccdf;
+  border: 1px dashed #acbfe77d;
+  box-shadow: inset 0 0 14px #0004;
+}
+.add-slot span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: min(45cqw, 42cqh, 45px);
+  aspect-ratio: 1;
+  border: 1px solid #99e6ff55;
+  font: 600 clamp(20px, 28cqw, 32px)/1 var(--display);
+  background: #7092d425;
+}
+#shell .book-leaf .add-slot:hover:enabled { border-color: #9affeb; color: #9affeb; }
+#shell .book-leaf .album-card.moving {
+  border-color: #ffe697;
+  box-shadow: inset 0 0 0 3px #ffd471, 0 0 11px #ffbf44b3;
+  transform: translateY(-2px) rotate(-2deg) scale(.96);
+}
+#shell .book-leaf .kept .book-art { transition: transform .16s ease-out; }
+#shell .book-leaf .kept:active .book-art { transform: scale(.94); }
+#shell .book-leaf .kept > small { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #shell:not([data-motion=reduced]) .kept.landed { animation: pocket-glow .52s ease-out; }
+}
+@keyframes pocket-glow {
+  from { box-shadow: inset 0 0 0 3px #9dffe5, 0 0 16px #4cf9df; }
+}
+#grid .pocket { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; }
+#grid .pocket .album-card { grid-area: 1 / 1 / 2 / -1; }
+#grid .binder-choice.pin {
+  display: grid;
+  place-items: center;
+  grid-area: 2 / 2;
+  min-height: clamp(30px, 23cqh, 43px);
+  padding: 0;
+  border-radius: 0 0 9px 0;
+  font: 600 25px/1 var(--display);
+  background: linear-gradient(#1762aa,#142b5a);
+  border-color: #85d2ff;
+}
+#grid .binder-choice.pin[aria-pressed=true] { background: #0e5a50; border-color: #81ffca; }
+#grid .binder-choice.pin .symbol { width: 20px; height: 20px; }
 #shell .book-leaf .album-card, .empty-slot {
   container-type: size;
   display: flex;
@@ -175,15 +223,14 @@
 }
 .book-leaf .pocket .album-card > small { display: none; }
 #grid .pocket .protect {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  border-radius: 0 12px 0 8px;
+  grid-area: 2 / 1;
+  border-radius: 0 0 0 9px;
   background: #191626ee;
   border-color: #ffe5ac80;
   color: #ffe09d;
-  min-height: 34px;
-  min-width: 36px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
   font-size: 12px;
 }
 #grid .book-leaf card-market {
@@ -210,20 +257,21 @@
     margin: 0;
   }
   #grid[data-size=small] .book-leaf .card-rank { display: block; }
-  #grid[data-size=small] .book-leaf .pocket .catalog-name { margin-bottom: 33px; }
 }
 @container (min-height: 150px) {
   #grid[data-size=small] .book-leaf .pocket .catalog-name { margin: 0; }
   #grid[data-size=small] .pocket .binder-print {
     display: block;
-    margin-bottom: 33px;
     font-size: 12px;
     color: #c0ccea;
   }
 }
 @container (max-height: 100px) {
   #grid .book-leaf card-market { display: none; }
-  #grid .book-leaf .pocket .protect { min-width: 30px; min-height: 30px; padding: 0; font-size: 0; }
+  #grid .book-leaf .pocket .protect { font-size: 0; }
+}
+@container (max-width: 98px) {
+  #grid .book-leaf .pocket .protect { font-size: 0; }
 }
 .album-pages {
   display: flex;
@@ -241,6 +289,7 @@
   font: 600 clamp(15px, 4vw, 18px)/1 var(--display);
 }
 .album-pages button { min-width: 29%; padding-inline: 8px; }
+.album-pages .pick-page { font-size: 14px; padding: 4px; }
 .album-pages button.retry-images { display: none; }
 #grid:has(catalog-photo[data-unavailable]) .retry-images {
   display: flex;
@@ -250,6 +299,12 @@
   color: #ffda82;
 }
 #grid:has(catalog-photo[data-unavailable]) .album-pages span { display: none; }
+#grid:has(catalog-photo[data-unavailable]) .album-pages:has(.pick-page) button {
+  min-width: 0;
+  padding-inline: 3px;
+  gap: 1px;
+}
+#grid .album-pages:has(.pick-page) .retry-images { flex: 0 0 40px; font-size: 21px; }
 .album-pages .symbol { width: 18px; height: 18px; }
 .album-pages span { font-variant-numeric: tabular-nums; color: #ffe8bc; }
 .spread { display: flex; gap: 2px; }
@@ -460,6 +515,14 @@
   .album-tools .album-options summary span { display: none; }
   #grid:has(.book-window) { height: 100%; min-height: 245px; }
   .album-pages .spread { display: none; }
+  #shell[data-page=my-binder] main:has(.book-window) {
+    grid-template-rows: minmax(0,1fr) auto;
+    row-gap: 4px;
+  }
+  #shell[data-page=my-binder] #grid:has(.book-window) { display: contents; }
+  #shell[data-page=my-binder] .book-window { grid-area: 1 / 2 / 3 / 3; }
+  #shell[data-page=my-binder] .album-pages { grid-area: 2 / 1; }
+  .binder-rule button { min-height: 38px; }
   .album-pages button { font-size: 14px; gap: 2px; padding-inline: 6px; min-height: 38px; }
   .album-pages span { font-size: 14px; }
   .card-reader { grid-template-rows: 1fr auto auto 1fr; }

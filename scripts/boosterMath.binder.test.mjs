@@ -8,6 +8,7 @@ import { purchase } from '../public/Games/BoosterMath/vault.mjs';
 import { shop } from '../public/Games/BoosterMath/run-rules.mjs';
 import {
   fresh, migrate, valid, openPack, openProduct, openSummon, commonExtras, tossCopies,
+  newBinderPage, removeEmptyPage, toggleBinderCard, placeBinderCard, undoBinderMove,
 } from '../public/Games/BoosterMath/progress.mjs';
 
 test('every set uses the same loose wrapper and exact outer product across all views', () => {
@@ -133,6 +134,86 @@ test('auto-toss pays for new extras once even when one print repeats within a pa
   assert.equal(s.owned[id].count, 3);
   assert.equal(s.journey.points, 10);
   assert.ok(valid(s));
+});
+
+test('binder starts empty and keeps pocket positions across moves, swaps, undo and reload', () => {
+  const s = fresh();
+  const a = 'base1-1', b = 'base1-43', c = 'base1-44';
+  s.owned = { [a]: copies(1), [b]: copies(3), [c]: copies(2) };
+  const cards = structuredClone(s.owned);
+  assert.deepEqual(s.settings.binderCards, []);
+  assert.equal(toggleBinderCard(s, 'base1-2'), undefined);
+  assert.ok(placeBinderCard(s, a, 8));
+  assert.equal(newBinderPage(s), 1);
+  assert.equal(newBinderPage(s), 2);
+  assert.ok(placeBinderCard(s, b, 18));
+  assert.ok(!placeBinderCard(s, c, 18));
+  assert.ok(!placeBinderCard(s, a, 27));
+  const swap = placeBinderCard(s, a, 18);
+  assert.equal(s.settings.binderCards[8], b);
+  assert.equal(s.settings.binderCards[18], a);
+  assert.ok(undoBinderMove(s, swap));
+  assert.ok(!undoBinderMove(s, swap));
+  const move = placeBinderCard(s, b, 17);
+  assert.equal(s.settings.binderCards[18], null);
+  assert.ok(undoBinderMove(s, move));
+  assert.ok(!toggleBinderCard(s, a));
+  assert.ok(toggleBinderCard(s, c));
+  const saved = migrate(structuredClone(s));
+  assert.equal(saved.settings.binderCards[0], c);
+  assert.equal(saved.settings.binderCards[8], null);
+  assert.equal(saved.settings.binderCards[18], b);
+  assert.equal(removeEmptyPage(saved, 2), undefined);
+  assert.equal(removeEmptyPage(saved, 1), 1);
+  assert.equal(saved.settings.binderCards[9], b);
+  assert.equal(removeEmptyPage(fresh(), 0), undefined);
+  assert.deepEqual(saved.owned, cards);
+  assert.deepEqual(commonExtras(s), []);
+  assert.equal(tossCopies(s, b, 1), 0);
+  assert.equal(s.journey.points, 0);
+});
+
+test('Auto Sell only sells selected new pulls, including the first, exactly once', () => {
+  for (const [tier, id, pack] of [
+    ['common', 'base1-43', 'base1'], ['uncommon', 'base1-23', 'base1'],
+    ['rare', 'base1-1', 'base1'], ['ultra', 'me06-011', 'me06'],
+  ]) {
+    for (const rule of ['off', 'other', 'first', 'existing', 'binder', 'star']) {
+      const s = fresh();
+      s.settings.photosOnly = true;
+      if (rule !== 'off') s.settings.autoSellTiers =
+        rule === 'other' ? [tier === 'rare' ? 'common' : 'rare'] : [tier];
+      if (['existing','binder','star'].includes(rule)) s.owned[id] = copies(2);
+      if (rule === 'binder') toggleBinderCard(s, id);
+      if (rule === 'star') s.favorites.push(id);
+      const before = s.owned[id]?.count ?? 0;
+      s.summons.push({ pack, product: 'booster', left: 1 });
+      openSummon(s, 0, () => 0, new Set([id]));
+      const sales = ['first','existing'].includes(rule) ? 10 : 0;
+      assert.equal(s.journey.points, sales, id + ' ' + rule);
+      assert.equal(s.owned[id]?.count ?? 0, before + 10 - sales);
+      assert.equal(s.reveal.items.filter(i => i.tossed).length, sales);
+      assert.equal(migrate(structuredClone(s)).journey.points, sales);
+      assert.ok(valid(s));
+    }
+  }
+});
+
+test('legacy settings do not widen sales and invalid binder and sale rules are rejected', () => {
+  const old = fresh();
+  old.settings.autoToss = true;
+  delete old.settings.autoSellTiers;
+  delete old.settings.binderCards;
+  old.owned['base1-43'] = copies(3);
+  const s = migrate(old);
+  assert.deepEqual(s.settings.binderCards, []);
+  assert.deepEqual(s.settings.autoSellTiers, []);
+  assert.ok(s.settings.autoToss);
+  s.settings.autoToss = false;
+  for (const ids of [null, ['base1-44'], ['base1-43', 'base1-43'], ['__proto__']])
+    assert.ok(!valid({...s, settings:{...s.settings, binderCards:ids}}));
+  for (const tiers of [null, ['other'], ['rare','rare'], ['constructor'], 'common'])
+    assert.ok(!valid({...s, settings:{...s.settings, autoSellTiers:tiers}}));
 });
 
 test('all point-shop prices are five times the original amounts and unlocks stay free', () => {

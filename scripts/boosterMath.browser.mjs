@@ -18,6 +18,7 @@ const sizes = [
 ];
 const metrics = [];
 async function click(p, id) {
+  if (id === 'collection' && !await p.locator('[data-act="collection"]:visible').count()) await click(p, 'my-binder');
   await p
     .locator('[data-act="' + id + '"]')
     .first()

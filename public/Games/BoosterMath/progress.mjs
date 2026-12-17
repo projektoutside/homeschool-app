@@ -70,6 +70,8 @@ export function fresh() {
       haptics: true,
       autoAdvance: true,
       autoToss: false,
+      autoSellTiers: [],
+      binderCards: [],
       contrast: false,
     },
   };
@@ -298,18 +300,94 @@ function validPackLog(log, opened) {
   }
   return total <= opened;
 }
-export function extraCopies(s, id) {
-  if (!Object.hasOwn(s.owned, id) || s.favorites.includes(id)) return 0;
-  return s.owned[id].count - 1;
+export const saleTiers = {
+  common: 'Common',
+  uncommon: 'Uncommon',
+  rare: 'Rare',
+  ultra: 'Ultra Rare+',
+};
+
+export const pocketsPerPage = 9;
+export const binderPages = slots => Math.max(1, Math.ceil(slots.length / pocketsPerPage));
+
+// Empty pockets are explicit so removing a card never shifts the rest of the book.
+export function newBinderPage(s) {
+  const slots = s.settings.binderCards;
+  const next = binderPages(slots);
+  if (next >= Object.keys(cardById).length) return;
+  while (slots.length < (next + 1) * pocketsPerPage) slots.push(null);
+  return next;
 }
 
-function canAutoToss(s, id) {
-  return extraCopies(s, id) > 0 && rarityInfo(id)?.tier === 'common';
+export function canRemovePage(slots, page) {
+  const start = page * pocketsPerPage;
+  return Number.isInteger(page) && page >= 0 && page < binderPages(slots) &&
+    binderPages(slots) > 1 && !slots.slice(start, start + pocketsPerPage).some(Boolean);
+}
+
+export function removeEmptyPage(s, page) {
+  const slots = s.settings.binderCards;
+  if (!canRemovePage(slots, page)) return;
+  slots.splice(page * pocketsPerPage, pocketsPerPage);
+  return Math.min(page, binderPages(slots) - 1);
+}
+
+export function placeBinderCard(s, id, target) {
+  const slots = s.settings.binderCards;
+  if (typeof id !== 'string' || !Object.hasOwn(s.owned, id) ||
+      !Number.isInteger(target) || target < 0 || target >= binderPages(slots) * pocketsPerPage) return;
+  const source = slots.indexOf(id);
+  if (source === target || (source < 0 && slots[target])) return;
+  while (slots.length <= target) slots.push(null);
+  if (source >= 0) slots[source] = slots[target];
+  slots[target] = id;
+  return { source, target, id, swapped: source < 0 ? null : slots[source] };
+}
+
+export function undoBinderMove(s, move) {
+  const slots = s.settings.binderCards;
+  if (!move || slots[move.target] !== move.id || slots[move.source] !== move.swapped) return false;
+  return !!placeBinderCard(s, move.id, move.source);
+}
+
+export function toggleBinderCard(s, id) {
+  if (typeof id !== 'string' || !Object.hasOwn(s.owned, id)) return;
+  const ids = s.settings.binderCards;
+  const index = ids.indexOf(id);
+  if (index !== -1) ids[index] = null;
+  else {
+    const empty = ids.indexOf(null);
+    if (empty < 0) ids.push(id);
+    else ids[empty] = id;
+  }
+  return index === -1;
+}
+
+function protectedCard(s, id) {
+  return s.favorites.includes(id) || s.settings.binderCards.includes(id);
+}
+
+function validBinder(slots, owned) {
+  if (!Array.isArray(slots)) return false;
+  const seen = new Set();
+  for (const id of slots) {
+    if (id === null) continue;
+    if (!has(owned, id) || seen.has(id)) return false;
+    seen.add(id);
+  }
+  return true;
+}
+
+export function extraCopies(s, id) {
+  if (!Object.hasOwn(s.owned, id) || protectedCard(s, id)) return 0;
+  return s.owned[id].count - 1;
 }
 
 // Changing the rule affects future pulls only. Existing copies need a separate review.
 export function commonExtras(s) {
-  return Object.keys(s.owned).filter(id => canAutoToss(s, id))
+  const protectedIds = new Set([...s.favorites, ...s.settings.binderCards]);
+  return Object.keys(s.owned).filter(id => !protectedIds.has(id) &&
+      s.owned[id].count > 1 && rarityInfo(id)?.tier === 'common')
     .map(id => ({ id, count: s.owned[id].count - 1 }));
 }
 
@@ -335,15 +413,19 @@ function drawPack(s, pack, xp, random, photos, product) {
     const choices = preferred.length ? preferred : pool;
     const card = choices[Math.floor(random() * choices.length)];
     remaining.splice(remaining.indexOf(card), 1);
-    const isNew = !s.owned[card.id];
-    s.owned[card.id] ??= { count: 0, date: localDay() };
-    s.owned[card.id].count++;
-    const item = { id: card.id, isNew };
-    if (s.settings.autoToss && canAutoToss(s, card.id)) {
-      tossCopies(s, card.id, 1);
-      item.tossed = true;
+    const id = card.id;
+    const tier = rarityInfo(id)?.tier;
+    // Auto-toss in older saves was limited to duplicate Commons. Never widen it silently.
+    const sell = s.settings.autoSellTiers.includes(tier) ||
+      (s.settings.autoToss && tier === 'common' && s.owned[id]);
+    if (sell && !protectedCard(s, id)) {
+      s.journey.points++;
+      items.push({ id, isNew: false, tossed: true });
+    } else {
+      items.push({ id, isNew: !s.owned[id] });
+      s.owned[id] ??= { count: 0, date: localDay() };
+      s.owned[id].count++;
     }
-    items.push(item);
   }
   const completed =
     missing.length > 0 && collected(s, set) === set.cards.length;
@@ -449,6 +531,11 @@ export function valid(s) {
     !d.claimed.every((id) => quests.some((q) => q[0] === id)) ||
     !record(t) ||
     (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
+    !validBinder(t.binderCards, s.owned) ||
+    !Array.isArray(t.autoSellTiers) ||
+    (t.autoToss && t.autoSellTiers.length > 0) ||
+    t.autoSellTiers.length !== new Set(t.autoSellTiers).size ||
+    !t.autoSellTiers.every(tier => has(saleTiers, tier)) ||
     !nat(t.difficulty, 4) ||
     !nat(t.music, 100) ||
     !nat(t.homeMusic, 100) ||
@@ -515,7 +602,8 @@ export function valid(s) {
       !v.items.every(
         (i) =>
           record(i) &&
-          has(s.owned, i.id) &&
+          has(cardById, i.id) &&
+          (i.tossed === true || has(s.owned, i.id)) &&
           cardById[i.id].series === v.pack &&
           (i.tossed === undefined || (i.tossed === true && i.isNew === false)) &&
           typeof i.isNew === 'boolean',
@@ -602,6 +690,13 @@ export function migrate(data) {
     data.settings.homeMusic = defaultHomeMusic;
   if (data?.version === 1 && record(data.settings)) {
     if (data.settings.autoToss === undefined) data.settings.autoToss = false;
+    if (data.settings.autoSellTiers === undefined) data.settings.autoSellTiers = [];
+    if (data.settings.binderCards === undefined) data.settings.binderCards = [];
+    if (data.settings.saleReveal !== undefined) {
+      const { opened, reveal } = data.settings.saleReveal;
+      if (data.reveal === null && opened === data.opened) data.reveal = reveal;
+      delete data.settings.saleReveal;
+    }
     if (data.settings.haptics === undefined) data.settings.haptics=true;
     // Older builds reject new top-level keys but preserve additional settings.
     if (data.journey === undefined)

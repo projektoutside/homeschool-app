@@ -42,7 +42,8 @@ export const shortcuts = [
     path: '99,352 93,312 87,311 87,295 91,294 94,280 108,266 135,262 180,261 204,258 222,263 233,280 235,312 227,313 225,352',
     // Align just the Stash nameplate with the bottom of the chest.
     plate: sprite([850,452,188,140], '850,564 868,538 1018,538 1036,564 1018,590 871,590') },
-  { id: 'binder', name: 'My Cards', action: 'collection', rect: [73,951,230,223],
+  { id: 'binder', name: 'Binder', action: 'my-binder', rect: [73,951,230,223],
+    plate: '<span class="binder-plate" aria-hidden="true">Binder</span>',
     path: '74,1144 96,1116 144,1114 135,1099 119,1071 98,1055 98,1026 85,1001 95,977 110,971 118,971 125,963 205,951 219,958 240,989 246,1008 269,1059 265,1072 262,1096 238,1114 280,1116 301,1142 280,1171 96,1172' },
   { id: 'play', name: 'Play', action: 'play', rect: [409,941,266,247] },
   { id: 'dex', name: 'Pokedex · Card Gallery', action: 'prints', rect: [789,943,227,231],

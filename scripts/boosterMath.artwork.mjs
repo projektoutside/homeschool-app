@@ -19,6 +19,7 @@ const CDN_LOW = makePng(245, 337, [30, 80, 180]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function click(p, id) {
+  if (id === 'collection' && !await p.locator('[data-act="collection"]:visible').count()) await click(p, 'my-binder');
   await p.locator('[data-act="' + id + '"]').first().click();
   await p.waitForFunction(
     () => document.querySelector('#shell').getAttribute('aria-busy') !== 'true',
@@ -671,6 +672,8 @@ async function bundledJourney() {
     await pageIs(p, 'reveal');
     assert.equal(await p.locator('.results .card-face').count(), 5);
     await click(p, 'results-album');
+    await pageIs(p, 'my-binder');
+    await click(p, 'collection');
     await pageIs(p, 'collection');
     assert.ok((await p.locator('.album-card:not(.unowned)').count()) >= 1);
     assert.deepEqual(errors, []);

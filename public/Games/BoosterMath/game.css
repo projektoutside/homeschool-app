@@ -796,6 +796,10 @@ input[type='range'] {
   font-size: 14px;
   pointer-events: none;
 }
+#shell:is([data-page="my-binder"],[data-page="detail"],[data-page="reveal"]) ~ #notice:not(:empty) {
+  top: max(6px, env(safe-area-inset-top));
+  bottom: auto;
+}
 dialog {
   background: #12223a;
   color: #fff;

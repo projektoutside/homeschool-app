@@ -186,6 +186,19 @@ button.room-piece {
   box-shadow: 0 4px 4px #301100a6, 0 6px 10px #39210059, 0 0 5px #fff95e, 0 0 15px #c4ff12bf;
 }
 .room-piece[data-piece='play'] { border-radius: 50%; }
+[data-piece='binder'] .piece-art, .practice-icon:has(.binder-plate) { container-type: inline-size; }
+.binder-plate {
+  position: absolute;
+  inset: 75.8% 5% 2.9%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#2a1709, #08080a 25% 75%, #221308);
+  clip-path: polygon(7% 0,93% 0,100% 50%,93% 100%,7% 100%,0 50%);
+  color: white;
+  font: 800 15cqw/1 var(--body);
+  transform: skewX(-10deg);
+  text-shadow: 0 2px 2px #000;
+}
 .play-button {
   display: block;
   width: 100%;

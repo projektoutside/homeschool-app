@@ -51,6 +51,8 @@ export function stopGuideVoice() {
 export async function readGuide(id, text, onError) {
   stopGuideVoice();
   if (quiet() || !settings.sound || !host.sound) return onError('Sound is muted');
+  // Old recordings describe automatic filing and duplicate-only sales.
+  if (id === 'binder' || id === 'star') return readCaption(text, onError);
   if (context && effectsBus) {
     const current = narrator = {};
     const key = 'guide/' + id;
@@ -91,7 +93,10 @@ export async function readGuide(id, text, onError) {
       applyMix();
     }
   }
-  // A browser with an incomplete offline cache can still read the caption.
+  return readCaption(text, onError);
+}
+
+function readCaption(text, onError) {
   try {
     const synth = window.speechSynthesis;
     if (!synth) return onError('Voice unavailable');

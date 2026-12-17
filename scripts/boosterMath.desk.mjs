@@ -22,7 +22,7 @@ for (const engine of [chromium, webkit]) {
     const shop = p.locator('[data-window=shop][open]');
     const category = name => shop.getByRole('button', {name, exact:true}).tap();
     const routes = {shop:'products', quests:'quests',
-      binder:'collection', play:'campus', dex:'prints'};
+      binder:'my-binder', play:'campus', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
     const locked = [...Object.keys(routes), 'stash', ...counters];
     const props = ['mat','plant','lamp','pencils','stack','figure'];

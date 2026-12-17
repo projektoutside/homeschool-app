@@ -152,6 +152,9 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await sel('open-summon/4').locator('.stash-art b').innerText(), (data.summons[4].left - 1) + ' left');
     assert.equal((await progress()).opened, 2);
     await closeStash();
+    await tap('my-binder');
+    assert.equal(await page.locator('.album-card').count(), 0);
+    assert.equal(await page.locator('.empty-slot').count(), 9);
     await tap('collection');
     await check('album-new');
     await tap('my-binder');
@@ -172,7 +175,11 @@ for (const engine of [chromium, webkit]) {
     assert.equal(after.journey.points, 802);
     assert.equal(after.owned['base1-43'].count, 1);
     assert.equal(after.owned['base1-44'].count, 2);
-    await tap('auto-toss');
+    await tap('auto-sell');
+    await page.locator('[data-sell-tier=common]').uncheck();
+    assert.ok(await sel('confirm').isDisabled());
+    await page.locator('[data-sell-tier=rare]').check();
+    await check('sell-settings');
     await tap('confirm');
     await tap('binder-tab/all');
     await tap('binder-page/1');
@@ -190,7 +197,7 @@ for (const engine of [chromium, webkit]) {
       // Another tab trades the only extra while this confirmation is still open.
       const other = await ctx.newPage();
       await other.goto(url);
-      for (const action of ['collection', 'card/base1-1', 'toss-one', 'confirm']) {
+      for (const action of ['my-binder', 'collection', 'card/base1-1', 'toss-one', 'confirm']) {
         await other.locator('[data-act="' + action + '"]:visible').first().click();
         await other.waitForSelector('#shell[aria-busy=false]');
       }
@@ -202,7 +209,15 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await sel('toss-one').count(), 0);
     await tap('binder-return');
     await page.reload();
-    assert.equal((await progress()).settings.autoToss, true);
+    assert.deepEqual((await progress()).settings.autoSellTiers, ['rare']);
+    await tap('my-binder');
+    await tap('auto-sell');
+    await tap('stop-selling');
+    assert.deepEqual((await progress()).settings.autoSellTiers, []);
+    await tap('auto-sell');
+    await tap('confirm');
+    assert.deepEqual((await progress()).settings.autoSellTiers, ['common']);
+    await tap('home');
     await tap('prints');
     const packs = page.locator('.dex-packs .pack-option');
     assert.deepEqual(await packs.evaluateAll(els => els.map(el => el.dataset.act)),
@@ -256,7 +271,7 @@ for (const engine of [chromium, webkit]) {
     });
     await tap('stash-open/base1');
     await tap('all');
-    assert.equal(await page.locator('.results small').filter({ hasText: 'Tossed +1' }).count(), 5);
+    assert.equal(await page.locator('.results small').filter({ hasText: 'Sold +1' }).count(), 5);
     await page.reload();
     await page.locator('.results').waitFor();
     const saved = await progress();
@@ -327,8 +342,33 @@ for (const engine of [chromium, webkit]) {
     await tap('results-stash');
     await emptyStash();
     assert.equal((await progress()).productOpens.blister, 3);
+    // First-copy sales have no ownership entry. Restore the reveal without paying twice.
+    await page.evaluate(async () => {
+      const { transaction } = await import('./store.mjs');
+      const { openPack } = await import('./progress.mjs');
+      await transaction(s => {
+        s.packs.push({ id: 'base1', xp: 0 });
+        s.settings.autoSellTiers = ['common'];
+        s.settings.photosOnly = true;
+        openPack(s, 'base1', () => 0, new Set(['base1-45', 'base1-4']));
+        s.reveal.phase = 'results';
+      });
+    });
+    const first = await progress();
+    assert.equal(first.owned['base1-45'], undefined);
+    assert.ok(first.reveal.items.some(i => i.id === 'base1-45' && i.tossed));
+    await page.reload();
+    await page.locator('.results').waitFor();
+    assert.deepEqual((await progress()).reveal, first.reveal);
+    assert.equal((await progress()).journey.points, first.journey.points);
+    assert.equal(await sel('keep/base1-45').count(), 0);
+    await tap('keep/base1-4');
+    await tap('results-album');
+    await tap('card/base1-4');
+    await tap('keep/base1-4');
+    assert.deepEqual((await progress()).owned, first.owned);
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'unopened packs, empty stash, card backs, binder, confirmed tossing, reload and Pokédex passed');
+    console.log(engine.name(), 'stash, card backs, binder, first-copy sales, reload and Pokédex passed');
   } finally {
     await browser.close();
   }

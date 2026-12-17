@@ -373,7 +373,7 @@ class PrintBinder extends HTMLElement {
       this.render();
     } catch {
       this.innerHTML =
-        '<p role="alert">Cannot load the catalog. Check your connection and allow local storage, then reopen My Cards.</p>';
+        '<p role="alert">Cannot load the catalog. Check your connection and allow local storage, then reopen Binder.</p>';
     }
   }
   render() {
@@ -437,7 +437,7 @@ class PrintBinder extends HTMLElement {
     <p class="import-note" role="status"></p>
     <div class="print-list"></div>
     <div class="print-pages bottom-pages"></div>
-    ${this.dataset.dex ? back : btn('‹ My Cards', 'collection', 'gallery-return')}
+    ${this.dataset.dex ? back : btn('‹ Binder', 'my-binder', 'gallery-return')}
     <p class="print-sync" data-tcgdex-status>TCGdex · ${count(status.detailsCount)} cards · ${count(status.imageCount)} card images${status.syncedAt ? ' · synced ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</p>
     <details class="print-about"><summary>About this catalog · ${escapeText(date)}</summary>
     <p>Each card number has one listing. A card can have several finishes. Sets without listings and digital Pocket sets are excluded. These counts differ from the reported totals.</p>
@@ -769,7 +769,7 @@ class PrintBinder extends HTMLElement {
           ? 'Bundled asset library image, replaced by your own copy.'
           : 'From the bundled asset library' +
             (designs > 1 ? ' (' + designs + ' supplied designs).' : '.')
-        : 'Visible in this browser on the matching card in your packs and binder. Separate from your save.';
+        : 'Visible in this browser on the matching card in packs and your collection. Separate from your save.';
       const remove = saved || (has && !bundled);
       const add = !saved && (bundled || !has);
       const rarity = rarityInfo(c);
@@ -808,7 +808,7 @@ class PrintBinder extends HTMLElement {
           <div class="viewer-overview">
             <p class="viewer-set"><span>#${escapeText(c.num)}</span> ${escapeText(c.set.name)}</p>
             <div class="viewer-stats">
-              <span>${collected ? 'In binder ×' + collected.count : 'Missing from binder'}</span>
+              <span>${collected ? 'Owned ×' + collected.count : 'Not collected yet'}</span>
               ${type ? '<span>' + escapeText(type) + '</span>' : ''}
               ${hp != null ? '<span>' + escapeText(hp) + ' HP</span>' : ''}
             </div>

@@ -31,6 +31,12 @@ import {
   summon,
   openSummon,
   commonExtras,
+  toggleBinderCard,
+  placeBinderCard,
+  undoBinderMove,
+  newBinderPage,
+  removeEmptyPage,
+  pocketsPerPage,
   extraCopies,
   tossCopies,
   claimQuest,
@@ -46,12 +52,14 @@ import {
   subjectPreview,
   albumGrid,
   binderGrid,
+  pagePicker,
   cardFacts,
   btn,
   inspectExtra,
   inspectProduct,
   inspectBooster,
   tossPreview,
+  autoSellOptions,
   fullInspect,
 } from './ui.mjs';
 import { bindPageGestures, turnPage } from './book.mjs';
@@ -208,6 +216,7 @@ function draw() {
 async function sync() {
   const data = await transaction();
   state = data.state;
+  if (u.moving && !state.settings.binderCards.includes(u.moving)) u.moving = null;
   draw();
   if (data.recovered)
     notify(
@@ -303,6 +312,10 @@ function resetAlbum() {
     duplicates: false,
     filters: false,
   });
+}
+function openBinder(tab = 'saved', page = 0) {
+  Object.assign(u, { binderTab:tab, binderPage:page, pickSlot:null, arranging:false, moving:null, lastMove:null });
+  route('my-binder');
 }
 async function chooseSet(id) {
   if (!sets.some((set) => set.id === id)) return;
@@ -401,7 +414,7 @@ async function act(action, button) {
     return;
   }
   if (pages.includes(key)) {
-    if (key === 'collection' && !['collection', 'detail', 'my-binder'].includes(u.page)) {
+    if (key === 'collection' && !['collection', 'detail'].includes(u.page)) {
       resetAlbum();
       // Open a set the player has started without changing their practice pack.
       if (!setById[state.selected].cards.some(card => state.owned[card.id])) {
@@ -431,32 +444,133 @@ async function act(action, button) {
   switch (key) {
     case 'my-binder':
     case 'binder-tab':
-      u.binderTab = arg || 'all';
-      u.binderPage = 0;
-      route('my-binder');
+      openBinder(arg);
       break;
     case 'binder-return':
       route('my-binder');
       break;
     case 'binder-page':
     case 'album-page': {
+      if (dialog.open) dialog.close();
       const binder = key === 'binder-page';
       u[binder ? 'binderPage' : 'albumPage'] = n;
       const html = binder ? binderGrid(state, u) : albumGrid(state, u);
       await turnPage($('grid'), html, state.settings);
       break;
     }
-    case 'auto-toss': {
-      const enable = !state.settings.autoToss;
-      const toggle = async () => {
-        await change(s => { s.settings.autoToss = enable; });
-        draw();
-        notify(enable ? 'New extra Commons earn 1 point each.' : 'Auto-toss is off.');
-      };
-      if (!enable) await toggle();
-      else modal('<h2>Turn on auto-toss?</h2><p>For each new pack, toss extra Common cards for 1 point each. Keep your first copy and every starred card. Cards already in your binder stay put.</p>', toggle);
+    case 'page-picker':
+      modal(pagePicker(state, u));
+      break;
+    case 'new-page': {
+      if (dialog.open) dialog.close();
+      const page = await change(newBinderPage);
+      if (page === undefined) return notify('Your binder is full.');
+      u.binderPage = page;
+      draw();
       break;
     }
+    case 'remove-empty-page': {
+      dialog.close();
+      const page = await change(s => removeEmptyPage(s, u.binderPage));
+      if (page === undefined) return notify('Only empty pages can be removed.');
+      u.binderPage = page;
+      u.lastMove = null;
+      draw();
+      notify('Empty page removed');
+      break;
+    }
+    case 'arrange-binder':
+      u.arranging = true;
+      u.moving = null;
+      u.lastMove = null;
+      draw();
+      break;
+    case 'arrange-done':
+      openBinder('saved', u.binderPage);
+      break;
+    case 'pick-slot':
+      u.pickSlot = n;
+      u.binderTab = 'all';
+      u.binderPage = 0;
+      draw();
+      break;
+    case 'cancel-pick':
+    case 'choose-print': {
+      const slot = u.pickSlot;
+      if (slot == null) break;
+      if (key === 'choose-print') {
+        const placed = await change(s => placeBinderCard(s, arg, slot));
+        notify(placed ? 'Saved to page ' + (Math.floor(slot / pocketsPerPage) + 1) : 'Pick another empty pocket.');
+      }
+      openBinder('saved', Math.floor(slot / pocketsPerPage));
+      break;
+    }
+    case 'place': {
+      if (!u.arranging || u.binderTab !== 'saved') break;
+      const current = state.settings.binderCards[n];
+      let landed = false;
+      if (!u.moving || u.moving === current) {
+        u.moving = u.moving ? null : current;
+      } else {
+        const move = await change(s => placeBinderCard(s, u.moving, n));
+        if (move) {
+          u.lastMove = move;
+          landed = true;
+          cue('correct');
+          notify(move.swapped ? 'Cards swapped!' : 'Card moved!');
+        }
+        u.moving = null;
+      }
+      draw();
+      const pocket = main.querySelector('[data-act="place/' + n + '"]');
+      if (landed) pocket?.classList.add('landed');
+      pocket?.focus({preventScroll:true});
+      break;
+    }
+    case 'undo-move': {
+      if (!u.lastMove) break;
+      const undone = await change(s => undoBinderMove(s, u.lastMove));
+      if (undone) u.binderPage = Math.floor(u.lastMove.source / pocketsPerPage);
+      u.moving = null;
+      u.lastMove = null;
+      draw();
+      notify(undone ? 'Move undone' : 'The cards have changed.');
+      break;
+    }
+    case 'keep': {
+      const scroll = main.scrollTop;
+      const saved = await change(s => toggleBinderCard(s, arg));
+      if (saved === undefined) break;
+      draw();
+      main.scrollTop = scroll;
+      main.querySelector('[data-act="' + CSS.escape(action) + '"]')?.focus({preventScroll:true});
+      notify(saved ? 'Saved in Binder · Protected from sales' : 'Removed from Binder · Still in All cards');
+      break;
+    }
+    case 'auto-sell': {
+      const revision = state.revision;
+      modal(autoSellOptions(state.settings), async () => {
+        if (revision !== state.revision) return notify('Your settings changed. Check Auto Sell again.');
+        const tiers = [...dialog.querySelectorAll('[data-sell-tier]:checked')].map(el => el.dataset.sellTier);
+        if (!tiers.length) return;
+        await change(s => {
+          s.settings.autoToss = false;
+          s.settings.autoSellTiers = tiers;
+        });
+        draw();
+        notify('Auto Sell on · +1 point per sold card');
+      }, state.settings.autoSellTiers.length ? 'Save choices' : 'Turn on Auto Sell');
+      break;
+    }
+    case 'stop-selling':
+      dialog.close();
+      await change(s => {
+        s.settings.autoToss = false;
+        s.settings.autoSellTiers = [];
+      });
+      draw();
+      notify('Auto Sell is off');
+      break;
     case 'toss-one':
     case 'review-extras': {
       const rows = key === 'toss-one' ? [{ id: u.card, count: 1 }] : commonExtras(state);
@@ -470,7 +584,7 @@ async function act(action, button) {
         const points = await change(s => rows.reduce((total, row) =>
           total + tossCopies(s, row.id, row.count), 0));
         draw();
-        notify('+' + points + (points === 1 ? ' point' : ' points') + ' · Extras tossed');
+        notify('+' + points + (points === 1 ? ' point' : ' points') + ' · Extras sold');
       });
       break;
     }
@@ -875,7 +989,7 @@ async function act(action, button) {
       else if (key === 'results-play') {
         if (state.session) resume();
         else begin('learn');
-      } else route('collection');
+      } else openBinder();
       break;
     case 'card':
       u.fromBinder = u.page === 'my-binder';
@@ -1066,6 +1180,10 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target,
     id = el.dataset.field;
+  if (el.hasAttribute('data-sell-tier')) {
+    dialog.querySelector('[data-act=confirm]').disabled = !dialog.querySelector('[data-sell-tier]:checked');
+    return;
+  }
   if (el.id === 'import') {
     try {
       const file = el.files[0];

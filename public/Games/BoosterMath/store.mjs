@@ -46,7 +46,13 @@ export async function transaction(edit, revision) {
         if (!valid(state)) throw Error('Progress could not be saved.');
         // Keep the v1 record readable in older, still open offline tabs.
         const {journey, ...save}=state;
-        table.put({...save,settings:{...save.settings,journey:savedJourney(journey)}}, 'player');
+        save.settings = {...save.settings, journey:savedJourney(journey)};
+        // Older tabs reject a reveal containing a sold card the player doesn't own.
+        if (save.reveal?.items.some(item => item.tossed && !save.owned[item.id])) {
+          save.settings.saleReveal = { opened: save.opened, reveal: save.reveal };
+          save.reveal = null;
+        }
+        table.put(save, 'player');
       } catch (e) {
         error = e;
         tx.abort();

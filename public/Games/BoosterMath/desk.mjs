@@ -260,8 +260,8 @@ export function deskHome(s) {
     <dialog data-window="showcase" aria-label="Card display">
       <h2>Card display</h2>
       <div class="desk-display">${showcase(s)}</div>
-      <p>Star a card in My Cards to put it on display.</p>
-      <button type="button" data-act="collection">My Cards</button>
+      <p>Star a card in your Binder to put it on display.</p>
+      <button type="button" data-act="my-binder">Binder</button>
       <button type="button" data-desk="close">Close</button>
     </dialog>
     <dialog data-window="style" aria-label="Style my desk">

@@ -181,6 +181,8 @@ for (const engine of [chromium, webkit]) {
         await award.locator('[value=open]').tap();
         await p.locator('.opening').waitFor();
         await act('all');
+        await p.locator('.results .binder-choice').first().tap();
+        await p.locator('.results .binder-choice[aria-pressed=true]').first().waitFor();
         await act('results-album');
         await p.locator('.album-card').first().waitFor();
       } else await keep();

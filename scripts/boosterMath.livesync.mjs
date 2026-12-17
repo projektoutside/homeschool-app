@@ -23,6 +23,7 @@ const shot = async (p, name) => {
     });
 };
 const click = async (p, id) => {
+  if (id === 'collection' && !await p.locator('[data-act="collection"]:visible').count()) await click(p, 'my-binder');
   await p.locator('[data-act="' + id + '"]').first().click();
   await p.waitForFunction(
     () => document.querySelector('#shell')?.getAttribute('aria-busy') !== 'true',

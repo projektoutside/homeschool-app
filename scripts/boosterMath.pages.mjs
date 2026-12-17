@@ -103,7 +103,7 @@ for (const engine of [chromium, webkit, firefox]) {
       }
     };
     await p.goto(url);
-    await sel('collection').waitFor({timeout:25000});
+    await sel('my-binder').waitFor({timeout:25000});
     await p.evaluate(async () => {
       await (await import('./store.mjs')).transaction(s => {
         s.owned = Object.fromEntries(Array.from({length: 28}, (_, i) =>
@@ -111,6 +111,9 @@ for (const engine of [chromium, webkit, firefox]) {
       });
     });
     await p.reload();
+    await hit(sel('my-binder'));
+    await index(0,0);
+    await checkViewports('empty');
     await hit(sel('collection'));
     await index(0);
     await checkViewports('album');
@@ -164,6 +167,15 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.locator('.card-reader').waitFor();
     await hit(sel('collection'));
     await hit(sel('my-binder'));
+    await index(0,0);
+    await hit(sel('binder-tab/all'));
+    await checkViewports('picks');
+    for (let page = 0; page < 4; page++) {
+      if (page) await hit(sel('binder-page/' + page));
+      for (let id = 28 - page * 9; id >= Math.max(1,20 - page * 9); id--)
+        await hit(sel('keep/base1-' + id));
+    }
+    await hit(sel('binder-tab/saved'));
     await checkViewports('binder');
     await p.emulateMedia({ reducedMotion:'reduce' });
     const before = await p.evaluate(() => window.turns.length);
@@ -180,8 +192,27 @@ for (const engine of [chromium, webkit, firefox]) {
     await hit(sel('binder-return'));
     await index(3,1);
     assert.equal(await p.evaluate(() => window.turns.length), before);
+    await hit(sel('arrange-binder'));
+    await hit(sel('place/27'));
+    await hit(sel('new-page'));
+    await index(4,0);
+    await hit(sel('place/44'));
+    await index(4,1);
+    await hit(sel('place/44'));
+    await hit(sel('page-picker'));
+    await hit(p.locator('.page-map [data-act="binder-page/0"]'));
+    await hit(sel('place/0'));
+    assert.match(await sel('place/0').getAttribute('aria-label'), /^#1 ·/);
+    await hit(sel('undo-move'));
+    await index(4,1);
+    await hit(sel('arrange-done'));
+    assert.equal(await sel('card/base1-1').count(), 1);
+    await hit(sel('new-page'));
+    await hit(sel('page-picker'));
+    await hit(sel('remove-empty-page'));
+    await index(4,1);
     assert.deepEqual(errors, []);
-    console.log(engine.name(), '3×3 pages, swipes, reverse turns, keyboard, reduced motion, reader and page position passed');
+    console.log(engine.name(), '3×3 pages, swipes, keyboard, reader, cross-page moves, swaps, undo and empty pages passed');
   } finally {
     await browser.close();
   }

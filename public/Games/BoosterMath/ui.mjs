@@ -19,7 +19,7 @@ import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
-import { badges, quests, commonExtras, extraCopies } from './progress.mjs';
+import { badges, quests, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
 import {weeklyView, bonusDesign, avatarArt} from './adventure-view.mjs';
 import { marketLine } from './card-market.mjs';
 import { currentQuestion } from './math.mjs';
@@ -97,14 +97,14 @@ export function navigation(page, s) {
   return [
     ['home', 'Home'],
     ['packs', 'Packs'],
-    ['collection', 'My Cards'],
+    ['collection', 'Binder'],
     ['map', 'Map'],
     ['quests', 'Quests'],
   ]
     .map(([id, name]) =>
       btn(
         `${navArt(id)}${name}${id === 'packs' && s.packs.length ? '<span class="ready">' + s.packs.length + '</span>' : ''}`,
-        id,
+        id === 'collection' ? 'my-binder' : id,
         page === id ? 'active' : '',
         page === id ? 'aria-current="page"' : '',
       ),
@@ -361,10 +361,10 @@ function productDetail(s, id) {
    locked
      ? `<b>${s.solved} / ${p.unlock} questions solved</b>${progress(s.solved, p.unlock, 'Unlock progress')}`
      : empty
-       ? '<b>All cards saved to My Cards!</b>'
+       ? '<b>Pack added to your collection!</b>'
        : `<b>${escapeText(set.name)} · Pack ${opened + 1} of ${p.count}</b>${progress(opened, p.count, 'Opened packs')}`
  }
- ${s.reveal ? btn('Resume opening', 'resume', 'gold wide') : locked ? btn(s.session ? 'Resume round' : 'Play to unlock', 'play', 'gold wide') : empty ? btn('My Cards', 'collection', 'gold wide') : btn(opened ? 'Open next pack' : p.count > 1 ? 'Open first pack' : 'Open pack', 'open-product/' + id, 'gold wide')}
+ ${s.reveal ? btn('Resume opening', 'resume', 'gold wide') : locked ? btn(s.session ? 'Resume round' : 'Play to unlock', 'play', 'gold wide') : empty ? btn('Binder', 'my-binder', 'gold wide') : btn(opened ? 'Open next pack' : p.count > 1 ? 'Open first pack' : 'Open pack', 'open-product/' + id, 'gold wide')}
  </section></div>`;
 }
 function setChoices(s, set) {
@@ -561,9 +561,14 @@ function reveal(s, u) {
       heading(
         'Pack results',
         escapeText(set.name),
-        tossed ? (v.items.length - tossed) + ' kept · ' + tossed + ' auto-tossed · +' + tossed + ' pts' : v.items.length + ' cards saved to your album.',
+        tossed ? (v.items.length - tossed) + ' kept · ' + tossed + ' sold · +' + tossed + ' pts' : v.items.length + ' cards collected. Tap + Binder to save your picks.',
       ) +
-      `<div class="results" data-series="${set.id}">${v.items.map((i) => '<div>' + cardFace(cardById[i.id]) + marketLine(cardById[i.id]) + '<small class="' + (i.isNew ? 'new' : '') + '">' + (i.isNew ? 'New!' : i.tossed ? 'Tossed +1' : 'Duplicate') + '</small></div>').join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
+      `<div class="results" data-series="${set.id}">${v.items.map(i => {
+        const card = cardById[i.id];
+        const status = i.tossed ? 'Sold +1' : i.isNew ? 'New!' : 'Duplicate';
+        return `<div>${cardFace(card)}${marketLine(card)}<small class="${i.isNew ? 'new' : ''}">${status}</small>
+          ${i.tossed ? '' : binderChoice(s, card, 'result')}</div>`;
+      }).join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
       (v.completed
         ? row('Set complete!', '+' + rules.completionXP + ' XP')
         : '') +
@@ -573,7 +578,7 @@ function reveal(s, u) {
         : product && !u.productFromStash
         ? btn('Back to ' + product.name, 'results-product', 'wide')
         : btn('Back to Stash', 'results-stash', 'wide')) +
-      btn('My Cards', 'results-album', 'gold wide') +
+      btn('Binder', 'results-album', 'gold wide') +
       btn('Continue learning', 'results-play', 'wide') +
       (s.packs.length ? btn('Open another earned pack', 'another', 'wide') : '')
     );
@@ -589,7 +594,7 @@ function reveal(s, u) {
     </div>` +
     (v.flipped
       ? `<div class="pull" role="status"><strong>${escapeText(rarityLabel(c) || 'Unrated')}</strong>
-         <span>${item.isNew ? 'New discovery' : item.tossed ? 'Auto-tossed +1' : 'Duplicate'} · #${escapeText(c.num)}</span>
+         <span>${item.isNew ? 'New discovery' : item.tossed ? 'Sold +1' : 'Duplicate'} · #${escapeText(c.num)}</span>
          ${marketLine(c, 'pull')}<small>${escapeText(cardSourceText(c))}</small></div>`
       : '<div class="pull waiting">Tap the card or swipe to flip</div>') +
     btn(
@@ -636,14 +641,27 @@ export function albumGrid(s, u) {
   return cardGrid(s, u, filtered);
 }
 function cardGrid(s, u, filtered, binder = false) {
-  if (!filtered.length) return '<p class="empty-pocket">No matching cards.</p>';
-  const perPage = 9;
+  if (!filtered.length && !binder) return '<p class="empty-pocket">No matching cards.</p>';
+  const perPage = pocketsPerPage;
+  const savedPage = binder && (!u.binderTab || u.binderTab === 'saved');
+  const arranging = savedPage && u.arranging;
+  const picking = binder && u.pickSlot != null;
+  const hasCards = savedPage && Object.keys(s.owned).length > 0;
   const last = Math.max(0, Math.ceil(filtered.length / perPage) - 1);
   const page = Math.min((binder ? u.binderPage : u.albumPage) || 0, last);
   const paging = binder ? 'binder-page/' : 'album-page/';
   const cards = filtered.slice(page * perPage, (page + 1) * perPage);
+  if (savedPage) while (cards.length < perPage) cards.push(null);
   const grid = cards
-    .map((c) => {
+    .map((c, index) => {
+      const slot = page * perPage + index;
+      if (!c) {
+        if (!hasCards) return '<div class="empty-slot" aria-hidden="true"></div>';
+        const locked = arranging && !u.moving;
+        return btn('<span>+</span>' + (!index && !arranging ? 'Add card' : ''),
+          (arranging ? 'place/' : 'pick-slot/') + slot, 'empty-slot add-slot',
+          'aria-label="Empty pocket ' + (index + 1) + '" ' + (locked ? 'disabled' : ''));
+      }
       const own = s.owned[c.id];
       const rarity = rarityLabel(c);
       const favorite = s.favorites.includes(c.id);
@@ -655,8 +673,9 @@ function cardGrid(s, u, filtered, binder = false) {
           (binder ? '<span class="binder-print">' + escapeText(setById[c.series].code + ' · #' + c.num) + '</span>' : '') +
           marketLine(c) +
           `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${favorite ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
-        'card/' + escapeText(c.id),
-        'album-card ' + (own ? '' : 'unowned'),
+        arranging ? 'place/' + slot : (picking ? 'choose-print/' : 'card/') + escapeText(c.id),
+        'album-card ' + (own ? '' : 'unowned') + (arranging && u.moving === c.id ? ' moving' : '') +
+          (savedPage ? ' kept' : ''),
         'aria-label="' +
           escapeText(
             '#' +
@@ -669,8 +688,9 @@ function cardGrid(s, u, filtered, binder = false) {
           ) +
           '"',
       );
-      if (!binder) return card;
+      if (!binder || savedPage || picking) return card;
       return `<div class="pocket">${card}
+        ${binderChoice(s, c, 'pin')}
         ${btn(icon('star') + ' ×' + own.count, 'protect/' + escapeText(c.id), 'protect',
           'aria-pressed="' + favorite + '" aria-label="Favorite ' + escapeText(c.name) + ' · ' + own.count + ' copies"')}
       </div>`;
@@ -687,62 +707,137 @@ function cardGrid(s, u, filtered, binder = false) {
         <div class="album">${grid}${empty}</div>
         <template>
           <div class="facing-page" inert>
-            ${behind.map(c => `<div class="book-art ${s.owned[c.id] ? '' : 'unowned'}">${cardFace(c)}</div>`).join('')}
+            ${behind.map(c => c ? `<div class="book-art ${s.owned[c.id] ? '' : 'unowned'}">${cardFace(c)}</div>` : '<div class="empty-slot"></div>').join('')}
           </div>
         </template>
       </section>
     </div>
     <div class="album-pages">
       ${btn(glyph('back') + 'Back', paging + (page - 1), 'page-back', page ? 'aria-label="Previous page"' : 'disabled')}
-      ${btn('↻ Retry images', 'retry-images', 'retry-images')}
-      <span role="status" aria-atomic="true">
-        <i class="spread" data-side="${side}" aria-hidden="true"></i>
-        ${page + 1} / ${last + 1}
-      </span>
+      ${btn(savedPage ? '↻' : '↻ Retry images', 'retry-images', 'retry-images', 'aria-label="Retry images" title="Retry images"')}
+      ${savedPage ? btn((page + 1) + ' / ' + (last + 1) + ' ▾', 'page-picker', 'pick-page',
+        'aria-label="Choose page · ' + (page + 1) + ' of ' + (last + 1) + '" aria-haspopup="dialog"') :
+        `<span role="status" aria-atomic="true"><i class="spread" data-side="${side}" aria-hidden="true"></i>
+          ${page + 1} / ${last + 1}</span>`}
       ${btn((page % 2 ? 'Flip' : 'Next') + glyph('next'), paging + (page + 1), 'page-next',
         page < last ? 'aria-label="Next page"' : 'disabled')}
     </div>`;
 }
 function binderData(s, u) {
   const ids = Object.keys(s.owned).reverse();
+  const saved = s.settings.binderCards.filter(Boolean);
   const extras = commonExtras(s);
   const count = extras.reduce((sum, row) => sum + row.count, 0);
-  const tab = u.binderTab || 'all';
-  const shown = tab === 'stars' ? s.favorites : tab === 'extras' ? extras.map(row => row.id) : ids;
-  return { ids, count, tab, shown };
+  const tab = u.binderTab || 'saved';
+  const picked = new Set(saved);
+  const shown = u.pickSlot != null ? ids.filter(id => !picked.has(id))
+    : tab === 'stars' ? s.favorites : tab === 'extras' ? extras.map(row => row.id)
+    : tab === 'all' ? ids : s.settings.binderCards;
+  return { ids, saved, count, tab, shown };
 }
+
+function binderChoice(s, card, style) {
+  const saved = s.settings.binderCards.includes(card.id);
+  const action = saved ? 'Remove from binder' : 'Add to binder';
+  const label = style === 'pin' ? (saved ? glyph('check') : '+')
+    : style === 'result' ? (saved ? '✓ Saved' : '+ Binder') : action;
+  return btn(label, 'keep/' + escapeText(card.id), 'binder-choice ' + style,
+    `aria-pressed="${saved}" aria-label="${action} · ${escapeText(card.name)}" title="${action}"`);
+}
+
 export function binderGrid(s, u, { ids, tab, shown } = binderData(s, u)) {
-  if (shown.length) return cardGrid(s, u, shown.map(id => cardById[id]), true);
+  if (shown.length || tab === 'saved')
+    return cardGrid(s, u, shown.map(id => id ? cardById[id] : null), true);
+  if (u.pickSlot != null)
+    return `<div class="binder-empty">${icon('collection')}<p>All your cards are saved. Use Arrange to move them.</p>
+      ${btn('Back to Binder', 'cancel-pick', 'gold')}</div>`;
+  const text = tab === 'stars' ? 'Tap a star to protect a favorite.'
+    : tab === 'extras' ? 'No extra Commons to sell.' : 'Open a pack to find your first cards.';
   return `<div class="binder-empty">${icon(tab === 'stars' ? 'star' : 'collection')}
-    <p>${tab === 'stars' ? 'Tap the star on a card to keep every copy.' : tab === 'extras' ? 'No extra Commons to toss.' : 'Open a pack to fill your binder.'}</p>
+    <p>${text}</p>
     ${!ids.length ? btn('Find a pack', 'packs', 'gold') : btn('Show all cards', 'binder-tab/all')}
   </div>`;
 }
+
 function myBinder(s, u) {
   const data = binderData(s, u);
-  const { ids, tab, count } = data;
-  const tabs = [['all', 'All', ids.length], ['stars', 'Stars', s.favorites.length], ['extras', 'Extras', count]];
-  const auto = s.settings.autoToss;
+  const { ids, tab, count, saved } = data;
+  const tabs = [['saved', 'Saved', saved.length], ['all', 'All cards', ids.length],
+    ['stars', 'Stars', s.favorites.length], ['extras', 'Extras', count]];
+  const auto = s.settings.autoSellTiers.length > 0 || s.settings.autoToss;
+  const picking = u.pickSlot != null;
+  const arranging = u.arranging && tab === 'saved';
+  const tabsBar = `<div class="binder-tabs" role="group" aria-label="Binder pages">
+      ${tabs.map(([key, label, n]) => btn(label + '<small>' + n + '</small>', 'binder-tab/' + key, '', 'aria-pressed="' + (tab === key) + '"')).join('')}
+    </div>`;
+  const autoButton = btn('Auto Sell <span>' + (auto ? 'On' : 'Off') + '</span>', 'auto-sell', 'auto-sell',
+    'aria-haspopup="dialog" data-enabled="' + auto + '" aria-label="Auto Sell · ' + (auto ? 'On' : 'Off') + '"');
+  const addPage = btn('+ Page', 'new-page', 'new-page', 'aria-label="Add a new binder page"');
+  let tools;
+  if (arranging) {
+    tools = `<div class="binder-rule">
+      ${btn('Undo', 'undo-move', '', u.lastMove ? '' : 'disabled')}${addPage}
+      ${btn('Done', 'arrange-done', 'gold')}
+    </div>
+    <p class="binder-tip" role="status">${u.moving ? escapeText(cardById[u.moving].name) + ' · Tap a pocket to move or swap.' : 'Tap a card to move it. Swipe or tap the page number.'}</p>`;
+  } else if (picking) {
+    tools = `<div class="binder-rule"><b>Pick a card for page ${Math.floor(u.pickSlot / pocketsPerPage) + 1}</b>
+      ${btn('Cancel', 'cancel-pick')}</div>`;
+  } else {
+    const help = !ids.length ? btn('Find packs', s.summons.length ? 'stash' : 'packs', 'gold')
+      : tab === 'saved' && saved.length ? btn('Arrange', 'arrange-binder') + addPage
+      : tab === 'extras' && count ? btn('Sell ' + count + ' extra Common' + (count === 1 ? '' : 's') + ' · +' + count, 'review-extras', 'gold')
+      : `<b>${tab === 'saved' ? 'Tap a pocket to add a card.' :
+          tab === 'extras' ? 'Extra Commons · 1 point each' : 'Tap + to save a card.'}</b>`;
+    tools = tabsBar + `<div class="binder-rule">${help}${autoButton}</div>`;
+  }
   return `<div class="binder-tools"><div class="binder-heading">
-      ${btn(glyph('back'), 'collection', 'binder-back', 'aria-label="Back to My Cards"')}
-      <div><h1>My Binder</h1><small>★ ${s.journey.points.toLocaleString('en-US')} points</small></div>
+      <div><h1>${picking ? 'All cards' : 'Binder'}</h1><small>★ ${s.journey.points.toLocaleString('en-US')} points</small></div>
+      ${arranging || picking ? '' : btn('Sets', 'collection', 'binder-sets', 'aria-label="Browse card sets"')}
       ${albumSize.controls()}
     </div>
-    <div class="binder-tabs" role="group" aria-label="Binder pages">
-      ${tabs.map(([key, label, n]) => btn(label + ' · ' + n, 'binder-tab/' + key, '', 'aria-pressed="' + (tab === key) + '"')).join('')}
-    </div>
-    <div class="binder-rule">
-      <div><b>Extra Commons</b><small>+1 point each. First copies and ★ cards stay.</small></div>
-      ${btn('Auto-toss ' + (auto ? 'on' : 'off'), 'auto-toss', 'auto-toss', 'aria-pressed="' + auto + '"')}
-    </div>
-    ${tab === 'extras' && count ? btn('Review ' + count + (count === 1 ? ' extra' : ' extras') + ' · +' + count + ' pts', 'review-extras', 'wide gold') : ''}
+    ${tools}
     </div>
     <div id="grid" data-size="${albumSize.value}">${binderGrid(s, u, data)}</div>`;
 }
 
+export function pagePicker(s, u) {
+  const slots = s.settings.binderCards;
+  return `<section class="page-picker"><h2>Go to a page</h2>
+    <div class="page-map">${Array.from({length:binderPages(slots)}, (_, index) => {
+      const cells = Array.from({length:pocketsPerPage}, (_, pos) => {
+        const id = slots[index * pocketsPerPage + pos];
+        return '<i class="' + (id ? id === u.moving ? 'moving' : 'filled' : '') + '"></i>';
+      }).join('');
+      return btn('<span aria-hidden="true">' + cells + '</span>Page ' + (index + 1),
+        'binder-page/' + index, '', 'aria-current="' + (u.binderPage === index ? 'page' : 'false') + '"');
+    }).join('')}</div>
+    ${btn('+ New page', 'new-page', 'wide gold')}
+    ${!u.moving && canRemovePage(slots, u.binderPage) ? btn('Remove empty page ' + (u.binderPage + 1), 'remove-empty-page', 'wide') : ''}
+  </section>`;
+}
+
+export function autoSellOptions(settings) {
+  const active = settings.autoSellTiers.length > 0;
+  const choices = active ? settings.autoSellTiers : ['common'];
+  return `<section class="sale-options">
+    <h2>Auto Sell</h2>
+    ${settings.autoToss ? '<p>Now selling extra Commons only. Changing this also sells first copies.</p>' : ''}
+    <p>Sell <b>every new pull</b> you choose below, <b>even your first copy</b>. Each earns 1 point.</p>
+    <fieldset><legend>Sell these rarities</legend>
+      ${Object.entries(saleTiers).map(([tier, name]) =>
+        `<label><input type="checkbox" data-sell-tier="${tier}" ${choices.includes(tier) ? 'checked' : ''}>
+          <span class="sale-dot ${tier}"></span>${name}${tier === 'common' ? ' · Weak' : ''}</label>`).join('')}
+    </fieldset>
+    <p class="ultra-note">Ultra Rare+ includes special cards like illustration and secret rares.</p>
+    <p>Binder picks, stars and cards you already own are safe. Sales can’t be undone.</p>
+    ${active || settings.autoToss ? btn('Turn off Auto Sell', 'stop-selling', 'wide') : ''}
+  </section>`;
+}
+
 export function tossPreview(rows) {
   const count = rows.reduce((n, row) => n + row.count, 0);
-  return `<h2>Toss ${count} extra ${count === 1 ? 'copy' : 'copies'}?</h2>
+  return `<h2>Sell ${count} extra ${count === 1 ? 'copy' : 'copies'}?</h2>
     <p>Keep at least one of each card. Get <b>+${count} ${count === 1 ? 'point' : 'points'}</b>. This can’t be undone.</p>
     <div class="toss-preview">${rows.map(({ id, count }) => {
       const c = cardById[id];
@@ -759,7 +854,7 @@ function collection(s, u) {
   const started = sets.filter((set) => set.cards.some((c) => s.owned[c.id]));
   const binders = (started.length > 1 && !u.archive
       ? select(
-          'My binders',
+          'Started sets',
           'binder',
           [
             ['', 'Go to a started set'],
@@ -792,10 +887,10 @@ function collection(s, u) {
       <select data-field="selected" aria-label="Card set">${options(setChoices(s, set), set.id)}</select>
     </label>`;
   return (
-    `<section class="album-tools" aria-label="My Cards controls">
+    `<section class="album-tools" aria-label="Card set controls">
       <div class="album-top">
-        <div><h1>My Cards</h1><small>${unique(s).toLocaleString('en-US')} collected</small></div>
-        ${btn('Binder', 'my-binder', 'album-gallery', 'aria-label="My Binder"')}
+        <div><h1>Sets</h1><small>${unique(s).toLocaleString('en-US')} collected</small></div>
+        ${btn('Binder', 'my-binder', 'album-gallery', 'aria-label="Binder"')}
         ${btn('Gallery', 'prints', 'album-catalog', 'aria-label="Browse all in Card Gallery"')}
         ${albumSize.controls()}
       </div>
@@ -924,7 +1019,7 @@ function detail(s, u) {
   const back = u.fromBinder ? 'binder-return' : 'collection';
   return `<article class="card-reader">
     <header>
-      ${btn(glyph('back'), back, 'reader-back', 'aria-label="Back to ' + (u.fromBinder ? 'My Binder' : 'My Cards') + '"')}
+      ${btn(glyph('back'), back, 'reader-back', 'aria-label="Back to ' + (u.fromBinder ? 'Binder' : 'Sets') + '"')}
       <div><h1>${escapeText(c.name)}</h1><small>${escapeText(set.name)} · #${escapeText(c.num)}</small></div>
       ${flipButton(u.showBack)}
       ${btn(icon('star'), 'favorite', 'protect', 'aria-pressed="' + starred + '" aria-label="Favorite" ' + (own ? '' : 'disabled'))}
@@ -947,7 +1042,8 @@ function detail(s, u) {
         ${btn(glyph('zoom') + 'Full view', 'inspect-card')}
         ${set.id === 'archive' ? '' : btn(photoIds.has(c.id) ? 'Edit image' : 'Add image', 'photo')}
       </div>
-      ${extraCopies(s, c.id) ? btn('Toss one extra · +1 point', 'toss-one', 'wide') : ''}
+      ${own ? `<div class="reader-actions">${binderChoice(s, c, 'detail')}
+        ${extraCopies(s, c.id) ? btn('Sell extra · +1', 'toss-one') : ''}</div>` : ''}
     </div>
   </article>`;
 }
