@@ -1,5 +1,5 @@
 import { saveKey } from './save-slot.mjs';
-import { furniture, ornaments, shortcuts, sprite, roomBackground, starterProps, walls } from './desk-art.mjs';
+import { furniture, ornaments, pieceArt, shortcuts, sprite, roomBackground, starterProps, walls } from './desk-art.mjs';
 import { icon, showcase } from './collectibles.mjs';
 import { escapeText, setById } from './library.mjs';
 import { ballStyles, boosterTier, productFor, rules } from './catalog.mjs';
@@ -125,14 +125,14 @@ function animateProp(button) {
 }
 
 function piece(item, resume, rewards) {
-  const { id, name, action, rect, path, ball } = item;
+  const { id, name, action, ball } = item;
   const style = ball && ballStyles.find(b => b.counter === id);
   const label = ball ? style.name : id === 'play' && resume ? 'Play · Resume' : name;
   const group = ball ? 'counter' : menus.has(id) ? 'shortcut' : 'prop';
   const command = group === 'prop' ? '' : `data-act="${ball ? 'summon/' + style.id : action}"`;
   const art = item.luck && !item.classic ? '<span class="prop-fx">' + propArt(item,'room') + '</span>' : ball
     ? `<span class="ball-count">${counterBall(id)}<b aria-hidden="true"></b></span>`
-    : sprite(rect, path) + (item.plate || '');
+    : pieceArt(item, 'desk');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
     <span class="piece-art">${art}${item.classic ? propEffect(item) : ''}</span>
     ${id === 'quests' && rewards ? '<span class="quest-ready">' + rewards + '</span>' : ''}

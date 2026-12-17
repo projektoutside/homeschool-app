@@ -2,7 +2,7 @@ import { saveKey } from './save-slot.mjs';
 import { cue, readGuide, stopGuideVoice, unlock } from './audio.mjs';
 import { ballStyles, productFor } from './catalog.mjs';
 import { icon } from './collectibles.mjs';
-import { display, shortcuts, sprite } from './desk-art.mjs';
+import { display, pieceArt, shortcuts } from './desk-art.mjs';
 import { ballArt } from './desk-shop.mjs';
 import { propFor } from './luck.mjs';
 import { gymStage } from './run-rules.mjs';
@@ -88,8 +88,8 @@ export function guidePrompt(desk) {
 }
 
 function shortcut(id) {
-  const {rect, path, plate = ''} = id === display.id ? display : shortcuts.find(item => item.id === id);
-  return `<span class="practice-icon" style="aspect-ratio:${rect[2]}/${rect[3]}">${sprite(rect, path)}${plate}</span>`;
+  const item = id === display.id ? display : shortcuts.find(item => item.id === id);
+  return `<span class="practice-icon" style="aspect-ratio:${item.rect[2]}/${item.rect[3]}">${pieceArt(item, 'guide')}</span>`;
 }
 const pack = () => productArt(productFor('booster'), ball.boosters[0].sets[0]);
 const hero = '<span class="campus-master"></span>';

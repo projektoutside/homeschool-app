@@ -181,9 +181,36 @@ button.room-piece {
   filter: drop-shadow(0 0 2px #ffb700) drop-shadow(0 0 5px #ff6413ae) drop-shadow(0 5px 6px #100307bb);
 }
 .room-piece[data-piece='play'] .piece-art {
-  filter: drop-shadow(0 0 3px #edff00) drop-shadow(0 0 8px #74ff00) drop-shadow(0 4px 6px #190b00b3);
+  filter: none;
+  border-radius: 50%;
+  box-shadow: 0 4px 4px #301100a6, 0 6px 10px #39210059, 0 0 5px #fff95e, 0 0 15px #c4ff12bf;
 }
 .room-piece[data-piece='play'] { border-radius: 50%; }
+.play-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.play-cap {
+  transform-origin: 50% 44%;
+  transition: transform .2s ease-out;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .room-piece[data-piece='play']:hover .play-cap { transform: translateY(-1.5%); }
+}
+.room-piece[data-piece='play']:active .play-cap {
+  transform: translateY(4%) scale(.986);
+  transition-duration: .07s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play-glint { animation: play-glint 5s ease-in-out infinite; transform-origin: 49px 29px; }
+}
+@keyframes play-glint {
+  0%, 35%, 100% { opacity: .25; transform: scale(.66); }
+  15% { opacity: 1; transform: scale(1.16); }
+}
 .room-piece[data-piece='lamp'] .piece-art {
   filter: drop-shadow(0 0 9px #fd925798);
 }
@@ -254,7 +281,7 @@ button.room-piece {
 }
 button.room-piece:active:enabled { transform: none; }
 collector-desk:not([editing]) .room-piece.prop:active .piece-art { filter: brightness(1.24); }
-.room-piece:not(.prop):active .piece-art { transform: scale(.94); }
+.room-piece:not(.prop, [data-piece='play']):active .piece-art { transform: scale(.94); }
 .ball-count {
   display: block;
   position: absolute;

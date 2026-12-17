@@ -1,3 +1,5 @@
+import { playButton } from './play-button.mjs';
+
 // The supplied portrait is an atlas. Coordinates are in its original 1086 × 1448 space.
 export const walls = [
   { id: 'studio', name: 'Studio', paint: 'linear-gradient(135deg,#40393f,#1c233c)' },
@@ -25,7 +27,12 @@ export function sprite(rect, path, cls = '') {
   return `<i aria-hidden="true" class="room-sprite ${cls}" style="${crop(rect)};${path ? 'clip-path:' + shape(rect, path) : ''}"></i>`;
 }
 
-// Fixed menu buttons use the portrait's anchors and built-in labels.
+export function pieceArt(item, scope) {
+  if (item.id === 'play') return playButton(scope);
+  return sprite(item.rect, item.path) + (item.plate || '');
+}
+
+// Fixed menu buttons use the portrait's anchors.
 export const shortcuts = [
   { id: 'shop', name: 'Poke Shop', action: 'shop', rect: [58,56,204,177],
     path: '58,206 76,182 88,180 80,140 68,144 68,127 86,86 134,84 138,72 145,63 158,57 170,57 184,62 194,72 199,83 217,83 242,119 241,134 228,136 227,180 244,183 261,205 245,231 78,232' },
@@ -37,8 +44,7 @@ export const shortcuts = [
     plate: sprite([850,452,188,140], '850,564 868,538 1018,538 1036,564 1018,590 871,590') },
   { id: 'binder', name: 'My Cards', action: 'collection', rect: [73,951,230,223],
     path: '74,1144 96,1116 144,1114 135,1099 119,1071 98,1055 98,1026 85,1001 95,977 110,971 118,971 125,963 205,951 219,958 240,989 246,1008 269,1059 265,1072 262,1096 238,1114 280,1116 301,1142 280,1171 96,1172' },
-  { id: 'play', name: 'Play', action: 'play', rect: [409,941,266,247],
-    path: '542,942 578,946 611,958 640,978 662,1005 673,1036 674,1071 664,1108 644,1141 613,1168 578,1184 540,1187 504,1181 471,1167 444,1145 421,1113 410,1081 410,1045 419,1012 438,985 465,963 503,947' },
+  { id: 'play', name: 'Play', action: 'play', rect: [409,941,266,247] },
   { id: 'dex', name: 'Pokedex · Card Gallery', action: 'prints', rect: [789,943,227,231],
     path: '790,1145 810,1117 850,1115 820,1078 822,1063 843,1040 849,1001 865,971 880,964 884,950 895,944 979,959 998,972 1002,991 985,1048 977,1079 949,1115 990,1116 1014,1144 994,1171 809,1172' },
 ];
