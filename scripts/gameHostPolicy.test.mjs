@@ -7,6 +7,19 @@ import {
   getGameHostPolicyForRoute,
 } from '../src/utils/gameHostPolicy.ts';
 
+import { isCurrentGameMessage } from '../src/utils/iframeLifecycle.ts';
+
+test('only the current frame on the Hub origin can send game commands', () => {
+  const frame = {};
+  const origin = 'https://localhost';
+  const message = { source: frame, origin };
+  assert.equal(isCurrentGameMessage(message, frame, origin), true);
+  assert.equal(isCurrentGameMessage(message, {}, origin), false);
+  assert.equal(isCurrentGameMessage({ ...message, origin: 'https://other.example' }, frame, origin), false);
+  assert.equal(isCurrentGameMessage({ source: null, origin }, null, origin), false);
+  assert.equal(isCurrentGameMessage({ source: frame, origin: 'null' }, frame, 'null'), false);
+});
+
 const LEGACY_IFRAME_ALLOW = 'autoplay; fullscreen; camera; microphone; geolocation';
 const LEGACY_IFRAME_SANDBOX = 'allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-top-navigation';
 const ANIMAL_CHAMPION_IFRAME_ALLOW = 'microphone';

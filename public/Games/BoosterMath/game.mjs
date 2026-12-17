@@ -1485,6 +1485,16 @@ dialog.addEventListener('close', () => {
   refreshEnergy();
   if (state) scheduleAdvance();
 });
+function useOfflineLibrary() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return false;
+  // Play delivers the native library. A second browser cache can serve an old game after an update.
+  try {
+    return !window.parent.Capacitor?.isNativePlatform?.();
+  } catch {
+    // An unrelated embedding site cannot expose its parent window.
+    return true;
+  }
+}
 try {
   setUpRoom();
   await refreshPhotos().catch(() =>
@@ -1492,9 +1502,9 @@ try {
   );
   await sync();
   if (state.reveal || state.session || state.journey.run) resume();
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
+  if (useOfflineLibrary())
     navigator.serviceWorker
-      .register('./sw.js', { scope: './' })
+      .register('./sw.js', { scope: './', updateViaCache: 'none' })
       .catch(() => {});
 } catch {
   main.textContent =

@@ -412,6 +412,21 @@ async function mobileAndHost() {
       await p.locator('.answer').first().waitFor();
       console.log(engine.name() + ' touch, rotation and resume passed.');
       if (engine === chromium) {
+        const native = await browser.newPage();
+        try {
+          await native.addInitScript(() => {
+            window.Capacitor = { isNativePlatform: () => true };
+            navigator.serviceWorker.register = () => {
+              window.attemptedWebCache = true;
+              return Promise.resolve();
+            };
+          });
+          await native.goto(url);
+          await pageIs(native, 'home');
+          assert.equal(await native.evaluate(() => window.attemptedWebCache), undefined);
+        } finally {
+          await native.close();
+        }
         await p.goto(new URL('auth', root).href);
         await p.getByRole('button', { name: 'Play as Guest' }).click();
         await p.waitForURL((u) => !u.pathname.endsWith('/auth'));

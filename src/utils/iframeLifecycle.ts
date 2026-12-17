@@ -2,6 +2,13 @@ export const IFRAME_HOST_LIFECYCLE_MESSAGE = 'LAHS_HOST_LIFECYCLE';
 
 export type IframeHostLifecyclePhase = 'pause' | 'prepare-unload' | 'resume';
 
+// A frame can navigate away while retaining the same WindowProxy.
+export const isCurrentGameMessage = (
+  event: Pick<MessageEvent, 'source' | 'origin'>,
+  frame: Window | null | undefined,
+  origin: string,
+) => Boolean(frame && event.source === frame && origin !== 'null' && event.origin === origin);
+
 type LifecycleOptions = {
   origin?: string;
   reason?: string;

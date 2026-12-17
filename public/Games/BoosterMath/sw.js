@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '91';
+const cacheName = prefix + '92';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -121,7 +121,7 @@ self.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {
       const cache = await caches.open(cacheName);
-      await cache.addAll(files.map((f) => new URL(f, root).href));
+      await cache.addAll(files.map((f) => new Request(new URL(f, root), { cache: 'reload' })));
       // Always have the summon wrappers, even for a first draw offline.
       const manifest = await cache.match(new URL('asset-library.json', root).href);
       const { assets } = await manifest.json();

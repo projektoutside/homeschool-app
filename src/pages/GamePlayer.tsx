@@ -11,7 +11,7 @@ import { useManagerConfig } from '../hooks/useManagerConfig';
 import { supabase } from '../lib/supabase';
 import { getGameHostPolicy } from '../utils/gameHostPolicy';
 import { loadWordShopPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
-import { teardownIframeElement, teardownIframeElementWhenDisconnected } from '../utils/iframeLifecycle';
+import { isCurrentGameMessage, teardownIframeElement, teardownIframeElementWhenDisconnected } from '../utils/iframeLifecycle';
 import { GAME_STAMINA_COST, getSecondsUntilNextRecharge } from '../utils/stamina';
 import { resumeIframeRuntime, syncIframeSoundSettings } from '../utils/iframeRuntime';
 import { connectWorksheetDocumentActions } from '../utils/worksheetDocuments';
@@ -352,7 +352,7 @@ const GamePlayer: React.FC = () => {
 
     useEffect(() => {
         const handleGameMessage = (event: MessageEvent) => {
-            if (!iframeRef.current?.contentWindow || event.source !== iframeRef.current.contentWindow) {
+            if (!iframeRef.current || !isCurrentGameMessage(event, iframeRef.current.contentWindow, window.location.origin)) {
                 return;
             }
 
@@ -456,7 +456,7 @@ const GamePlayer: React.FC = () => {
                 return;
             }
 
-            if (isCarKingGame && message?.type === 'CAR_KING_GARAGE' && event.origin === window.location.origin
+            if (isCarKingGame && message?.type === 'CAR_KING_GARAGE'
                 && message.gameId === currentGameId && message.sessionId === pointsSessionId && user?.id && message.userId === user.id
                 && typeof message.requestId === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(message.requestId)) {
                 const frame = iframeRef.current;
@@ -481,7 +481,7 @@ const GamePlayer: React.FC = () => {
             const zooRequest = isAnimalChampionGame && message?.type === 'ANIMAL_ZOO_REQUEST';
             if (((isWordPuzzleGame && message?.type === WORD_SHOP_REQUEST) || zooRequest)
                 && message.gameId === currentGameId
-                && (!zooRequest || (user?.id && message.userId === user.id)) && event.origin === window.location.origin
+                && (!zooRequest || (user?.id && message.userId === user.id))
                 && typeof message.requestId === 'string' && message.requestId.length <= 80
                 && message.sessionId === pointsSessionId
                 && (message.action === 'list' || (message.action === 'buy' && typeof message.itemId === 'string')
