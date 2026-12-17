@@ -22,6 +22,7 @@ import { navArt } from './desk-art.mjs';
 import { badges, quests, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
 import {weeklyView, bonusDesign, avatarArt} from './adventure-view.mjs';
 import { marketLine } from './card-market.mjs';
+import { finishFor, isShowcase } from './card-reveal.mjs';
 import { currentQuestion } from './math.mjs';
 import {
   icon,
@@ -535,11 +536,37 @@ function unlocked(s, u) {
     )
   );
 }
-function reveal(s, u) {
+function packResults(v, set) {
+  const sold = v.items.filter(i => i.tossed).length;
+  const count = v.items.length;
+  const summary = [sold ? `${count - sold} kept · ${sold} sold · +${sold} pts` : count + ' cards',
+    v.xp && '+' + v.xp + ' XP', v.completed && 'Set complete! +' + rules.completionXP + ' XP'].filter(Boolean);
+  return `<section class="pack-board" data-count="${count}">
+    <header><div><small>Pack results</small><h1>${escapeText(set.name)}</h1></div>
+      <strong>${summary.join(' · ')}</strong></header>
+    <div class="result-stage">
+      <div class="results" data-series="${set.id}">${v.items.map(i => {
+        const card = cardById[i.id];
+        const kind = finishFor(card.id);
+        const status = i.tossed ? 'Sold +1' : i.isNew ? 'New!' : 'Duplicate';
+        return `<div class="result-slot" data-finish="${kind}" data-id="${escapeText(i.id)}">
+          <div class="result-origin"><div class="result-flight"><div class="result-turn">
+            ${cardFace(card, isShowcase(kind))}
+          </div></div></div>
+          <div class="result-info"><small class="${i.tossed ? 'sold' : i.isNew ? 'new' : ''}">${status}</small>${marketLine(card)}</div>
+        </div>`;
+      }).join('')}</div>
+      <template class="result-back">${cardBack(set.id)}</template>
+    </div>
+    <footer>
+      ${btn(icon('collection') + 'Binder', 'results-album', 'gold')}
+      ${btn(icon('home') + 'Home', 'results-home')}
+    </footer>
+  </section>`;
+}
+function reveal(s) {
   const v = s.reveal,
-    tossed = v.items.filter(i => i.tossed).length,
     product = productFor(v.product),
-    remaining = v.summoned && s.summons.find(p => p.product === v.product && p.pack === v.pack),
     set = setById[v.pack],
     item = v.items[v.index],
     c = cardById[item.id];
@@ -556,32 +583,7 @@ function reveal(s, u) {
       btn('Tear open', 'tear', 'gold wide') +
       btn('Skip to results', 'all', 'link')
     );
-  if (v.phase === 'results')
-    return (
-      heading(
-        'Pack results',
-        escapeText(set.name),
-        tossed ? (v.items.length - tossed) + ' kept · ' + tossed + ' sold · +' + tossed + ' pts' : v.items.length + ' cards collected. Tap + Binder to save your picks.',
-      ) +
-      `<div class="results" data-series="${set.id}">${v.items.map(i => {
-        const card = cardById[i.id];
-        const status = i.tossed ? 'Sold +1' : i.isNew ? 'New!' : 'Duplicate';
-        return `<div>${cardFace(card)}${marketLine(card)}<small class="${i.isNew ? 'new' : ''}">${status}</small>
-          ${i.tossed ? '' : binderChoice(s, card, 'result')}</div>`;
-      }).join('')}</div>${setStrip(set, s)}${product ? '' : row('Round XP', v.xp)}` +
-      (v.completed
-        ? row('Set complete!', '+' + rules.completionXP + ' XP')
-        : '') +
-      (v.summoned
-        ? (remaining ? btn('Open next pack · ' + remaining.left, 'next-summon', 'wide') : '') +
-          btn('Back to Stash', 'results-stash', 'wide')
-        : product && !u.productFromStash
-        ? btn('Back to ' + product.name, 'results-product', 'wide')
-        : btn('Back to Stash', 'results-stash', 'wide')) +
-      btn('Binder', 'results-album', 'gold wide') +
-      btn('Continue learning', 'results-play', 'wide') +
-      (s.packs.length ? btn('Open another earned pack', 'another', 'wide') : '')
-    );
+  if (v.phase === 'results') return packResults(v, set);
   const card = v.flipped ? cardFace(c, true) : cardBack(set.id);
   const last = v.index === v.items.length - 1;
   return (
@@ -606,7 +608,7 @@ function reveal(s, u) {
       v.flipped ? 'next-card' : 'flip',
       'gold wide',
     ) +
-    btn('Reveal all', 'all', 'link')
+    (last && v.flipped ? '' : btn('Skip to results', 'all', 'link'))
   );
 }
 const check = (name, id, value) =>
@@ -724,7 +726,10 @@ function cardGrid(s, u, filtered, binder = false) {
     </div>`;
 }
 function binderData(s, u) {
-  const ids = Object.keys(s.owned).reverse();
+  const owned = Object.keys(s.owned).reverse();
+  const ids = u.packPicks?.length
+    ? [...new Set([...u.packPicks.filter(id => Object.hasOwn(s.owned, id)), ...owned])]
+    : owned;
   const saved = s.settings.binderCards.filter(Boolean);
   const extras = commonExtras(s);
   const count = extras.reduce((sum, row) => sum + row.count, 0);
@@ -739,8 +744,7 @@ function binderData(s, u) {
 function binderChoice(s, card, style) {
   const saved = s.settings.binderCards.includes(card.id);
   const action = saved ? 'Remove from binder' : 'Add to binder';
-  const label = style === 'pin' ? (saved ? glyph('check') : '+')
-    : style === 'result' ? (saved ? '✓ Saved' : '+ Binder') : action;
+  const label = style === 'pin' ? (saved ? glyph('check') : '+') : action;
   return btn(label, 'keep/' + escapeText(card.id), 'binder-choice ' + style,
     `aria-pressed="${saved}" aria-label="${action} · ${escapeText(card.name)}" title="${action}"`);
 }
@@ -1224,7 +1228,7 @@ export function screen(s, u) {
     case 'unlocked':
       return unlocked(s, u);
     case 'reveal':
-      return reveal(s, u);
+      return reveal(s);
     case 'prints':
       if (u.dex === 'packs') return `<div class="dex-packs">${packGallery(s, true)}</div>`;
       return (

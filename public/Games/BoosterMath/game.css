@@ -1065,14 +1065,7 @@ dialog form,
     height: 32px;
   }
 }
-.results {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 108px), 1fr));
-  align-items: start;
-  gap: 12px 8px;
-}
-.album-card,
-.results > div {
+.album-card {
   background: #0b1137b3;
   padding: 0;
   border: 0;
@@ -1081,8 +1074,7 @@ dialog form,
   min-width: 0;
   text-align: center;
 }
-.album-card > small,
-.results > div > small {
+.album-card > small {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1102,13 +1094,6 @@ dialog form,
 }
 .album-card.unowned > small {
   color: #bdcbea;
-}
-.results > div > .new {
-  color: var(--cyan);
-}
-
-#shell:has(.results) main {
-  gap: 9px;
 }
 .avatars button {
   border-radius: 10px;
@@ -1361,9 +1346,6 @@ dialog form,
     padding-inline: max(32px, (100% - 950px)/2);
   }
 
-  .results {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
   .trail {
     display: grid;
     grid-template-columns: 1fr 1fr;

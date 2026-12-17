@@ -68,7 +68,7 @@ import { showGuide, guidePrompt } from './guide.mjs';
 import { deskDock, setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
 import { playSummon } from './summon.mjs';
 import { bindOpening } from './pack-opening.mjs';
-import { presentCard, readyCard } from './card-reveal.mjs';
+import { presentCard, presentPack, readyCard } from './card-reveal.mjs';
 import {adventureController} from './adventure-controller.mjs';
 import {badges} from './progress.mjs';
 const $ = (id) => document.getElementById(id),
@@ -156,12 +156,13 @@ function scheduleAdvance() {
 }
 function draw() {
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
-  const focus=['campus','leaders','gym','board','finish'].includes(u.page);
   if (
     (u.page === 'round' && !state.session) ||
     (u.page === 'reveal' && !state.reveal)
   )
     u.page = 'home';
+  const focus = ['campus','leaders','gym','board','finish'].includes(u.page) ||
+    (u.page === 'reveal' && state.reveal.phase === 'results');
   const root = $('shell');
   root.dataset.page = u.page;
   for(const slot of ['sleeve','wall','effect','display']) root.dataset[slot]=state.journey.equipped[slot]||'';
@@ -313,8 +314,8 @@ function resetAlbum() {
     filters: false,
   });
 }
-function openBinder(tab = 'saved', page = 0) {
-  Object.assign(u, { binderTab:tab, binderPage:page, pickSlot:null, arranging:false, moving:null, lastMove:null });
+function openBinder(tab = 'saved', page = 0, packPicks = []) {
+  Object.assign(u, { binderTab:tab, binderPage:page, packPicks, pickSlot:null, arranging:false, moving:null, lastMove:null });
   route('my-binder');
 }
 async function chooseSet(id) {
@@ -609,7 +610,6 @@ async function act(action, button) {
         else if (key === 'stash-product') openProduct(s, arg, Math.random, photoIds);
         else openSummon(s, n, Math.random, photoIds);
       });
-      u.productFromStash = key === 'stash-product';
       resume();
       break;
     case 'summon': {
@@ -842,7 +842,6 @@ async function act(action, button) {
       break;
     case 'open-product':
       await change((s) => openProduct(s, arg, Math.random, photoIds));
-      u.productFromStash = false;
       resume();
       break;
     case 'packs':
@@ -952,45 +951,31 @@ async function act(action, button) {
       });
       draw();
       break;
-    case 'all':
+    case 'all': {
+      const v = state.reveal;
+      if (!v || v.phase === 'results') break;
+      const start = v.index + Number(v.flipped);
+      // The cards and sales were committed on opening. Only animate unseen pulls.
       await change((s) => {
-        if (s.reveal) s.reveal.phase = 'results';
+        s.reveal.phase = 'results';
       });
       draw();
+      await presentPack(main, start, state.settings, () => hostPaused);
       break;
-    case 'next-summon':
-    case 'results-stash':
-    case 'results-product':
-    case 'results-album':
-    case 'results-play':
-    case 'another':
-      if (key === 'results-product') u.product = state.reveal.product;
-      await change((s) => {
-        if (s.reveal?.phase === 'results') {
-          const previous = s.reveal;
-          if (key === 'results-album') {
-            resetAlbum();
-            if (s.reveal.pack === 'archive') u.archive = true;
-            else s.selected = s.reveal.pack;
-          }
-          s.reveal = null;
-          if (key === 'next-summon' && previous.summoned) {
-            const index = s.summons.findIndex(p => p.pack === previous.pack && p.product === previous.product);
-            openSummon(s, index, Math.random, photoIds);
-          }
-        }
+    }
+    case 'results-home':
+    case 'results-album': {
+      if (state.reveal?.phase !== 'results') break;
+      const picks = await change(s => {
+        const { pack, items } = s.reveal;
+        if (key === 'results-album' && pack !== 'archive') s.selected = pack;
+        s.reveal = null;
+        return items.filter(i => !i.tossed).map(i => i.id);
       });
-      if (key === 'next-summon') resume();
-      else if (key === 'results-stash') {
-        route('home');
-        showStash(state);
-      } else if (key === 'results-product') route('product');
-      else if (key === 'another') await takePack(state.packs[0].id);
-      else if (key === 'results-play') {
-        if (state.session) resume();
-        else begin('learn');
-      } else openBinder();
+      if (key === 'results-home') route('home');
+      else openBinder(picks.length ? 'all' : 'saved', 0, picks);
       break;
+    }
     case 'card':
       u.fromBinder = u.page === 'my-binder';
       u.card = arg;

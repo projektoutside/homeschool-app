@@ -91,11 +91,122 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await page.locator('.reveal-stage canvas').count(),0);
     await act('all');
     assert.equal(await page.locator('.results .card-face').count(),10);
+    assert.equal(await page.locator('.dealing, .pack-light, .results .card-back').count(),0);
     const final = await read();
     assert.deepEqual(final.owned,original.owned);
     assert.deepEqual(final.summons,original.summons);
+    const checkResults = async count => {
+      const buttons = page.locator('#shell button:visible');
+      assert.deepEqual(await buttons.allTextContents(), ['Binder','Home']);
+      for (const [width,height] of sizes) {
+        await page.setViewportSize({width,height});
+        const fits = await page.locator('.pack-board').evaluate(board => {
+          const cards = [...board.querySelectorAll('.result-origin')].map(el => el.getBoundingClientRect());
+          const bottom = board.querySelector('footer').getBoundingClientRect();
+          const top = board.querySelector('header').getBoundingClientRect();
+          return bottom.bottom <= innerHeight + 1 && cards.every((box,i) => {
+            const prev = cards[i-1];
+            return box.width > 48 && box.left >= 0 && box.right <= innerWidth + 1 &&
+              box.top >= top.bottom && box.bottom <= bottom.top &&
+              (!prev || (box.top >= prev.bottom || box.left >= prev.right));
+          }) && cards.length;
+        });
+        assert.equal(fits,count,`Pack layout at ${width}×${height}`);
+      }
+    };
+    await checkResults(10);
+    await act('results-home');
+    assert.equal((await read()).reveal,null);
+
+    // Replay this isolated pack with motion. Observe the actual sequence, including
+    // the direction changes before a rare reveal and the displayed close-up size.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const restore = async reveal => {
+      await page.evaluate(async v => (await import('./store.mjs')).transaction(s => {
+        s.reveal = v;
+      }), reveal);
+      await page.reload();
+      await page.locator('[data-act=all]').waitFor();
+    };
+    await restore(original.reveal);
+    await page.evaluate(() => {
+      const turns = window.packTest = {order:[], special:[], backs:0, signs:[], widths:[]};
+      const observe = new MutationObserver(() => {
+        const board = document.querySelector('.dealing');
+        if (!board) return;
+        observe.disconnect();
+        turns.backs = board.querySelectorAll('.card-back').length;
+        const slots = [...board.querySelectorAll('.result-slot')];
+        const frame = () => {
+          if (!board.matches('.dealing')) return;
+          const i = slots.findIndex(slot => slot.matches('.flipping'));
+          if (i >= 0 && turns.order.at(-1) !== i) turns.order.push(i);
+          if (slots[i]?.matches('.spotlit')) {
+            if (turns.special.at(-1) !== i) turns.special.push(i);
+            const flight = slots[i].querySelector('.result-flight');
+            const matrix = new DOMMatrix(getComputedStyle(flight).transform);
+            const angle = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+            if (i===3 && Math.abs(angle)>1 && turns.signs.at(-1)!==Math.sign(angle))
+              turns.signs.push(Math.sign(angle));
+            if (!flight.querySelector('.card-back') && getComputedStyle(flight.querySelector('.card-face')).opacity === '1')
+              turns.widths[i] = Math.max(turns.widths[i] || 0, flight.getBoundingClientRect().width);
+          }
+          requestAnimationFrame(frame);
+        };
+        frame();
+      });
+      observe.observe(document.querySelector('main'), {childList:true});
+    });
+    await act('all');
+    const turns = await page.evaluate(() => window.packTest);
+    assert.equal(turns.backs,10);
+    assert.deepEqual(turns.order,[0,1,2,3,4,5,6,7,8,9]);
+    assert.deepEqual(turns.special,[3,4,5]);
+    assert.deepEqual(turns.signs.slice(0,6), [1,-1,1,-1,1,-1], 'three wiggles before a reveal');
+    for (const i of turns.special) assert.ok(turns.widths[i]>320 && turns.widths[i]<=390);
+    assert.deepEqual((await read()).owned,original.owned);
+    await act('results-album');
+    assert.equal((await read()).reveal,null);
+    assert.equal(await page.locator('.album-card').first().getAttribute('data-act'), 'card/'+original.reveal.items[0].id);
+
+    await restore({...original.reveal, phase:'reveal', index:2, flipped:true});
+    await page.locator('[data-act=all]').tap();
+    await page.locator('.spotlit').first().waitFor();
+    assert.equal(await page.locator('.results .card-back').count(),7);
+    await page.setViewportSize({width:844,height:390});
+    await page.touchscreen.tap(200,140);
+    await page.locator('#shell[aria-busy=false]').waitFor({timeout:1200});
+    assert.equal(await page.locator('.pack-light, .card-back').count(),0);
+    assert.ok(await page.locator('.result-flight, .result-turn').evaluateAll(els => els.every(el => !el.style.length)));
+    await act('results-home');
+    // Interrupt the five-card reveal with pricing offline. Results and both exits still work.
+    await page.route('https://api.tcgdex.net/v2/en/cards/base1-*', route => route.fulfill({
+      status:503, headers:{'Access-Control-Allow-Origin':'*'}, body:'',
+    }));
+    await page.evaluate(async () => {
+      const {openPack} = await import('./progress.mjs');
+      await (await import('./store.mjs')).transaction(s => {
+        s.packs.push({id:'base1',xp:50},{id:'base1',xp:0});
+        openPack(s,'base1',()=>0);
+      });
+    });
+    await page.reload();
+    await page.locator('[data-act=all]').tap();
+    await page.locator('.dealing').waitFor();
+    const saved = await read();
+    await page.reload();
+    await page.locator('.results').waitFor();
+    assert.equal(await page.locator('.dealing').count(),0);
+    await page.locator('.results card-market .quote').filter({hasText:'Unavailable'}).nth(4).waitFor();
+    await checkResults(5);
+    await act('results-home');
+    const home = await read();
+    assert.equal(home.reveal,null);
+    assert.deepEqual(home.packs,saved.packs);
+    assert.deepEqual(home.owned,saved.owned);
+    assert.equal(home.journey.points,saved.journey.points);
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'foil drag, six finishes, rotation, resume and reduced motion passed');
+    console.log(engine.name(),'foil drag, six finishes, ordered flips, spotlights, both exits, rotation, resume and reduced motion passed');
   } finally {
     await browser.close();
   }

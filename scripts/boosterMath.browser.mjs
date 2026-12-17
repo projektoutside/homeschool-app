@@ -210,6 +210,7 @@ async function mainJourney() {
     await capture(p, '14-results');
     assert.equal(await p.locator('.results .card-face').count(), 5);
     await click(p, 'results-album');
+    await click(p, 'collection');
     await capture(p, '15-album');
     assert.equal(
       await p.locator('[data-field=selected]').inputValue(),
@@ -333,9 +334,8 @@ async function mainJourney() {
       await click(p, 'next-card');
     }
     assert.equal(await p.locator('.results .card-face').count(), 10);
-    await click(p, 'results-product');
-    assert.equal(await p.locator('[data-act^="open-product/"]').count(), 0);
-    await click(p, 'home');
+    await click(p, 'results-home');
+    await pageIs(p, 'home');
     await click(p, 'play');
     await pageIs(p, 'campus');
     for (const asset of ['campus-portrait', 'campus-wide', 'campus-masters', 'math-gym', 'math-gym-wide',

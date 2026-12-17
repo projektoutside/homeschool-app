@@ -1,5 +1,5 @@
 import { rarityInfo, cardImageUrls } from './tcgdex.mjs';
-import { photoIds } from './library.mjs';
+import { photoIds, cardById } from './library.mjs';
 import { cue } from './audio.mjs';
 import { ease, glow, line, oval } from './summon-scene.mjs';
 import { quickOpening } from './pack-opening.mjs';
@@ -26,6 +26,8 @@ export function finishFor(id) {
   if (tier === 'ultra' || /triple rare|rare shining|character rare/i.test(label)) return 'prism';
   return tier === 'other' ? 'plain' : tier;
 }
+
+export const isShowcase = kind => ['prism','sun','supernova'].includes(kind);
 
 export function readyCard(stage, {items, index, flipped}) {
   if (flipped) {
@@ -198,4 +200,148 @@ export function presentCard(main, back, settings) {
   stage.classList.add('face-down');
   spin.style.transform='rotateY(180deg)';
   requestAnimationFrame(frame);
+}
+
+// Use the card's real pocket and the full-size landing area even after rotation.
+function flyToCenter(origin, target, amount) {
+  const from = origin.getBoundingClientRect();
+  const to = target.getBoundingClientRect();
+  if (!from.width) return '';
+  const dx = to.x - from.x + (to.width - from.width) / 2;
+  const dy = to.y - from.y + (to.height - from.height) / 2;
+  // Render at the close-up resolution and shrink into the slot, keeping the print sharp.
+  const scale = amount + (1 - amount) * from.width / to.width;
+  return `translate(-50%, -50%) translate3d(${dx * amount}px,${dy * amount}px,0) scale(${scale})`;
+}
+
+function drawShowcase(light, origin, kind, time, duration) {
+  const flight = origin.firstElementChild;
+  const charge = ease(time, 0, 760);
+  const up = ease(time, 700, 1250);
+  const down = ease(time, duration - 370, duration);
+  const travel = up - down;
+  const sway = sin(circle * 3 * Math.min(1, time / 760)) * (3 + 9 * charge);
+  const overshoot = .035 * sin(PI * ease(time, 1080, 1420));
+  const target = light.querySelector('.spot-target');
+  flight.style.transform = flyToCenter(origin, target, travel) +
+    ` rotateZ(${sway - 6 * sin(PI * up)}deg) scale(${1 + .12 * charge * (1 - up) + overshoot})`;
+  flight.style.setProperty('--charge', charge * (1 - down));
+  light.style.opacity = ease(time, 140, 895) * (1 - down);
+  light.querySelector('strong').style.opacity = ease(time, 1050, 1350);
+  const canvas = light.querySelector('canvas');
+  const t = (time - 705) / 1120;
+  if (t < 0 || t > 1) {
+    canvas.hidden = true;
+    return;
+  }
+  canvas.hidden = false;
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  const size = Math.min(1000, Math.round(target.clientHeight * 2));
+  if (canvas.width !== size) canvas.width = canvas.height = size;
+  burst(c,kind,finishes[kind],t);
+}
+
+// The saved reveal is already complete. This layer only plays it back.
+export async function presentPack(main, start, settings, paused) {
+  const board = main.querySelector('.pack-board');
+  if (!board || quickOpening(settings)) return;
+  const slots = [...board.querySelectorAll('.result-slot')].slice(start);
+  if (!slots.length) return;
+  const back = board.querySelector('.result-back').content;
+  const footer = board.querySelector('footer');
+  const light = document.createElement('div');
+  light.className = 'pack-light';
+  light.innerHTML = '<canvas hidden></canvas><div class="spot-target"></div><strong></strong>';
+  light.hidden = true;
+  board.querySelector('.result-stage').append(light);
+  const meter = document.createElement('div');
+  meter.className = 'pack-meter';
+  meter.innerHTML = '<span></span><small>Tap to finish</small>';
+  footer.append(meter);
+  const controller = new AbortController();
+  const finish = () => controller.abort();
+  const signal = controller.signal;
+  const highlighted = new Set();
+  let current = 0, clock = -290, last, opened = false;
+  const queue = slots.map(slot => {
+    const {finish:kind, id} = slot.dataset;
+    const turn = slot.querySelector('.result-turn');
+    const special = isShowcase(kind) && !highlighted.has(id);
+    if (special) highlighted.add(id);
+    slot.classList.add('pending');
+    turn.append(back.cloneNode(true));
+    return { slot, turn, kind, id, special, duration: special ? (kind === 'supernova' ? 2450 : 2210) : 195 };
+  });
+  function settle({slot,turn}) {
+    slot.classList.remove('pending','spotlit','flipping');
+    turn.querySelector('.card-back')?.remove();
+    turn.removeAttribute('style');
+    turn.parentElement.removeAttribute('style');
+  }
+  const progress = n => {
+    meter.firstElementChild.textContent = (start + n) + ' / ' + (start + slots.length);
+    meter.style.setProperty('--done', (start + n) / (start + slots.length));
+  };
+  board.classList.add('dealing');
+  board.querySelector('.results').setAttribute('aria-hidden','true');
+  progress(0);
+  board.addEventListener('click', finish, {signal});
+  document.addEventListener('keydown', e => {
+    if (!e.repeat && ['Escape','Enter',' '].includes(e.key)) {
+      e.preventDefault();
+      finish();
+    }
+  }, {signal});
+  try {
+    while (current < queue.length && !signal.aborted && board.isConnected) {
+      const now = await new Promise(requestAnimationFrame);
+      const delta = Math.min(60, now - (last ?? now));
+      last = now;
+      if (document.hidden || paused()) continue;
+      clock += delta;
+      if (clock < 0) continue;
+      const item = queue[current];
+      const {slot, turn, kind, special, id, duration} = item;
+      if (!slot.classList.contains('flipping')) {
+        slot.classList.add('flipping');
+        if (special) {
+          // A late frame from the previous flip must not eat the first wiggle.
+          clock = 0;
+          slot.classList.add('spotlit');
+          light.hidden = false;
+          light.style.setProperty('--spark', finishes[kind].color);
+          light.querySelector('strong').textContent = rarityInfo(id).label + ' · ' + cardById[id].name;
+          cue('card', {rate:.75, volume:.5});
+        }
+      }
+      const flip = special ? ease(clock, 740, 1260) : ease(clock, 0, duration);
+      if (special) drawShowcase(light, turn.closest('.result-origin'), kind, clock, duration);
+      turn.style.transform = `rotateY(${180 * (1 - flip)}deg) rotateX(${sin(PI * flip) * -7}deg)`;
+      turn.style.setProperty('--glint', (-110 + 220 * (special ? ease(clock,1080,1660) : flip)) + '%');
+      if (!opened && flip >= .5) {
+        opened = true;
+        // Swap faces edge-on. WebKit can show a mirrored back on nested 3D layers.
+        turn.querySelector('.card-back').remove();
+        progress(current + 1);
+        cue(special ? 'rare' : 'card', special
+          ? {rate: finishes[kind].rate, volume:.58}
+          : {rate: 1.11 + current * .035, volume:.29});
+      }
+      if (clock >= duration) {
+        settle(item);
+        light.hidden = true;
+        clock -= duration;
+        opened = false;
+        current++;
+      }
+    }
+  } finally {
+    finish();
+    for (const item of queue.slice(current)) settle(item);
+    board.classList.remove('dealing');
+    board.querySelector('.results').removeAttribute('aria-hidden');
+    meter.remove();
+    light.remove();
+  }
 }

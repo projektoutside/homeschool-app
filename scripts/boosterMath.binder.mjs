@@ -147,7 +147,8 @@ for (const engine of [chromium, webkit]) {
     await page.reload();
     await checkBack('.display-card .card-back');
     await tap('all');
-    await tap('results-stash');
+    await tap('results-home');
+    await tap('stash');
     assert.equal(await art.count(), 12);
     assert.equal(await sel('open-summon/4').locator('.stash-art b').innerText(), (data.summons[4].left - 1) + ' left');
     assert.equal((await progress()).opened, 2);
@@ -277,12 +278,12 @@ for (const engine of [chromium, webkit]) {
     const saved = await progress();
     assert.equal(saved.journey.points, 808);
     assert.equal(saved.owned['base1-43'].count, 1);
-    await tap('home');
+    await tap('results-home');
     await tap('play');
     await tap('subject/math');
     await tap('gym-map/0');
     await page.locator('#shell[data-page=gym]').waitFor();
-    assert.deepEqual((await progress()).reveal, saved.reveal);
+    assert.equal((await progress()).reveal, null);
     await tap('choose');
     await page.locator('#shell[data-page=choose]').waitFor();
     const resumed = await progress();
@@ -315,12 +316,13 @@ for (const engine of [chromium, webkit]) {
     await tap('stash-open/base1');
     assert.equal((await progress()).packs.length, 1, 'finish the first reveal before spending another pack');
     await tap('all');
-    await tap('home');
+    await tap('results-home');
     await tap('stash');
     await check('stash-one');
     await tap('stash-open/base1');
     await tap('all');
-    await tap('results-stash');
+    await tap('results-home');
+    await tap('stash');
     await emptyStash();
     await check('stash-empty');
     await page.reload();
@@ -339,7 +341,8 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await stash.locator('.summon-list button').count(), 1);
     await tap('stash-product/blister');
     await tap('all');
-    await tap('results-stash');
+    await tap('results-home');
+    await tap('stash');
     await emptyStash();
     assert.equal((await progress()).productOpens.blister, 3);
     // First-copy sales have no ownership entry. Restore the reveal without paying twice.
@@ -361,9 +364,10 @@ for (const engine of [chromium, webkit]) {
     await page.locator('.results').waitFor();
     assert.deepEqual((await progress()).reveal, first.reveal);
     assert.equal((await progress()).journey.points, first.journey.points);
-    assert.equal(await sel('keep/base1-45').count(), 0);
-    await tap('keep/base1-4');
     await tap('results-album');
+    assert.equal(await sel('keep/base1-45').count(), 0);
+    assert.equal(await page.locator('.album-card').first().getAttribute('data-act'), 'card/base1-4');
+    await tap('keep/base1-4');
     await tap('card/base1-4');
     await tap('keep/base1-4');
     assert.deepEqual((await progress()).owned, first.owned);

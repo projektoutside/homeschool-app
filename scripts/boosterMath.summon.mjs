@@ -118,7 +118,8 @@ for (const engine of [chromium, webkit]) {
     await p.locator('.results').waitFor();
     assert.equal(await p.locator('.results .card-face').count(),10);
     assert.equal(await p.locator('[data-act=next-summon]').count(), 0);
-    await act('results-stash');
+    await act('results-home');
+    await act('stash');
     assert.equal(await stash.locator('.summon-list button').count(), 0);
     await stash.locator('[data-desk=close]').tap();
     assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
@@ -181,10 +182,9 @@ for (const engine of [chromium, webkit]) {
         await award.locator('[value=open]').tap();
         await p.locator('.opening').waitFor();
         await act('all');
-        await p.locator('.results .binder-choice').first().tap();
-        await p.locator('.results .binder-choice[aria-pressed=true]').first().waitFor();
         await act('results-album');
-        await p.locator('.album-card').first().waitFor();
+        await p.locator('.binder-choice').first().tap();
+        await p.locator('.binder-choice[aria-pressed=true]').first().waitFor();
       } else await keep();
     }
     assert.deepEqual(errors,[]);

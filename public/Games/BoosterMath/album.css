@@ -220,7 +220,6 @@
 }
 #shell .auto-sell[data-enabled=true] { color: #afffdf; background: #17423e; border-color: #69eabd; }
 .auto-sell[data-enabled=true] span { background: #86f7ce; color: #10352d; }
-.binder-choice.result { padding: 3px; width: 100%; min-height: 39px; font-size: 14px; border-radius: 0 0 10px 10px; }
 #shell .binder-choice[aria-pressed=true] { background: linear-gradient(#1e7365, #084037); border-color: #6af7ca; color: #e4fff3; }
 .sale-options, .page-picker { display: grid; gap: 10px; text-align: left; min-width: 0; }
 .sale-options h2, .page-picker h2 { color: #ffe198; margin: 0; }
