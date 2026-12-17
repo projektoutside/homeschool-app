@@ -296,7 +296,7 @@
 .pocket .album-card { flex: 1; }
 .pocket-key { display: inline-flex; align-items: center; gap: 4px; }
 .pocket-key .symbol { width: 19px; height: 19px; }
-.pocket-key .symbol:first-child { color: #ffd575; }
+.pocket-key .symbol:first-child { color: #74ffa9; stroke-width: 3; }
 .pocket-key .symbol + .symbol { margin-left: 5px; }
 .move-rule b { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .move-rule button { flex: none; padding-inline: 9px; }

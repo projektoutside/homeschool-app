@@ -16,7 +16,7 @@ import {
 // Supplied card images and official TCGdex card images are the only artwork
 // rendered here. Keep names and numbers legible even without artwork.
 const paths = {
-  sell: 'M3 7a8 3 0 1 0 16 0 8 3 0 1 0-16 0M3 7v5c0 4 16 4 16 0V7M3 12v5c0 4 16 4 16 0v-5M8 10v4m6-4v4M8 16v3m6-3v3',
+  sell: 'M12 2v20M17.5 6.8C16.4 5.6 14.6 5 12 5c-3.2 0-5.3 1.4-5.3 3.5 0 5 10.6 2 10.6 7 0 2.1-2.1 3.5-5.3 3.5-2.4 0-4.5-.7-6-2.2',
   move: 'M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4',
   home: 'M3 11 12 3l9 8v10h-6v-7H9v7H3z',
   packs: 'M5 2h14v20H5zM5 5h14M5 19h14M12 8l3 4-3 4-3-4z',
