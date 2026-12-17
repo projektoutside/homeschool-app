@@ -16,14 +16,13 @@ body {
   position: absolute;
   background: linear-gradient(#0b0b1696, #0f1024ad 44%, #150e1d9c 82%, #080611ae);
 }
-#hud, #nav {
+#nav {
   background: linear-gradient(165deg, #211b23f7, #090c17fa 70%);
   border-color: #ffb854a3;
   box-shadow: 0 0 13px #ff781a45;
 }
-#hud .currency, #nav .active {
+#nav .active {
   background: linear-gradient(#351c14, #150e10);
-  color: #ffdd95;
   border: 1px solid var(--room-edge);
 }
 #nav button {
@@ -36,7 +35,6 @@ body {
   border-radius: 15px;
   box-shadow: inset 0 0 6px #e2662d88, 0 0 9px #ff641c81;
 }
-.gear .symbol { color: #ffbd60; }
 .nav-art {
   display: block;
   position: relative;
@@ -145,7 +143,7 @@ body dialog::backdrop { background: #050610c7; backdrop-filter: blur(4px); }
 #shell .viewer-body { background: radial-gradient(ellipse at 20% 20%, #533a33, transparent 60%), #0b0e19b8; }
 #shell .viewer-extra summary { color: var(--room-gold); }
 #shell [data-own][aria-pressed=true] { color: #281604; background: var(--room-gold); }
-#shell[data-contrast='true'] :is(.panel, .equation, .choice, .answer, .tile, .product-tile, #nav, #hud) {
+#shell[data-contrast='true'] :is(.panel, .equation, .choice, .answer, .tile, .product-tile, #nav) {
   background: #040508;
   color: white;
   border-color: white;

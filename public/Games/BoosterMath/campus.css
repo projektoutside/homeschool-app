@@ -4,7 +4,6 @@
   display: block;
   background: #060e2b;
 }
-#shell[data-page="campus"] :is(#hud, #nav) { display: none; }
 #shell[data-page="campus"] main {
   height: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)

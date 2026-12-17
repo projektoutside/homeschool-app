@@ -189,7 +189,6 @@ main:has(> .opening, > .reveal-stage) .heading h1 {
   max-width: none;
   background: radial-gradient(ellipse at 50% 25%, #253668 0%, #141839 54%, #080b1b 99%);
 }
-#shell:has(.pack-board) :is(#nav,#hud) { display: none; }
 #shell[data-page=reveal] main:has(> .pack-board) {
   grid-row: 1 / -1;
   overflow: clip;

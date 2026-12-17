@@ -626,6 +626,7 @@ async function bundledJourney() {
 
     const fixture = fresh();
     fixture.packs.push({ id: 'base1', xp: 50 });
+    await click(p, 'home');
     await click(p, 'settings');
     await p.locator('#import').setInputFiles({
       name: 'player.json',

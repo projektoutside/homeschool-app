@@ -50,7 +50,6 @@ import {
 } from './progress.mjs';
 import { transaction } from './store.mjs';
 import {
-  hud,
   navigation,
   screen,
   subjectPreview,
@@ -70,7 +69,7 @@ import {
 import { bindPageGestures, turnPage, animatePlacement } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
 import { showGuide, guidePrompt } from './guide.mjs';
-import { deskDock, setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
+import { setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
 import { playSummon } from './summon.mjs';
 import { bindOpening } from './pack-opening.mjs';
 import { presentCard, presentPack, readyCard } from './card-reveal.mjs';
@@ -168,7 +167,6 @@ function draw() {
     u.page = 'home';
   const focus = ['campus','leaders','gym','board','finish'].includes(u.page) ||
     (u.page === 'reveal' && state.reveal.phase === 'results');
-  const inBinder = u.page === 'my-binder' || (u.page === 'detail' && u.fromBinder);
   const root = $('shell');
   root.dataset.page = u.page;
   for(const slot of ['sleeve','wall','effect','display']) root.dataset[slot]=state.journey.equipped[slot]||'';
@@ -176,7 +174,6 @@ function draw() {
   root.dataset.quality = state.settings.quality;
   root.dataset.holo = state.settings.holo;
   root.dataset.contrast = state.settings.contrast;
-  $('hud').innerHTML = focus || inBinder ? '' : u.page === 'home' ? deskDock(state) : hud(state);
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
   if ((u.page === 'home' || u.page === 'my-binder') && Object.keys(state.owned).length)

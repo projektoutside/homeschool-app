@@ -12,20 +12,6 @@
   display: block;
   max-width: none;
 }
-#shell[data-page='home'] #nav {
-  display: none;
-}
-#shell[data-page='home'] #hud {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  container-type: size;
-  pointer-events: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
 #shell[data-page='home'] main {
   height: 100%;
   position: relative;
@@ -368,6 +354,7 @@ collector-desk:not([editing]) .room-piece.prop:active .piece-art { filter: brigh
   padding: 8px 15px;
 }
 .desk-dock {
+  pointer-events: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: clamp(310px, 85cqw, 380px);

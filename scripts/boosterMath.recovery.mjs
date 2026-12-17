@@ -107,6 +107,7 @@ try {
   await p.locator('.card-back').waitFor();
   await click(p, 'all');
   await click(p, 'results-album');
+  await click(p, 'home');
   await click(p, 'settings');
   const pending = p.waitForEvent('download');
   await click(p, 'export');

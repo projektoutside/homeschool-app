@@ -121,7 +121,7 @@ small {
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   position: relative;
   isolation: isolate;
   background:
@@ -137,75 +137,11 @@ small {
   flex: none;
   vertical-align: middle;
 }
-#hud {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: calc(6px + env(safe-area-inset-top)) 12px 7px;
-  background: #0a0e34ed;
-  border-bottom: 1px solid #7685a666;
+#shell:has(> #nav:not(:empty)) {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
-.player {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-align: left;
-  background: none;
-  border: 0;
-  padding: 0;
-  box-shadow: none;
-}
-
-.player > span {
-  min-width: 0;
-  max-width: 160px;
-  display: grid;
-}
-.player b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.player small {
-  font-size: 12px;
-}
-.currency {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: #1d2351;
-  border-radius: 24px;
-  padding: 5px 8px;
-
-  font-weight: 800;
-  color: #ffd474;
-  font-size: 14px;
-  white-space: nowrap;
-}
-.currency .symbol {
-  width: 18px;
-  height: 18px;
-  fill: #ffb14e;
-}
-.gem .symbol {
-  fill: #247afc;
-}
-.gem {
-  color: #91dfff;
-}
-.gear {
-  background: none;
-  border: 0;
-  font-size: 22px;
-  box-shadow: none;
-  padding: 0;
-  width: 44px;
-}
-.player progress {
-  height: 4px;
-  margin-top: 3px;
+#nav:empty {
+  display: none;
 }
 progress {
   display: block;
@@ -835,16 +771,6 @@ dialog form,
   }
 }
 @media (max-width: 425px) {
-  #hud {
-    gap: 4px;
-    padding-inline: 7px;
-  }
-  .currency {
-    padding-inline: 5px;
-  }
-  .player {
-    gap: 5px;
-  }
   .tiles .tile {
     padding-inline: 4px;
   }
@@ -1052,9 +978,6 @@ dialog form,
   height: 40px;
   border-radius: 50%;
   margin-inline: auto;
-}
-.player .medallion {
-  margin: 0;
 }
 .symbol-label {
   font-size: 12px;
@@ -1318,11 +1241,8 @@ dialog form,
   }
 }
 @media (min-width: 740px) and (min-height: 501px) {
-  #hud,
   #nav {
     padding-inline: clamp(24px, 5vw, 76px);
-  }
-  #nav {
     gap: 10px;
   }
   #nav button {

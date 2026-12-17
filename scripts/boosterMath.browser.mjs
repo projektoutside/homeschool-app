@@ -31,6 +31,7 @@ const pageIs = (p, name) =>
   p.locator('#shell[data-page="' + name + '"]').waitFor();
 const text = (p, sel) => p.locator(sel).innerText();
 async function capture(p, name) {
+  assert.equal(await p.locator('#hud, .player, .currency, .gear').count(), 0, name + ' should have no player bar');
   const current = p.viewportSize();
   if (output)
     await p.locator('#notice:not(:empty)').waitFor({ state: 'hidden' });
@@ -39,6 +40,7 @@ async function capture(p, name) {
     const m = await p.evaluate(() => {
       const main = document.querySelector('main');
       return {
+        top: main.getBoundingClientRect().top,
         documentWidth: document.documentElement.scrollWidth,
         documentHeight: document.documentElement.scrollHeight,
         mainOverflow: main.scrollHeight - main.clientHeight,
@@ -46,7 +48,7 @@ async function capture(p, name) {
       };
     });
     assert.ok(
-      m.documentWidth <= width + 1 &&
+      m.top <= 1 && m.documentWidth <= width + 1 &&
         m.documentHeight <= height + 1 &&
         m.wide <= 1,
       name + JSON.stringify(m),
@@ -163,6 +165,7 @@ async function mainJourney() {
     assert.equal(await wrong.isDisabled(), true);
     await capture(p, '08-retry');
     await click(p, 'solution');
+    await click(p, 'home');
     await click(p, 'settings');
     assert.equal(await p.locator('[data-field=autoAdvance]').isChecked(), true);
     await p.locator('[data-field=autoAdvance]').uncheck();
@@ -180,6 +183,7 @@ async function mainJourney() {
     await pageIs(p, 'round');
     assert.ok((await text(p, '.success')).includes('correct'));
     await p.locator('[data-act^="advance/"]').click();
+    await click(p, 'home');
     await click(p, 'settings');
     await p.locator('[data-field=autoAdvance]').check();
     await click(p, 'home');
@@ -249,6 +253,7 @@ async function mainJourney() {
     await capture(p, '18-quests');
     await click(p, 'achievements');
     await capture(p, '19-achievements');
+    await click(p, 'home');
     await click(p, 'profile');
     await click(p, 'dashboard');
     await capture(p, '20-dashboard');
@@ -267,6 +272,7 @@ async function mainJourney() {
     await click(p, 'depth/1');
     await solveRound(p, 5);
     assert.match(await text(p, 'h1'), /Practice complete/);
+    await click(p, 'home');
     await click(p, 'settings');
     await p.locator('[data-field=motion]').selectOption('reduced');
     await p.locator('[data-field=difficulty]').selectOption('2');
@@ -283,7 +289,7 @@ async function mainJourney() {
     await click(p, 'reset');
     await click(p, 'confirm');
     await pageIs(p, 'home');
-    assert.match(await text(p, '#hud'), /Explorer/);
+    assert.match(await text(p, '.desk-dock [data-act=profile]'), /Explorer/);
     assert.equal(await text(p, '.desk-points b'), '0');
     await click(p, 'settings');
     await p.locator('#import').setInputFiles({
@@ -294,7 +300,7 @@ async function mainJourney() {
     await click(p, 'confirm');
     await p.reload();
     await pageIs(p, 'home');
-    assert.match(await text(p, '#hud'), /River/);
+    assert.match(await text(p, '.desk-dock [data-act=profile]'), /River/);
     assert.equal(await text(p, '.desk-points b'), exported.journey.points.toLocaleString('en-US'));
     await click(p, 'settings');
     assert.equal(await p.locator('[data-field=difficulty]').inputValue(), '2');
@@ -421,7 +427,8 @@ async function mobileAndHost() {
           await launch.click();
         const frame = p.frameLocator('iframe[src*="BoosterMath"]');
         await frame.locator('.answer').first().waitFor({ timeout: 60000 });
-        await frame.locator('[data-act=settings]').click();
+        await frame.locator('#nav [data-act=home]').click();
+        await frame.locator('.desk-dock [data-act=settings]').click();
         await frame.locator('[data-act=exit]').click();
         await p.waitForURL((u) => !u.pathname.includes('play/booster-math'));
         console.log('Guest host /play/booster-math iframe and exit passed.');

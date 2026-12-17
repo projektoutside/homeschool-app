@@ -1,10 +1,4 @@
 /* One side of a spread fills the space between the tools and navigation. */
-#shell:is([data-page=my-binder],[data-page=detail]) #hud:empty { display: none; }
-#shell:is([data-page=my-binder],[data-page=detail]):has(> #hud:empty) {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-}
-#shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) main { grid-row: 2; }
-#shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #nav { grid-row: 3; }
 #shell:is([data-page=collection], [data-page=my-binder]) main {
   padding: 7px max(8px, (100% - 1040px) / 2) 8px;
   gap: 7px;
@@ -418,7 +412,7 @@
   background: #090c18f5;
 }
 .card-reader:has(.zoom) header { display: none; }
-#shell[data-page=detail]:has(.zoom) :is(#hud,#nav) { visibility: hidden; }
+#shell[data-page=detail]:has(.zoom) #nav { visibility: hidden; }
 #shell .card-reader .detail-art.zoom { grid-area: 1 / 1 / -1 / -1; cursor: zoom-out; }
 .card-reader .rarity-chip, .card-lightbox .rarity-chip { display: none; }
 .detail-art.zoom + .reader-info { display: none; }
@@ -520,7 +514,6 @@
   #shell .card-reader .detail-art { grid-area: 1 / 1 / -1 / 2; }
 }
 @media (max-height: 700px) {
-  #shell:is([data-page=collection],[data-page=detail]) #hud { display: none; }
   #shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #nav button { min-height: 42px; }
   #shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #nav .nav-art { display: none; }
   .binder-tools, .reader-info, .card-reader { gap: 5px; }

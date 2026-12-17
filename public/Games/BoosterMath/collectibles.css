@@ -249,12 +249,6 @@
   #shell:has(.reveal-stage, .opening) #nav button { min-height: 44px; }
 }
 @media (max-height: 380px) and (min-width: 500px) {
-  #shell:has(.reveal-stage, .opening) #hud { display: none; }
-  #shell:has(.reveal-stage, .opening) #nav { grid-row: 3; }
-  main:has(> .reveal-stage, > .opening) {
-    grid-row: 2;
-    padding-block: max(6px, env(safe-area-inset-top)) 6px;
-  }
   main:has(> .reveal-stage, > .opening) .heading small { margin-bottom: 2px; }
   main:has(> .reveal-stage) .pull { font-size: 14px; }
 }

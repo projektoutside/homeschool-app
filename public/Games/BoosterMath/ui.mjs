@@ -20,7 +20,7 @@ import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
 import { badges, quests, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
-import {weeklyView, bonusDesign, avatarArt} from './adventure-view.mjs';
+import {weeklyView, bonusDesign} from './adventure-view.mjs';
 import { cardBalances, cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
 import { currentQuestion } from './math.mjs';
@@ -81,17 +81,6 @@ const avatar = (i) =>
   icon(series[i].id) +
   '</i>';
 const mastery = (s, k) => s.stats[k].solved;
-export function hud(s) {
-  return (
-    btn(
-      `${s.journey.equipped.avatar?avatarArt(s.journey.equipped.avatar):avatar(s.avatar)}<span><b>${escapeText(s.name)}</b><small>Level ${levelOf(s.xp)} · ${s.xp % 100}/100 XP</small>${progress(s.xp % 100, 100, 'Level progress')}</span>`,
-      'profile',
-      'player',
-    ) +
-    `<span class="currency" aria-label="${s.streak} answer streak">${icon('streak')} ${s.streak}</span><span class="currency gem" aria-label="${s.gems} gems">${icon('gem')} ${s.gems}</span>` +
-    btn(icon('settings'), 'settings', 'gear', 'aria-label="Settings"')
-  );
-}
 export function navigation(page, s) {
   if (page === 'prints' || page === 'my-binder') page = 'collection';
   if (page === 'products' || page === 'product') page = 'packs';

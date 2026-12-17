@@ -28,7 +28,6 @@
   display: block;
   background: #061447;
 }
-#shell:is([data-page="gym"], [data-page="leaders"]) :is(#nav, #hud) { display: none; }
 #shell:is([data-page="gym"], [data-page="leaders"]) main {
   height: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)

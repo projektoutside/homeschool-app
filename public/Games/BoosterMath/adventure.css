@@ -2,9 +2,6 @@
 #shell:is([data-page='board'], [data-page='finish']) {
   display: block;
 }
-#shell:is([data-page='board'], [data-page='finish']) :is(#nav, #hud) {
-  display: none;
-}
 #shell:is(
     [data-page='choose'],
     [data-page='level'],
@@ -504,7 +501,6 @@
 .gem-orb.ghost svg {
   filter: hue-rotate(44deg) saturate(1.8) drop-shadow(0 0 7px #f3a1ff);
 }
-.player .gem-orb,
 .desk-dock .gem-orb,
 .desk-dock svg[width] {
   width: 32px;
@@ -1071,16 +1067,9 @@
   }
 }
 @media (max-height: 780px) {
-  #shell:is([data-page='choose'], [data-page='level']) #hud {
-    display: none;
-  }
   #shell:is([data-page='choose'], [data-page='level']) main {
-    grid-row: 2;
     height: auto;
-    padding-block: max(7px, env(safe-area-inset-top)) 7px;
-  }
-  #shell:is([data-page='choose'], [data-page='level']) #nav {
-    grid-row: 3;
+    padding-block: 7px;
   }
 }
 @media (max-height: 600px) {

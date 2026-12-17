@@ -177,7 +177,7 @@ export function updateDeskInventory(s, storeProps) {
   }
 }
 
-export function deskDock(s) {
+function deskDock(s) {
   return `<div class="desk-dock">
     <div class="desk-controls">
       <button type="button" data-act="profile" title="Player profile">${s.journey.equipped.avatar?avatarArt(s.journey.equipped.avatar):person}<span>${escapeText(s.name)}</span></button>
@@ -238,6 +238,7 @@ export function showStash(s, page = 0) {
 
 export function deskHome(s) {
   return `<collector-desk aria-label="Booster Math desk">
+    ${deskDock(s)}
     <div class="desk-plane">
       ${totalPoints(s.journey.points)}
       ${energyMeter}
@@ -351,9 +352,8 @@ class CollectorDesk extends HTMLElement {
     this.luckLabel = this.querySelector('.luck-readout');
     this.luckPreview = this.querySelector('.luck-preview');
     this.shop = this.querySelector('[data-window=shop]');
-    this.dock = document.querySelector('#hud .desk-dock');
+    this.dock = this.querySelector('.desk-dock');
     this.arrange = this.dock.querySelector('[data-desk=arrange]');
-    this.arrange.onclick = () => this.edit(true);
     this.editor = this.querySelector('.desk-edit-bar');
     this.styleBox = this.querySelector('[data-window=style]');
     this.selected = draft?.selected ?? (this.items.has('lamp') ? 'lamp' : 'figure');
@@ -756,6 +756,9 @@ class CollectorDesk extends HTMLElement {
     if (b.dataset.wallChoice) return this.changeWall(b.dataset.wallChoice);
     const command = b.dataset.desk;
     switch (command) {
+      case 'arrange':
+        this.edit(true);
+        break;
       case 'luck':
         this.openShop('props');
         break;
