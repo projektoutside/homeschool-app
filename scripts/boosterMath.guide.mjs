@@ -80,6 +80,7 @@ for (const engine of [chromium, webkit]) {
       await next();
     }
     await step('sum');
+    assert.match(await page.locator('.guide-copy').innerText(), /4 out of 5 right in 50 seconds/);
     await tap('[data-answer="4"]');
     await step('sum');
     assert.match(await page.locator('.guide-actions').innerText(), /Try again/);
@@ -124,6 +125,7 @@ for (const engine of [chromium, webkit]) {
     assert.ok((await lamp.boundingBox()).x < moved.x);
     await next();
     await step('luck');
+    assert.match(await page.locator('.guide-copy').innerText(), /Pikachu display adds \+3% Luck/);
     await next();
     await step('ready');
     await next();

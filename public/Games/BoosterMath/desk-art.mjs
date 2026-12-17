@@ -1,4 +1,3 @@
-import { luckyProps } from './luck.mjs';
 // The supplied portrait is an atlas. Coordinates are in its original 1086 × 1448 space.
 export const walls = [
   { id: 'studio', name: 'Studio', paint: 'linear-gradient(135deg,#40393f,#1c233c)' },
@@ -44,21 +43,42 @@ export const shortcuts = [
     path: '790,1145 810,1117 850,1115 820,1078 822,1063 843,1040 849,1001 865,971 880,964 884,950 895,944 979,959 998,972 1002,991 985,1048 977,1079 949,1115 990,1116 1014,1144 994,1171 809,1172' },
 ];
 
-export const ornaments = [
-  ...luckyProps,
-  { id: 'mat', name: 'Playmat', rect: [177,790,732,113],
+// Coordinates are the initial center and baseline in the room's 1086 × 1448 space.
+export const luckyProps = [
+  ['star', 'Star Lamp', 90, 2, 344, 780, '#ffd55a'],
+  ['sprout', 'Jade Sprout', 180, 2, 482, 780, '#68ffbe'],
+  ['robot', 'Pocket Bot', 320, 3, 621, 780, '#57dfff'],
+  ['planet', 'Saturn', 480, 3, 233, 898, '#b9a0ff'],
+  ['ruby', 'Ruby Prism', 700, 4, 833, 900, '#ff6f86'],
+  ['arcade', 'Mini Arcade', 1000, 4, 400, 920, '#58ebf8'],
+  ['moon', 'Moon Light', 1450, 4, 586, 926, '#87bcff'],
+  ['rocket', 'Rocket', 2100, 5, 101, 909, '#ff9550'],
+  ['castle', 'Ice Castle', 3000, 5, 974, 908, '#72efff'],
+  ['trophy', 'Sun Cup', 4200, 6, 750, 946, '#ffe174'],
+].map(([id,name,cost,luck,x,y,color], index) =>
+  ({id, name, cost, luck, color, index, rect:[x - 72, y - 144, 144, 144]}));
+
+const classic = [
+  { id: 'mat', cost: 160, luck: 2, name: 'Playmat', rect: [177,790,732,113],
     path: '177,898 183,888 284,791 798,791 901,885 908,899 904,902 182,902' },
-  { id: 'plant', name: 'Plant', rect: [758,598,159,163],
+  { id: 'plant', cost: 95, luck: 1, name: 'Plant', rect: [758,598,159,163],
     path: '817,747 817,688 826,681 794,652 763,646 794,647 772,633 812,646 793,627 770,626 793,623 814,636 791,611 819,636 812,615 834,646 828,611 843,642 839,609 851,604 853,628 869,599 860,630 886,605 875,636 904,614 878,646 901,637 884,659 914,648 882,673 895,681 892,749 887,755 865,759 840,758' },
-  { id: 'lamp', name: 'Lamp', rect: [32,608,143,168],
+  { id: 'lamp', cost: 240, luck: 2, name: 'Lamp', rect: [32,608,143,168],
     path: '33,686 36,663 45,644 60,627 78,616 102,609 124,610 143,619 158,634 170,655 174,678 169,703 156,725 144,734 162,739 166,765 152,773 107,776 52,772 41,764 43,739 64,733 51,724 40,707' },
-  { id: 'pencils', name: 'Pencil cup', rect: [174,601,107,161],
+  { id: 'pencils', cost: 60, luck: 1, name: 'Pencil cup', rect: [174,601,107,161],
     path: '191,748 190,671 200,668 176,606 183,612 211,668 222,669 210,603 216,611 232,671 241,666 252,606 259,617 247,668 273,613 277,618 258,665 269,666 268,749 261,756 234,760 205,758' },
-  { id: 'stack', name: 'Card stack', rect: [696,700,150,77],
+  { id: 'stack', cost: 120, luck: 1, name: 'Card stack', rect: [696,700,150,77],
     path: '697,765 698,704 800,701 844,714 844,772 721,776' },
-  { id: 'figure', name: 'Display case', rect: [903,606,163,171],
+  { id: 'figure', cost: 0, luck: 3, name: 'Pikachu display', rect: [903,606,163,171],
     path: '907,732 910,609 1032,607 1064,619 1061,757 1060,773 921,776 905,757' },
 ];
+
+export const ornaments = [
+  ...luckyProps,
+  ...classic.map((item, i) => ({ ...item, classic: true, index: luckyProps.length + i })),
+];
+export const display = ornaments.find(item => item.id === 'figure');
+export const starterProps = () => ({ [display.id]: { x: 0.5, size: 1.2 } });
 
 const counters = [
   ['bank', 'round packs', 838, 60, 81],

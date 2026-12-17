@@ -122,7 +122,7 @@ for (const engine of [chromium, webkit, firefox]) {
       assert.equal(await p.locator('.loot, [data-act=discover], [data-act=skip-loot]').count(), 0);
       assert.doesNotMatch(await text('main'), /mystery ball/i);
     };
-    assert.deepEqual(await counters(), ['×5', '×1', '×0', '×0']);
+    assert.deepEqual(await counters(), ['×1', '×1', '×0', '×0']);
     await tap('play');
     await page('campus');
     const subjects = ['Math', 'ELA', 'Science', 'Social Studies'];
@@ -218,7 +218,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('finish');
     assert.equal(await text('.final-score'), '305');
     await noDraw();
-    const expected = [5, 1, 0, 0];
+    const expected = [1, 1, 0, 0];
     await tap('retry-run');
     await page('board');
     await answer();
@@ -339,7 +339,8 @@ for (const engine of [chromium, webkit, firefox]) {
         await tap('resume');
         await tap('continue');
         await p.waitForSelector('.pick:enabled');
-        assert.equal(await text('.run-dial'), '1/5');
+        assert.match(await text('.gym-question'), /Question 2 of 5/);
+        assert.ok(Number(await text('.run-dial')) <= 50);
         await shot('gym-board');
       }
       for (let i = level === 1 ? 1 : 0; i < (level === 7 ? 10 : 5); i++) await answer();

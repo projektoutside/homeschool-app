@@ -80,7 +80,7 @@ test('Leo gives a second multi-pack once per day only after a real victory', () 
   s.journey.rounds = 6;
   s.journey.gymWins = [5, 5, 5, 5, 5, 5];
   function play(correct) {
-    assert.ok(startRun(s, 'add', 1, 'practice', 10000, 7));
+    assert.ok(startRun(s, 'add', 0, 'timed', 10000, 7));
     const r = s.journey.run;
     for (let i = 0; i < 10; i++) solve(r, i < correct);
     end(s, r, () => 0);
@@ -113,7 +113,7 @@ test('each gym requires six distinct wins and its master unlocks the next map or
   let now = 10000;
   const launch = stage => {
     now += refillMs;
-    return startRun(s, stage.ops[0], stage.depth, 'practice', now, stage.level);
+    return startRun(s, stage.ops[0], stage.depth, 'timed', now, stage.level);
   };
   const boss = gymLevels.at(-1);
   const bossLevels = [7, 14, 21, 28];
@@ -132,7 +132,7 @@ test('each gym requires six distinct wins and its master unlocks the next map or
     assert.ok(launch(stage));
     const r = s.journey.run;
     roundTrip();
-    assert.equal(end(s, r), undefined);
+    assert.equal(settle(s, r.seed, r.since), undefined);
     const seen = new Set();
     for (let i = 0; i < stage.count; i++) {
       seen.add(scoreRun(r).next.expression.split(' ')[1]);
@@ -198,7 +198,7 @@ test('saved champions open the newest map and each trail raises the math ranges'
   assert.match(adventureViews.gym(migrate(s), {}), /Level 8 · Snow Trail · ready/);
   assert.match(adventureViews.gym(s, {}), /Level 14 · Master Skye · locked/);
   assert.doesNotMatch(adventureViews.gym(s, { gymMap: 0 }), /gym-level\/8/);
-  let prev = { totals: [0, 30], factors: [0, 6] };
+  let prev;
   let now = 10000;
   for (const stage of gymLevels.slice(7)) {
     if (stage.level === 22) {
@@ -211,18 +211,19 @@ test('saved champions open the newest map and each trail raises the math ranges'
       assert.match(adventureViews.gym(s), /Level 21 · Master Kai · locked/);
       assert.match(adventureViews.gym(s, { gymMap: 1 }), /gym-map\/0.*\n.*gym-map\/2/);
     }
-    for (const key of ['totals', 'factors']) {
+    const key = stage.map < 2 ? 'totals' : 'factors';
+    if (prev?.map === stage.map) {
       assert.ok(stage[key][0] >= prev[key][0]);
       assert.ok(stage[key][1] > prev[key][1]);
     }
     for (let seed = 1; seed <= 24; seed++) {
       now += refillMs;
-      assert.ok(startRun(s, 'add', stage.depth, 'practice', now, stage.level));
+      assert.ok(startRun(s, operators[stage.map], stage.depth, 'timed', now, stage.level));
       const r = s.journey.run;
       r.seed = seed;
       for (let i = 0; i < stage.count; i++) {
         const { a, b, answer, choices } = scoreRun(r).next;
-        const op = operators[(seed + i) % 4];
+        const op = operators[stage.map];
         const inside = (n, [low, high]) => Number.isInteger(n) && n >= low && n <= high;
         assert.equal(answer, { add: a+b, sub: a-b, mul: a*b, div: a/b }[op]);
         if (op === 'add' || op === 'sub') {
@@ -242,19 +243,108 @@ test('saved champions open the newest map and each trail raises the math ranges'
   s.journey.gymRecords = { '014': 0 };
   assert.equal(valid(s), false);
 });
+test('each leader teaches a single operation, with progressively harder facts and faster clocks', () => {
+  assert.equal(gymLevels.length, 28);
+  for (const [i, stage] of gymLevels.entries()) {
+    const map = Math.floor(i / 7);
+    const mode = ['add','sub','mul','div'][map];
+    const range = stage.totals ?? stage.factors;
+    assert.deepEqual(stage.ops, [mode]);
+    if (i) {
+      const prior = gymLevels[i - 1];
+      assert.ok(stage.seconds / stage.count < prior.seconds / prior.count);
+      assert.ok(stage.comboMs < prior.comboMs);
+      if (map === prior.map) {
+        const before = prior.totals ?? prior.factors;
+        assert.ok(range[0] >= before[0] && range[1] > before[1]);
+      }
+    }
+    const s = fresh();
+    s.journey.rounds = i;
+    s.journey.gymWins = gymLevels.slice(0,i).map(level => level.goal);
+    assert.equal(startRun(s, mode, stage.depth, 'practice', 10000, i + 1), false);
+    assert.ok(startRun(s, mode, stage.depth, 'timed', 10000, i + 1));
+    const r = s.journey.run;
+    assert.equal(totalTime(scoreRun(r)), stage.seconds * 1000);
+    for (let seed = 0; seed < 20; seed++) {
+      r.seed = seed;
+      r.answers = [];
+      for (let n = 0; n < stage.count; n++) {
+        const { a, b, expression, answer, choices } = scoreRun(r).next;
+        assert.equal(expression.split(' ')[1], ['+', '−', '×', '÷'][map]);
+        assert.ok(Number.isInteger(answer) && answer > 0 && b > 0);
+        assert.equal(answer, [a + b, a - b, a * b, a / b][map]);
+        assert.ok(new Set(choices).size === 4 && choices.includes(answer));
+        const operands = [[answer], [a], [a,b], [b,answer]][map];
+        assert.ok(operands.every(value => value >= range[0] && value <= range[1]));
+        solve(r);
+      }
+      assert.ok(expired(r,scoreRun(r),r.since + 550 * stage.count));
+    }
+  }
+});
+test('gym timeout respects the goal, does not invent attempts or perfects, and pays at most once', () => {
+  for (const level of [1,7,28]) for (const short of [0,1]) {
+    const s = fresh();
+    const stage = gymLevels[level-1];
+    s.journey.gymWins = gymLevels.slice(0, level-1).map(t => t.goal);
+    s.journey.rounds = level - 1;
+    assert.ok(startRun(s, stage.ops[0], stage.depth, 'timed', 10000, level));
+    const r = s.journey.run;
+    solve(r);
+    const score = scoreRun(r);
+    assert.equal(comboRemaining(score, score.lastTime), stage.comboMs);
+    for (let i = 1; i < stage.goal-short; i++) solve(r);
+    const deadline = r.since + stage.seconds * 1000;
+    assert.equal(settle(s,r.seed,deadline-1), undefined);
+    assert.equal(submit(r,r.seed,r.answers.length,0,deadline), false);
+    const receipt = settle(s,r.seed,deadline,()=>0);
+    assert.equal(receipt.timedOut,true);
+    assert.equal(receipt.perfect,false);
+    assert.equal(s.attempts,stage.goal-short);
+    assert.equal(s.journey.gymWins.length,level-short);
+    assert.equal(!!receipt.drop,stage.boss && !short);
+    assert.equal(!!receipt.prize,stage.boss && !short);
+    assert.equal(settle(s,r.seed,deadline),undefined);
+    assert.ok(valid(migrate(structuredClone(s))));
+  }
+});
+test('an older subtraction round can finish before the same level switches to timed addition', () => {
+  const s = fresh();
+  delete s.journey.starterKit;
+  delete s.journey.charms;
+  s.journey.gymWins = [5];
+  s.journey.rounds = 1;
+  const legacy = s.journey.run = {
+    mode: 'sub', depth: 0, style: 'practice', gymLevel: 2, gymScoring: 2,
+    seed: 42, since: 10000, elapsed: 0, answers: [], paused: false,
+  };
+  solve(legacy);
+  const restored = migrate(structuredClone(s));
+  const run = restored.journey.run;
+  assert.match(scoreRun(run).next.expression, /−/);
+  assert.equal(scoreRun(run).correct, 1);
+  assert.equal(expired(run, scoreRun(run), run.since + 60000), false);
+  while (run.answers.length < 5) solve(run);
+  assert.equal(end(restored, run).correct, 5);
+  assert.ok(startRun(restored, 'add', 0, 'timed', 80000, 2));
+  assert.match(scoreRun(restored.journey.run).next.expression, /\+/);
+  assert.ok(valid(restored));
+});
 test('new gym runs scale points, keep bonuses, and preserve earlier in-progress scores', () => {
   const s = fresh();
   s.journey.gymWins = gymLevels.slice(0, 20).map(stage => stage.goal);
   s.journey.rounds = 20;
-  assert.ok(startRun(s, 'add', 3, 'practice', 10000, 14));
-  const skye = s.journey.run;
-  delete skye.gymScoring;
+  const skye = s.journey.run = {
+    mode: 'add', depth: 3, style: 'practice', gymLevel: 14,
+    seed: 42, since: 10000, elapsed: 0, answers: [], paused: false,
+  };
   solve(skye);
   assert.equal(scoreRun(skye).points, 24);
   assert.equal(scoreRun(migrate(structuredClone(s)).journey.run).points, 24);
   for (let i = 1; i < 10; i++) solve(skye);
   assert.equal(end(s, skye, () => 0).points, 505);
-  assert.ok(startRun(s, 'add', 3, 'practice', 10000, 21));
+  assert.ok(startRun(s, 'mul', 2, 'timed', 10000, 21));
   const kai = s.journey.run;
   for (const points of [50, 50, 75, 75, 100, 100, 200, 100, 100, 150]) {
     solve(kai);
@@ -267,7 +357,7 @@ test('new gym runs scale points, keep bonuses, and preserve earlier in-progress 
   const stored = savedJourney(s.journey);
   assert.equal(stored.gymExtension2.last.gymLevel, 21);
   const champion = migrate({ ...s, journey: structuredClone(stored) });
-  assert.ok(startRun(champion, 'add', 3, 'practice', 10000, 22));
+  assert.ok(startRun(champion, 'div', 3, 'timed', 10000, 22));
   assert.equal(savedJourney(champion.journey).gymExtension3.run.gymLevel, 22);
   stored.gymExtension.wins.pop();
   assert.throws(() => migrate({ ...s, journey: stored }), /Invalid gym progress/);
@@ -442,7 +532,7 @@ test('every special Gym prize pays once, keeps the chosen wrapper and opens one 
     const s = fresh();
     s.journey.rounds = 6;
     s.journey.gymWins = [5, 5, 5, 5, 5, 5];
-    assert.ok(startRun(s, 'add', 1, 'practice', 10000, 7));
+    assert.ok(startRun(s, 'add', 0, 'timed', 10000, 7));
     const r = s.journey.run;
     for (let i = 0; i < 10; i++) solve(r);
     const result = end(s, r, limit => limit === 100 ? roll : limit - 1);
@@ -474,7 +564,7 @@ test('Gym Master rematches award one desk ball per win and never duplicate a sav
   s.journey.gymWins = [5, 5, 5, 5, 5, 5];
   s.journey.rounds = 6;
   const win = () => {
-    assert.ok(startRun(s, 'add', 1, 'practice', 10000, 7));
+    assert.ok(startRun(s, 'add', 0, 'timed', 10000, 7));
     const r = s.journey.run;
     for (let i = 0; i < 10; i++) solve(r);
     return r;

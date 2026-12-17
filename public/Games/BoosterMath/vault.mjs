@@ -23,7 +23,8 @@ import {
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
 import { levelOf, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
-import { validCharms, offer } from './luck.mjs';
+import { validCharms, offer, ownsProp } from './luck.mjs';
+import { starterProps } from './desk-art.mjs';
 
 export function weekKey(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -33,9 +34,13 @@ export function weekKey(now = new Date()) {
 function week(key) {
   return { key, solved: 0, rounds: 0, streak: 0, claimed: [] };
 }
-export function newJourney(points = 0) {
+export function newJourney(points = 0, { legacy = false } = {}) {
   return {
     version: 1,
+    ...(!legacy && {
+      starterKit: 2,
+      charms: { seed: newSeed(), items: starterProps() },
+    }),
     run: null,
     gymWins: [],
     last: null,
@@ -174,8 +179,8 @@ export function buyReward(s, id, random = randomBelow) {
   const item = offer(id);
   if (!item || item.cost > j.points) return false;
   if (item.kind === 'prop') {
+    if (ownsProp(j, item)) return false;
     const charms = j.charms ??= {seed:random(1000000000), items:{}};
-    if (charms.items[id]) return false;
     charms.items[id] = {hidden:true};
   } else if (item.kind === 'ball') {
     const bought = j.boughtBalls ??= {};
@@ -191,13 +196,14 @@ export function drawCounts(j) {
   return { [mysteryBallFor(byId[j.last.drop.id].tier).id]: 1 };
 }
 // Keep purchases separate from real Mystery Ball wins.
-const starterBalls = { red: 5, blue: 1, yellow: 0, purple: 0 };
+const starterBalls = { red: 1, blue: 1, yellow: 0, purple: 0 };
 export function ballInventory(j) {
   const earned = drawCounts(j);
   return Object.fromEntries(
     mysteryBalls.map(({ id }) => [
       id,
-      starterBalls[id] + (earned[id] ?? 0) + (j.boughtBalls?.[id] ?? 0) - (j.spentBalls?.[id] ?? 0),
+      // The original five red balls are part of existing players’ balances.
+      (id === 'red' && !j.starterKit ? 5 : starterBalls[id]) + (earned[id] ?? 0) + (j.boughtBalls?.[id] ?? 0) - (j.spentBalls?.[id] ?? 0),
     ]),
   );
 }
@@ -278,6 +284,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
   const items = j.items.length,
     sets = j.sets.length,
     owned = j.owned.length;
+  if (r.gymLevel && score.count < gymStage(r.gymLevel).count) score.timedOut = true;
   if (r.gymLevel && score.correct >= gymStage(r.gymLevel).goal) {
     // One best passing score per level, always in order, even after a replay.
     const wins = j.gymWins ??= [];
@@ -325,6 +332,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
   j.last = {
     seed,
     ...(r.gymLevel ? { gymLevel: r.gymLevel } : {}),
+    ...(score.timedOut ? { timedOut: true } : {}),
     mode: r.mode,
     depth: r.depth,
     style: r.style,
@@ -381,7 +389,8 @@ function validReceipt(v, j) {
     v.best <= v.correct &&
     validChallenge(v) &&
     (!v.gymLevel || (gymOpen(j, v.gymLevel) &&
-      v.count === gymStage(v.gymLevel).count &&
+      (v.timedOut === true ? v.style === 'timed' && v.count > 0 && v.count < gymStage(v.gymLevel).count && !v.perfect
+        : v.count === gymStage(v.gymLevel).count) &&
       (v.correct < gymStage(v.gymLevel).goal || j.gymWins?.[v.gymLevel - 1] >= v.correct))) &&
     ['record', 'perfect', 'revealed'].every((k) => typeof v[k] === 'boolean') &&
     list(v.awards, award) &&
@@ -417,6 +426,7 @@ export function validJourney(j) {
       Array.from(j.gymWins).every((best, i) => Number.isInteger(best) &&
         best >= gymLevels[i].goal && best <= gymLevels[i].count))) &&
     validCharms(j.charms) &&
+    (j.starterKit === undefined || (j.starterKit === 2 && !!j.charms?.items.figure)) &&
     (j.boughtBalls === undefined || (obj(j.boughtBalls) &&
       Object.entries(j.boughtBalls).every(([id,n]) => Object.hasOwn(starterBalls,id) && amount(n)))) &&
     (j.draws === undefined ||

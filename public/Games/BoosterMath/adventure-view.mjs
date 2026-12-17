@@ -37,6 +37,7 @@ import {
 import { craftCost, ballInventory } from './vault.mjs';
 import {
   scoreRun,
+  stageForRun,
   multiplier,
   target,
   isTimed,
@@ -96,9 +97,7 @@ export function leaderPreview(map, j) {
 }
 
 function mathType(stage) {
-  if (stage.ops.length === 1) return modes[stage.ops[0]][0];
-  if (stage.ops.length === 2) return stage.name;
-  return 'Mixed ' + stage.ops.map(op => modes[op][1]).join(' ');
+  return modes[stage.ops[0]][0];
 }
 
 function leaders(s) {
@@ -107,8 +106,7 @@ function leaders(s) {
   const tiles = gymMaps.map(({ name, master, theme, difficulty }, map) => {
     const first = map * levelsPerMap + 1, last = first + levelsPerMap - 1;
     const hint = leaderHint(map, j);
-    const level = j.run?.gymLevel ?? wins + 1;
-    const stage = gymStage(Math.max(first, Math.min(level, last)));
+    const stage = gymStage(first);
     const status = hint ? lock + hint : j.run?.gymLevel ? 'Resume level ' + j.run.gymLevel
       : wins >= last ? '★ Play again' : 'Play level ' + (wins + 1);
     return button(
@@ -177,12 +175,15 @@ function gym(s, u = {}) {
 export function gymInvite(stage, best, replace) {
   const task = stage.boss ? 'Can you beat me?' : 'Ready to play?';
   const skill = mathType(stage);
+  const hint = stage.totals
+    ? (stage.map === 0 ? 'Sums' : 'Start numbers') + ' from ' + stage.totals.join(' to ')
+    : (stage.map === 2 ? 'Factors' : 'Divisors and answers') + ' from ' + stage.factors.join(' to ');
   return `<div class="gym-invite${gymMaps[stage.map].theme}">${gymMaster}
     <strong>Level ${stage.level} · ${stage.name}</strong>
     <small class="gym-skill">${skill === stage.name ? '' : skill + ' · '}${gymMaps[stage.map].difficulty}</small>
     <h2>${task}</h2>
-    ${stage.totals ? `<small>Add and subtract up to ${stage.totals[1].toLocaleString('en-US')}.<br>Multiply and divide with ${stage.factors.join('–')}.</small>` : ''}
-    <p>Get <b>${stage.goal} of ${stage.count}</b> right. Take your time!<br>
+    <small>${hint}</small>
+    <p>Get <b>${stage.goal} of ${stage.count}</b> right in <b>${stage.seconds} seconds</b>.<br>
       <b>${stage.base} points</b> per correct answer.</p>
     <small class="gym-cost">1 energy bolt to start</small>
     ${stage.boss ? '<small>Win a Mystery Ball and a surprise box of packs!</small>' : ''}
@@ -240,7 +241,7 @@ export function scoring() {
     .map(([n, x]) => info(n + ' right', x + '×'))
     .join('')}</div>
   <p>A miss ends your combo. In timed rounds you also lose 1 second, then 2, then 3 and so on. Get one right to reset the penalty.</p>
-  <p>Every seventh question is worth double. Get three in a row right after a miss for +${pace.comeback}. Each time your combo grows by 10, you get ${pace.bonusTime} more seconds, up to ${pace.maxTime} extra.</p>
+  <p>Every seventh question is worth double. Get three in a row right after a miss for +${pace.comeback}. In timed Free Play, each time your combo grows by 10, you get ${pace.bonusTime} more seconds, up to ${pace.maxTime} extra.</p>
   <p>Answer at least five without a miss for +${pace.perfect}. Solve five in a round for a booster pack. Each correct answer earns ${pace.timedXP} XP in timed play or ${pace.practiceXP} XP without a timer.</p>`;
 }
 export function comboPrompt(score, combo) {
@@ -262,7 +263,7 @@ function board(s, u) {
   const clock = hasComboClock(r);
   const combo = clock && !comboRemaining(score, at) ? 0 : score.combo;
   const penalty = old && q.penalty;
-  const stage = gymStage(r.gymLevel);
+  const stage = stageForRun(r);
   const title =
     stage ? 'Level ' + stage.level + ' · ' + stage.name :
     r.style === 'sevens'
@@ -275,14 +276,14 @@ function board(s, u) {
     : stage && !score.count && r.gymScoring === 2 ? 'Pick the answer · ' + stage.base + ' points'
     : comboPrompt(score, combo);
   return page(
-    `<div class="run-header">${button(icon('home'), 'hold', 'hold', 'aria-label="Home menu" title="Pause and open the home menu"')}${penalty ? `<b class="time-lost" role="status">−${penalty} ${penalty === 1 ? 'second' : 'seconds'}</b>` : `<b>${title}</b>`}
+    `<div class="run-header">${button(icon('home'), 'hold', 'hold', 'aria-label="Home menu" title="Pause and open the home menu"')}${penalty ? `<b class="time-lost" role="status">−${penalty} ${penalty === 1 ? 'second' : 'seconds'}</b>` : `<b>${title}${stage && timed ? '<small class="gym-question">Question ' + Math.min(stage.count, score.count + (old ? 0 : 1)) + ' of ' + stage.count + '</small>' : ''}</b>`}
     <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
     <div class="run-line"><i></i></div>
     <div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
     ${stage ? gymMaster : playerEmblem(s.journey)}
     ${stage ? `<span><small>${score.correct >= stage.goal ? 'Goal met!' : 'Goal'}</small><b>${Math.min(score.correct, stage.goal)}/${stage.goal}</b></span>` :
       `<span class="run-combo"><small>Combo · ${multiplier(combo)}×</small><b>${combo}</b></span>`}
-    ${clock ? `<div class="combo-clock"><span>Combo timer</span><div><i></i></div><strong role="timer" aria-label="Combo time left">Ready</strong></div>` : ''}</div>
+    ${clock ? `<div class="combo-clock"><span>${stage && combo ? 'Combo · ' + multiplier(combo) + '×' : 'Combo timer'}</span><div><i></i></div><strong role="timer" aria-label="Combo time left">Ready</strong></div>` : ''}</div>
     <div class="problem ${old ? (q.ok ? 'good' : 'again') : ''} ${q.double ? 'double' : ''}">
     <h1>${start || r.paused ? 'Ready?' : q.expression}</h1>
     <p role="status">${status}</p></div>
@@ -362,14 +363,15 @@ function finish(s, u) {
     v = j.last;
   if (!v)
     return page(
-      `<h1>Ready to try?</h1><p>Answer a question to score points.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}`,
+      `<h1>Time’s up!</h1><p>Answer a question to score points.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}`,
       'run-picker',
     );
-  const stage = gymStage(v.gymLevel);
+  const stage = stageForRun(v);
   const passed = stage && v.correct >= stage.goal;
   const next = nextGymStage(j);
   const nextMap = passed && stage.boss && gymMaps[stage.map + 1];
   const message = !stage ? ''
+    : v.timedOut && !passed ? 'Time’s up! Aim for ' + stage.goal + ' correct.'
     : !passed ? 'Get ' + stage.goal + ' of ' + stage.count + ' right to win.'
     : nextMap ? nextMap.name + ' unlocked!'
     : stage.boss ? 'You beat ' + stage.name + '!' : 'Level ' + (stage.level + 1) + ' is open!';
@@ -388,7 +390,7 @@ function finish(s, u) {
     <h1>${result || (v.perfect ? 'Perfect Round' : v.record && v.prior ? 'Personal Best' : 'Round complete')}</h1>
     ${stage ? '<small>' + message + '</small>' : ''}
     <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
-    <div class="run-data">${info('Correct', v.correct + '/' + v.count)}${info('Accuracy', Math.round((100 * v.correct) / v.count) + '%')}${info('Best combo', v.best)}</div>
+    <div class="run-data">${info('Correct', v.correct + '/' + (stage?.count ?? v.count))}${info('Accuracy', Math.round((100 * v.correct) / (stage?.count ?? v.count)) + '%')}${info('Best combo', v.best)}</div>
     <div class="finish-level"><b>+${v.earned} points</b><span>+${v.xp} XP · Level ${levelOf(v.from + v.xp)}</span>${bar('Level progress', (v.from + v.xp) % 100, 100)}</div>
     ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
     ${gymPrize(s, v.prize)}

@@ -53,6 +53,15 @@ for (const engine of [chromium, webkit]) {
     };
     await p.goto(url);
     await home();
+    assert.deepEqual(await p.locator('.room-piece.prop').evaluateAll(els => els.map(el => el.dataset.piece)), ['figure']);
+    assert.match(await p.locator('.luck-readout').innerText(), /Luck 3%/);
+    // Players with the original starter desk keep all six of their decorations.
+    await p.evaluate(async () => (await import('./store.mjs')).transaction(s => {
+      delete s.journey.starterKit;
+      delete s.journey.charms;
+    }));
+    await p.reload();
+    await home();
     assert.equal(await piece('rewards').count(), 0);
     assert.equal(await p.getByRole('button', {name:'Stash', exact:true}).count(), 1);
     assert.equal(await p.locator('.room-piece.shortcut').count(), 6);

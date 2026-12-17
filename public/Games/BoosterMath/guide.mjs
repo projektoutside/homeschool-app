@@ -2,9 +2,10 @@ import { saveKey } from './save-slot.mjs';
 import { cue, readGuide, stopGuideVoice, unlock } from './audio.mjs';
 import { ballStyles, productFor } from './catalog.mjs';
 import { icon } from './collectibles.mjs';
-import { shortcuts, sprite } from './desk-art.mjs';
+import { display, shortcuts, sprite } from './desk-art.mjs';
 import { ballArt } from './desk-shop.mjs';
 import { propFor } from './luck.mjs';
+import { gymStage } from './run-rules.mjs';
 import { productArt } from './products.mjs';
 import { propArt } from './prop-art.mjs';
 
@@ -19,7 +20,7 @@ const steps = [
   ['path', 'Follow the trail', 'Start level 1',
     'Start at level one. Win six levels, then beat the leader to unlock a new map!'],
   ['sum', 'Your first challenge', '',
-    'Try this one! What’s two plus three? In level one, aim for four right out of five. Take your time!'],
+    `What’s two plus three? Take your time here. In Level 1, get 4 out of 5 right in ${gymStage(1).seconds} seconds!`],
   ['combo', 'Keep the combo going!', 'Home',
     'Nice work! Fast answers build a combo. In timed games, misses cost seconds. Tap Home to take a break.'],
   ['quests', 'Claim your reward', 'Claim',
@@ -44,8 +45,8 @@ const steps = [
     'Spend points in the shop on props, balls, or packs. Try a wallpaper or pick a prop!'],
   ['place', 'Make it yours', 'Save',
     'Drag your new prop around the desk. Tap Save to keep it there and turn on its Luck!'],
-  ['luck', 'Find a lucky mix', 'Got it!',
-    'Your best three neighbors boost your Luck. Check below the balls. Use Edit desk and Style to move or hide props.'],
+  ['luck', 'Props give you Luck!', 'Got it!',
+    `Your Pikachu display adds +${display.luck}% Luck on your desk. Other props give different boosts. More Luck helps you find rarer packs!`],
   ['ready', 'You’re ready!', 'Let’s play',
     'Tap your name for your profile. In Settings, change your sound or replay this guide. Ready to play for real?'],
 ];
@@ -53,7 +54,7 @@ const chapters = [['Gym', 'play'], ['Prizes', 'quests'], ['Cards', 'flip'], ['De
   .map(([name, id]) => [name, steps.findIndex(step => step[0] === id)]);
 const key = saveKey('guide');
 const guide = document.getElementById('guide');
-let index = 0, voice = true, dismissed = false, startGame;
+let index = 0, voice = true, dismissed = false, startGame, starterDisplay;
 let ball = ballStyles[0];
 try {
   const progress = JSON.parse(localStorage.getItem(key));
@@ -74,7 +75,8 @@ export function guidePrompt(desk) {
   desk.insertAdjacentHTML('beforeend', `<div class="guide-invite">
     <button type="button" data-act="guide" aria-haspopup="dialog">
       <span class="campus-master" aria-hidden="true"></span>
-      ${index ? 'Resume tour' : 'How to play'} <b aria-hidden="true">›</b>
+      <span>${index ? 'Resume tour' : 'How to play'}${!index && desk.journey?.starterKit && !desk.journey.charms.items.figure.hidden
+        ? `<small>Pikachu · +${display.luck}% Luck</small>` : ''}</span> <b aria-hidden="true">›</b>
     </button>
     <button type="button" aria-label="Hide tour. Replay in Settings">×</button>
   </div>`);
@@ -86,7 +88,7 @@ export function guidePrompt(desk) {
 }
 
 function shortcut(id) {
-  const {rect, path, plate = ''} = shortcuts.find(item => item.id === id);
+  const {rect, path, plate = ''} = id === display.id ? display : shortcuts.find(item => item.id === id);
   return `<span class="practice-icon" style="aspect-ratio:${rect[2]}/${rect[3]}">${sprite(rect, path)}${plate}</span>`;
 }
 const pack = () => productArt(productFor('booster'), ball.boosters[0].sets[0]);
@@ -110,7 +112,9 @@ function illustration(id) {
     case 'star': return sample + '<b class="sign">★ Keep</b>';
     case 'dex': return shortcut('dex') + pack();
     case 'shop': return shortcut('shop') + charm('star');
-    case 'luck': return ['sprout','star','robot'].map(charm).join('') + '<b class="sign">✦ Luck</b>';
+    case 'luck': return starterDisplay
+      ? shortcut(display.id) + '<b class="sign">+' + display.luck + '% Luck</b>'
+      : ['sprout','star','robot'].map(charm).join('') + '<b class="sign">✦ Luck</b>';
     case 'ready': return hero + icon('settings');
   }
 }
@@ -125,16 +129,22 @@ function scene(id, label) {
     <span aria-hidden="true">${illustration(id)}</span></button>`;
 }
 
+function lessonText() {
+  if (steps[index][0] === 'luck' && !starterDisplay)
+    return 'Look for a Luck % on props in the shop. Save them on your desk to help you find rarer packs. Your best three neighbors count!';
+  return steps[index][3];
+}
+
 function speak() {
   stopGuideVoice();
   if (!voice) return;
-  readGuide(steps[index][0], steps[index][3], message => {
+  readGuide(steps[index][0], lessonText(), message => {
     guide.querySelector('.guide-message').textContent = message;
   });
 }
 
 function render() {
-  const [id, title, label, description] = steps[index];
+  const [id, title, label] = steps[index];
   const current = chapters.filter(([, first]) => index >= first).length - 1;
   guide.dataset.lesson = id;
   guide.innerHTML = `<header><span>Practice tour</span>
@@ -147,7 +157,7 @@ function render() {
     <div class="practice-stage">${scene(id,label)}</div>
     <div class="guide-copy" aria-live="polite" aria-atomic="true">
       <small>Step ${index+1} of ${steps.length} · Free practice</small>
-      <h2 tabindex="-1">${title}</h2><p>${description}</p>
+      <h2 tabindex="-1">${title}</h2><p>${lessonText()}</p>
     </div>
     <div class="guide-actions">
       <button type="button" data-practice="back" aria-label="Previous step" ${index ? '' : 'disabled'}>‹</button>
@@ -166,7 +176,8 @@ function render() {
   speak();
 }
 
-export function showGuide(play) {
+export function showGuide(journey, play) {
+  starterDisplay = !!journey.starterKit;
   startGame = play;
   render();
 }

@@ -1,5 +1,5 @@
 import { saveKey } from './save-slot.mjs';
-import { furniture, ornaments, shortcuts, sprite, roomBackground, walls } from './desk-art.mjs';
+import { furniture, ornaments, shortcuts, sprite, roomBackground, starterProps, walls } from './desk-art.mjs';
 import { icon, showcase } from './collectibles.mjs';
 import { escapeText, setById } from './library.mjs';
 import { ballStyles, boosterTier, productFor, rules } from './catalog.mjs';
@@ -9,7 +9,7 @@ import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { ballInventory } from './vault.mjs';
 import { readyQuests } from './progress.mjs';
-import { deskLuck, luckyProps, packChances } from './luck.mjs';
+import { deskLuck, ownsProp, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { installPackaging } from './packaging.mjs';
 import { prizeArt, readyProducts } from './products.mjs';
@@ -32,8 +32,8 @@ function readLayout() {
       result.wall = data.wall;
     result.light = data?.light !== false;
     // Older layouts could also contain positions and sizes for menu buttons.
-    for (const { id, luck } of ornaments) {
-      if (luck) continue;
+    for (const { id, classic } of ornaments) {
+      if (!classic) continue;
       const pos = data?.items?.[id];
       if (!pos) continue;
       const item = result.items[id] = {};
@@ -130,11 +130,11 @@ function piece(item, resume, rewards) {
   const label = ball ? style.name : id === 'play' && resume ? 'Play · Resume' : name;
   const group = ball ? 'counter' : menus.has(id) ? 'shortcut' : 'prop';
   const command = group === 'prop' ? '' : `data-act="${ball ? 'summon/' + style.id : action}"`;
-  const art = item.luck ? '<span class="prop-fx">' + propArt(item,'room') + '</span>' : ball
+  const art = item.luck && !item.classic ? '<span class="prop-fx">' + propArt(item,'room') + '</span>' : ball
     ? `<span class="ball-count">${counterBall(id)}<b aria-hidden="true"></b></span>`
     : sprite(rect, path) + (item.plate || '');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
-    <span class="piece-art">${art}${group === 'prop' && !item.luck ? propEffect(item) : ''}</span>
+    <span class="piece-art">${art}${item.classic ? propEffect(item) : ''}</span>
     ${id === 'quests' && rewards ? '<span class="quest-ready">' + rewards + '</span>' : ''}
   </button>`;
 }
@@ -148,8 +148,9 @@ export function updateDeskInventory(s, storeProps) {
   points.textContent = s.journey.points.toLocaleString('en-US');
   points.style.setProperty('--digits', points.textContent.length);
   // Keep the live desk, draft, focus and drag handlers when a purchase completes.
-  for (const prop of luckyProps) {
+  for (const prop of ornaments) {
     if (!s.journey.charms?.items[prop.id] || desk.items.has(prop.id)) continue;
+    desk.layout.items[prop.id] = clone(s.journey.charms.items[prop.id]);
     desk.plane.insertAdjacentHTML('beforeend', piece(prop));
     desk.items.set(prop.id, desk.plane.lastElementChild);
     desk.styleBox.querySelector('select').add(new Option(prop.name, prop.id));
@@ -239,7 +240,7 @@ export function deskHome(s) {
       <button class="luck-readout" type="button" data-desk="luck"></button>
       <div class="luck-preview" role="status" hidden></div>
       ${s.journey.equipped.decor?jar():''}
-      ${furniture.filter(item => !item.luck || s.journey.charms?.items[item.id])
+      ${furniture.filter(item => !item.luck || ownsProp(s.journey, item))
         .map((item) => piece(item, s.session || s.reveal || s.journey.run, item.id === 'quests' && readyQuests(s))).join('')}
     </div>
     <div class="desk-edit-bar" hidden>
@@ -273,7 +274,7 @@ export function deskHome(s) {
       <button type="button" data-desk="upload">Choose a wallpaper…</button>
       <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
       <small data-file-note>Stays on this device · JPG, PNG or WebP</small>
-      <label>Desk item<select aria-label="Desk item">${ornaments.filter(p => !p.luck || s.journey.charms?.items[p.id]).map(({id,name}) =>
+      <label>Desk item<select aria-label="Desk item">${ornaments.filter(p => ownsProp(s.journey, p)).map(({id,name}) =>
         `<option value="${id}">${name}</option>`).join('')}</select></label>
       <label class="lamp-setting"><input type="checkbox" data-lamp-switch> Lamp on</label>
       <label>Size <output></output><input aria-label="Item size" type="range" min="75" max="130" step="5"></label>
@@ -351,7 +352,7 @@ class CollectorDesk extends HTMLElement {
     this.arrange.onclick = () => this.edit(true);
     this.editor = this.querySelector('.desk-edit-bar');
     this.styleBox = this.querySelector('[data-window=style]');
-    this.selected = draft?.selected ?? 'lamp';
+    this.selected = draft?.selected ?? (this.items.has('lamp') ? 'lamp' : 'figure');
     this.history = [];
     this.resize = new ResizeObserver(() => this.place());
     this.resize.observe(this.plane);
@@ -406,6 +407,7 @@ class CollectorDesk extends HTMLElement {
   previewChoice({propChoice, paperChoice, ballChoice}, purchased = false) {
     if (this.shop.open) this.shop.close();
     if (purchased) this.purchase = propChoice;
+    if ((propChoice && !this.items.has(propChoice)) || (ballChoice && !this.items.has('lamp'))) return;
     if (propChoice || ballChoice) this.selected = propChoice || 'lamp';
     if (!this.editing) this.edit(true);
     if (paperChoice) {
@@ -443,7 +445,7 @@ class CollectorDesk extends HTMLElement {
   }
   hidden(id) {
     const pos = this.layout.items[id];
-    return pos ? !!pos.hidden : !!names.get(id).luck;
+    return pos ? !!pos.hidden : !!this.journey?.charms?.items[id];
   }
   charmItems() {
     const owned = this.journey?.charms?.items || {};
@@ -534,7 +536,7 @@ class CollectorDesk extends HTMLElement {
     }
     this.showLuck();
     if (moving) return;
-    background.classList.toggle('no-lamp', !!this.layout.items.lamp?.hidden);
+    background.classList.toggle('no-lamp', !this.items.has('lamp') || this.hidden('lamp'));
     paint(this.layout, this.pendingUrl || savedUrl);
   }
   edit(on, history = []) {
@@ -711,7 +713,7 @@ class CollectorDesk extends HTMLElement {
       }
       const changedWall=saved.wall!==this.layout.wall || this.layout.wall==='photo';
       saved = clone(this.layout);
-      for (const {id} of luckyProps) delete saved.items[id];
+      for (const id of Object.keys(this.journey.charms?.items || {})) delete saved.items[id];
       this.edit(false);
       localStorage.setItem(key, JSON.stringify(saved));
       if(changedWall) window.dispatchEvent(new Event('booster-wall-changed'));
@@ -785,6 +787,9 @@ class CollectorDesk extends HTMLElement {
       case 'reset':
         this.remember();
         this.layout = defaults();
+        if (this.journey.starterKit) this.layout.items = starterProps();
+        for (const id of Object.keys(this.journey.charms?.items || {}))
+          this.layout.items[id] ??= {hidden:true};
         this.place();
         this.tip('Default desk · Undo to go back');
         break;

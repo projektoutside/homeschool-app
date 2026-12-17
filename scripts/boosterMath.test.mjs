@@ -317,23 +317,27 @@ test('optional challenges and ordered adventure advance on completion', () => {
 });
 test('starter balls, old rewards and spending survive reloads without free refills', () => {
   const s = fresh();
-  const starter = { red: 5, blue: 1, yellow: 0, purple: 0 };
+  const starter = { red: 1, blue: 1, yellow: 0, purple: 0 };
   assert.deepEqual(ballInventory(s.journey), starter);
   for (const color of ['yellow', 'purple', 'unknown']) {
     assert.equal(summon(s, color), undefined);
   }
   assert.deepEqual(s.summons, []);
   assert.ok(summon(s, 'blue'));
-  for (let i = 0; i < 5; i++) assert.ok(summon(s, 'red'));
+  assert.ok(summon(s, 'red'));
   const saved = migrate(structuredClone(s));
   assert.deepEqual(ballInventory(saved.journey), {red:0,blue:0,yellow:0,purple:0});
   assert.equal(summon(saved, 'red'), undefined);
   assert.equal(summon(saved, 'blue'), undefined);
   assert.deepEqual(saved, s);
   const old = fresh();
+  delete old.journey.starterKit;
+  delete old.journey.charms;
   old.journey.rounds = 3;
   old.journey.draws = { red: 1, purple: 2 };
   assert.deepEqual(ballInventory(migrate(old).journey), {...starter, red:6, purple:2});
+  old.journey.spentBalls = {red: 5};
+  assert.equal(ballInventory(migrate(structuredClone(old)).journey).red, 1);
   assert.ok(summon(old, 'purple'));
   assert.equal(ballInventory(migrate(structuredClone(old)).journey).purple, 1);
   for (const bad of [{red:7}, {red:-1}, {green:1}, {purple:2.5}, null, []]) {
@@ -376,6 +380,7 @@ test('each ball spends once for a single photographed booster from its own tier'
       assert.equal(art.kind, 'pack');
       for (const path of [art.file, art.thumb]) assert.ok((await stat(new URL(path, base))).size);
       const s = fresh();
+      s.journey.charms.items.figure.hidden = true; // Check the base pools without a Luck boost.
       delete s.summons;
       assert.deepEqual(migrate(s).summons, []);
       s.journey.rounds = 2;
@@ -410,6 +415,7 @@ test('each ball spends once for a single photographed booster from its own tier'
 });
 test('featured boosters preserve the album language and reject malformed summons', () => {
   const s = fresh();
+  s.journey.boughtBalls = {red: 1};
   s.selected = sets.find(set => set.lang === 'ja').id;
   const a = summon(s, 'red', () => 0);
   const b = summon(s, 'red', () => .999999);

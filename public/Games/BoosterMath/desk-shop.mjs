@@ -1,7 +1,7 @@
 import { furniture, ornaments, sprite, walls } from './desk-art.mjs';
 import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { productArt } from './products.mjs';
-import { luckyProps, deskLuck, offer, packChances } from './luck.mjs';
+import { luckyProps, deskLuck, ownsProp, offer, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { ballInventory } from './vault.mjs';
 import { maxEnergy, refillMs } from './energy.mjs';
@@ -70,17 +70,15 @@ function categories(setId) {
 }
 
 function propShelf(j, items) {
-  const charms = luckyProps.map(item => {
+  return ornaments.map(item => {
     const {id, name, color, luck, cost} = item;
-    const owned = j.charms?.items[id];
-    const active = items[id] && !items[id].hidden;
+    const owned = ownsProp(j, item);
+    const active = !items[id]?.hidden;
     const action = owned ? `data-prop-choice="${id}"` : `data-act="shop-offer/${id}"`;
     const note = owned ? active ? 'On desk · Edit' : 'Place on desk' : points(cost);
-    const badge = `<span class="luck-tag">+${luck}% Luck</span>`;
-    return tile(name, action, badge + propArt(item,'shop'),color,note);
-  });
-  return charms.join('') + '<h3>Starter props</h3>' + ornaments.filter(p => !p.luck).map(({id, name}) =>
-    tile(name, `data-prop-choice="${id}"`, prop(id), '#79caff', items[id]?.hidden ? 'Place on desk' : 'Edit')).join('');
+    const badge = item.classic && !j.starterKit ? '' : `<span class="luck-tag">+${luck}% Luck</span>`;
+    return tile(name, action, badge + (item.classic ? prop(id) : propArt(item,'shop')), color || '#79caff', note);
+  }).join('');
 }
 
 function ballShelf(j) {
@@ -98,7 +96,7 @@ function ballShelf(j) {
 export function rewardPreview(item, j) {
   const {id, kind, name, cost} = item;
   const affordable = j.points >= cost;
-  const art = kind === 'prop' ? propArt(item,'preview') : ballArt(id);
+  const art = item.classic ? prop(id) : kind === 'prop' ? propArt(item,'preview') : ballArt(id);
   const text = kind === 'prop' ? `+${item.luck}% Luck. Place it with other lucky props, then save your desk.` :
     'One random pack. Tap the ball on your desk to summon.';
   const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
@@ -113,7 +111,7 @@ export function shopView(page, layout, set, photo, j) {
   switch (page) {
     case 'props':
       title = 'Props';
-      hint = 'Your best 3 neighbors count. Save your desk for a chance to upgrade each summon!';
+      hint = 'Save props on your desk for a chance at rarer packs. Your best 3 neighbors count.';
       tiles = propShelf(j, layout.items);
       extra = '<button type="button" data-desk="showcase">Card display</button>';
       break;
@@ -129,7 +127,8 @@ export function shopView(page, layout, set, photo, j) {
       title = 'Poke Balls';
       hint = 'Pick a ball to see its pack chances.';
       tiles = ballShelf(j);
-      extra = '<button type="button" data-shop="lamps">Change lamp color · Free</button>';
+      if (ownsProp(j, ornaments.find(p => p.id === 'lamp')))
+        extra = '<button type="button" data-shop="lamps">Change lamp color · Free</button>';
       break;
     case 'lamps':
       title = 'Desk lamp';

@@ -1,26 +1,17 @@
 import { ballStyles, boosterTiers } from './catalog.mjs';
 
-// Coordinates are the initial center and baseline in the room's 1086 × 1448 space.
-export const luckyProps = [
-  ['star', 'Star Lamp', 90, 2, 344, 780, '#ffd55a'],
-  ['sprout', 'Jade Sprout', 180, 2, 482, 780, '#68ffbe'],
-  ['robot', 'Pocket Bot', 320, 3, 621, 780, '#57dfff'],
-  ['planet', 'Saturn', 480, 3, 233, 898, '#b9a0ff'],
-  ['ruby', 'Ruby Prism', 700, 4, 833, 900, '#ff6f86'],
-  ['arcade', 'Mini Arcade', 1000, 4, 400, 920, '#58ebf8'],
-  ['moon', 'Moon Light', 1450, 4, 586, 926, '#87bcff'],
-  ['rocket', 'Rocket', 2100, 5, 101, 909, '#ff9550'],
-  ['castle', 'Ice Castle', 3000, 5, 974, 908, '#72efff'],
-  ['trophy', 'Sun Cup', 4200, 6, 750, 946, '#ffe174'],
-].map(([id,name,cost,luck,x,y,color], index) =>
-  ({id, name, cost, luck, color, index, rect:[x - 72, y - 144, 144, 144]}));
+import { ornaments } from './desk-art.mjs';
+export { luckyProps } from './desk-art.mjs';
 
-export const propFor = id => luckyProps.find(p => p.id === id);
+export const ownsProp = (j, item) =>
+  !!j.charms?.items[item.id] || (item.classic && !j.starterKit);
+
+export const propFor = id => ornaments.find(p => p.id === id);
 export const ballPrices = {red:120, blue:350, yellow:950, purple:2500};
 const packPrices = [400, 800, 1500, 3000, 6000];
 export function offer(id) {
   const prop = propFor(id);
-  if (prop) return {kind:'prop', ...prop};
+  if (prop?.cost) return {kind:'prop', ...prop};
   const ball = ballStyles.find(b => b.id === id);
   if (ball) return {kind:'ball', name:ball.name, cost:ballPrices[id], id};
   const index = boosterTiers.findIndex(tier => tier.sets.includes(id));
@@ -35,6 +26,7 @@ export function validCharms(charms) {
   return Object.entries(charms.items).every(([id, pos]) =>
     propFor(id) && pos && typeof pos === 'object' && !Array.isArray(pos) &&
     Object.entries(pos).every(([k,v]) => k === 'hidden' ? typeof v === 'boolean'
+      : k === 'ball' ? id === 'lamp' && ballStyles.some(ball => ball.id === v)
       : Object.hasOwn(ranges,k) && Number.isFinite(v) && v >= ranges[k][0] && v <= ranges[k][1]));
 }
 
@@ -52,7 +44,7 @@ function mixBonus(seed, group) {
 export function deskLuck(charms) {
   const items = charms?.items ?? {};
   const x = p => items[p.id].x ?? (p.rect[0] + p.rect[2] / 2) / 1086;
-  const visible = luckyProps.filter(p => items[p.id] && !items[p.id].hidden)
+  const visible = ornaments.filter(p => items[p.id] && !items[p.id].hidden)
     .sort((a,b) => x(a) - x(b));
   let best = {total:0, bonus:0, group:[]};
   for (let i = 0; i < visible.length; i++) {

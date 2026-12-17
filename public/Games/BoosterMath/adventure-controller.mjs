@@ -75,13 +75,16 @@ export function adventureController({
     function updateCombo(at) {
       const ms = comboRemaining(score, at);
       comboBar.style.transform =
-        'scaleX(' + ms / comboWindow(score.combo) + ')';
+        'scaleX(' + ms / comboWindow(score.combo, score.comboMs) + ')';
       comboTime.textContent = (Math.ceil(ms / 100) / 10).toFixed(1) + 's';
       combo.classList.toggle('low', ms > 0 && ms <= 1500);
       if (!ms) {
         comboActive = false;
-        main.querySelector('.run-combo small').textContent = 'Combo · 1×';
-        main.querySelector('.run-combo b').textContent = '0';
+        const streak = main.querySelector('.run-combo');
+        if (streak) {
+          streak.querySelector('small').textContent = 'Combo · 1×';
+          streak.querySelector('b').textContent = '0';
+        } else combo.querySelector('span').textContent = 'Combo timer';
         main.querySelector('.problem p').textContent = comboPrompt(score, 0);
       }
     }
@@ -202,7 +205,7 @@ export function adventureController({
         const replace = r || s.session ? s : null;
         modal(
           gymInvite(stage, j.gymWins?.[stage.level - 1], replace),
-          () => launch(stage.ops[0], stage.depth, 'practice', stage.level, replace),
+          () => launch(stage.ops[0], stage.depth, 'timed', stage.level, replace),
           replace ? 'End round &amp; start level ' + stage.level
             : stage.boss ? 'Challenge ' + stage.name
             : 'Start level ' + stage.level,
@@ -230,12 +233,14 @@ export function adventureController({
       case 'next-level': {
         const next = nextGymStage(j);
         if (u.page === 'finish' && next)
-          await launch(next.ops[0], next.depth, 'practice', next.level);
+          await launch(next.ops[0], next.depth, 'timed', next.level);
         break;
       }
       case 'retry-run': {
         const replay = j.last || u.replay;
-        if (replay) await launch(replay.mode, replay.depth, replay.style, replay.gymLevel);
+        const stage = gymStage(replay?.gymLevel);
+        if (stage) await launch(stage.ops[0], stage.depth, 'timed', stage.level);
+        else if (replay) await launch(replay.mode, replay.depth, replay.style, replay.gymLevel);
         else route('choose');
         break;
       }

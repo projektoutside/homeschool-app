@@ -549,6 +549,12 @@
   background: linear-gradient(transparent, #081138c7);
   border-radius: 18px;
 }
+.gym-question {
+  display: block;
+  color: #ffe193;
+  font: 700 clamp(12px, 1.8dvh, 16px)/1.2 var(--display);
+  margin-top: 3px;
+}
 .gym-board .run-header b, .gym-finish .finish-title h1 {
   color: #fff8db;
   text-shadow: 0 2px #a65c24, 0 0 14px #ffbf605e;

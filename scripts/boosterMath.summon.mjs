@@ -64,11 +64,12 @@ for (const engine of [chromium, webkit]) {
     await p.goto(url);
     const counters = () => p.locator('.ball-count b').allTextContents();
     await p.waitForSelector('.ball-count');
-    assert.deepEqual(await counters(), ['×5','×1','×0','×0']);
+    assert.deepEqual(await counters(), ['×1','×1','×0','×0']);
     await act('summon/purple');
     assert.match(await p.locator('#notice').innerText(), /earn a mystery ball/);
     assert.equal(await stage.count(), 0);
     const profile = fresh();
+    profile.journey.boughtBalls = { red: 4 };
     profile.journey.rounds = 6;
     profile.journey.draws = { blue: 2, yellow: 2, purple: 2 };
     await act('settings');

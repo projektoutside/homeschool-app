@@ -563,6 +563,7 @@ export function migrate(data) {
   // Early standalone exports stored just the player name and earned XP.
   if (data?.version === 0 && typeof data.name === 'string' && nat(data.xp)) {
     const s = fresh();
+    s.journey = newJourney(0, { legacy: true });
     s.name = data.name.trim().slice(0, 24) || 'Explorer';
     s.xp = data.xp;
     return s;
@@ -604,7 +605,7 @@ export function migrate(data) {
     if (data.settings.haptics === undefined) data.settings.haptics=true;
     // Older builds reject new top-level keys but preserve additional settings.
     if (data.journey === undefined)
-      data.journey=data.settings.journey === undefined ? newJourney(data.xp) : data.settings.journey;
+      data.journey = data.settings.journey === undefined ? newJourney(data.xp, { legacy: true }) : data.settings.journey;
     delete data.settings.journey;
     if (record(data.journey) && Object.hasOwn(data.journey, 'lastScore')) {
       if (data.journey.last === null) data.journey.last = data.journey.lastScore;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { luckyProps, deskLuck, packChances } from '../public/Games/BoosterMath/luck.mjs';
+import { ornaments } from '../public/Games/BoosterMath/desk-art.mjs';
+import { deskLuck, packChances } from '../public/Games/BoosterMath/luck.mjs';
 import { ballStyles } from '../public/Games/BoosterMath/catalog.mjs';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html',process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/');
@@ -25,7 +26,7 @@ for (const engine of [chromium,webkit]) {
     assert.match(await p.locator('#dialog').innerText(),/90 more needed/);
     await act('confirm');
     await p.locator('.daily-list').waitFor();
-    assert.equal((await state()).journey.charms,undefined);
+    assert.deepEqual(Object.keys((await state()).journey.charms.items),['figure']);
     await p.evaluate(async () => {
       const {transaction} = await import('./store.mjs');
       await transaction(s => {s.journey.points=36000;});
@@ -33,7 +34,7 @@ for (const engine of [chromium,webkit]) {
     await p.reload();
     await home();
     let wallet=36000;
-    for (const {id,cost} of luckyProps) {
+    for (const {id,cost} of ornaments.filter(p => p.cost)) {
       await desk('luck');
       await act('shop-offer/'+id);
       const original = await p.locator('collector-desk').elementHandle();
@@ -54,21 +55,24 @@ for (const engine of [chromium,webkit]) {
         assert.equal(await star.evaluate(el => !!el.closest('collector-desk').drag),false);
         await p.mouse.up();
         await desk('cancel');
-        assert.equal(deskLuck((await state()).journey.charms).total,0);
+        assert.equal(deskLuck((await state()).journey.charms).total,3);
         await desk('luck');
         await tap('[data-prop-choice=star]');
       }
       await desk('save');
       await home();
       wallet -= cost;
-      assert.equal((await state()).journey.points,wallet);
+      const savedJourney = (await state()).journey;
+      assert.equal(savedJourney.points,wallet);
+      assert.equal(savedJourney.charms.items[id].hidden, false, id+' should stay on the desk');
     }
     await act('play');
     await p.locator('[data-act="subject/math"]').waitFor();
     await p.reload();
     await home();
     const j = (await state()).journey;
-    assert.equal(Object.keys(j.charms.items).length,10);
+    assert.equal(Object.keys(j.charms.items).length,ornaments.length);
+    for (const {id} of ornaments) assert.ok(await p.locator('[data-piece="'+id+'"]').isVisible(), id);
     const score = deskLuck(j.charms);
     assert.ok((await p.locator('.luck-readout').innerText()).endsWith(score.total+'%'));
     await desk('arrange');
@@ -105,6 +109,6 @@ for (const engine of [chromium,webkit]) {
     assert.equal(after.journey.points,wallet-350-400);
     assert.deepEqual(after.summons[0],{pack:'sv03',product:'booster',left:1});
     assert.deepEqual(issues,[]);
-    console.log(engine.name(),'all ten props, cancel, hide, save, odds, ball, pack and balance passed');
+    console.log(engine.name(),'all purchasable props, cancel, hide, save, odds, ball, pack and balance passed');
   } finally { await browser.close(); }
 }

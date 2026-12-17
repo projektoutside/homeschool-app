@@ -340,7 +340,7 @@ async function act(action, button) {
   if (action === 'energy') return showEnergy();
   if (action === 'retry-images') return retryCardImages();
   if (action === 'guide' && ['home','settings'].includes(u.page)) {
-    return showGuide(() => {
+    return showGuide(state.journey, () => {
       u.guidedStart = !state.journey.gymWins?.length && !state.journey.run &&
         !state.session && (!state.reveal || state.reveal.phase === 'results');
       route('campus');

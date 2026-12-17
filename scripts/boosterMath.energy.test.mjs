@@ -8,10 +8,10 @@ test('gyms, Free Play and quests share ten starts without charging invalid start
   const s = migrate(fresh());
   const j = s.journey;
   const now = 5000;
-  assert.equal(startRun(s, 'add', 1, 'practice', now, 7), false);
+  assert.equal(startRun(s, 'add', 0, 'timed', now, 7), false);
   start(s, { mode: 'add', depth: 0, pack: 'missing' }, now);
   assert.deepEqual(energyStatus(j, now), { bolts: 10, wait: 0 });
-  assert.ok(startRun(s, 'add', 0, 'practice', now, 1));
+  assert.ok(startRun(s, 'add', 0, 'timed', now, 1));
   freeze(j.run, now + 5000);
   assert.equal(startRun(s, 'add', 0, 'timed', now + 6000), false);
   unfreeze(j.run, now + 7000);
@@ -29,11 +29,11 @@ test('gyms, Free Play and quests share ten starts without charging invalid start
   assert.ok(valid(s));
   const before = structuredClone(s);
   assert.throws(lesson, OutOfEnergy);
-  assert.throws(() => startRun(s, 'add', 0, 'practice', now + 899999, 1), OutOfEnergy);
+  assert.throws(() => startRun(s, 'add', 0, 'timed', now + 899999, 1), OutOfEnergy);
   assert.deepEqual(s, before);
   const restored = migrate(structuredClone(s));
   assert.deepEqual(energyStatus(restored.journey, now + 900000), { bolts: 1, wait: 900000 });
-  assert.ok(startRun(restored, 'add', 0, 'practice', now + 900000, 1));
+  assert.ok(startRun(restored, 'add', 0, 'timed', now + 900000, 1));
   assert.equal(energyStatus(restored.journey, now + 900000).bolts, 0);
 });
 

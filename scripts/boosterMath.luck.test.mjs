@@ -7,10 +7,14 @@ import { ballStyles, boosterTier, boosterSets } from '../public/Games/BoosterMat
 
 test('only owned, visible props count and mixes survive save, move and restore', () => {
   const s = fresh(), j = s.journey;
+  assert.deepEqual(Object.keys(j.charms.items), ['figure']);
+  assert.equal(deskLuck(j.charms).total,3);
+  j.charms.items.figure.hidden = true;
+  j.charms.seed = 42;
   assert.equal(deskLuck(j.charms).total,0);
   assert.equal(buyReward(s,'star'),false);
   j.points = 20000;
-  for (const bad of ['__proto__', 'constructor', 'unknown', 'lamp', '']) assert.equal(buyReward(s,bad),false);
+  for (const bad of ['__proto__', 'constructor', 'unknown', 'figure', '']) assert.equal(buyReward(s,bad),false);
   assert.equal(j.points,20000);
   assert.equal(luckyProps.length,10);
   let total = 0;
@@ -40,7 +44,7 @@ test('only owned, visible props count and mixes survive save, move and restore',
   for (const p of Object.values(c.items)) p.hidden=false;
   assert.ok(deskLuck(c).total<=30);
   assert.ok(valid(s));
-  for (const bad of [{seed:-1,items:{}},{seed:12,items:{lamp:{}}},{seed:0,items:{star:{x:8}}},
+  for (const bad of [{seed:-1,items:{}},{seed:12,items:{lamp:{ball:"bad"}}},{seed:0,items:{star:{x:8}}},
     {seed:0,items:{ruby:{hidden:'true'}}},{seed:1,items:{star:{luck:54}}},null]) {
     j.charms=bad;
     assert.equal(valid(s),false);
@@ -59,12 +63,12 @@ test('all Luck ratings shift only eligible pack odds and never lower the top pri
     }
   }
   const s = fresh();
-  s.journey.points = 90;
-  buyReward(s,'star');
+  s.journey.boughtBalls = {red:1};
+  s.journey.charms.items.figure.hidden=true;
   assert.equal(boosterTier(summon(s,'red',()=>.69).pack).name,'Common');
-  s.journey.charms.items.star.hidden=false;
+  s.journey.charms.items.figure.hidden=false;
   assert.equal(boosterTier(summon(s,'red',()=>.69).pack).name,'Rare');
-  assert.equal(ballInventory(s.journey).red,3);
+  assert.equal(ballInventory(s.journey).red,0);
   assert.ok(valid(s));
 });
 
