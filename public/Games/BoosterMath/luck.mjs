@@ -8,14 +8,29 @@ export const ownsProp = (j, item) =>
 
 export const propFor = id => ornaments.find(p => p.id === id);
 export const ballPrices = {red:120, blue:350, yellow:950, purple:2500};
-const packPrices = [400, 800, 1500, 3000, 6000];
+const packPoints = [400, 800, 1500, 3000, 6000];
+// US English single boosters, in cents. See docs/booster-math/README.md for the sources.
+export const packPriceDate = 'Dec 17, 2026';
+const packCash = {
+  sv03: 1278, sv02: 1526, sv05: 1189,
+  sv07: 1053, sv09: 681, sv06: 943,
+  sv08: 873, swsh11: 1947, me02: 1103,
+  sv10: 817, 'me02.5': 1039, 'sv03.5': 2979, me06: 640,
+  swsh7: 4489, 'sv08.5': 1287, '30th': 812,
+};
 export function offer(id) {
   const prop = propFor(id);
   if (prop?.cost) return {kind:'prop', ...prop};
   const ball = ballStyles.find(b => b.id === id);
   if (ball) return {kind:'ball', name:ball.name, cost:ballPrices[id], id};
   const index = boosterTiers.findIndex(tier => tier.sets.includes(id));
-  if (index >= 0) return {kind:'pack', cost:packPrices[index], id};
+  if (index >= 0 && Number.isSafeInteger(packCash[id]) && packCash[id] > 0)
+    return {kind:'pack', cost:packPoints[index], cashCents:packCash[id], id};
+}
+
+export function canBuy(j, item) {
+  return j.points >= item.cost &&
+    (item.kind !== 'pack' || (Number.isSafeInteger(j.cashCents) && j.cashCents >= item.cashCents));
 }
 
 export function validCharms(charms) {

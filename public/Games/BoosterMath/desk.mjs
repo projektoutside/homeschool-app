@@ -13,7 +13,7 @@ import { readyQuests } from './progress.mjs';
 import { deskLuck, ownsProp, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { installPackaging } from './packaging.mjs';
-import { prizeArt, readyProducts } from './products.mjs';
+import { prizeArt } from './products.mjs';
 
 const key = saveKey('layout');
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -209,14 +209,7 @@ export function showStash(s, page = 0) {
     const group = productFor(item.product).count > 1 ? rows : singles;
     group.push({ ...item, action: 'open-summon/' + i });
   });
-  // Shelf unlocks share the shelf's remaining packs and selected set.
-  for (const item of readyProducts(s)) {
-    if (item.count === 1) continue;
-    rows.push({
-      pack: s.selected, product: item.id, left: item.count - (s.productOpens[item.id] ?? 0),
-      action: 'stash-product/' + item.id,
-    });
-  }
+  // Only owned inventory belongs here. Milestone unlocks stay on the Collector Shelf.
   rows.push(...singles);
   const rounds = new Map();
   for (const { id } of s.packs) rounds.set(id, (rounds.get(id) || 0) + 1);

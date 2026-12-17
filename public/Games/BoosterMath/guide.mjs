@@ -42,7 +42,7 @@ const steps = [
   ['dex', 'Find missing cards', 'Explore a set',
     'The Pokédex shows cards by pack. Pick a pack to explore. Dark cards are ones you still need.'],
   ['shop', 'Spend your points', 'Try a Star Lamp',
-    'Spend points in the shop on props, balls, or packs. Try a wallpaper or pick a prop!'],
+    'Use points for props and balls. Packs also cost green cash. Sell cards in Binder to earn cash!'],
   ['place', 'Make it yours', 'Save',
     'Drag your new prop around the desk. Tap Save to keep it there and turn on its Luck!'],
   ['luck', 'Props give you Luck!', 'Got it!',

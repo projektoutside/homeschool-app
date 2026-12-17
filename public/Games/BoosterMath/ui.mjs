@@ -14,7 +14,7 @@ import {
 import { counterBall } from './counter-balls.mjs';
 import { productArt, productKey, readyProducts, prizeArt } from './products.mjs';
 import { levelsPerMap } from './run-rules.mjs';
-import { deskLuck, offer, packChances } from './luck.mjs';
+import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
@@ -185,7 +185,7 @@ function packGallery(s, dex = false) {
   const title = dex
     ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Pick a pack to see its cards.</p></div>
         ${btn('All cards ›', 'browse-pack/all')}</div>`
-    : `<div class="shelf-header"><div><h1>Card Packs</h1><p>★ ${s.journey.points.toLocaleString('en-US')} points</p></div>${btn('‹ Shop', 'shop')}</div>
+    : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span>★ ${s.journey.points.toLocaleString('en-US')} points</span><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
        <div class="pack-guide">${btn('Ball odds', 'pack-odds')}${btn('Collector shelf ›', 'show-shelf')}</div>`;
   const luck = deskLuck(s.journey.charms).total;
   const groups = boosterTiers.map(tier => {
@@ -202,8 +202,9 @@ function packGallery(s, dex = false) {
         return btn(art + `<small>${have === total ? '✓ ' : ''}${have} / ${total}</small>`,
           'browse-pack/' + id, 'pack-option', `aria-label="${name} · ${have} of ${total} collected"`);
       }
-      return btn(art + '<small>★ ' + offer(id).cost.toLocaleString('en-US') + '</small>', 'preview-booster/' + id, 'pack-option',
-        `aria-label="${name} · ${tier.name}" aria-pressed="${s.selected === id}"`);
+      const item = offer(id);
+      return btn(art + packPrice(item), 'preview-booster/' + id, 'pack-option',
+        `aria-label="${name} · ${tier.name} · ${cashText(item.cashCents)} cash plus ${item.cost} points" aria-pressed="${s.selected === id}"`);
     });
     return `<section style="--accent:${tier.color}">
       <h2>${tier.name}${odds ? '<small>' + odds + '</small>' : ''}</h2>
@@ -211,12 +212,34 @@ function packGallery(s, dex = false) {
   });
   return title + `<div class="pack-gallery">${groups.join('')}</div>`;
 }
+export function packPrice(item) {
+  return `<span class="pack-price"><span class="pack-cash">${cashText(item.cashCents)}</span><span>+ ★ ${item.cost.toLocaleString('en-US')}</span></span>`;
+}
+
+export function packCheckout(item, j, hasCards) {
+  const cash = j.cashCents - item.cashCents;
+  const points = j.points - item.cost;
+  const tip = cash < 0
+    ? hasCards ? 'Sell cards in Binder to earn green cash.' : 'Open a pack, then sell cards in Binder to earn cash.'
+    : points < 0 ? 'Play math or claim quests for points.' : 'Only green cash and points are spent.';
+  return inspectBooster(item.id) + `<div class="pack-checkout">
+    <b>10 cards · Goes to Stash</b>
+    <div class="pack-budget">
+      <div class="pack-cash">Cash ${cashText(item.cashCents)}
+        <small>${cashText(Math.abs(cash))} ${cash < 0 ? 'more needed' : 'left after'}</small></div>
+      <div>★ ${item.cost.toLocaleString('en-US')} points
+        <small>${Math.abs(points).toLocaleString('en-US')} ${points < 0 ? 'more needed' : 'left after'}</small></div>
+    </div>
+    <p>${tip}</p>
+  </div>`;
+}
+
 export function inspectBooster(id) {
   const tier = boosterTier(id);
-  return `<div class="package-viewer">
+  return `<div class="package-viewer pack-preview">
     <h2>${escapeText(setById[id].name)}</h2>
     ${productArt(productFor('booster'), id, true)}
-    <small>${tier.name} · English</small>
+    <small>${tier.name} · US market · ${packPriceDate}</small>
   </div>`;
 }
 function productShelf(s, u) {
@@ -487,7 +510,7 @@ function round(s, u) {
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
   return `<div class="round-head"><small>${modes[r.mode][0]} · ${levels[r.depth]}</small><b>${r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +10 XP' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
+    <div class="round-art scene-art" data-series="${set.id}">${r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
     ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
     ${
       ok
@@ -506,7 +529,7 @@ function unlocked(s, u) {
       u.reward?.style === 'practice' ? 'Practice complete' : 'Booster unlocked',
       escapeText(set.name),
     ) +
-    `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round XP', (u.reward?.goal || 5) * rules.answerXP + (u.reward?.bonus || 0))}</div>` +
+    `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round points', (u.reward?.goal || 5) * rules.answerPoints + (u.reward?.bonus || 0))}</div>` +
     (u.reward?.gift ? '<p>' + bonusDesign(u.reward.gift) + '</p>' : '') +
     (unlocked
       ? btn(
@@ -529,7 +552,7 @@ function packResults(v, set) {
   const sold = v.items.filter(i => i.tossed).length;
   const count = v.items.length;
   const summary = [sold ? `${count - sold} kept · ${sold} sold · +${sold} pts` : count + ' cards',
-    v.xp && '+' + v.xp + ' XP', v.completed && 'Set complete! +' + rules.completionXP + ' XP'].filter(Boolean);
+    v.completed && 'Set complete! +' + rules.completionPoints + ' points'].filter(Boolean);
   return `<section class="pack-board" data-count="${count}">
     <header><div><small>Pack results</small><h1>${escapeText(set.name)}</h1></div>
       <strong>${summary.join(' · ')}</strong></header>
@@ -1133,7 +1156,7 @@ function dailyQuests(s) {
     const reward = count === goal;
     return `<div class="daily-task" data-task="${id}">
       <span aria-hidden="true">${['★','+','−'][i]}</span>
-      <div><b>${label}</b><small>15 XP · 3 gems</small>
+      <div><b>${label}</b><small>+${rules.questPoints} points</small>
       <div>${progress(count, goal, label)} ${count}/${goal}</div></div>
       ${done ? btn('✓ Done', '', '', 'disabled') : reward ? btn('Claim','claim/' + id,'gold')
         : btn(resume ? 'Resume' : 'Play', 'quest-play/' + id)}
@@ -1160,7 +1183,7 @@ function achievementView(s) {
     badges
       .map(
         ([id, name]) =>
-          `<div class="medal" data-earned="${s.badges.includes(id)}">${icon(s.badges.includes(id) ? 'star' : 'gem')} <span>${name}</span><small>${s.badges.includes(id) ? 'Earned' : 'Locked'}</small></div>`,
+          `<div class="medal" data-earned="${s.badges.includes(id)}">${icon(s.badges.includes(id) ? 'star' : 'lock')} <span>${name}</span><small>${s.badges.includes(id) ? 'Earned' : 'Locked'}</small></div>`,
       )
       .join('')
   );
@@ -1193,7 +1216,7 @@ function dashboard(s) {
 function profile(s) {
   return (
     heading('Player profile', 'Collector pass') +
-    `<div class="panel"><label>Display name<input id="nickname" maxlength="24" value="${escapeText(s.name)}" autocomplete="off"></label>${btn('Save name', 'name', 'wide')}<h2>Avatar</h2><div class="avatars">${series.map((set, i) => btn(avatar(i) + '<span class="symbol-label">' + (i + 1) + '</span>', 'avatar/' + i, i === s.avatar ? 'chosen' : '', 'aria-pressed="' + (i === s.avatar) + '"')).join('')}</div>${row('Level ' + levelOf(s.xp), s.xp + ' XP')}${row('Distinct cards', unique(s))}${row('Questions solved', s.solved)}</div>` +
+    `<div class="panel"><label>Display name<input id="nickname" maxlength="24" value="${escapeText(s.name)}" autocomplete="off"></label>${btn('Save name', 'name', 'wide')}<h2>Avatar</h2><div class="avatars">${series.map((set, i) => btn(avatar(i) + '<span class="symbol-label">' + (i + 1) + '</span>', 'avatar/' + i, i === s.avatar ? 'chosen' : '', 'aria-pressed="' + (i === s.avatar) + '"')).join('')}</div>${row('Level ' + levelOf(s.journey.lifetimePoints), s.journey.lifetimePoints.toLocaleString('en-US') + ' points earned')}${row('Distinct cards', unique(s))}${row('Questions solved', s.solved)}</div>` +
     btn('Learning dashboard', 'dashboard', 'gold wide') +
     btn('Achievements', 'achievements', 'wide')
   );

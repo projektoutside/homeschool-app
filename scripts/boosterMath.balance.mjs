@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { offer } from '../public/Games/BoosterMath/luck.mjs';
 import { refillMs } from '../public/Games/BoosterMath/energy.mjs';
 import { fresh, settle, valid } from '../public/Games/BoosterMath/progress.mjs';
 import {
@@ -14,6 +15,7 @@ import {
   allBalls,
 } from '../public/Games/BoosterMath/run-rules.mjs';
 import {
+  buyReward,
   craft,
   purchase,
   rollBall,
@@ -45,6 +47,8 @@ for (const [description, questions, accuracy, depth] of [
 ]) {
   const s = fresh(),
     j = s.journey;
+  // Isolate point pacing with enough sale cash for one single booster.
+  j.cashCents = offer('sv03').cashCents;
   let first = 0,
     all = 0,
     complete = 0,
@@ -65,10 +69,10 @@ for (const [description, questions, accuracy, depth] of [
     }
     const receipt = settle(s, r.seed, r.since + 66000, random);
     gross += receipt.points;
-    if (!level && s.xp >= 900) level = round;
-    if (!first && purchase(s, 'pack')) first = round;
+    if (!level && j.lifetimePoints >= 900) level = round;
+    if (!first && buyReward(s, 'sv03')) first = round;
     const missing = shop.filter(
-      (g) => g.cost && g.id !== 'pack' && !j.items.includes(g.id),
+      (g) => g.cost && !j.items.includes(g.id),
     );
     if (missing.length) purchase(s, missing[0].id);
     if (!all && !missing.length) all = round;

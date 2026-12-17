@@ -98,7 +98,7 @@ test('only unstarred extra Commons enter the batch, and no action removes a last
   assert.deepEqual(s.owned['base1-43'], copies(1));
   assert.deepEqual(commonExtras(s), []);
   assert.equal(s.journey.points, 2);
-  assert.equal(s.xp, 0);
+  assert.equal(s.journey.lifetimePoints, 2);
   assert.ok(valid(s));
   s.settings.autoToss = 'yes';
   assert.ok(!valid(s));
@@ -123,7 +123,7 @@ test('auto-toss pays for new extras once even when one print repeats within a pa
     openPack(s, 'base1', () => 0, new Set([id]));
     assert.equal(s.reveal.items.filter(i => i.tossed).length, gain);
     assert.equal(s.owned[id].count, 5 + (star ? 2 : 0) - gain);
-    assert.equal(migrate(structuredClone(s)).journey.points, gain);
+    assert.equal(migrate(structuredClone(s)).journey.points, 15 + gain, 'first pack badge and sales');
     assert.ok(valid(s));
   }
   const s = fresh();
@@ -134,7 +134,7 @@ test('auto-toss pays for new extras once even when one print repeats within a pa
   s.summons.push({ pack: 'base1', product: 'booster', left: 1 });
   openSummon(s, 0, () => 0, new Set([id]));
   assert.equal(s.owned[id].count, 3);
-  assert.equal(s.journey.points, 10);
+  assert.equal(s.journey.points, 15 + 10);
   assert.ok(valid(s));
 });
 
@@ -214,7 +214,7 @@ test('a confirmed sale awards one point and only vacates a pocket on the last co
   assert.ok(valid(s));
 });
 
-test('selling and finding the last card again never repeats the set XP bonus', () => {
+test('selling and finding the last card again never repeats the set completion bonus', () => {
   const player = fresh();
   player.badges = ['pack','rare','album'];
   player.owned = Object.fromEntries(setById.base1.cards.map(card => [card.id, copies(1)]));
@@ -222,10 +222,10 @@ test('selling and finding the last card again never repeats the set XP bonus', (
   const s = migrate(player);
   assert.ok(sellCard(s,'base1-1'));
   s.packs.push({id:'base1', xp:0});
-  const before = s.xp;
+  const before = s.journey.points;
   openPack(s,'base1',()=>0);
   assert.equal(s.reveal.completed,false);
-  assert.equal(s.xp,before);
+  assert.equal(s.journey.points,before);
   assert.ok(s.owned['base1-1']);
   assert.ok(valid(s));
 });
@@ -275,10 +275,10 @@ test('price rules use the highest finish in USD, strict limits, optional tiers a
     if (protect === 'star') s.favorites.push(id);
     s.packs.push({id:'base1',xp:0});
     openPack(s,'base1',()=>0,new Set([id]),high === null ? undefined : new Map([[id,{low:0.01,high}]]));
-    assert.equal(s.journey.points,expected);
+    assert.equal(s.journey.points,15 + expected);
     assert.equal(s.journey.cashCents,expected);
     assert.equal(s.reveal.items.filter(item=>item.tossed).length,expected);
-    assert.equal(migrate(structuredClone(s)).journey.points,expected);
+    assert.equal(migrate(structuredClone(s)).journey.points,15 + expected);
   }
 });
 
@@ -300,10 +300,10 @@ test('Auto Sell only sells selected new pulls, including the first, exactly once
       openSummon(s, 0, () => 0, new Set([id]), new Map([[id, { low: 0.29, high: 1 }]]));
       const sales = ['first','existing'].includes(rule) ? 10 : 0;
       assert.equal(s.journey.cashCents,29 * sales);
-      assert.equal(s.journey.points, sales, id + ' ' + rule);
+      assert.equal(s.journey.points, 15 + sales, id + ' ' + rule);
       assert.equal(s.owned[id]?.count ?? 0, before + 10 - sales);
       assert.equal(s.reveal.items.filter(i => i.tossed).length, sales);
-      assert.equal(migrate(structuredClone(s)).journey.points, sales);
+      assert.equal(migrate(structuredClone(s)).journey.points, 15 + sales);
       assert.ok(valid(s));
     }
   }
@@ -330,15 +330,16 @@ test('legacy settings do not widen sales and invalid binder and sale rules are r
     assert.ok(!valid({...s, settings:{...s.settings, autoSellTiers:tiers}}));
 });
 
-test('all point-shop prices are five times the original amounts and unlocks stay free', () => {
+test('point shop keeps cosmetic prices and cannot sell packs for points alone', () => {
   assert.deepEqual(shop.map(item => item.cost),
-    [800, 1150, 1600, 1300, 2400, 2100, 3250, 3900, 6000, 10500, 22500, 22500, 42500, 0, 0, 0]);
+    [1150, 1600, 1300, 2400, 2100, 3250, 3900, 6000, 10500, 22500, 22500, 42500, 0, 0, 0]);
   const s = fresh();
-  s.journey.points = 799;
+  s.journey.points = 1149;
   assert.ok(!purchase(s, 'pack'));
   s.owned['base1-43'] = copies(2);
   tossCopies(s, 'base1-43', 1);
-  assert.ok(purchase(s, 'pack'));
+  assert.ok(!purchase(s, 'pack'));
+  assert.equal(s.packs.length, 0);
+  assert.ok(purchase(s, 'comet'));
   assert.equal(s.journey.points, 0);
-  assert.equal(s.packs.length, 1);
 });

@@ -11,7 +11,7 @@ import { spendBolt } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
 import { deskLuck, packChances } from './luck.mjs';
-import {newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct, awardGymPrize, validGymPrize} from './vault.mjs';
+import {creditPoints, newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct, awardGymPrize, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -84,12 +84,13 @@ export function updateDay(s) {
 }
 export function settle(s,seed,now,random) {
   updateDay(s);
+  const start = s.journey.points;
   const receipt=finishRun(s,seed,now,random);
   if (!receipt) return receipt;
   const count=s.badges.length;
   milestones(s);
   checkGoals(s);
-  receipt.xp=s.xp-receipt.from;
+  receipt.earned = s.journey.points - start;
   receipt.badges=s.badges.slice(count);
   return receipt;
 }
@@ -115,7 +116,7 @@ export function milestones(s) {
   for (const [id, , earned] of badges)
     if (!s.badges.includes(id) && earned(s)) {
       s.badges.push(id);
-      s.xp += 15;
+      creditPoints(s.journey, rules.badgePoints);
     }
 }
 export function claimQuest(s, id, random) {
@@ -128,8 +129,7 @@ export function claimQuest(s, id, random) {
   const quest = quests.find((q) => q[0] === id);
   if (quest && s.daily[id] >= quest[2] && !s.daily.claimed.includes(id)) {
     s.daily.claimed.push(id);
-    s.gems += 3;
-    s.xp += 15;
+    creditPoints(s.journey, rules.questPoints);
     return true;
   }
 }
@@ -192,8 +192,7 @@ export function answer(s, seed, choice) {
   r.high=Math.max(r.high||0,r.chain||0);
   r.done++;
   s.solved++;
-  s.xp += rules.answerXP;
-  s.journey.points += rules.answerXP;
+  creditPoints(s.journey, rules.answerPoints);
   s.streak++;
   for (const stat of skills) {
     stat.solved++;
@@ -219,11 +218,11 @@ export function advance(s) {
     return;
   }
   let bonus = 0;
-  if (r.style === 'practice') bonus = rules.practiceXP;
+  if (r.style === 'practice') bonus = rules.practicePoints;
   else {
-    s.gems += 2;
+    bonus = rules.roundBonus;
     if (r.goal === 10) {
-      bonus = rules.challengeXP;
+      bonus += rules.challengePoints;
       if (
         (r.style === 'accuracy' && r.first >= 8) ||
         (r.style === 'best' && r.first > s.best) ||
@@ -233,9 +232,9 @@ export function advance(s) {
       s.best = Math.max(s.best, r.first);
     }
     if (r.stage !== null && r.stage === s.stage) s.stage++;
-    s.packs.push({ id: r.pack, xp: r.goal * rules.answerXP + bonus });
+    s.packs.push({ id: r.pack, xp: 0 });
   }
-  s.xp += bonus;
+  creditPoints(s.journey, bonus);
   s.session = null;
   const loot=lessonReward(s,r);
   return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal, ...loot };
@@ -418,7 +417,7 @@ export function collectionValue(owned, prices) {
 // Record the sale in the same save as the removed copies. Later quotes never reprice cash.
 function creditSale(s, count, cents) {
   if (!Number.isSafeInteger(cents) || cents < 0) throw Error('Invalid card price');
-  s.journey.points += count;
+  creditPoints(s.journey, count);
   s.journey.cashCents += count * cents;
 }
 
@@ -492,7 +491,7 @@ function drawPack(s, pack, xp, random, photos, product, prices) {
     collected(s, set) === set.cards.length;
   if (completed) {
     s.settings.completedSets.push(pack);
-    s.xp += rules.completionXP;
+    creditPoints(s.journey, rules.completionPoints);
   }
   s.opened++;
   recordPack(s, pack, product);
@@ -718,7 +717,7 @@ export function migrate(data) {
   // Early standalone exports stored just the player name and earned XP.
   if (data?.version === 0 && typeof data.name === 'string' && nat(data.xp)) {
     const s = fresh();
-    s.journey = newJourney(0, { legacy: true });
+    s.journey = newJourney(data.xp, { legacy: true });
     s.name = data.name.trim().slice(0, 24) || 'Explorer';
     s.xp = data.xp;
     return s;
@@ -777,6 +776,8 @@ export function migrate(data) {
     }
     const j = data.journey;
     if (record(j) && j.cashCents === undefined) j.cashCents = 0;
+    // Old XP overlaps scores already awarded. Preserve levels without paying those scores twice.
+    if (record(j) && j.lifetimePoints === undefined) j.lifetimePoints = Math.max(j.points, data.xp);
     for (const { field, offset } of gymExtensions) {
       if (!record(j) || !Object.hasOwn(j, field)) continue;
       const extra = j[field];
@@ -795,6 +796,12 @@ export function migrate(data) {
     }
   }
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
+  // Consume each old gem once. Saving a zero prevents repeat credits after reload.
+  if (data.gems > 0) {
+    creditPoints(data.journey, data.gems);
+    data.gems = 0;
+    if (!validJourney(data.journey)) throw Error('Invalid point balance.');
+  }
   // A clock correction or a save from another device must not freeze refills.
   if (data.journey.energy?.since > Date.now()) data.journey.energy.since = Date.now();
   data.journey.draws ??= drawCounts(data.journey);

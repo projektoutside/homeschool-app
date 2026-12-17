@@ -1,5 +1,6 @@
 .shop-caption small { display:block; margin-top:3px; font-size:14px; color:var(--tint); }
 .shop-wallet {
+  flex-wrap:wrap;
   display:flex; justify-content:space-between; gap:6px; align-items:center;
   padding:8px 12px; border:1px solid #93714c; border-radius:12px;
   color:#ffdf81; background:#090c1dd9; font:600 16px/1.25 var(--display);
@@ -28,7 +29,57 @@
 .reward-preview .shop-art { height:clamp(94px,18dvh,155px); }
 .reward-preview strong { color:#ffe37d; font-size:16px; }
 .reward-preview p { margin:0 0 6px; }
-.pack-gallery:not(.dex-packs) .pack-option small { color:#ffda73; }
+/* Keep the cash and point costs paired even on narrow four-pack rows. */
+.pack-wallet, .pack-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  font: 800 15px/1.2 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: #ffda73;
+}
+.pack-wallet { justify-content: start; margin-top: 5px; gap: 3px 14px; }
+.pack-wallet span, .pack-price span { white-space: nowrap; }
+.pack-cash { color: #79ffac; }
+.pack-option .pack-price {
+  align-self: end;
+  flex-direction: column;
+  width: calc(100% - 6px);
+  padding: 4px 1px;
+  border-radius: 9px;
+  font-size: clamp(12px, 3.65vw, 15px);
+  background: #060c20bc;
+}
+.pack-option .pack-cash { font-size: 1.1em; }
+.gold .pack-price { background: #0e172a; padding: 4px 8px; border-radius: 8px; }
+#dialog:has(.pack-preview) {
+  width: min(94vw, 440px);
+  padding: clamp(9px, 3vw, 16px);
+  max-height: 94dvh;
+}
+#dialog:has(.pack-preview) :is(form, #dialog-body, .pack-preview) { gap: 8px; }
+#dialog .pack-preview .product-art { height: min(42dvh, 380px); }
+#dialog:has(.pack-checkout) .pack-preview .product-art { height: min(33dvh, 310px); }
+.pack-checkout { display: grid; gap: 7px; justify-items: center; text-align: center; }
+.pack-budget { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 6px; }
+.pack-budget > div {
+  border-radius: 10px;
+  padding: 7px 3px;
+  background: #071022bc;
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+}
+.pack-budget > div:last-child { color: #ffda73; }
+.pack-budget small { display: block; font-size: 13px; }
+.pack-checkout p { font-size: 14px; }
+@media (max-height: 500px) and (min-width: 550px) {
+  #dialog:has(.pack-preview) { width: min(94vw, 710px); }
+  #dialog:has(.pack-preview) form { grid-template-columns: 36% minmax(0, 1fr); align-items: center; }
+  #dialog:has(.pack-preview) #dialog-body { display: contents; }
+  #dialog .pack-preview { grid-row: 1 / 4; }
+  #dialog form .pack-preview .product-art { height: min(53dvh, 230px); }
+}
 .pack-gallery h2, .pack-gallery h2 small { flex-wrap:wrap; }
 .pack-gallery h2 span { white-space:nowrap; }
 .desk-plane .luck-readout {

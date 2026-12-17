@@ -4,6 +4,7 @@ import { productArt } from './products.mjs';
 import { luckyProps, deskLuck, ownsProp, offer, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { ballInventory } from './vault.mjs';
+import { cashText } from './card-market.mjs';
 import { maxEnergy, refillMs } from './energy.mjs';
 
 const bolt = `<svg class="energy-bolt" viewBox="0 0 34 40" aria-hidden="true">
@@ -37,8 +38,8 @@ const prop = id => {
   return `<span class="shop-object" data-object="${id}" style="aspect-ratio:${item.rect[2]}/${item.rect[3]}">${sprite(item.rect, item.path)}</span>`;
 };
 
-export function totalPoints(xp) {
-  const score = xp.toLocaleString('en-US');
+export function totalPoints(balance) {
+  const score = balance.toLocaleString('en-US');
   return `<div class="desk-points" role="status" aria-atomic="true">
     <svg viewBox="0 0 32 32" aria-hidden="true">
       <path fill="#ffb51d" stroke="#fff095" stroke-width="1.8" stroke-linejoin="round" d="M16 2 20.4 11 30 12.5 23 19.5 24.5 29 16 24.5 7.5 29 9 19.5 2 12.5 11.6 11Z"/>
@@ -65,7 +66,7 @@ function categories(setId) {
     tile('Props', 'data-shop="props"', props, '#55edc4','Boost your Luck'),
     tile('Wallpaper', 'data-shop="wallpaper"', paper, '#cb9eff','Free room styles'),
     tile('Poke Balls', 'data-shop="balls"', balls, '#ff8985','Summon a pack'),
-    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Pick your set'),
+    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Cash + points'),
   ].join('');
 }
 
@@ -146,7 +147,7 @@ export function shopView(page, layout, set, photo, j) {
     <h2 id="shop-title">${title}</h2>
     <button type="button" data-desk="close" aria-label="Close shop">×</button>
   </div>
-  <div class="shop-wallet"><b>${points(j.points)} points</b><span>✦ Luck ${score.total}%</span></div>
+  <div class="shop-wallet"><b>${points(j.points)} points</b><b class="pack-cash">Cash ${cashText(j.cashCents)}</b><span>✦ Luck ${score.total}%</span></div>
   ${hint ? '<p>' + hint + '</p>' : ''}
   <div class="shop-grid">${tiles}</div>${extra}`;
 }

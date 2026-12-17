@@ -14,9 +14,8 @@ export const pace = {
   doubleEvery: 7,
   perfect: 25,
   comeback: 5,
-  practiceXP: 3,
-  timedXP: 5,
-  badgeXP: 15,
+  practiceBonus: 3,
+  timedBonus: 5,
   setPoints: 150,
   weeklyPoints: 100,
 };
@@ -154,7 +153,6 @@ export const trophies = operators.map((op, i) => ({
 export const allBalls = [...balls, ...secrets, ...trophies];
 export const byId = Object.fromEntries(allBalls.map((b) => [b.id, b]));
 export const shop = [
-  ['pack', 'Practice pack', 'pack', 800, 'Five cards for the selected set'],
   ['comet', 'Comet trail', 'effect', 1150, 'Sparkles on correct answers'],
   ['cove', 'Ocean lights', 'wall', 1600, 'Glowing waves on your wall'],
   ['frost', 'Ice crystal', 'sleeve', 1300, 'An icy card back'],

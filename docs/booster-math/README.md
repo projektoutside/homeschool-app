@@ -22,7 +22,7 @@ A streak of 1, 3, 5, 10, 15 or 20 earns 1×, 1.5×, 2×, 3×, 4× or 5× respect
 
 In new timed rounds, the first correct answer starts an 8-second combo timer. Each step shortens the next window by 0.35 seconds down to 2 seconds. The window excludes the 0.35-second correct-answer feedback and pauses with the round. When it runs out, the same question stays playable. A correct answer still earns regular points, preserves accuracy and starts a new combo. Consecutive misses take 1, 2, 3 and then more seconds from the round clock. Any correct answer resets the penalty. Practice and ×7 remain untimed. Rounds started before this change finish under their original rules.
 
-Timed answers earn 5 XP each and untimed answers earn 3 XP each when correct. Levels take 100 XP. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
+Correct answers add 5 bonus points in timed rounds and 3 in untimed rounds. Each 100 lifetime points earns a level. Spending points never lowers your level. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
 
 Each victory over a Gym Master at level 7, 14, 21 or 28, including a rematch, earns one Mystery Ball. No other result earns a draw. The game credits the ball when you win, so revealing it or reloading the game cannot add a second ball. Each draw includes a collectible design. The three design sets have equal chances.
 
@@ -35,7 +35,7 @@ Each victory over a Gym Master at level 7, 14, 21 or 28, including a rematch, ea
 
 One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Gifts and crafting only affect designs. Older profiles keep their recorded draws, including the last saved draw when no inventory counts are available.
 
-The four desk counters and **My balls** show what you can spend. Every profile starts with five Poké Balls and one Great Ball. Existing saves get this allowance plus their recorded draws. Each summon spends one ball and saves one ten-card English booster in Stash before the animation starts. Reloading never repeats the award.
+The four desk counters and **My balls** show what you can spend. New players start with one Poké Ball and one Great Ball. Each summon spends one ball and saves one ten-card English booster in Stash before the animation starts. Reloading never repeats the award.
 
 ## First practice tour
 
@@ -45,7 +45,11 @@ The tour remembers the step, selected practice ball, voice preference and dismis
 
 ## Poke Shop and desk Luck
 
-Spend game points on a ball, an exact ten-card pack or one of ten lucky props. **More prizes** keeps the earlier five-card practice packs, cosmetics and milestone rewards. The four free lamp colors are separate from the ball inventory. Bought packs go to Stash. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
+Spend points on balls, props and cosmetics. Each ten-card booster needs both points and green cash from selling cards. Blue collection value cannot be spent. **More prizes** opens the same pack offers.
+
+The 16 English single booster prices in `luck.mjs` are a US market snapshot checked December 17, 2026. They use [TCG Prices](https://tcgprices.app/games/pokemon/booster-pack) for 15 sets and [PokeFocus](https://pokefocus.com/sealed/evolving-skies-booster-pack) for Evolving Skies. Update the amounts in cents and the display date together. These are game prices with no real-money checkout.
+
+The four free lamp colors are separate from the ball inventory. Bought packs go to Stash. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
 
 Place a lucky prop and tap **Save**. Tap the Luck number below the Master Ball to get back to Props. Reorder any number of lucky props from left to right. The best group of up to three neighbors counts, ignoring hidden items and ordinary decorations. Each pair or trio has a bonus fixed by a random seed in that player's save. Moving a group back restores its bonus. The maximum possible rating is 30%.
 
@@ -80,9 +84,9 @@ In default order the game stores up to 600 recent quotes locally, refreshes visi
 
 To refresh the bundled price list, run `node scripts/boosterMath.prices.mjs` from the repository root. It checkpoints each batch under `output/tcgdex-cache` and reuses that day's results on retry. It replaces `market-prices.json` only after checking the full catalog. Update the game’s offline cache version in `sw.js` when publishing a refreshed list.
 
-**Rewards → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers a pack for 800 points and permanent cosmetics. Draws are free and never sold.
+**Rewards → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers permanent cosmetics and links to Card Packs. Draws are free and never sold.
 
-**Stash** shows only unopened packs, grouped by set and product. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
+**Stash** shows only unopened packs, grouped by set and product. Milestones unlocked on the Collector Shelf stay there. They do not count as gym prizes. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
 
 **My Cards → Binder** brings together cards from every set. Tap a star to protect every copy. **Extras** lets you review extra Commons and trade them for one point each. **Auto-toss** starts off and only applies to future extra Commons once enabled. You can also trade a single extra from its card details. The last copy always stays. The Pokédex lights up cards in your game binder. **At home** tracks physical cards separately.
 
@@ -135,9 +139,9 @@ The app catalog entry lives in `src/data/content/math.ts`. The normal catalog bu
 
 Each browser origin has one local player slot. Switching profiles uses export and import. Earned cards, learning history and preferences stay on the device. Opening a pack consumes it, adds its cards, records duplicates and saves the reveal cursor in one transaction. The current math question restores from its seed. A corrupt local record is retained under the recovery key before a fresh profile is created. Exports use version 1.
 
-The challenge wallet starts with the previous profile’s XP once. The new progress record travels with the existing v1 save. The game recalculates scores from the recorded choices and closes the round in the same transaction as the reward. Reopening a reveal never grants it again. These local rewards are separate from Hub account balances. An editable offline save cannot establish ownership for a server. Export the save before changing browser origins or devices.
+Older saves keep their wallet and level progress. Each remaining gem converts into one point once. Old XP overlaps previous scores, so it counts toward lifetime level progress without a second payout. The new progress record travels with the existing v1 save. The game recalculates scores from the recorded choices and closes the round in the same transaction as the reward. Reopening a reveal never grants it again. These local rewards are separate from Hub account balances. An editable offline save cannot establish ownership for a server. Export the save before changing browser origins or devices.
 
-In the original lessons, correct answers move on after a 1.25-second confirmation. Turn off automatic progression in Settings for self-paced reading. After a miss, read the hint and choose another answer. The first five Beginner successes in each skill use smaller numbers. Optional daily quests award gems. The adventure has eighteen stages.
+In the original lessons, correct answers move on after a 1.25-second confirmation. Turn off automatic progression in Settings for self-paced reading. After a miss, read the hint and choose another answer. The first five Beginner successes in each skill use smaller numbers. Each regular daily quest awards 18 points. The adventure has eighteen stages.
 
 The standalone service worker caches the game after the first successful online visit. Serve over HTTPS or localhost. When updating shipped runtime assets, advance the game cache version in `sw.js`.
 

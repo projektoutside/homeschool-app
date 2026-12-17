@@ -74,7 +74,7 @@ for (const engine of [chromium, webkit]) {
       await tap('all');
       const s = await read();
       assert.equal(s.reveal.items.filter(i=>i.tossed).length,noQuote ? 0 : 5);
-      assert.equal(s.journey.points,noQuote ? 0 : 5);
+      assert.equal(s.journey.points,15 + (noQuote ? 0 : 5), 'first pack badge plus sales');
       assert.equal(s.journey.cashCents,noQuote ? 0 : 50);
       assert.equal(Object.keys(s.owned).length,5);
       await tap('results-home');

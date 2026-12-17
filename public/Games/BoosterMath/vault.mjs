@@ -22,8 +22,8 @@ import {
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
-import { levelOf, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
-import { validCharms, offer, ownsProp } from './luck.mjs';
+import { rules, levelOf, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
+import { validCharms, offer, ownsProp, canBuy } from './luck.mjs';
 import { starterProps } from './desk-art.mjs';
 
 export function weekKey(now = new Date()) {
@@ -45,6 +45,7 @@ export function newJourney(points = 0, { legacy = false } = {}) {
     gymWins: [],
     last: null,
     points,
+    lifetimePoints: points,
     cashCents: 0,
     shards: 0,
     rounds: 0,
@@ -64,6 +65,11 @@ export function newJourney(points = 0, { legacy = false } = {}) {
     week: week(weekKey()),
   };
 }
+// Spending points never takes away a player's earned level.
+export function creditPoints(j, amount) {
+  j.lifetimePoints = Math.max(j.lifetimePoints, j.points) + amount;
+  j.points += amount;
+}
 export function updateWeek(j, key = weekKey()) {
   if (j.week.key !== key) j.week = week(key);
 }
@@ -73,7 +79,7 @@ export function claimWeek(j, id) {
   if (!goal || j.week[id] < goal[2] || j.week.claimed.includes(id))
     return false;
   j.week.claimed.push(id);
-  j.points += pace.weeklyPoints;
+  creditPoints(j, pace.weeklyPoints);
   return true;
 }
 function randomBelow(limit) {
@@ -120,17 +126,17 @@ export function checkGoals(s) {
       balls.filter((b) => b.set === i).every((b) => j.owned.includes(b.id))
     ) {
       j.sets.push(i);
-      j.points += pace.setPoints;
+      creditPoints(j, pace.setPoints);
     }
   }
   for (const [id, , , goal, count] of badges) {
     if (count(s) >= goal && !j.awards.includes(id)) {
       j.awards.push(id);
-      s.xp += pace.badgeXP;
+      creditPoints(j, rules.badgePoints);
     }
   }
   for (const [id, ready] of [
-    ['night', levelOf(s.xp) >= 10],
+    ['night', levelOf(j.lifetimePoints) >= 10],
     ['boreal', j.sets.length > 0],
     ['champion', trophies.some((b) => j.owned.includes(b.id))],
   ]) {
@@ -168,17 +174,14 @@ export function purchase(s, id) {
   )
     return false;
   j.points -= item.cost;
-  if (item.slot === 'pack') s.packs.push({ id: s.selected, xp: 0 });
-  else {
-    j.items.push(id);
-    wear(j, id);
-  }
+  j.items.push(id);
+  wear(j, id);
   return true;
 }
 export function buyReward(s, id, random = randomBelow) {
   const j = s.journey;
   const item = offer(id);
-  if (!item || item.cost > j.points) return false;
+  if (!item || !canBuy(j, item)) return false;
   if (item.kind === 'prop') {
     if (ownsProp(j, item)) return false;
     const charms = j.charms ??= {seed:random(1000000000), items:{}};
@@ -186,7 +189,10 @@ export function buyReward(s, id, random = randomBelow) {
   } else if (item.kind === 'ball') {
     const bought = j.boughtBalls ??= {};
     bought[id] = (bought[id] ?? 0) + 1;
-  } else stashProduct(s, id, productFor('booster'));
+  } else {
+    j.cashCents -= item.cashCents;
+    stashProduct(s, id, productFor('booster'));
+  }
   j.points -= item.cost;
   return true;
 }
@@ -212,7 +218,7 @@ function grant(s, score, random) {
   const j = s.journey;
   j.draws = drawCounts(j);
   j.rounds++;
-  j.points += score.points;
+  creditPoints(j, score.points);
   j.week.solved += score.correct;
   j.week.rounds++;
   j.week.streak = Math.max(j.week.streak, score.best);
@@ -233,7 +239,7 @@ function grant(s, score, random) {
   }
   return { drop, gift };
 }
-// The existing five- and ten-question lessons retain their pack and XP rules.
+// Lesson answers and completion bonuses were already credited during play.
 export function lessonReward(s, lesson) {
   const result = grant(s, {
     points: 0,
@@ -278,8 +284,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
     j.last = null;
     return null;
   }
-  const before = s.xp,
-    start = j.points,
+  const start = j.points,
     awards = j.awards.length,
     badgesBefore = s.badges.length;
   const items = j.items.length,
@@ -321,13 +326,12 @@ export function finishRun(s, seed, now, random = randomBelow) {
   if (record && prior > 0) j.improved++;
   records[key] = Math.max(prior, points);
   const loot = grant(s, { ...score, points, gymLevel: r.gymLevel }, random);
-  s.xp +=
-    score.correct * (r.style === 'timed' ? pace.timedXP : pace.practiceXP);
+  creditPoints(j, score.correct * (r.style === 'timed' ? pace.timedBonus : pace.practiceBonus));
   if (loot.drop) {
     loot.prize = awardGymPrize(s, random);
     if (r.gymLevel === levelsPerMap) s.daily.leo ??= 'ready';
   } else if (score.correct >= 5) {
-    s.packs.push({ id: s.selected, xp: s.xp - before });
+    s.packs.push({ id: s.selected, xp: 0 });
   }
   checkGoals(s);
   j.last = {
@@ -345,8 +349,9 @@ export function finishRun(s, seed, now, random = randomBelow) {
     earned: j.points - start,
     prior,
     record,
-    xp: s.xp - before,
-    from: before,
+    // Retain the v1 receipt format for older offline clients.
+    xp: 0,
+    from: 0,
     awards: j.awards.slice(awards),
     items: j.items.slice(items),
     sets: j.sets.slice(sets),
@@ -414,6 +419,7 @@ export function validJourney(j) {
     Number.isSafeInteger(j.cashCents) && j.cashCents >= 0 &&
     [
       'points',
+      'lifetimePoints',
       'shards',
       'rounds',
       'bestCombo',

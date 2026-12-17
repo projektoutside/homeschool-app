@@ -102,7 +102,7 @@ function solve(s) {
   assert.equal(answer(s, r.seed, q.answer), false);
   return advance(s);
 }
-test('retry, practice, XP, levels, quests and local-day reset', () => {
+test('retry, practice, points, levels, quests and local-day reset', () => {
   const s = fresh();
   start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'base1' });
   const r = s.session,
@@ -121,17 +121,35 @@ test('retry, practice, XP, levels, quests and local-day reset', () => {
   assert.equal(s.attempts, 6);
   assert.equal(s.stats.add.first, 4);
   assert.equal(s.packs.length, 0);
-  assert.equal(s.xp, 90);
+  assert.equal(s.journey.points, 90);
   claimQuest(s, 'solved');
   claimQuest(s, 'solved');
-  assert.equal(s.gems, 3);
-  assert.equal(levelOf(s.xp), 2);
+  assert.equal(s.gems, 0);
+  assert.equal(s.journey.points, 108);
+  assert.equal(levelOf(s.journey.lifetimePoints), 2);
   s.daily.date = '2000-01-01';
   updateDay(s);
   assert.deepEqual(s.daily.claimed, []);
   assert.equal(s.daily.solved, 0);
   assert.ok(valid(s));
 });
+test('legacy gems convert only once and overlapping experience preserves levels without re-paying points', () => {
+  const player = fresh();
+  delete player.journey.lifetimePoints;
+  player.journey.points = 42;
+  player.journey.cashCents = 125;
+  player.xp = 915;
+  player.gems = 7;
+  const result = migrate(player);
+  assert.equal(result.journey.points, 49);
+  assert.equal(result.journey.cashCents, 125);
+  assert.equal(result.journey.lifetimePoints, 922);
+  assert.equal(result.gems, 0);
+  assert.deepEqual(migrate(structuredClone(result)), result);
+  assert.equal(migrate({version:0, name:'Learner', xp:220}).journey.points, 220);
+  for (const gems of [-1, 0.5, '7']) assert.throws(() => migrate({...fresh(), gems}));
+});
+
 test('new beginner rounds start small and old saved equations keep their original operands', () => {
   const s = fresh();
   start(s, { mode: 'add', depth: 0, pack: 'base1' });
@@ -250,7 +268,7 @@ test('saved winnings and incomplete legacy reveals survive migration', () => {
   assert.equal(restored.owned[restored.favorites[0]].count, 5);
   assert.ok(valid(restored));
 });
-test('packs favor scans within a set, guarantee progress and pay completion XP once', () => {
+test('packs favor scans within a set, guarantee progress and pay completion points once', () => {
   for (const pack of [
     'base1',
     'ja_S12a',
@@ -263,12 +281,12 @@ test('packs favor scans within a set, guarantee progress and pay completion XP o
     for (let n = 0; n <= set.cards.length; n++) {
       start(s, { mode: 'mixed', depth: 4, pack }, n * refillMs);
       for (let j = 0; j < 5; j++) solve(s);
-      const xp = s.xp;
+      const before = s.journey.points;
       const count = Object.keys(s.owned).length;
       openPack(s, pack, () => 0, photos);
       const receipt = s.reveal;
       assert.equal(receipt.items.length, 5);
-      assert.equal(receipt.xp, 50);
+      assert.equal(receipt.xp, 0);
       assert.equal(s.packs.length, 0);
       if (!n) assert.equal(receipt.items[0].id, set.cards.at(-1).id);
       assert.equal(
@@ -278,8 +296,8 @@ test('packs favor scans within a set, guarantee progress and pay completion XP o
       if (count < set.cards.length) assert.ok(receipt.items[0].isNew);
       if (receipt.completed) {
         completed++;
-        assert.ok(s.xp >= xp + 100);
-      } else if (count === set.cards.length) assert.equal(s.xp, xp);
+        assert.ok(s.journey.points >= before + 100);
+      } else if (count === set.cards.length) assert.equal(s.journey.points, before);
       openPack(s, pack);
       assert.equal(s.reveal, receipt);
       assert.ok(valid(s));

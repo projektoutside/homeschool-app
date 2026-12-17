@@ -89,8 +89,22 @@ test('buying a ball or a specific pack never creates a fake win or changes the p
   assert.equal(j.last,null);
   assert.ok(valid(s));
   for(const pack of boosterSets) {
-    j.points = offer(pack).cost;
+    const {cost, cashCents} = offer(pack);
+    assert.ok(Number.isSafeInteger(cashCents) && cashCents > 0);
+    for (const [points, cash] of [[cost, cashCents - 1], [cost - 1, cashCents], [cost, 0]]) {
+      j.points = points;
+      j.cashCents = cash;
+      const before = structuredClone(s);
+      assert.equal(buyReward(s,pack),false);
+      assert.deepEqual(s, before);
+    }
+    const held = s.summons.find(row => row.product === 'booster' && row.pack === pack)?.left ?? 0;
+    j.points = cost;
+    j.cashCents = cashCents;
     assert.ok(buyReward(s,pack));
+    assert.equal(j.cashCents,0);
+    assert.equal(buyReward(s,pack),false);
+    assert.equal(s.summons[0].left,held + 1);
     assert.equal(j.points,0);
     assert.equal(s.summons[0].pack,pack);
     openSummon(s,0);

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { cashText } from '../public/Games/BoosterMath/card-market.mjs';
 import { ornaments } from '../public/Games/BoosterMath/desk-art.mjs';
-import { deskLuck, packChances } from '../public/Games/BoosterMath/luck.mjs';
-import { ballStyles } from '../public/Games/BoosterMath/catalog.mjs';
+import { deskLuck, packChances, offer } from '../public/Games/BoosterMath/luck.mjs';
+import { ballStyles, boosterSets } from '../public/Games/BoosterMath/catalog.mjs';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html',process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/');
 for (const engine of [chromium,webkit]) {
@@ -29,7 +30,11 @@ for (const engine of [chromium,webkit]) {
     assert.deepEqual(Object.keys((await state()).journey.charms.items),['figure']);
     await p.evaluate(async () => {
       const {transaction} = await import('./store.mjs');
-      await transaction(s => {s.journey.points=36000;});
+      await transaction(s => {
+        s.journey.points=36000;
+        s.journey.cashCents=1278;
+        s.owned['base1-4']={count:1,date:'2026-12-17'};
+      });
     });
     await p.reload();
     await home();
@@ -102,12 +107,35 @@ for (const engine of [chromium,webkit]) {
       const overflow=await p.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth);
       assert.ok(overflow<=1,'pack list overflow '+overflow+'px at '+width);
     }
+    assert.equal(await p.locator('.pack-price').count(),16);
+    for (const id of boosterSets) {
+      const label = p.locator('[data-act="preview-booster/' + id + '"]');
+      assert.equal(await label.locator('.pack-cash').innerText(), cashText(offer(id).cashCents));
+    }
+    await act('preview-booster/swsh7');
+    await act('shop-offer/swsh7');
+    assert.match(await p.locator('.pack-budget').innerText(), /\$32\.11 more needed/);
+    assert.equal(await p.locator('[data-act=confirm]').innerText(), 'Sell cards in Binder');
+    await p.locator('#dialog [value=close]').tap();
+    assert.equal((await state()).journey.cashCents,1278);
     await act('preview-booster/sv03');
     await act('shop-offer/sv03');
     await act('confirm');
     const after = await state();
+    assert.equal(after.journey.cashCents,0);
+    assert.equal(after.owned['base1-4'].count,1);
+    assert.equal(await p.locator('.pack-wallet .pack-cash').innerText(),'Cash $0.00');
     assert.equal(after.journey.points,wallet-350-400);
     assert.deepEqual(after.summons[0],{pack:'sv03',product:'booster',left:1});
+    await act('preview-booster/sv03');
+    await act('shop-offer/sv03');
+    await act('confirm');
+    await p.locator('.book-window').waitFor();
+    assert.deepEqual(await state(),after, 'Binder shortcut does not charge or sell');
+    await p.reload();
+    await home();
+    assert.deepEqual((await state()).summons,after.summons);
+    assert.equal((await state()).journey.cashCents,0);
     assert.deepEqual(issues,[]);
     console.log(engine.name(),'all purchasable props, cancel, hide, save, odds, ball, pack and balance passed');
   } finally { await browser.close(); }

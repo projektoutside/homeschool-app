@@ -439,7 +439,9 @@ test('score, combos, bonuses, clock, interruptions and stale responses', () => {
   assert.deepEqual(s.journey.draws, {});
   assert.equal(v.correct, 23);
   assert.equal(v.points, expected.reduce((a, b) => a + b) + 40);
-  assert.equal(v.xp, s.xp);
+  assert.equal(v.earned, s.journey.points);
+  assert.equal(v.earned, s.journey.lifetimePoints);
+  assert.equal(v.xp, 0);
   assert.ok(!v.perfect);
   assert.equal(s.packs.length, 1);
   const snapshot = structuredClone(s);
@@ -651,7 +653,8 @@ test('idle, corrupt, legacy, paused and practice saves never mint a second prize
   assert.equal(v.points, 305);
   assert.ok(v.perfect);
   assert.equal(v.drop, null);
-  assert.equal(s.journey.points, 425);
+  assert.equal(v.earned, 305 + 10 * 3 + 3 * 15);
+  assert.equal(s.journey.points, 120 + v.earned);
   assert.ok(!end(s, r));
   const again = begin(s, 'sub', 1, 'practice');
   for (let n = 0; n < 10; n++) solve(again);
@@ -693,7 +696,7 @@ test('exact drop boundaries, secret variant, crafting, mastery, purchasing and w
       assert.ok(!craft(s, b.id));
     }
   }
-  assert.equal(j.points, 450);
+  assert.equal(j.points, 450 + 2 * 15);
   assert.deepEqual(j.sets, [0, 1, 2]);
   assert.ok(wear(j, 'b01'));
   for (const op of operators)
@@ -707,11 +710,10 @@ test('exact drop boundaries, secret variant, crafting, mastery, purchasing and w
   for (const product of shop.filter((i) => i.cost)) {
     const before = j.points;
     assert.ok(purchase(s, product.id));
-    if (product.id !== 'pack') assert.ok(!purchase(s, product.id));
+    assert.ok(!purchase(s, product.id));
     assert.equal(j.points, before - product.cost);
   }
-  assert.equal(s.packs.length, 1);
-  assert.equal(s.packs[0].id, s.selected);
+  assert.equal(s.packs.length, 0);
   assert.equal(j.points, 0);
   assert.ok(!purchase(s, 'constructor') && !craft(s, '__proto__'));
   j.week.solved = 45;

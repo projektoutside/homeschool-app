@@ -37,7 +37,6 @@ export function adventureController({
     revealTimer,
     lastCue,
     feedbackUntil = 0;
-  let nextPackPurchase = 0;
   const reduce = () =>
     read().settings.motion === 'reduced' ||
     (read().settings.motion === 'system' &&
@@ -386,8 +385,6 @@ export function adventureController({
       case 'craft':
       case 'buy':
       case 'wear': {
-        const pack = key === 'buy' && arg === 'pack';
-        if (pack && performance.now() < nextPackPurchase) break;
         const op =
           key === 'craft'
             ? craft
@@ -396,11 +393,9 @@ export function adventureController({
               : (next, id) => wear(next.journey, id);
         const ok = await change((next) => op(next, arg));
         if (!ok) break;
-        if (pack) nextPackPurchase = performance.now() + 550;
         const name = (goods[arg] || byId[arg]).name;
         draw();
-        if (pack) notify('Booster added to My packs');
-        else if (key === 'craft') notify(name + ' crafted!');
+        if (key === 'craft') notify(name + ' crafted!');
         else
           notify(
             name +

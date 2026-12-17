@@ -24,6 +24,7 @@ data.summons = products.map((p, i) => ({
   product: p.id, pack: i % 2 === 0 ? 'ja_S12a' : 'sv03.5', left: p.count,
 }));
 data.opened = 1;
+data.badges = ['pack', 'rare'];
 data.journey.packLog = [{ pack: 'base1', product: 'trainer', count: 1 }];
 
 for (const engine of [chromium, webkit]) {
@@ -333,7 +334,7 @@ for (const engine of [chromium, webkit]) {
     await tap('stash');
     await emptyStash();
     assert.equal((await progress()).opened, 15, 'past draws are saved but stay out of the bag');
-    // A nearly exhausted Collector Shelf reward must have just one shared opening left.
+    // Shelf-only rewards stay off the desk even if a player has opened part of a box.
     await page.evaluate(async () => {
       await (await import('./store.mjs')).transaction(s => {
         s.solved = 15;
@@ -342,8 +343,13 @@ for (const engine of [chromium, webkit]) {
     });
     await page.reload();
     await tap('stash');
-    assert.equal(await stash.locator('.summon-list button').count(), 1);
-    await tap('stash-product/blister');
+    await emptyStash();
+    await closeStash();
+    await tap('shop');
+    await tap('products');
+    await tap('show-shelf');
+    await tap('product/blister');
+    await tap('open-product/blister');
     await tap('all');
     await tap('results-home');
     await tap('stash');

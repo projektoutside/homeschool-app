@@ -3,12 +3,13 @@ import {
   series,
   modes,
   levelOf,
+  rules,
   productFor,
   boosterTier,
 } from './catalog.mjs';
 import { productKey } from './products.mjs';
 import { buyReward } from './vault.mjs';
-import { offer } from './luck.mjs';
+import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
 import { energyStatus, maxEnergy, OutOfEnergy } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
@@ -61,6 +62,8 @@ import {
   inspectExtra,
   inspectProduct,
   inspectBooster,
+  packPrice,
+  packCheckout,
   tossPreview,
   salePreview,
   autoSellOptions,
@@ -240,7 +243,7 @@ function change(edit) {
 }
 async function persist(edit) {
   const oldBadge = state.badges.length,
-    oldLevel = levelOf(state.xp);
+    oldLevel = levelOf(state.journey.lifetimePoints);
   const r = await transaction(edit, state.revision);
   state = r.state;
   if (r.conflict) {
@@ -251,12 +254,12 @@ async function persist(edit) {
   }
   channel?.postMessage('updated');
   if(u.page==='board')return r.result;
-  if (levelOf(state.xp) > oldLevel) {
+  if (levelOf(state.journey.lifetimePoints) > oldLevel) {
     cue('level');
-    notify('Level ' + levelOf(state.xp) + ' reached!');
+    notify('Level ' + levelOf(state.journey.lifetimePoints) + ' reached!');
   } else if (state.badges.length > oldBadge) {
     cue('badge');
-    notify('Achievement earned · +15 XP');
+    notify('Achievement earned · +' + (state.badges.length - oldBadge) * rules.badgePoints + ' points');
   }
   return r.result;
 }
@@ -289,7 +292,7 @@ function begin(style, mode = 'add') {
   if (state.session) {
     if (!energyStatus(state.journey).bolts) return showEnergy();
     modal(
-      '<h2>Start a different round?</h2><p>Your earned XP and cards are saved. This will end the current round.</p>',
+      '<h2>Start a different round?</h2><p>Your earned points and cards are saved. This will end the current round.</p>',
       async () => {
         await change((s) => {
           s.session = null;
@@ -457,15 +460,25 @@ async function act(action, button) {
     if (!item || (item.kind === 'pack' ? u.page !== 'products' : u.page !== 'home')) return;
     const j = state.journey;
     if (item.kind === 'prop' && j.charms?.items[arg]) return;
-    const enough = j.points >= item.cost;
-    const preview = item.kind === 'pack' ? inspectBooster(arg) +
-      `<p>10 cards · Goes to your Stash</p><strong>${j.points} points · ${enough ? j.points - item.cost + ' left after buying' : item.cost - j.points + ' more needed'}</strong>`
-      : rewardPreview(item,j);
+    const pack = item.kind === 'pack';
+    const enough = canBuy(j, item);
+    const needsCash = pack && j.cashCents < item.cashCents;
+    const hasCards = needsCash && Object.keys(state.owned).length > 0;
+    const preview = pack ? packCheckout(item, j, hasCards) : rewardPreview(item,j);
+    const label = enough
+      ? pack ? 'Buy for ' + packPrice(item) : 'Buy for ★ ' + item.cost.toLocaleString('en-US')
+      : needsCash ? (hasCards ? 'Sell cards in Binder' : 'Get cards') : 'Earn points in Quests';
     modal(preview, async () => {
       const desk = main.querySelector('collector-desk');
       if (desk?.shop.open) desk.shop.close();
-      if (!enough) return act('quests');
-      if (!await change(s => buyReward(s,arg))) return;
+      if (!enough) {
+        if (needsCash) return hasCards ? openBinder('all') : act('home');
+        return act('quests');
+      }
+      if (!await change(s => buyReward(s,arg))) {
+        draw();
+        return notify('Check your balance and try again.');
+      }
       cue('badge');
       if (desk?.isConnected) updateDeskInventory(state);
       else draw();
@@ -476,7 +489,7 @@ async function act(action, button) {
       } else {
         notify(setById[arg].name + ' saved to your Stash!');
       }
-    }, enough ? `Buy for ★ ${item.cost.toLocaleString('en-US')}` : 'Earn points in Quests');
+    }, label);
     return;
   }
   if (key === 'shop') {
@@ -501,7 +514,7 @@ async function act(action, button) {
       u.weekly = false;
     }
     if (key === 'products' && u.page !== 'product') {
-      u.shopShelf = u.page === 'home';
+      u.shopShelf = u.page === 'home' || u.page === 'market';
       u.showShelf = false;
     }
     if (key === 'prints') {
@@ -708,7 +721,6 @@ async function act(action, button) {
       showStash(state, n);
       break;
     case 'stash-open':
-    case 'stash-product':
     case 'open-summon':
       if (state.reveal && state.reveal.phase !== 'results') {
         resume();
@@ -718,7 +730,6 @@ async function act(action, button) {
       await openWithPrices((s, prices) => {
         if (s.reveal?.phase === 'results') s.reveal = null;
         if (key === 'stash-open') openPack(s, arg, Math.random, photoIds, prices);
-        else if (key === 'stash-product') openProduct(s, arg, Math.random, photoIds, prices);
         else openSummon(s, n, Math.random, photoIds, prices);
       });
       resume();
@@ -936,7 +947,7 @@ async function act(action, button) {
       break;
     case 'preview-booster':
       if (u.page === 'products' && boosterTier(arg))
-        modal(inspectBooster(arg) + btn('Get 10 cards · ★ ' + offer(arg).cost.toLocaleString('en-US'),
+        modal(inspectBooster(arg) + btn('10 cards · ' + packPrice(offer(arg)),
           'shop-offer/' + arg, 'wide'), async () => {
           await chooseSet(arg);
           notify('Set selected for practice packs.');
@@ -981,7 +992,7 @@ async function act(action, button) {
       break;
     case 'odds':
       modal(
-        '<h2>Inside each pack</h2><p>Round and practice packs have five cards. Summons, shop boosters and Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for 100 XP. These are game rules, separate from printed booster odds. Tap a ball on your desk to spend it on one summon. Beat a Gym Master or visit the shop to get another ball.</p>',
+        '<h2>Inside each pack</h2><p>Round and practice packs have five cards. Summons, shop boosters and Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for ' + rules.completionPoints + ' points. These are game rules, separate from printed booster odds. Tap a ball on your desk to spend it on one summon. Beat a Gym Master or visit the shop to get another ball.</p>',
       );
       break;
     case 'answer': {
@@ -1159,7 +1170,7 @@ async function act(action, button) {
         if (arg === 'leo') {
           const prize = productFor(reward.product);
           notify(prize.name + ' · ' + prize.count + ' packs saved to Stash!');
-        } else notify('+15 XP · +3 gems');
+        } else notify('+' + rules.questPoints + ' points');
       }
       break;
     }

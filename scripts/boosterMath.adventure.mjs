@@ -243,8 +243,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('ball-set/3');
     await tap('market');
     await shot('market');
-    assert.equal(await visible('buy/pack').isDisabled(), true);
-    assert.equal(await text('[data-act="buy/pack"]'), '800 pts');
+    assert.equal(await visible('buy/pack').count(), 0);
+    await tap('products');
+    await page('products');
+    assert.equal(await p.locator('.pack-price').count(), 16);
+    const earned = await p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state.journey.points);
+    assert.ok(earned > 305);
     // Add test funds to the same player without skipping the earned reward checks.
     await p.evaluate(async () => {
       const { transaction } = await import('./store.mjs');
@@ -254,9 +258,13 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('home');
     await tap('shop');
     await tap('market');
-    await tap('buy/pack');
+    await tap('products');
+    await tap('preview-booster/sv03');
+    await tap('shop-offer/sv03');
+    assert.match(await text('.pack-budget'), /more needed/);
+    await p.locator('#dialog [value=close]').tap();
     await tap('home');
-    assert.equal(await text('.desk-points b'), '1,505');
+    assert.equal(await text('.desk-points b'), (earned + 2000).toLocaleString('en-US'));
     await tap('play');
     await tap('subject/math');
     await tap('choose');
@@ -393,6 +401,13 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('quests');
     await page('quests');
     if (lastLevel === 7) {
+      await tap('home');
+      await tap('stash');
+      const boxes = p.locator('.summon-list [data-act^="open-summon/"]');
+      assert.equal(await boxes.count(), 1, 'only the actual gym prize is a new box');
+      assert.equal(await p.locator('.summon-list [data-act^="stash-product/"]').count(), 0);
+      await p.locator('[data-window=stats] [data-desk=close]').tap();
+      await tap('quests');
       await tap('claim/leo');
       assert.equal(await visible('claim/leo').count(), 0);
       await tap('stash');
@@ -477,10 +492,7 @@ for (const engine of [chromium, webkit, firefox]) {
       assert.match(await text('.quest-meter'), /Complete/);
       await tap('wear/b05');
       await tap('market');
-      await tap('buy/pack');
-      const paid = await text('.wallet');
-      await tap('buy/pack');
-      assert.equal(await text('.wallet'), paid);
+      assert.equal(await visible('buy/pack').count(), 0);
       for (const id of ['royal', 'light', 'cove', 'pilot', 'aurora', 'comet'])
         await tap('buy/' + id);
       await tap('home');

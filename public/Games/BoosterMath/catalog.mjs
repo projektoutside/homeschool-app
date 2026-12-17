@@ -156,13 +156,16 @@ export const rules = {
   packSize: 5,
   collectorSize: 10,
   round: 5,
-  answerXP: 10,
-  practiceXP: 25,
-  challengeXP: 50,
-  levelXP: 100,
-  completionXP: 100,
+  answerPoints: 10,
+  practicePoints: 25,
+  roundBonus: 2,
+  challengePoints: 50,
+  levelPoints: 100,
+  completionPoints: 100,
+  questPoints: 18,
+  badgePoints: 15,
 };
-export const levelOf = (xp) => 1 + Math.floor(xp / rules.levelXP);
+export const levelOf = (earnedPoints) => 1 + Math.floor(earnedPoints / rules.levelPoints);
 export const challenges = [
   ['ten', 'Ten-question trail', 'Finish ten questions in one round.'],
   ['mix', 'Mixed circuit', 'Switch operations across ten questions.'],

@@ -1,4 +1,4 @@
-import { modes, levelOf, productFor, gymPrizes, boosterTiers } from './catalog.mjs';
+import { modes, rules, levelOf, productFor, gymPrizes, boosterTiers } from './catalog.mjs';
 import { escapeText, setById } from './library.mjs';
 import { productArt, prizeArt } from './products.mjs';
 import { icon } from './collectibles.mjs';
@@ -242,7 +242,7 @@ export function scoring() {
     .join('')}</div>
   <p>A miss ends your combo. In timed rounds you also lose 1 second, then 2, then 3 and so on. Get one right to reset the penalty.</p>
   <p>Every seventh question is worth double. Get three in a row right after a miss for +${pace.comeback}. In timed Free Play, each time your combo grows by 10, you get ${pace.bonusTime} more seconds, up to ${pace.maxTime} extra.</p>
-  <p>Answer at least five without a miss for +${pace.perfect}. Solve five in a round for a booster pack. Each correct answer earns ${pace.timedXP} XP in timed play or ${pace.practiceXP} XP without a timer.</p>`;
+  <p>Answer at least five without a miss for +${pace.perfect}. Solve five in a round for a booster pack. Each correct answer adds ${pace.timedBonus} bonus points in timed play or ${pace.practiceBonus} without a timer.</p>`;
 }
 export function comboPrompt(score, combo) {
   if (score.next.double) return 'Bonus question · Double points!';
@@ -391,7 +391,7 @@ function finish(s, u) {
     ${stage ? '<small>' + message + '</small>' : ''}
     <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
     <div class="run-data">${info('Correct', v.correct + '/' + (stage?.count ?? v.count))}${info('Accuracy', Math.round((100 * v.correct) / (stage?.count ?? v.count)) + '%')}${info('Best combo', v.best)}</div>
-    <div class="finish-level"><b>+${v.earned} points</b><span>+${v.xp} XP · Level ${levelOf(v.from + v.xp)}</span>${bar('Level progress', (v.from + v.xp) % 100, 100)}</div>
+    <div class="finish-level"><b>+${v.earned} points</b><span>Level ${levelOf(s.journey.lifetimePoints)}</span>${bar('Level progress', s.journey.lifetimePoints % rules.levelPoints, rules.levelPoints)}</div>
     ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
     ${gymPrize(s, v.prize)}
     ${notes.length ? `<div class="round-medals">${notes.map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
@@ -495,7 +495,7 @@ function journey(s) {
         return `<div>${sphere(trophies[i])}${progressLine(modes[op][0] + ' · ' + rank(count), 'First tries · Best ' + best, count, masterySteps[rank(count)] || trophyGoal)}</div>`;
       })
       .join('')}</div>
-    <h2>Badges · +${pace.badgeXP} XP</h2>
+    <h2>Badges · +${rules.badgePoints} points</h2>
     ${badges.map(([id, name, desc, total, count]) => progressLine((j.awards.includes(id) ? '★ ' : '') + name, desc, count(s), total)).join('')}
     ${button('Daily & weekly quests', 'quests')}${button('Point shop', 'market')}`,
   );
@@ -505,7 +505,10 @@ function store(s) {
   return page(
     top('Shop', 'shop', 'Point shop', lootButton()) +
       `<div class="wallet"><b>★ ${j.points.toLocaleString('en-US')} points</b>${button('My packs · ' + s.packs.length, 'packs')}</div>
-    <div class="goods-grid">${shop
+    <div class="goods-grid"><article>
+      <div class="goods-art">${productArt(productFor('booster'), boosterTiers[0].sets[0])}</div>
+      <h2>Card Packs</h2><small>Green cash + points</small>
+      ${button('See packs', 'products')}</article>${shop
       .map((item) => {
         const { id, slot, cost, detail } = item,
           owned = j.items.includes(id),
@@ -521,16 +524,14 @@ function store(s) {
               ? cost.toLocaleString('en-US') + ' pts'
               : 'Locked';
         const art =
-          slot === 'pack'
-            ? productArt(productFor('booster'), s.selected)
-            : slot === 'trim'
+          slot === 'trim'
               ? sphere(byId[j.equipped.ball] || balls[0], id)
               : slot === 'avatar'
                 ? avatarArt(id)
                 : slot === 'decor'
                   ? jar()
                   : `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
-        return `<article><div class="goods-art">${art}</div><h2>${item.name}</h2><small>${slot === 'pack' ? '5 cards · ' + escapeText(setById[s.selected].name) : detail}</small>
+        return `<article><div class="goods-art">${art}</div><h2>${item.name}</h2><small>${detail}</small>
       ${button(label, (owned ? 'wear/' : 'buy/') + id, wearing ? 'gold' : '', `aria-label="${item.name} · ${label}" ${!owned && (locked || !cost || j.points < cost) ? 'disabled' : ''}`)}</article>`;
       })
       .join('')}</div>${button('Earn more points', 'play', 'gold')}`,
