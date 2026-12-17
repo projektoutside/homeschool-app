@@ -400,15 +400,37 @@ export function commonExtras(s) {
     .map(id => ({ id, count: s.owned[id].count - 1 }));
 }
 
-export function tossCopies(s, id, count) {
+export function cardCents(prices, id) {
+  const cents = Math.round(prices?.get(id)?.low * 100);
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : 0;
+}
+
+export function collectionValue(owned, prices) {
+  let cents = 0, unpriced = 0;
+  for (const [id, { count }] of Object.entries(owned)) {
+    const price = cardCents(prices, id);
+    if (price) cents += price * count;
+    else unpriced += count;
+  }
+  return { cents, unpriced };
+}
+
+// Record the sale in the same save as the removed copies. Later quotes never reprice cash.
+function creditSale(s, count, cents) {
+  if (!Number.isSafeInteger(cents) || cents < 0) throw Error('Invalid card price');
+  s.journey.points += count;
+  s.journey.cashCents += count * cents;
+}
+
+export function tossCopies(s, id, count, cents = 0) {
   if (!Number.isSafeInteger(count) || count <= 0 || count > extraCopies(s, id)) return 0;
   s.owned[id].count -= count;
-  s.journey.points += count;
+  creditSale(s, count, cents);
   return count;
 }
 
 // Only an explicit, confirmed sale can remove a saved card or its last copy.
-export function sellCard(s, id) {
+export function sellCard(s, id, cents = 0) {
   if (typeof id !== 'string' || !Object.hasOwn(s.owned, id)) return false;
   if (s.owned[id].count === 1) {
     if (s.reveal?.items.some(item => item.id === id && !item.tossed)) return false;
@@ -423,11 +445,12 @@ export function sellCard(s, id) {
   } else {
     s.owned[id].count--;
   }
-  s.journey.points++;
+  creditSale(s, 1, cents);
   return true;
 }
 
 function shouldAutoSell(s, id, prices) {
+  if (prices === null) return false; // Price list failed to load.
   const {autoToss, autoSellTiers, autoSellCents} = s.settings;
   const tier = rarityInfo(id)?.tier;
   if (protectedCard(s, id)) return false;
@@ -457,7 +480,7 @@ function drawPack(s, pack, xp, random, photos, product, prices) {
     remaining.splice(remaining.indexOf(card), 1);
     const id = card.id;
     if (shouldAutoSell(s, id, prices)) {
-      s.journey.points++;
+      creditSale(s, 1, cardCents(prices, id));
       items.push({ id, isNew: false, tossed: true });
     } else {
       items.push({ id, isNew: !s.owned[id] });
@@ -753,6 +776,7 @@ export function migrate(data) {
       delete data.journey.lastScore;
     }
     const j = data.journey;
+    if (record(j) && j.cashCents === undefined) j.cashCents = 0;
     for (const { field, offset } of gymExtensions) {
       if (!record(j) || !Object.hasOwn(j, field)) continue;
       const extra = j[field];

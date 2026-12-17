@@ -23,7 +23,8 @@ for (const engine of [chromium, webkit]) {
     const image = makePng(245,337,[40,105,170]);
     await p.route('https://assets.tcgdex.net/**', r => r.fulfill({contentType:'image/png',body:image}));
     await p.route('https://api.tcgdex.net/**', r => r.fulfill({json:{
-      id:r.request().url().split('/').pop(), pricing:{tcgplayer:{unit:'USD',normal:{marketPrice:0.49}}},
+      id:r.request().url().split('/').pop(),
+      pricing:{tcgplayer:{unit:'USD',normal:{marketPrice:0.1},holofoil:{marketPrice:0.49}}},
     }}));
     let offline = true;
     await p.route('**/market-prices.json', r => r.fulfill(offline ? {status:503,body:''} : {json:{
@@ -74,10 +75,13 @@ for (const engine of [chromium, webkit]) {
       const s = await read();
       assert.equal(s.reveal.items.filter(i=>i.tossed).length,noQuote ? 0 : 5);
       assert.equal(s.journey.points,noQuote ? 0 : 5);
+      assert.equal(s.journey.cashCents,noQuote ? 0 : 50);
       assert.equal(Object.keys(s.owned).length,5);
       await tap('results-home');
     }
     await tap('my-binder');
+    assert.equal(await p.locator('.cash strong').innerText(), '$0.50');
+    assert.equal(await p.locator('#card-value').innerText(), '$0.50');
     await tap('auto-sell');
     await tap('stop-selling');
     assert.equal((await read()).settings.autoSellCents,0);

@@ -41,6 +41,7 @@ const formats = Object.fromEntries(
     new Intl.NumberFormat('en-US', { style: 'currency', currency }),
   ]),
 );
+export const cashText = cents => formats.USD.format(cents / 100);
 export function priceText(quote) {
   if (!quote) return 'No price';
   const amounts = quote.entries.map(([, value]) => value);
@@ -48,6 +49,13 @@ export function priceText(quote) {
   const low = format(Math.min(...amounts)),
     high = format(Math.max(...amounts));
   return low === high ? low : low + '–' + high;
+}
+
+// Cards have no saved finish. Value each copy at the displayed starting price.
+function indexedQuote(quote, usdPerEuro) {
+  const rate = quote.unit === 'EUR' ? usdPerEuro : 1;
+  const values = quote.entries.map(([, n]) => n * rate);
+  return { quote, high: Math.max(...values), low: Math.min(...values) };
 }
 
 // Compare ranges in one currency, but keep the original quotes for display.
@@ -68,10 +76,7 @@ export function buildPriceIndex({ date, usdPerEuro, quotes }, recent = prices) {
         throw Error('Invalid market quote');
       quote = { unit, entries, listDate: date };
     }
-    if (!quote) continue;
-    const rate = quote.unit === 'EUR' ? usdPerEuro : 1;
-    const values = quote.entries.map(([, n]) => n * rate);
-    index.set(id, { quote, high: Math.max(...values), low: Math.min(...values) });
+    if (quote) index.set(id, indexedQuote(quote, usdPerEuro));
   }
   return index;
 }
@@ -85,19 +90,37 @@ export function sortByPrice(cards, order, index) {
   });
 }
 
+// Share one local list for the whole collection. Live quotes refresh individual entries.
+let priceList, loading, ranked;
+export const marketUpdates = new EventTarget();
+async function readPriceList() {
+  const response = await fetch(new URL('market-prices.json', import.meta.url), {signal:AbortSignal.timeout?.(6000)});
+  if (!response.ok) throw Error('Price list unavailable');
+  const data = await response.json();
+  priceList = { index: buildPriceIndex(data), usdPerEuro: data.usdPerEuro, date: data.date };
+  return priceList.index;
+}
+
+export function loadMarket() {
+  return loading ??= readPriceList().catch(error => {
+    loading = null;
+    throw error;
+  });
+}
+
+// Without the local exchange rate only USD quotes can contribute to a cash total.
+export function availablePrices() {
+  if (priceList) return priceList.index;
+  const cached = new Map();
+  for (const [id, { quote }] of prices)
+    if (quote?.unit === 'USD') cached.set(id, indexedQuote(quote, 1));
+  return cached;
+}
+
 // Freeze the quotes used to rank a gallery so pages and details agree even
 // while previously visible cards finish their live requests.
-let priceList, ranked;
 export async function loadPriceIndex() {
-  if (!priceList) {
-    const response = await fetch(new URL('market-prices.json', import.meta.url), {signal:AbortSignal.timeout?.(6000)});
-    if (!response.ok) throw Error('Price list unavailable');
-    const data = await response.json();
-    ranked = buildPriceIndex(data);
-    priceList = data;
-  } else {
-    ranked = buildPriceIndex(priceList);
-  }
+  ranked = new Map(await loadMarket());
   const date = new Date(priceList.date).toLocaleDateString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
   });
@@ -135,6 +158,11 @@ function remember(id, quote) {
   prices.delete(id);
   prices.set(id, { quote, time: Date.now() });
   if (prices.size > maxEntries) prices.delete(prices.keys().next().value);
+  if (priceList) {
+    if (quote) priceList.index.set(id, indexedQuote(quote, priceList.usdPerEuro));
+    else priceList.index.delete(id);
+  }
+  marketUpdates.dispatchEvent(new Event('change'));
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
@@ -202,14 +230,14 @@ function pump() {
     }
     task.then(
       (quote) => el.show(quote),
-      () => el.show(prices.get(id)?.quote, true),
+      () => el.show(priceList?.index.get(id)?.quote ?? prices.get(id)?.quote, true),
     );
   }
 }
 
 function requestPrice(el) {
   const row = prices.get(el.dataset.card);
-  if (row) el.show(row.quote);
+  if (row || priceList) el.show(priceList ? priceList.index.get(el.dataset.card)?.quote : row.quote);
   if (!row || Date.now() - row.time >= day) {
     queue.add(el);
     pump();

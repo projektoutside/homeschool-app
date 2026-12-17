@@ -21,7 +21,7 @@ import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
 import { badges, quests, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
 import {weeklyView, bonusDesign, avatarArt} from './adventure-view.mjs';
-import { marketLine } from './card-market.mjs';
+import { cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
 import { currentQuestion } from './math.mjs';
 import {
@@ -673,7 +673,6 @@ function cardGrid(s, u, filtered, binder = false) {
           '<span class="catalog-name">' +
           escapeText(c.name) +
           '</span>' +
-          (binder ? '<span class="binder-print">' + escapeText(setById[c.series].code + ' · #' + c.num) + '</span>' : '') +
           (showActions ? '' : marketLine(c)) +
           `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${favorite ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
         arranging ? 'place/' + slot : (picking ? 'choose-print/' : 'card/') + escapeText(c.id),
@@ -768,6 +767,8 @@ export function binderGrid(s, u, { ids, tab, shown } = binderData(s, u)) {
 function myBinder(s, u) {
   const data = binderData(s, u);
   const { ids, tab, count, saved } = data;
+  const score = s.journey.points.toLocaleString('en-US');
+  const cash = cashText(s.journey.cashCents);
   const tabs = [['saved', 'Saved', saved.length], ['all', 'All cards', ids.length],
     ['stars', 'Stars', s.favorites.length], ['extras', 'Extras', count]];
   const auto = s.settings.autoSellTiers.length > 0 || s.settings.autoToss || s.settings.autoSellCents > 0;
@@ -801,18 +802,25 @@ function myBinder(s, u) {
     const help = !ids.length ? btn('Find packs', s.summons.length ? 'stash' : 'packs', 'gold')
       : tab === 'saved' && (saved.length || u.lastMove) ? (u.lastMove ? btn('Undo', 'undo-move') : btn('Arrange', 'arrange-binder')) + addPage
       : tab === 'extras' && count ? btn('Sell ' + count + ' extra Common' + (count === 1 ? '' : 's') + ' · +' + count, 'review-extras', 'gold')
-      : `<b>${tab === 'saved' ? 'Tap a pocket to add a card.' :
-          tab === 'extras' ? 'Extra Commons · 1 point each' : '<span class="pocket-key">' + icon('sell') + ' Sell ' + icon('move') + ' Move</span>'}</b>`;
-    tools = tabsBar + `<div class="binder-rule">${help}${autoButton}</div>`;
+      : tab === 'saved' ? '<b>Tap a pocket to add a card.</b>'
+      : tab === 'extras' ? '<b>Extra Commons · 1 point each</b>'
+      : `<span class="pocket-key">${icon('sell')} Sell ${icon('move')} Move</span>`;
+    tools = tabsBar + `<div class="binder-rule binder-actions">${help}</div>`;
   }
-  return `<div class="binder-tools"><div class="binder-heading">
-      <div><h1>${picking ? 'All cards' : 'Binder'}</h1><small>★ ${s.journey.points.toLocaleString('en-US')} ${s.journey.points === 1 ? 'point' : 'points'}</small></div>
-      ${arranging || picking ? '' : btn('Sets', 'collection', 'binder-sets', 'aria-label="Browse card sets"')}
-      ${albumSize.controls()}
+  return `<div class="binder-tools">
+    <div class="binder-totals">
+      <div>Score<strong class="${score.length > 8 ? 'long-total' : ''}">${score}</strong></div>
+      <div class="cash" title="In-game cash earned from selling cards">Cash<strong class="${cash.length > 9 ? 'long-total' : ''}">${cash}</strong></div>
+      <div class="card-value">Card value<strong id="card-value">${ids.length ? '…' : cashText(0)}</strong></div>
+    </div>
+    <div class="binder-heading">
+      <h1>${picking ? 'All cards' : 'Binder'}</h1>
+      <span id="sale-receipt" role="status"></span>
+      ${arranging || picking ? '' : btn(icon('collection') + ' Sets', 'collection', 'binder-sets', 'aria-label="Browse card sets"') + autoButton}
     </div>
     ${tools}
     </div>
-    <div id="grid" data-size="${albumSize.value}">${binderGrid(s, u, data)}</div>`;
+    <div id="grid" data-size="large">${binderGrid(s, u, data)}</div>`;
 }
 
 export function pagePicker(s, u) {
@@ -839,7 +847,7 @@ export function autoSellOptions(settings) {
   return `<section class="sale-options">
     <h2>Auto Sell</h2>
     ${settings.autoToss ? '<p>Now selling extra Commons only. Changing this also sells first copies.</p>' : ''}
-    <p>Get <b>1 point</b> for each matching new card, even your first copy.</p>
+    <p>Get <b>1 point</b> plus the card’s starting price in game cash, even for your first copy. Unpriced cards earn just the point.</p>
     <div role="radiogroup" aria-label="Sell by" class="sale-modes">
       ${['Rarity','Price','Both'].map(label => `<label><input type="radio" name="sale-mode" value="${label.toLowerCase()}"
         ${mode === label.toLowerCase() ? 'checked' : ''}><span>${label}</span></label>`).join('')}
@@ -876,10 +884,10 @@ export function salePreview(s, id) {
     <small>Sales can’t be undone.</small>
   </section>`;
 }
-export function tossPreview(rows) {
+export function tossPreview(rows, cents) {
   const count = rows.reduce((n, row) => n + row.count, 0);
   return `<h2>Sell ${count} extra ${count === 1 ? 'copy' : 'copies'}?</h2>
-    <p>Keep at least one of each card. Get <b>+${count} ${count === 1 ? 'point' : 'points'}</b>. This can’t be undone.</p>
+    <p>Keep at least one of each card. Get <b>+${count} ${count === 1 ? 'point' : 'points'} · +${cashText(cents)}</b>. This can’t be undone.</p>
     <div class="toss-preview">${rows.map(({ id, count }) => {
       const c = cardById[id];
       return `<div><span>${escapeText(c.name)}<small>${escapeText(setById[c.series].name + ' · #' + c.num)}</small></span><b>×${count}</b></div>`;

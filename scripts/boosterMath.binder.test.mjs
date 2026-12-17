@@ -6,8 +6,10 @@ import { productKey, productArt, packageLayers } from '../public/Games/BoosterMa
 import { packImage } from '../public/Games/BoosterMath/collectibles.mjs';
 import { purchase } from '../public/Games/BoosterMath/vault.mjs';
 import { shop } from '../public/Games/BoosterMath/run-rules.mjs';
+import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
 import {
   fresh, migrate, valid, openPack, openProduct, openSummon, commonExtras, tossCopies, sellCard,
+  cardCents, collectionValue,
   newBinderPage, removeEmptyPage, toggleBinderCard, placeBinderCard, undoBinderMove,
 } from '../public/Games/BoosterMath/progress.mjs';
 
@@ -228,6 +230,34 @@ test('selling and finding the last card again never repeats the set XP bonus', (
   assert.ok(valid(s));
 });
 
+test('sale cash stays separate from points and the current value of all owned copies', () => {
+  const old = fresh();
+  delete old.journey.cashCents;
+  old.journey.points = 85;
+  const a = 'base1-43', b = 'base1-44', c = 'base1-45';
+  old.owned = { [a]: copies(3), [b]: copies(2), [c]: copies(1) };
+  old.settings.binderCards = [b];
+  old.favorites = [b];
+  const s = migrate(old);
+  assert.equal(s.journey.cashCents,0);
+  const market = buildPriceIndex({date:'2026-12-16', usdPerEuro:1.1, quotes:{
+    [a]:['USD',['Holo',0.45],['Normal',0.17]], [b]:['EUR',['Standard',1.23]], [c]:null,
+  }});
+  assert.deepEqual(collectionValue(s.owned, market), {cents:321, unpriced:1});
+  assert.equal(tossCopies(s,b,1,cardCents(market,b)),0);
+  assert.equal(tossCopies(s,a,2,cardCents(market,a)),2);
+  assert.equal(tossCopies(s,a,2,cardCents(market,a)),0);
+  assert.ok(sellCard(s,b,cardCents(market,b)));
+  assert.equal(s.journey.points,88);
+  assert.equal(s.journey.cashCents,169);
+  assert.deepEqual(collectionValue(s.owned, market), {cents:152, unpriced:1});
+  market.get(a).low = 1;
+  assert.deepEqual(collectionValue(s.owned, market), {cents:235, unpriced:1});
+  assert.equal(migrate(structuredClone(s)).journey.cashCents,169);
+  for (const cashCents of [-1, null, '2', 1.5, Infinity, Number.MAX_SAFE_INTEGER + 1])
+    assert.ok(!valid({ ...s, journey: { ...s.journey, cashCents } }));
+});
+
 test('price rules use the highest finish in USD, strict limits, optional tiers and protections', () => {
   const id = 'base1-43';
   for (const [high, tiers, expected, protect] of [
@@ -246,6 +276,7 @@ test('price rules use the highest finish in USD, strict limits, optional tiers a
     s.packs.push({id:'base1',xp:0});
     openPack(s,'base1',()=>0,new Set([id]),high === null ? undefined : new Map([[id,{low:0.01,high}]]));
     assert.equal(s.journey.points,expected);
+    assert.equal(s.journey.cashCents,expected);
     assert.equal(s.reveal.items.filter(item=>item.tossed).length,expected);
     assert.equal(migrate(structuredClone(s)).journey.points,expected);
   }
@@ -266,8 +297,9 @@ test('Auto Sell only sells selected new pulls, including the first, exactly once
       if (rule === 'star') s.favorites.push(id);
       const before = s.owned[id]?.count ?? 0;
       s.summons.push({ pack, product: 'booster', left: 1 });
-      openSummon(s, 0, () => 0, new Set([id]));
+      openSummon(s, 0, () => 0, new Set([id]), new Map([[id, { low: 0.29, high: 1 }]]));
       const sales = ['first','existing'].includes(rule) ? 10 : 0;
+      assert.equal(s.journey.cashCents,29 * sales);
       assert.equal(s.journey.points, sales, id + ' ' + rule);
       assert.equal(s.owned[id]?.count ?? 0, before + 10 - sales);
       assert.equal(s.reveal.items.filter(i => i.tossed).length, sales);

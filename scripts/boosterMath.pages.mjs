@@ -34,6 +34,11 @@ for (const engine of [chromium, webkit, firefox]) {
       const pricing = id === 'base1-28' ? null : { tcgplayer: { unit: 'USD', ...prints } };
       return route.fulfill({ json: { id, pricing } });
     });
+    await p.route('**/market-prices.json', route => route.fulfill({ json: {
+      date: '2026-12-15', usdPerEuro: 1.1,
+      quotes: Object.fromEntries(Array.from({length:28}, (_,i) =>
+        ['base1-' + (i+1), ['USD', ['Normal', 0.15]]])),
+    } }));
     const sel = key => p.locator('[data-act="' + key + '"]:visible').first();
     const idle = () => p.waitForSelector('#shell[aria-busy=false]');
     const hit = async locator => {
@@ -54,6 +59,15 @@ for (const engine of [chromium, webkit, firefox]) {
           }
           if (document.querySelector('dialog[open]')) return errors;
           const limit = main.getBoundingClientRect();
+          if (main.querySelector('.binder-tools')) {
+            if (document.querySelector('#hud > *,[data-size-choice]') ||
+                !main.querySelector('#grid[data-size=large]')) errors.push(['binder controls']);
+            for (const label of main.querySelectorAll('.binder-totals strong')) {
+              if (label.scrollWidth > label.clientWidth + 1 ||
+                  label.clientHeight > parseFloat(getComputedStyle(label).lineHeight) + 1)
+                errors.push(['binder total', label.textContent]);
+            }
+          }
           const cards = [...main.querySelectorAll('.book-leaf .card-face')];
           if (cards.length) {
             const rects = cards.map(c => c.getBoundingClientRect());
@@ -132,6 +146,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await checkViewports('empty');
     await hit(sel('collection'));
     await index(0);
+    await hit(p.locator('.album-tools [data-size-choice=small]'));
     await checkViewports('album');
     const watchTurns = () => p.evaluate(() => {
       window.turns = [];
@@ -186,10 +201,14 @@ for (const engine of [chromium, webkit, firefox]) {
     await hit(sel('my-binder'));
     await index(0,0);
     await hit(sel('binder-tab/all'));
-    await p.locator('.pocket card-market[title]').nth(8).waitFor();
+    await p.locator('.pocket .quote').filter({ hasText:'$0.15+' }).nth(6).waitFor();
+    await p.locator('#card-value').filter({hasText: '$2,476.92+'}).waitFor();
     assert.deepEqual(await p.locator('.pocket .quote').allTextContents(),
       ['—', '$1,234.56', ...Array(7).fill('$0.15+')]);
     await checkViewports('picks');
+    await hit(sel('card/base1-27'));
+    assert.equal(await p.locator('#hud > *').count(), 0);
+    await hit(sel('binder-return'));
     const read = () => p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
     assert.equal(await p.locator('.pocket .protect, .pocket .binder-choice').count(),0);
     await hit(sel('move-card/base1-28'));
@@ -222,6 +241,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await hit(sel('confirm'));
     assert.deepEqual((await read()).settings.binderCards,[null,'base1-27']);
     assert.equal((await read()).journey.points,2);
+    assert.equal((await read()).journey.cashCents,0);
+    await hit(sel('sell-card/base1-27'));
+    assert.match(await sel('confirm').innerText(), /\$1,234\.56/);
+    await hit(sel('confirm'));
+    assert.equal((await read()).journey.cashCents,123456);
+    assert.deepEqual(await p.locator('.binder-totals strong').allTextContents(), ['3','$1,234.56','$1,242.36']);
     await p.evaluate(async () => {
       await (await import('./store.mjs')).transaction(s => {
         s.owned['base1-28'] = {count:1, date:'2026-12-15'};
@@ -230,6 +255,7 @@ for (const engine of [chromium, webkit, firefox]) {
     });
     await p.reload();
     await hit(sel('my-binder'));
+    assert.equal(await p.locator('.cash strong').innerText(), '$1,234.56');
     await checkViewports('binder');
     await p.emulateMedia({ reducedMotion:'reduce' });
     await hit(sel('move-card/base1-28'));

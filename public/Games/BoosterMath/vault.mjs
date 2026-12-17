@@ -45,6 +45,7 @@ export function newJourney(points = 0, { legacy = false } = {}) {
     gymWins: [],
     last: null,
     points,
+    cashCents: 0,
     shards: 0,
     rounds: 0,
     draws: {},
@@ -410,6 +411,7 @@ export function validJourney(j) {
     obj(j) &&
     j.version === 1 &&
     validEnergy(j.energy) &&
+    Number.isSafeInteger(j.cashCents) && j.cashCents >= 0 &&
     [
       'points',
       'shards',

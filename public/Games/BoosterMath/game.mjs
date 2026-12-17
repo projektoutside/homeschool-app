@@ -12,7 +12,7 @@ import { offer } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
 import { energyStatus, maxEnergy, OutOfEnergy } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
-import { loadPriceIndex } from './card-market.mjs';
+import { availablePrices, cashText, loadMarket, marketUpdates } from './card-market.mjs';
 import {
   refreshPhotos,
   uploadPhoto,
@@ -32,6 +32,8 @@ import {
   summon,
   openSummon,
   commonExtras,
+  cardCents,
+  collectionValue,
   toggleBinderCard,
   placeBinderCard,
   undoBinderMove,
@@ -166,6 +168,7 @@ function draw() {
     u.page = 'home';
   const focus = ['campus','leaders','gym','board','finish'].includes(u.page) ||
     (u.page === 'reveal' && state.reveal.phase === 'results');
+  const inBinder = u.page === 'my-binder' || (u.page === 'detail' && u.fromBinder);
   const root = $('shell');
   root.dataset.page = u.page;
   for(const slot of ['sleeve','wall','effect','display']) root.dataset[slot]=state.journey.equipped[slot]||'';
@@ -173,9 +176,11 @@ function draw() {
   root.dataset.quality = state.settings.quality;
   root.dataset.holo = state.settings.holo;
   root.dataset.contrast = state.settings.contrast;
-  $('hud').innerHTML = focus?'':u.page === 'home' ? deskDock(state) : hud(state);
+  $('hud').innerHTML = focus || inBinder ? '' : u.page === 'home' ? deskDock(state) : hud(state);
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  if (u.page === 'my-binder' && Object.keys(state.owned).length)
+    loadMarket().then(updateBinderValue, updateBinderValue);
   const opening = main.querySelector('.opening');
   tearPack = opening && bindOpening(opening, state.settings, run, () => document.hidden || hostPaused);
   if (u.page === 'reveal' && state.reveal.phase !== 'results')
@@ -303,13 +308,37 @@ async function launch() {
   await change((s) => start(s, { ...u, pack: s.selected }));
   resume();
 }
-// Fetch before the atomic save that spends the pack. Missing prices keep cards.
+function updateBinderValue() {
+  const value = $('card-value');
+  if (!value) return;
+  const { cents, unpriced } = collectionValue(state.owned, availablePrices());
+  value.textContent = unpriced && !cents ? '—' : cashText(cents) + (unpriced ? '+' : '');
+  value.classList.toggle('long-total', value.textContent.length > 9);
+  value.title = 'All copies at their starting price in USD' +
+    (unpriced ? ' · ' + unpriced + ' without a price' : '');
+}
+marketUpdates.addEventListener('change', updateBinderValue);
+
+// Show the receipt beside the controls so the three updated balances stay visible.
+function saleReceipt(points, cents) {
+  const receipt = $('sale-receipt');
+  const score = '+' + points + (points === 1 ? ' point' : ' points');
+  const cash = '+' + cashText(cents);
+  if (!receipt) return notify('Sold · ' + score + ' · ' + cash);
+  $('notice').textContent = '';
+  receipt.textContent = score + '\n' + cash;
+  setTimeout(() => { receipt.textContent = ''; }, 2200);
+}
+
+// Fetch before the atomic save so an automatic sale credits cash exactly once.
 async function openWithPrices(edit) {
   let prices;
-  if (state.settings.autoSellCents) {
+  const {autoSellCents, autoSellTiers, autoToss} = state.settings;
+  if (autoSellCents || autoSellTiers.length || autoToss) {
     try {
-      prices = (await loadPriceIndex()).index;
+      prices = await loadMarket();
     } catch {
+      prices = null;
       notify('Prices unavailable. Your new cards will be kept.');
     }
   }
@@ -614,14 +643,17 @@ async function act(action, button) {
       if (state.owned[arg].count === 1 && state.reveal?.items.some(i => i.id === arg && !i.tossed))
         return notify('Finish opening your pack before selling this card.');
       const revision = state.revision;
+      const prices = await loadMarket().catch(availablePrices);
+      const cents = cardCents(prices, arg);
+      const reward = '1 point' + (cents ? ' + ' + cashText(cents) : ' only');
       modal(salePreview(state, arg), async () => {
         if (revision !== state.revision) return notify('Your cards changed. Check the sale again.');
-        if (!await change(s => sellCard(s, arg))) return notify('Card kept. Check your binder.');
+        if (!await change(s => sellCard(s, arg, cents))) return notify('Card kept. Check your binder.');
         u.lastMove = null;
         draw();
         u.binderPage = Number(main.querySelector('.book-leaf')?.dataset.index || 0);
-        notify('Card sold · +1 point');
-      }, 'Sell for 1 point');
+        saleReceipt(1, cents);
+      }, 'Sell for ' + reward);
       dialog.querySelector('[value=close]').focus({preventScroll:true});
       break;
     }
@@ -637,7 +669,7 @@ async function act(action, button) {
           s.settings.autoSellCents = choices.cents;
         });
         draw();
-        notify('Auto Sell on · +1 point per sold card');
+        notify('Auto Sell on · Earn points and cash');
       }, state.settings.autoSellTiers.length || state.settings.autoSellCents ? 'Save choices' : 'Turn on Auto Sell');
       break;
     }
@@ -656,15 +688,18 @@ async function act(action, button) {
       const rows = key === 'toss-one' ? [{ id: u.card, count: 1 }] : commonExtras(state);
       if (!rows.length || !extraCopies(state, rows[0].id)) break;
       const revision = state.revision;
-      modal(tossPreview(rows), async () => {
+      const prices = await loadMarket().catch(availablePrices);
+      const sales = rows.map(row => ({ ...row, cents: cardCents(prices, row.id) }));
+      const cents = sales.reduce((sum, row) => sum + row.cents * row.count, 0);
+      modal(tossPreview(rows, cents), async () => {
         if (revision !== state.revision) {
           notify('Your binder changed. Review your extras again.');
           return;
         }
-        const points = await change(s => rows.reduce((total, row) =>
-          total + tossCopies(s, row.id, row.count), 0));
+        const points = await change(s => sales.reduce((total, row) =>
+          total + tossCopies(s, row.id, row.count, row.cents), 0));
         draw();
-        notify('+' + points + (points === 1 ? ' point' : ' points') + ' · Extras sold');
+        saleReceipt(points, cents);
       });
       break;
     }
@@ -1221,7 +1256,7 @@ main.addEventListener('toggle', (e) => {
     u.filters = e.target.open;
 }, true);
 document.addEventListener('click', (e) => {
-  const size = e.target.closest(':is(.album-tools, .binder-heading) [data-size-choice]');
+  const size = e.target.closest('.album-tools [data-size-choice]');
   if (size) {
     albumSize.choose(size, $('grid'));
     return;

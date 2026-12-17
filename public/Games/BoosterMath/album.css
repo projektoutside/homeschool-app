@@ -179,12 +179,46 @@
   justify-content: space-between;
   min-width: 0;
 }
-.binder-heading { --tap: clamp(35px, 11.5vw, 44px); }
-.binder-heading .symbol { width: 19px; height: 19px; }
-.binder-heading > div:first-of-type { flex: 1; }
-.binder-heading h1 { font-size: clamp(20px, 5.5vw, 25px); }
-.binder-heading small { color: var(--room-gold); }
-.binder-heading .binder-sets { padding: 4px 10px; }
+.binder-totals {
+  display: grid;
+  grid-template-columns: .8fr 1.1fr 1.1fr;
+  align-items: center;
+  margin: -7px -8px 0;
+  padding: 8px;
+  background: linear-gradient(160deg, #221e2aef, #0b0e1af7);
+  border-bottom: 1px solid var(--room-edge);
+  color: #e5e8ff;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.binder-totals > div { container-type: inline-size; }
+.binder-totals > div + div { border-left: 1px solid #ffdfaa40; }
+.binder-totals strong {
+  display: block;
+  color: var(--gold);
+  font-size: clamp(15px, 4.6vw, 20px);
+  overflow-wrap: anywhere;
+}
+.binder-totals strong.long-total { font-size: clamp(12px, 12.5cqw, 18px); }
+.binder-totals .cash strong { color: #79ffac; }
+.binder-totals .card-value strong { color: #73caff; }
+.binder-heading { flex-wrap: wrap; }
+.binder-heading .symbol { width: 18px; height: 18px; }
+.binder-heading h1 { flex: 1; font-size: clamp(22px, 6vw, 27px); }
+.binder-heading:has(#sale-receipt:not(:empty)) h1, #sale-receipt:empty { display: none; }
+#sale-receipt {
+  flex: 1;
+  white-space: pre-line;
+  color: #79ffac;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.binder-heading button {
+  padding: 4px clamp(8px, 3vw, 15px);
+  font-size: clamp(14px, 3.8vw, 16px);
+}
 .binder-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .binder-tabs small { display: block; font-size: 12px; color: inherit; }
 .binder-tabs button, .binder-rule button {
@@ -210,7 +244,13 @@
 .binder-tip { text-align: center; margin: 0; }
 .binder-rule button { flex: 1; }
 .binder-rule small, .toss-preview small { display: block; font-size: 13px; color: #dcd9ee; }
-.binder-rule .auto-sell { flex: none; padding-inline: 9px; }
+.binder-actions {
+  justify-content: center;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.binder-actions button { min-height: 38px; }
 .auto-sell span {
   display: inline-block;
   padding: 4px 6px;
@@ -294,8 +334,8 @@
 .binder-empty p { margin: 12px auto 16px; }
 .pocket { display: flex; min-width: 0; }
 .pocket .album-card { flex: 1; }
-.pocket-key { display: inline-flex; align-items: center; gap: 4px; }
-.pocket-key .symbol { width: 19px; height: 19px; }
+.pocket-key { display: inline-flex; align-items: center; gap: 4px; color: #c1defa; font-size: 13px; }
+.pocket-key .symbol { width: 15px; height: 15px; }
 .pocket-key .symbol:first-child { color: #74ffa9; stroke-width: 3; }
 .pocket-key .symbol + .symbol { margin-left: 5px; }
 .move-rule b { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -1,9 +1,15 @@
 /* One side of a spread fills the space between the tools and navigation. */
+#shell:is([data-page=my-binder],[data-page=detail]) #hud:empty { display: none; }
+#shell:is([data-page=my-binder],[data-page=detail]):has(> #hud:empty) {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+#shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) main { grid-row: 2; }
+#shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #nav { grid-row: 3; }
 #shell:is([data-page=collection], [data-page=my-binder]) main {
   padding: 7px max(8px, (100% - 1040px) / 2) 8px;
   gap: 7px;
 }
-.binder-tools { display: grid; gap: 6px; }
+.binder-tools { display: grid; gap: 8px; }
 #grid:has(.book-window) {
   display: grid;
   flex: 1 1 0;
@@ -255,7 +261,7 @@
   aspect-ratio: 600/825;
   width: min(100cqw, 72.72cqh);
 }
-.book-leaf .catalog-name, .book-leaf .binder-print,
+.book-leaf .catalog-name,
 .book-leaf .album-card > small[data-copies=""]:not(:has(svg)) { display: none; }
 .book-leaf .album-card > small {
   pointer-events: none;
@@ -311,14 +317,6 @@
     margin: 0;
   }
   #grid[data-size=small] .book-leaf .card-rank { display: block; }
-}
-@container (min-height: 150px) {
-  #grid[data-size=small] .book-leaf .pocket .catalog-name { margin: 0; }
-  #grid[data-size=small] .pocket .binder-print {
-    display: block;
-    font-size: 12px;
-    color: #c0ccea;
-  }
 }
 @container (max-height: 100px) {
   #grid .book-leaf .album-card card-market { display: none; }
@@ -522,13 +520,11 @@
   #shell .card-reader .detail-art { grid-area: 1 / 1 / -1 / 2; }
 }
 @media (max-height: 700px) {
-  #shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #hud { display: none; }
-  #shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) main { grid-row: 2; }
-  #shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #nav { grid-row: 3; }
+  #shell:is([data-page=collection],[data-page=detail]) #hud { display: none; }
   #shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #nav button { min-height: 42px; }
   #shell:is([data-page=collection],[data-page=my-binder],[data-page=detail]) #nav .nav-art { display: none; }
   .binder-tools, .reader-info, .card-reader { gap: 5px; }
-  .reader-stats, .binder-rule { padding: 4px 7px; }
+  .reader-stats, .binder-rule:not(.binder-actions) { padding: 4px 7px; }
   .binder-rule small { font-size: 12px; }
   .card-reader h1 { font-size: 20px; }
   #grid:has(.book-window) { min-height: 272px; }
@@ -550,7 +546,11 @@
   }
   .album-top, .binder-heading { flex-wrap: wrap; gap: 4px; }
   .album-top > div:first-child { flex-basis: 100%; }
-  .album-tools .album-top .size-switch, .binder-heading { --tap: 35px; }
+  .album-tools .album-top .size-switch { --tap: 35px; }
+  .binder-heading button { padding-inline: 7px; font-size: 14px; min-height: 38px; }
+  .binder-heading .symbol { display: none; }
+  .binder-totals { margin: 0; padding: 5px 0; border-radius: 10px; }
+  .binder-totals strong { font-size: min(16px, 17cqw); }
   .album-top .album-gallery, .album-top .album-catalog { font-size: 13px; padding-inline: 5px; }
   .album-tools .album-pick { position: relative; flex-wrap: wrap; }
   .album-tools .album-find, .album-tools .album-find:has(input:focus) {
