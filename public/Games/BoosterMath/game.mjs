@@ -12,6 +12,7 @@ import { offer } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
 import { energyStatus, maxEnergy, OutOfEnergy } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
+import { loadPriceIndex } from './card-market.mjs';
 import {
   refreshPhotos,
   uploadPhoto,
@@ -39,6 +40,7 @@ import {
   pocketsPerPage,
   extraCopies,
   tossCopies,
+  sellCard,
   claimQuest,
   localDay,
   fresh,
@@ -59,10 +61,11 @@ import {
   inspectProduct,
   inspectBooster,
   tossPreview,
+  salePreview,
   autoSellOptions,
   fullInspect,
 } from './ui.mjs';
-import { bindPageGestures, turnPage } from './book.mjs';
+import { bindPageGestures, turnPage, animatePlacement } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
 import { showGuide, guidePrompt } from './guide.mjs';
 import { deskDock, setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
@@ -217,7 +220,10 @@ function draw() {
 async function sync() {
   const data = await transaction();
   state = data.state;
-  if (u.moving && !state.settings.binderCards.includes(u.moving)) u.moving = null;
+  if (u.moving && !Object.hasOwn(state.owned, u.moving)) {
+    u.moving = null;
+    u.moveFrom = null;
+  }
   draw();
   if (data.recovered)
     notify(
@@ -297,9 +303,35 @@ async function launch() {
   await change((s) => start(s, { ...u, pack: s.selected }));
   resume();
 }
+// Fetch before the atomic save that spends the pack. Missing prices keep cards.
+async function openWithPrices(edit) {
+  let prices;
+  if (state.settings.autoSellCents) {
+    try {
+      prices = (await loadPriceIndex()).index;
+    } catch {
+      notify('Prices unavailable. Your new cards will be kept.');
+    }
+  }
+  return change(s => edit(s, prices));
+}
 async function takePack(id) {
-  await change((s) => openPack(s, id, Math.random, photoIds));
+  await openWithPrices((s, prices) => openPack(s, id, Math.random, photoIds, prices));
   resume();
+}
+function saleChoices() {
+  const mode = dialog.querySelector('[name=sale-mode]:checked').value;
+  const tiers = mode === 'price' ? [] :
+    [...dialog.querySelectorAll('[data-sell-tier]:checked')].map(el => el.dataset.sellTier);
+  if (mode !== 'price' && !tiers.length) return null;
+  let cents = 0;
+  if (mode !== 'rarity') {
+    const price = dialog.querySelector('[data-sell-price]').value.trim().replace(',', '.');
+    if (!/^\d*(?:\.\d{1,2})?$/.test(price)) return null;
+    cents = Math.round(Number(price) * 100);
+    if (cents < 1 || cents > 1e9) return null;
+  }
+  return { tiers, cents };
 }
 function resetAlbum() {
   Object.assign(u, {
@@ -315,8 +347,20 @@ function resetAlbum() {
   });
 }
 function openBinder(tab = 'saved', page = 0, packPicks = []) {
-  Object.assign(u, { binderTab:tab, binderPage:page, packPicks, pickSlot:null, arranging:false, moving:null, lastMove:null });
+  Object.assign(u, { binderTab:tab, binderPage:page, packPicks, pickSlot:null, arranging:false, moving:null, moveFrom:null, lastMove:null });
   route('my-binder');
+}
+function cancelMove() {
+  const id = u.moving;
+  if (u.moveFrom) {
+    u.binderTab = u.moveFrom.tab;
+    u.binderPage = u.moveFrom.page;
+    u.arranging = false;
+    u.moveFrom = null;
+  }
+  u.moving = null;
+  draw();
+  main.querySelector('[data-act="move-card/' + CSS.escape(id) + '"]')?.focus({preventScroll:true});
 }
 async function chooseSet(id) {
   if (!sets.some((set) => set.id === id)) return;
@@ -489,6 +533,21 @@ async function act(action, button) {
     case 'arrange-done':
       openBinder('saved', u.binderPage);
       break;
+    case 'move-card': {
+      if (u.page !== 'my-binder' || u.arranging || !Object.hasOwn(state.owned, arg)) break;
+      const source = state.settings.binderCards.indexOf(arg);
+      u.moveFrom = {tab:u.binderTab, page:u.binderPage};
+      u.binderPage = source < 0 ? 0 : Math.floor(source / pocketsPerPage);
+      u.binderTab = 'saved';
+      u.arranging = true;
+      u.moving = arg;
+      draw();
+      (main.querySelector('.moving') || main.querySelector('.book-leaf button'))?.focus({preventScroll:true});
+      break;
+    }
+    case 'cancel-move':
+      if (u.moving) cancelMove();
+      break;
     case 'pick-slot':
       u.pickSlot = n;
       u.binderTab = 'all';
@@ -509,29 +568,30 @@ async function act(action, button) {
     case 'place': {
       if (!u.arranging || u.binderTab !== 'saved') break;
       const current = state.settings.binderCards[n];
-      let landed = false;
-      if (!u.moving || u.moving === current) {
-        u.moving = u.moving ? null : current;
+      if (u.moving && u.moving === current) return cancelMove();
+      let move;
+      if (!u.moving) {
+        u.moving = current;
       } else {
-        const move = await change(s => placeBinderCard(s, u.moving, n));
-        if (move) {
-          u.lastMove = move;
-          landed = true;
-          cue('correct');
-          notify(move.swapped ? 'Cards swapped!' : 'Card moved!');
-        }
+        move = await change(s => placeBinderCard(s, u.moving, n, {replace:!!u.moveFrom}));
+        if (!move) return notify('Pick another pocket.');
+        u.lastMove = move;
+        cue('correct');
+        notify(move.swapped ? (move.source < 0 ? 'Replaced card kept in All cards' : 'Cards swapped!') : 'Card moved!');
+        if (u.moveFrom) u.arranging = false;
+        u.moveFrom = null;
         u.moving = null;
       }
       draw();
-      const pocket = main.querySelector('[data-act="place/' + n + '"]');
-      if (landed) pocket?.classList.add('landed');
+      const pocket = main.querySelector('[data-act="' + (u.arranging ? 'place/' + n : 'card/' + CSS.escape(move.id)) + '"]');
+      if (move) animatePlacement(main, move, state.settings);
       pocket?.focus({preventScroll:true});
       break;
     }
     case 'undo-move': {
       if (!u.lastMove) break;
       const undone = await change(s => undoBinderMove(s, u.lastMove));
-      if (undone) u.binderPage = Math.floor(u.lastMove.source / pocketsPerPage);
+      if (undone) u.binderPage = Math.floor((u.lastMove.source < 0 ? u.lastMove.target : u.lastMove.source) / pocketsPerPage);
       u.moving = null;
       u.lastMove = null;
       draw();
@@ -542,25 +602,43 @@ async function act(action, button) {
       const scroll = main.scrollTop;
       const saved = await change(s => toggleBinderCard(s, arg));
       if (saved === undefined) break;
+      u.lastMove = null;
       draw();
       main.scrollTop = scroll;
       main.querySelector('[data-act="' + CSS.escape(action) + '"]')?.focus({preventScroll:true});
-      notify(saved ? 'Saved in Binder · Protected from sales' : 'Removed from Binder · Still in All cards');
+      notify(saved ? 'Saved in Binder · Safe from Auto Sell' : 'Removed from Binder · Still in All cards');
+      break;
+    }
+    case 'sell-card': {
+      if (u.page !== 'my-binder' || u.arranging || !Object.hasOwn(state.owned, arg)) break;
+      if (state.owned[arg].count === 1 && state.reveal?.items.some(i => i.id === arg && !i.tossed))
+        return notify('Finish opening your pack before selling this card.');
+      const revision = state.revision;
+      modal(salePreview(state, arg), async () => {
+        if (revision !== state.revision) return notify('Your cards changed. Check the sale again.');
+        if (!await change(s => sellCard(s, arg))) return notify('Card kept. Check your binder.');
+        u.lastMove = null;
+        draw();
+        u.binderPage = Number(main.querySelector('.book-leaf')?.dataset.index || 0);
+        notify('Card sold · +1 point');
+      }, 'Sell for 1 point');
+      dialog.querySelector('[value=close]').focus({preventScroll:true});
       break;
     }
     case 'auto-sell': {
       const revision = state.revision;
       modal(autoSellOptions(state.settings), async () => {
         if (revision !== state.revision) return notify('Your settings changed. Check Auto Sell again.');
-        const tiers = [...dialog.querySelectorAll('[data-sell-tier]:checked')].map(el => el.dataset.sellTier);
-        if (!tiers.length) return;
+        const choices = saleChoices();
+        if (!choices) return;
         await change(s => {
           s.settings.autoToss = false;
-          s.settings.autoSellTiers = tiers;
+          s.settings.autoSellTiers = choices.tiers;
+          s.settings.autoSellCents = choices.cents;
         });
         draw();
         notify('Auto Sell on · +1 point per sold card');
-      }, state.settings.autoSellTiers.length ? 'Save choices' : 'Turn on Auto Sell');
+      }, state.settings.autoSellTiers.length || state.settings.autoSellCents ? 'Save choices' : 'Turn on Auto Sell');
       break;
     }
     case 'stop-selling':
@@ -568,6 +646,7 @@ async function act(action, button) {
       await change(s => {
         s.settings.autoToss = false;
         s.settings.autoSellTiers = [];
+        s.settings.autoSellCents = 0;
       });
       draw();
       notify('Auto Sell is off');
@@ -604,11 +683,11 @@ async function act(action, button) {
         notify('Finish your open pack first.');
         break;
       }
-      await change(s => {
+      await openWithPrices((s, prices) => {
         if (s.reveal?.phase === 'results') s.reveal = null;
-        if (key === 'stash-open') openPack(s, arg, Math.random, photoIds);
-        else if (key === 'stash-product') openProduct(s, arg, Math.random, photoIds);
-        else openSummon(s, n, Math.random, photoIds);
+        if (key === 'stash-open') openPack(s, arg, Math.random, photoIds, prices);
+        else if (key === 'stash-product') openProduct(s, arg, Math.random, photoIds, prices);
+        else openSummon(s, n, Math.random, photoIds, prices);
       });
       resume();
       break;
@@ -627,9 +706,9 @@ async function act(action, button) {
         const unfinished = state.reveal && state.reveal.phase !== 'results';
         const open = await playSummon(arg, item, state.settings, unfinished, () => hostPaused);
         if (open) {
-          if (!unfinished) await change(s => {
+          if (!unfinished) await openWithPrices((s, prices) => {
             if (s.reveal?.phase === 'results') s.reveal = null;
-            openSummon(s, 0, Math.random, photoIds);
+            openSummon(s, 0, Math.random, photoIds, prices);
           });
           resume();
         }
@@ -841,7 +920,7 @@ async function act(action, button) {
       modal(inspectExtra(state, u.product, n));
       break;
     case 'open-product':
-      await change((s) => openProduct(s, arg, Math.random, photoIds));
+      await openWithPrices((s, prices) => openProduct(s, arg, Math.random, photoIds, prices));
       resume();
       break;
     case 'packs':
@@ -996,9 +1075,8 @@ async function act(action, button) {
       button.setAttribute('aria-pressed', String(u.zoom));
       button.setAttribute('aria-label', u.zoom ? 'Zoom out' : 'Zoom in');
       break;
-    case 'protect':
     case 'favorite': {
-      const id = key === 'protect' ? arg : u.card;
+      const id = u.card;
       await change((s) => {
         if (s.owned[id])
           s.favorites = s.favorites.includes(id)
@@ -1006,10 +1084,6 @@ async function act(action, button) {
             : [...s.favorites, id];
       });
       draw();
-      if (key === 'protect') {
-        main.querySelector('[data-act="' + CSS.escape(action) + '"]')?.focus({ preventScroll: true });
-        notify(state.favorites.includes(id) ? 'Starred · All copies protected' : 'Star removed');
-      }
       break;
     }
     case 'stage': {
@@ -1156,6 +1230,8 @@ document.addEventListener('click', (e) => {
   if (b && !b.disabled) run(b.dataset.act, b);
 });
 document.addEventListener('input', (e) => {
+  if (e.target.closest('.sale-options'))
+    dialog.querySelector('[data-act=confirm]').disabled = !saleChoices();
   if (e.target.dataset.field === 'search') {
     u.search = e.target.value;
     u.albumPage = 0;
@@ -1165,10 +1241,6 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target,
     id = el.dataset.field;
-  if (el.hasAttribute('data-sell-tier')) {
-    dialog.querySelector('[data-act=confirm]').disabled = !dialog.querySelector('[data-sell-tier]:checked');
-    return;
-  }
   if (el.id === 'import') {
     try {
       const file = el.files[0];
@@ -1332,6 +1404,8 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
+  if (u.page === 'my-binder' && u.moving && !dialog.open && e.key === 'Escape' && !e.repeat)
+    run('cancel-move');
   if (['campus', 'leaders', 'gym'].includes(u.page) && !dialog.open && e.key === 'Escape' && !e.repeat)
     run({ gym: 'leaders', leaders: 'campus', campus: 'home' }[u.page]);
   if (u.page === 'detail' && u.zoom && e.key === 'Escape' && !dialog.open)

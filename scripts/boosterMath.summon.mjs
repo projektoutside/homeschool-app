@@ -118,6 +118,8 @@ for (const engine of [chromium, webkit]) {
     await p.locator('.results').waitFor();
     assert.equal(await p.locator('.results .card-face').count(),10);
     assert.equal(await p.locator('[data-act=next-summon]').count(), 0);
+    // A random pack can contain several consecutive full-screen reveals.
+    await p.locator('#shell[aria-busy=false]').waitFor({timeout:60000});
     await act('results-home');
     await act('stash');
     assert.equal(await stash.locator('.summon-list button').count(), 0);
@@ -183,8 +185,9 @@ for (const engine of [chromium, webkit]) {
         await p.locator('.opening').waitFor();
         await act('all');
         await act('results-album');
-        await p.locator('.binder-choice').first().tap();
-        await p.locator('.binder-choice[aria-pressed=true]').first().waitFor();
+        await p.locator('.pocket-action.move').first().tap();
+        await p.locator('.add-slot').first().tap();
+        await p.locator('.album-card.kept').first().waitFor();
       } else await keep();
     }
     assert.deepEqual(errors,[]);

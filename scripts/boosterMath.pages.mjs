@@ -58,7 +58,7 @@ for (const engine of [chromium, webkit, firefox]) {
               if (groups.length !== 3) errors.push([key, groups]);
             }
           }
-          for (const el of main.querySelectorAll('.card-face,.album-pages button,.card-reader button,.protect')) {
+          for (const el of main.querySelectorAll('.card-face,.album-pages button,.card-reader button,.pocket-action,.protect')) {
             if (el.matches('.retry-images') && !main.querySelector('catalog-photo[data-unavailable]')) {
               if (el.getClientRects().length) errors.push(['unexpected retry']);
               continue;
@@ -117,7 +117,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await hit(sel('collection'));
     await index(0);
     await checkViewports('album');
-    await p.evaluate(() => {
+    const watchTurns = () => p.evaluate(() => {
       window.turns = [];
       new MutationObserver(records => {
         for (const r of records) {
@@ -126,6 +126,7 @@ for (const engine of [chromium, webkit, firefox]) {
         }
       }).observe(document.querySelector('main'), { subtree:true, attributes:true, attributeFilter:['data-turn'] });
     });
+    await watchTurns();
     await swipe(-1);
     await index(0);
     for (const target of [1, 2, 3, 2, 1, 0]) {
@@ -170,14 +171,57 @@ for (const engine of [chromium, webkit, firefox]) {
     await index(0,0);
     await hit(sel('binder-tab/all'));
     await checkViewports('picks');
-    for (let page = 0; page < 4; page++) {
-      if (page) await hit(sel('binder-page/' + page));
-      for (let id = 28 - page * 9; id >= Math.max(1,20 - page * 9); id--)
-        await hit(sel('keep/base1-' + id));
-    }
-    await hit(sel('binder-tab/saved'));
+    const read = () => p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
+    assert.equal(await p.locator('.pocket .protect, .pocket .binder-choice').count(),0);
+    await hit(sel('move-card/base1-28'));
+    assert.equal(await p.locator('.choosing .add-slot').count(),9);
+    await hit(sel('place/0'));
+    await hit(sel('binder-tab/all'));
+    await hit(sel('move-card/base1-27'));
+    await hit(sel('place/0'));
+    assert.deepEqual((await read()).settings.binderCards,['base1-27']);
+    assert.equal((await read()).owned['base1-28'].count,2);
+    await hit(sel('undo-move'));
+    await hit(sel('pick-slot/1'));
+    await hit(sel('choose-print/base1-27'));
+    await hit(sel('move-card/base1-28'));
+    assert.equal(await p.locator('.book-leaf').evaluate(el => getComputedStyle(el,'::before').animationName),'binder-pulse');
+    await hit(sel('place/1'));
+    assert.deepEqual((await read()).settings.binderCards,['base1-27','base1-28']);
+    await hit(sel('undo-move'));
+    await hit(sel('move-card/base1-28'));
+    await p.keyboard.press('Escape');
+    await sel('sell-card/base1-28').waitFor();
+    await hit(sel('sell-card/base1-28'));
+    await p.locator('#dialog button[value=close]').click();
+    assert.equal((await read()).owned['base1-28'].count,2);
+    await hit(sel('sell-card/base1-28'));
+    await hit(sel('confirm'));
+    assert.equal((await read()).owned['base1-28'].count,1);
+    await hit(sel('sell-card/base1-28'));
+    await p.getByText(/last copy/).waitFor();
+    await hit(sel('confirm'));
+    assert.deepEqual((await read()).settings.binderCards,[null,'base1-27']);
+    assert.equal((await read()).journey.points,2);
+    await p.evaluate(async () => {
+      await (await import('./store.mjs')).transaction(s => {
+        s.owned['base1-28'] = {count:1, date:'2026-12-15'};
+        s.settings.binderCards = Array.from({length:28}, (_,i) => 'base1-' + (28-i));
+      });
+    });
+    await p.reload();
+    await hit(sel('my-binder'));
     await checkViewports('binder');
     await p.emulateMedia({ reducedMotion:'reduce' });
+    await hit(sel('move-card/base1-28'));
+    assert.equal(await p.locator('.book-leaf').evaluate(el => getComputedStyle(el,'::before').animationName),'none');
+    await swipe(1);
+    await index(1);
+    await hit(sel('place/10'));
+    assert.equal((await read()).settings.binderCards[0],'base1-18');
+    await hit(sel('undo-move'));
+    await index(0);
+    await watchTurns();
     const before = await p.evaluate(() => window.turns.length);
     await swipe(1);
     await index(1);

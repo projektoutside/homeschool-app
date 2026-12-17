@@ -7,7 +7,7 @@ import { packImage } from '../public/Games/BoosterMath/collectibles.mjs';
 import { purchase } from '../public/Games/BoosterMath/vault.mjs';
 import { shop } from '../public/Games/BoosterMath/run-rules.mjs';
 import {
-  fresh, migrate, valid, openPack, openProduct, openSummon, commonExtras, tossCopies,
+  fresh, migrate, valid, openPack, openProduct, openSummon, commonExtras, tossCopies, sellCard,
   newBinderPage, removeEmptyPage, toggleBinderCard, placeBinderCard, undoBinderMove,
 } from '../public/Games/BoosterMath/progress.mjs';
 
@@ -173,6 +173,84 @@ test('binder starts empty and keeps pocket positions across moves, swaps, undo a
   assert.equal(s.journey.points, 0);
 });
 
+test('replacing a pocket from All cards can be undone without changing ownership', () => {
+  const s = fresh();
+  const a = 'base1-1', b = 'base1-43';
+  s.owned = { [a]: copies(1), [b]: copies(2) };
+  toggleBinderCard(s,a);
+  const swap = placeBinderCard(s,b,0,{replace:true});
+  assert.deepEqual(s.settings.binderCards,[b]);
+  assert.ok(undoBinderMove(s,swap));
+  assert.deepEqual(s.settings.binderCards,[a]);
+  const add = placeBinderCard(s,b,8);
+  assert.ok(undoBinderMove(s,add));
+  assert.equal(s.settings.binderCards[8],null);
+  assert.equal(s.owned[b].count,2);
+  assert.ok(valid(s));
+});
+
+test('a confirmed sale awards one point and only vacates a pocket on the last copy', () => {
+  const s = fresh();
+  const a = 'base1-1', b = 'base1-43';
+  s.owned = { [a]: copies(2), [b]: copies(1) };
+  s.favorites = [a];
+  s.settings.binderCards = [a, null, b];
+  assert.ok(sellCard(s,a));
+  assert.equal(s.owned[a].count,1);
+  assert.deepEqual(s.favorites,[a]);
+  assert.deepEqual(s.settings.binderCards,[a,null,b]);
+  assert.ok(sellCard(s,a));
+  assert.equal(s.owned[a],undefined);
+  assert.deepEqual(s.favorites,[]);
+  assert.deepEqual(s.settings.binderCards,[null,null,b]);
+  assert.equal(sellCard(s,a),false);
+  assert.equal(sellCard(s,'__proto__'),false);
+  assert.equal(migrate(structuredClone(s)).journey.points,2);
+  s.packs.push({id:'base1',xp:0});
+  openPack(s,'base1',()=>0);
+  assert.equal(sellCard(s,s.reveal.items[0].id),false);
+  assert.ok(valid(s));
+});
+
+test('selling and finding the last card again never repeats the set XP bonus', () => {
+  const player = fresh();
+  player.badges = ['pack','rare','album'];
+  player.owned = Object.fromEntries(setById.base1.cards.map(card => [card.id, copies(1)]));
+  delete player.settings.completedSets;
+  const s = migrate(player);
+  assert.ok(sellCard(s,'base1-1'));
+  s.packs.push({id:'base1', xp:0});
+  const before = s.xp;
+  openPack(s,'base1',()=>0);
+  assert.equal(s.reveal.completed,false);
+  assert.equal(s.xp,before);
+  assert.ok(s.owned['base1-1']);
+  assert.ok(valid(s));
+});
+
+test('price rules use the highest finish in USD, strict limits, optional tiers and protections', () => {
+  const id = 'base1-43';
+  for (const [high, tiers, expected, protect] of [
+    [0.49, [], 5], [0.50, [], 0], [0.51, [], 0], [0.499, [], 0],
+    [null, [], 0], [NaN, [], 0], [0, [], 0], [0.2, ['rare'], 0],
+    [0.49, ['common'], 5], [1.1, ['common'], 0], [null, ['common'], 0],
+    [0.2, [], 0, 'star'], [0.2, ['common'], 0, 'binder'],
+  ]) {
+    const s = fresh();
+    s.settings.photosOnly = true;
+    s.settings.autoSellCents = 50;
+    s.settings.autoSellTiers = tiers;
+    if (protect) s.owned[id] = copies(1);
+    if (protect === 'binder') toggleBinderCard(s,id);
+    if (protect === 'star') s.favorites.push(id);
+    s.packs.push({id:'base1',xp:0});
+    openPack(s,'base1',()=>0,new Set([id]),high === null ? undefined : new Map([[id,{low:0.01,high}]]));
+    assert.equal(s.journey.points,expected);
+    assert.equal(s.reveal.items.filter(item=>item.tossed).length,expected);
+    assert.equal(migrate(structuredClone(s)).journey.points,expected);
+  }
+});
+
 test('Auto Sell only sells selected new pulls, including the first, exactly once', () => {
   for (const [tier, id, pack] of [
     ['common', 'base1-43', 'base1'], ['uncommon', 'base1-23', 'base1'],
@@ -203,11 +281,15 @@ test('legacy settings do not widen sales and invalid binder and sale rules are r
   const old = fresh();
   old.settings.autoToss = true;
   delete old.settings.autoSellTiers;
+  delete old.settings.autoSellCents;
   delete old.settings.binderCards;
   old.owned['base1-43'] = copies(3);
   const s = migrate(old);
   assert.deepEqual(s.settings.binderCards, []);
   assert.deepEqual(s.settings.autoSellTiers, []);
+  assert.equal(s.settings.autoSellCents,0);
+  for (const cents of [-1,0.01,'20',NaN,Infinity,1e10,50])
+    assert.ok(!valid({...s, settings:{...s.settings, autoSellCents:cents}}));
   assert.ok(s.settings.autoToss);
   s.settings.autoToss = false;
   for (const ids of [null, ['base1-44'], ['base1-43', 'base1-43'], ['__proto__']])

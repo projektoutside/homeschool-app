@@ -71,6 +71,8 @@ export function fresh() {
       autoAdvance: true,
       autoToss: false,
       autoSellTiers: [],
+      autoSellCents: 0,
+      completedSets: [],
       binderCards: [],
       contrast: false,
     },
@@ -238,11 +240,11 @@ export function advance(s) {
   const loot=lessonReward(s,r);
   return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal, ...loot };
 }
-export function openPack(s, pack, random = Math.random, photos = new Set()) {
+export function openPack(s, pack, random = Math.random, photos = new Set(), prices) {
   const index = s.packs.findIndex((p) => p.id === pack);
   if (s.reveal || index < 0) return;
   const [earned] = s.packs.splice(index, 1);
-  drawPack(s, pack, earned.xp, random, photos);
+  drawPack(s, pack, earned.xp, random, photos, undefined, prices);
 }
 // Summons are separate from both earned round packs and one-time shelf unlocks.
 export function summon(s, color, random = Math.random) {
@@ -259,21 +261,21 @@ export function summon(s, color, random = Math.random) {
   spent[color] = (spent[color] ?? 0) + 1;
   return item;
 }
-export function openSummon(s, index, random = Math.random, photos = new Set()) {
+export function openSummon(s, index, random = Math.random, photos = new Set(), prices) {
   const item = s.summons[index];
   if (s.reveal || !item) return;
   item.left--;
   if (!item.left) s.summons.splice(index, 1);
-  drawPack(s, item.pack, 0, random, photos, item.product);
+  drawPack(s, item.pack, 0, random, photos, item.product, prices);
   s.reveal.summoned = true;
 }
-export function openProduct(s, id, random = Math.random, photos = new Set()) {
+export function openProduct(s, id, random = Math.random, photos = new Set(), prices) {
   const product = productFor(id);
   if (!product || s.reveal || s.solved < product.unlock) return;
   const opened = s.productOpens[id] ?? 0;
   if (opened >= product.count) return;
   s.productOpens[id] = opened + 1;
-  drawPack(s, s.selected, 0, random, photos, id);
+  drawPack(s, s.selected, 0, random, photos, id, prices);
 }
 // One row per set and outer product, newest first. Replaying a reveal never draws again.
 function recordPack(s, pack, product = 'round') {
@@ -332,21 +334,28 @@ export function removeEmptyPage(s, page) {
   return Math.min(page, binderPages(slots) - 1);
 }
 
-export function placeBinderCard(s, id, target) {
+export function placeBinderCard(s, id, target, { replace = false } = {}) {
   const slots = s.settings.binderCards;
   if (typeof id !== 'string' || !Object.hasOwn(s.owned, id) ||
       !Number.isInteger(target) || target < 0 || target >= binderPages(slots) * pocketsPerPage) return;
   const source = slots.indexOf(id);
-  if (source === target || (source < 0 && slots[target])) return;
+  if (source === target || (source < 0 && slots[target] && !replace)) return;
   while (slots.length <= target) slots.push(null);
-  if (source >= 0) slots[source] = slots[target];
+  const swapped = slots[target];
+  if (source >= 0) slots[source] = swapped;
   slots[target] = id;
-  return { source, target, id, swapped: source < 0 ? null : slots[source] };
+  return { source, target, id, swapped };
 }
 
 export function undoBinderMove(s, move) {
   const slots = s.settings.binderCards;
-  if (!move || slots[move.target] !== move.id || slots[move.source] !== move.swapped) return false;
+  if (!move || slots[move.target] !== move.id) return false;
+  if (move.source === -1) {
+    if (move.swapped && (!Object.hasOwn(s.owned, move.swapped) || slots.includes(move.swapped))) return false;
+    slots[move.target] = move.swapped;
+    return true;
+  }
+  if (slots[move.source] !== move.swapped) return false;
   return !!placeBinderCard(s, move.id, move.source);
 }
 
@@ -398,7 +407,40 @@ export function tossCopies(s, id, count) {
   return count;
 }
 
-function drawPack(s, pack, xp, random, photos, product) {
+// Only an explicit, confirmed sale can remove a saved card or its last copy.
+export function sellCard(s, id) {
+  if (typeof id !== 'string' || !Object.hasOwn(s.owned, id)) return false;
+  if (s.owned[id].count === 1) {
+    if (s.reveal?.items.some(item => item.id === id && !item.tossed)) return false;
+    // Older saves predate last-copy sales. Remember the completed set before breaking it up.
+    const set = setById[cardById[id].series];
+    if (!s.settings.completedSets.includes(set.id) && collected(s, set) === set.cards.length)
+      s.settings.completedSets.push(set.id);
+    const slot = s.settings.binderCards.indexOf(id);
+    if (slot !== -1) s.settings.binderCards[slot] = null;
+    s.favorites = s.favorites.filter(card => card !== id);
+    delete s.owned[id];
+  } else {
+    s.owned[id].count--;
+  }
+  s.journey.points++;
+  return true;
+}
+
+function shouldAutoSell(s, id, prices) {
+  const {autoToss, autoSellTiers, autoSellCents} = s.settings;
+  const tier = rarityInfo(id)?.tier;
+  if (protectedCard(s, id)) return false;
+  // Older saves only opted in to extra Commons.
+  if (autoToss) return tier === 'common' && !!s.owned[id];
+  if (autoSellTiers.length && !autoSellTiers.includes(tier)) return false;
+  if (!autoSellCents) return autoSellTiers.length > 0;
+  // Match the Pokédex's USD ranking. Every priced finish must be below the limit.
+  const high = prices?.get(id)?.high;
+  return Number.isFinite(high) && high > 0 && Math.round(high * 100) < autoSellCents;
+}
+
+function drawPack(s, pack, xp, random, photos, product, prices) {
   const size = product ? rules.collectorSize : rules.packSize;
   const set = setById[pack];
   const scans = set.cards.filter((c) => photos.has(c.id));
@@ -414,11 +456,7 @@ function drawPack(s, pack, xp, random, photos, product) {
     const card = choices[Math.floor(random() * choices.length)];
     remaining.splice(remaining.indexOf(card), 1);
     const id = card.id;
-    const tier = rarityInfo(id)?.tier;
-    // Auto-toss in older saves was limited to duplicate Commons. Never widen it silently.
-    const sell = s.settings.autoSellTiers.includes(tier) ||
-      (s.settings.autoToss && tier === 'common' && s.owned[id]);
-    if (sell && !protectedCard(s, id)) {
+    if (shouldAutoSell(s, id, prices)) {
       s.journey.points++;
       items.push({ id, isNew: false, tossed: true });
     } else {
@@ -427,9 +465,12 @@ function drawPack(s, pack, xp, random, photos, product) {
       s.owned[id].count++;
     }
   }
-  const completed =
-    missing.length > 0 && collected(s, set) === set.cards.length;
-  if (completed) s.xp += rules.completionXP;
+  const completed = missing.length > 0 && !s.settings.completedSets.includes(pack) &&
+    collected(s, set) === set.cards.length;
+  if (completed) {
+    s.settings.completedSets.push(pack);
+    s.xp += rules.completionXP;
+  }
   s.opened++;
   recordPack(s, pack, product);
   s.reveal = {
@@ -533,7 +574,10 @@ export function valid(s) {
     (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
     !validBinder(t.binderCards, s.owned) ||
     !Array.isArray(t.autoSellTiers) ||
-    (t.autoToss && t.autoSellTiers.length > 0) ||
+    !nat(t.autoSellCents) ||
+    !Array.isArray(t.completedSets) || t.completedSets.some(id => !has(setById, id)) ||
+    t.completedSets.length !== new Set(t.completedSets).size ||
+    (t.autoToss && (t.autoSellTiers.length > 0 || t.autoSellCents > 0)) ||
     t.autoSellTiers.length !== new Set(t.autoSellTiers).size ||
     !t.autoSellTiers.every(tier => has(saleTiers, tier)) ||
     !nat(t.difficulty, 4) ||
@@ -691,6 +735,8 @@ export function migrate(data) {
   if (data?.version === 1 && record(data.settings)) {
     if (data.settings.autoToss === undefined) data.settings.autoToss = false;
     if (data.settings.autoSellTiers === undefined) data.settings.autoSellTiers = [];
+    if (data.settings.autoSellCents === undefined) data.settings.autoSellCents = 0;
+    if (data.settings.completedSets === undefined) data.settings.completedSets = [];
     if (data.settings.binderCards === undefined) data.settings.binderCards = [];
     if (data.settings.saleReveal !== undefined) {
       const { opened, reveal } = data.settings.saleReveal;

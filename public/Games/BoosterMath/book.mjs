@@ -72,6 +72,30 @@ export async function turnPage(grid, html, settings) {
   }
 }
 
+export function animatePlacement(main, move, settings) {
+  if (settings.motion === 'reduced' || settings.quality === 'light' ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cells = main.querySelectorAll('.book-leaf .album > *');
+  const target = cells[move.target % cells.length];
+  if (!target?.animate) return;
+  const source = Math.floor(move.source / cells.length) === Math.floor(move.target / cells.length)
+    ? cells[move.source % cells.length] : null;
+  const land = (cell, start) => {
+    const card = cell.querySelector('.book-art');
+    const from = start?.getBoundingClientRect();
+    const to = cell.getBoundingClientRect();
+    const offset = from ? `translate(${from.x - to.x}px,${from.y - to.y}px)` : 'translateY(-8px)';
+    card.animate([
+      { transform:offset + ' scale(.92)' },
+      { transform:'scale(1.04)', offset:.8 },
+      { transform:'none' },
+    ], { duration:320, easing:'cubic-bezier(.22,.7,.28,1)' });
+    card.closest('.album-card').classList.add('landed');
+  };
+  land(target, source);
+  if (source && move.swapped) land(source, target);
+}
+
 export function bindPageGestures(main, dialog) {
   const step = forward => main.querySelector(forward ? '.page-next' : '.page-back')?.click();
   let drag;

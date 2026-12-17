@@ -229,6 +229,45 @@
 .sale-options label { display: flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; font-weight: 800; }
 .sale-options label + label { border-top: 1px solid #ffffff1a; }
 .sale-options input { accent-color: #7affcc; }
+.sale-modes { display: flex; gap: 5px; }
+.sale-modes label { flex: 1; position: relative; }
+.sale-options .sale-modes label { border: none; }
+.sale-modes input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.sale-modes span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #6c86b7;
+  background: #161e40;
+}
+.sale-modes input:checked + span { color: #291600; background: linear-gradient(#ffefae,#ffbd50); border-color: #fff2b5; }
+.sale-modes input:focus-visible + span { outline: 3px solid #81ffff; }
+.sale-options:has([value=rarity]:checked) .price-rule,
+.sale-options:has([value=price]:checked) :is(.sale-rarities,.ultra-note,.both-price),
+.sale-options:has([value=both]:checked) .any-price { display: none; }
+.price-rule {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  background: #071529cc;
+  border: 1px solid #83ece0a6;
+  border-radius: 14px;
+}
+.price-rule label { justify-content: space-between; }
+.price-rule span { display: flex; align-items: center; gap: 4px; color: #93ffe5; }
+.price-rule input { font-size: 18px; width: 6em; min-height: 44px; padding: 5px 9px; font-variant-numeric: tabular-nums; }
+.price-rule p { color: #a0f3ed; font-weight: 800; }
+.price-rule small { color: #c2d9f5; font-size: 13px; }
+.sale-options .sale-rarities { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5px; }
+.sale-rarities label { font-size: 14px; gap: 5px; }
+.sale-rarities .sale-dot { flex-shrink: 0; }
+.sale-rarities label:nth-of-type(2) { border: none; }
+@media (max-width: 370px) {
+  .sale-options .sale-rarities { grid-template-columns: 1fr; }
+  .price-rule input { width: 5em; }
+}
 .sale-options:not(:has([data-sell-tier=ultra]:checked)) .ultra-note { display: none; }
 .sale-options .ultra-note { color: #ffdb73; }
 .sale-dot { width: 12px; height: 12px; border-radius: 50%; background: #8fffd2; }
@@ -255,7 +294,19 @@
 .binder-empty p { margin: 12px auto 16px; }
 .pocket { display: flex; min-width: 0; }
 .pocket .album-card { flex: 1; }
-.pocket .protect { padding: 4px; box-shadow: none; }
+.pocket-key { display: inline-flex; align-items: center; gap: 4px; }
+.pocket-key .symbol { width: 19px; height: 19px; }
+.pocket-key .symbol:first-child { color: #ffd575; }
+.pocket-key .symbol + .symbol { margin-left: 5px; }
+.move-rule b { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.move-rule button { flex: none; padding-inline: 9px; }
+.held-card .card-face { width: 32px; }
+.held-card .rarity-chip { display: none; }
+.sell-preview { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.sell-preview .card-face { width: min(38vw, 23dvh, 165px); }
+.sell-preview h2, .sell-preview p { margin: 0; }
+.sell-preview strong { color: #ffdf91; font-size: 20px; }
+.sell-preview small { color: #cbddf7; }
 .protect .symbol { width: 17px; height: 17px; vertical-align: middle; }
 .protect[aria-pressed=true] .symbol { fill: currentColor; }
 .toss-preview { max-height: 38dvh; overflow-y: auto; }

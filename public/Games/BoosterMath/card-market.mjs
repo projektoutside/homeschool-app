@@ -90,7 +90,7 @@ export function sortByPrice(cards, order, index) {
 let priceList, ranked;
 export async function loadPriceIndex() {
   if (!priceList) {
-    const response = await fetch(new URL('market-prices.json', import.meta.url));
+    const response = await fetch(new URL('market-prices.json', import.meta.url), {signal:AbortSignal.timeout?.(6000)});
     if (!response.ok) throw Error('Price list unavailable');
     const data = await response.json();
     ranked = buildPriceIndex(data);
