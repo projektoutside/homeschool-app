@@ -49,6 +49,9 @@
   transform-origin: var(--binding) center;
   backface-visibility: hidden;
 }
+/* Give the price and both actions room even when the page is short. */
+#shell[data-page=my-binder] .book-window { min-width: min(100%, 310px); }
+#shell[data-page=my-binder] .book-leaf { width: 100%; }
 .book-leaf[data-side=right] {
   --binding: 0%;
   padding-inline: var(--gutter) var(--edge);
@@ -171,12 +174,17 @@
 @keyframes pocket-glow {
   from { box-shadow: inset 0 0 0 3px #9dffe5, 0 0 16px #4cf9df; }
 }
-#grid .pocket { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; }
-#shell #grid .pocket .album-card { grid-area: 1 / 1 / 2 / -1; border-radius: 9px; }
-/* Keep the whole half-row tappable around each small icon. */
-#grid .pocket-action {
+#grid .pocket {
   display: grid;
-  place-items: center;
+  grid-template: minmax(0, 1fr) auto / minmax(28px, 22%) minmax(0, 1fr) minmax(28px, 22%);
+}
+#shell #grid .pocket .album-card { grid-area: 1 / 1 / 2 / -1; border-radius: 9px; }
+/* The touch targets stay larger than the icons. */
+#grid .pocket-action {
+  --inset: clamp(1px, 12cqw - 8px, 12px);
+  grid-row: 2;
+  display: grid;
+  align-items: center;
   min-width: 0;
   min-height: clamp(28px, 16cqh, 34px);
   margin-top: -3px;
@@ -187,18 +195,25 @@
   box-shadow: none;
 }
 #grid .pocket-action.sell {
+  grid-column: 1;
+  justify-items: start;
+  padding-left: var(--inset);
   color: #74ffa9;
   --action-bg: #103e33;
 }
 #grid .pocket-action.move {
+  grid-column: 3;
+  justify-items: end;
+  padding-right: var(--inset);
   color: #9bdeff;
   --action-bg: #152e58;
 }
 #grid .pocket-action .symbol {
-  width: clamp(23px, 28cqw, 38px);
-  height: clamp(17px, 12.5cqh, 21px);
-  padding-block: 1.5px;
-  border-radius: 6px;
+  width: clamp(12px, 14cqw, 18px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 1px;
+  border-radius: 50%;
   background: linear-gradient(#ffffff12, transparent), var(--action-bg);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 38%, transparent);
   stroke-width: 2.5;
@@ -272,8 +287,21 @@
 }
 #grid .book-leaf .card-rank { display: none; }
 #grid .book-leaf .quote { display: block; }
-#grid .book-leaf .pocket .album-card:not(.kept) card-market,
-#grid[data-size=large] .book-leaf card-market { display: none; }
+#grid[data-size=large] .book-leaf .album-card card-market { display: none; }
+#grid .book-leaf .pocket > card-market {
+  grid-area: 2 / 2;
+  place-self: center;
+  margin-top: -3px;
+  padding: 0;
+  font-size: clamp(10px, 11.5cqw, 14px);
+  line-height: 1;
+  text-align: center;
+  z-index: 1;
+}
+#grid .book-leaf .pocket > card-market.long-price {
+  font-size: clamp(10px, 10cqw, 14px);
+  letter-spacing: -.02em;
+}
 #grid[data-size=small] .book-art .card-face { width: min(81cqw, 60cqh); }
 #grid[data-size=medium] .book-art .card-face { width: min(94cqw, 70cqh); }
 @container (min-height: 110px) {
@@ -293,7 +321,7 @@
   }
 }
 @container (max-height: 100px) {
-  #grid .book-leaf card-market { display: none; }
+  #grid .book-leaf .album-card card-market { display: none; }
 }
 .album-pages {
   display: flex;
@@ -538,6 +566,7 @@
   #grid:has(.book-window) { height: 100%; min-height: 245px; }
   .album-pages .spread { display: none; }
   #shell[data-page=my-binder] main:has(.book-window) {
+    grid-template-columns: minmax(0, 1fr) minmax(285px, 46%);
     grid-template-rows: minmax(0,1fr) auto;
     row-gap: 4px;
   }

@@ -26,8 +26,14 @@ for (const engine of [chromium, webkit, firefox]) {
     const fixture = makePng(245,337,[40,105,170]);
     await p.route('https://assets.tcgdex.net/**', route =>
       route.fulfill({ contentType: 'image/png', body: fixture, headers: { 'Access-Control-Allow-Origin': '*' } }));
-    await p.route('https://api.tcgdex.net/**', route =>
-      route.fulfill({ json: { id: route.request().url().split('/').pop(), pricing: null } }));
+    await p.route('https://api.tcgdex.net/**', route => {
+      const id = route.request().url().split('/').pop();
+      const prints = id === 'base1-27'
+        ? { normal: { marketPrice: 1234.56 } }
+        : { normal: { marketPrice: 0.15 }, holofoil: { marketPrice: 0.92 } };
+      const pricing = id === 'base1-28' ? null : { tcgplayer: { unit: 'USD', ...prints } };
+      return route.fulfill({ json: { id, pricing } });
+    });
     const sel = key => p.locator('[data-act="' + key + '"]:visible').first();
     const idle = () => p.waitForSelector('#shell[aria-busy=false]');
     const hit = async locator => {
@@ -57,6 +63,16 @@ for (const engine of [chromium, webkit, firefox]) {
                 if (!groups.some(v => Math.abs(rect[key] - v) <= 1)) groups.push(rect[key]);
               if (groups.length !== 3) errors.push([key, groups]);
             }
+          }
+          for (const pocket of main.querySelectorAll('.pocket')) {
+            const quote = pocket.querySelector('card-market .quote');
+            const price = quote.getBoundingClientRect();
+            const left = pocket.querySelector('.sell svg').getBoundingClientRect();
+            const right = pocket.querySelector('.move svg').getBoundingClientRect();
+            if (!price.height || quote.scrollWidth > quote.clientWidth + 1 ||
+                price.left <= left.right || price.right >= right.left ||
+                Math.abs((price.left - left.right) - (right.left - price.right)) > 1)
+              errors.push(['pocket price', quote.textContent, price.width]);
           }
           for (const el of main.querySelectorAll('.card-face,.album-pages button,.card-reader button,.pocket-action,.protect')) {
             if (el.matches('.retry-images') && !main.querySelector('catalog-photo[data-unavailable]')) {
@@ -170,6 +186,9 @@ for (const engine of [chromium, webkit, firefox]) {
     await hit(sel('my-binder'));
     await index(0,0);
     await hit(sel('binder-tab/all'));
+    await p.locator('.pocket card-market[title]').nth(8).waitFor();
+    assert.deepEqual(await p.locator('.pocket .quote').allTextContents(),
+      ['—', '$1,234.56', ...Array(7).fill('$0.15+')]);
     await checkViewports('picks');
     const read = () => p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
     assert.equal(await p.locator('.pocket .protect, .pocket .binder-choice').count(),0);

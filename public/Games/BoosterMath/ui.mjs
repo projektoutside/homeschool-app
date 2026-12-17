@@ -648,6 +648,7 @@ function cardGrid(s, u, filtered, binder = false) {
   const savedPage = binder && (!u.binderTab || u.binderTab === 'saved');
   const arranging = savedPage && u.arranging;
   const picking = binder && u.pickSlot != null;
+  const showActions = binder && !arranging && !picking;
   const hasCards = savedPage && Object.keys(s.owned).length > 0;
   const last = Math.max(0, Math.ceil(filtered.length / perPage) - 1);
   const page = Math.min((binder ? u.binderPage : u.albumPage) || 0, last);
@@ -673,7 +674,7 @@ function cardGrid(s, u, filtered, binder = false) {
           escapeText(c.name) +
           '</span>' +
           (binder ? '<span class="binder-print">' + escapeText(setById[c.series].code + ' · #' + c.num) + '</span>' : '') +
-          marketLine(c) +
+          (showActions ? '' : marketLine(c)) +
           `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${favorite ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
         arranging ? 'place/' + slot : (picking ? 'choose-print/' : 'card/') + escapeText(c.id),
         'album-card ' + (own ? '' : 'unowned') + (arranging && u.moving === c.id ? ' moving' : '') +
@@ -691,12 +692,12 @@ function cardGrid(s, u, filtered, binder = false) {
           ) +
           '"',
       );
-      if (!binder || arranging || picking) return card;
+      if (!showActions) return card;
       const action = (key, label) => btn(icon(key), key + '-card/' + escapeText(c.id), 'pocket-action ' + key,
         'aria-label="' + label + ' ' + escapeText(c.name) + '" title="' + label + '"' +
         (key === 'sell' ? ' aria-haspopup="dialog"' : ''));
       return `<div class="pocket">${card}
-        ${action('sell', 'Sell')}${action('move', 'Move')}
+        ${action('sell', 'Sell')}${marketLine(c, 'pocket')}${action('move', 'Move')}
       </div>`;
     })
     .join('');

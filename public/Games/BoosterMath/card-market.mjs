@@ -234,7 +234,7 @@ export function marketLine(c, view = 'tile', useRanking = false) {
     view +
     '">' +
     rank +
-    '<span class="quote">Checking…</span></card-market>'
+    '<span class="quote">' + (view === 'pocket' ? '…' : 'Checking…') + '</span></card-market>'
   );
 }
 
@@ -303,9 +303,16 @@ if (typeof customElements !== 'undefined') {
                 ? '<span>Price unavailable. Check your connection.</span>'
                 : '<span>No market price listed.</span>');
         } else {
-          value.textContent = text;
+          const pocket = this.dataset.view === 'pocket';
+          if (pocket) {
+            value.textContent = quote ? text.replace(/–.+$/, '+') : '—';
+            this.classList.toggle('long-price', value.textContent.length > 8);
+          } else {
+            value.textContent = text;
+          }
           this.title = quote ? text + ' · ' + note : missing;
-          this.closest('button')?.setAttribute(
+          const card = pocket ? this.parentElement.querySelector('.album-card') : this.closest('button');
+          card?.setAttribute(
             'aria-description',
             [this.querySelector('.card-rank')?.textContent, this.title]
               .filter(Boolean)
