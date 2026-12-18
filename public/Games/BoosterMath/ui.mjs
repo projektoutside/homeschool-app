@@ -660,12 +660,14 @@ function cardGrid(s, u, filtered, binder = false) {
   const savedPage = binder && (!u.binderTab || u.binderTab === 'saved');
   const arranging = savedPage && u.arranging;
   const picking = binder && u.pickSlot != null;
+  const scrolling = binder && u.binderTab === 'all';
+  const saved = scrolling && !picking ? new Set(s.settings.binderCards) : null;
   const showActions = binder && !arranging && !picking;
   const hasCards = savedPage && Object.keys(s.owned).length > 0;
   const last = Math.max(0, Math.ceil(filtered.length / perPage) - 1);
   const page = Math.min((binder ? u.binderPage : u.albumPage) || 0, last);
   const paging = binder ? 'binder-page/' : 'album-page/';
-  const cards = filtered.slice(page * perPage, (page + 1) * perPage);
+  const cards = scrolling ? filtered : filtered.slice(page * perPage, (page + 1) * perPage);
   if (savedPage) while (cards.length < perPage) cards.push(null);
   const grid = cards
     .map((c, index) => {
@@ -685,8 +687,8 @@ function cardGrid(s, u, filtered, binder = false) {
           '<span class="catalog-name">' +
           escapeText(c.name) +
           '</span>' +
-          (showActions ? '' : marketLine(c)) +
-          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${favorite ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
+          (showActions || scrolling ? '' : marketLine(c)) +
+          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${saved?.has(c.id) ? icon('collection') : ''}${favorite ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
         arranging ? 'place/' + slot : (picking ? 'choose-print/' : 'card/') + escapeText(c.id),
         'album-card ' + (own ? '' : 'unowned') + (arranging && u.moving === c.id ? ' moving' : '') +
           (savedPage ? ' kept' : ''),
@@ -698,6 +700,7 @@ function cardGrid(s, u, filtered, binder = false) {
               c.name +
               (own ? ' · ' + own.count + (own.count === 1 ? ' copy' : ' copies') : ' · missing') +
               (favorite ? ' · Favorite' : '') +
+              (saved?.has(c.id) ? ' · Saved' : '') +
               (rarity ? ' · ' + rarity : '') +
               (arranging && u.moving ? (u.moving === c.id ? ' · Cancel move' : ' · Swap here') : ''),
           ) +
@@ -712,6 +715,7 @@ function cardGrid(s, u, filtered, binder = false) {
       </div>`;
     })
     .join('');
+  if (scrolling) return grid;
   const side = page % 2 ? 'right' : 'left';
   const empty = '<div class="empty-slot" aria-hidden="true"></div>'.repeat(perPage - cards.length);
   // The facing sheet stays inert until a turn exposes it behind the moving page.
@@ -762,7 +766,36 @@ function binderChoice(s, card) {
     `aria-pressed="${saved}" aria-label="${action} · ${escapeText(card.name)}" title="${action}"`);
 }
 
+const batchSize = 48;
+function collectionTiles(s, u, ids) {
+  return cardGrid(s, u, ids.map(id => cardById[id]), true);
+}
+
+// Only mount more images and price observers as the player approaches them.
+export function bindCollection(grid, s, u) {
+  grid.scrollTop = u.collectionScroll || 0;
+  let shown;
+  const loadMore = () => {
+    if (!grid.isConnected || grid.scrollHeight - grid.scrollTop > grid.clientHeight * 2) return;
+    shown ??= binderData(s, u).shown;
+    const offset = grid.childElementCount;
+    if (offset >= shown.length) return;
+    const next = shown.slice(offset, offset + batchSize);
+    grid.insertAdjacentHTML('beforeend', collectionTiles(s, u, next));
+    u.collectionLimit = grid.childElementCount;
+  };
+  grid.addEventListener('scroll', () => {
+    if (!grid.isConnected) return;
+    u.collectionScroll = grid.scrollTop;
+    loadMore();
+  }, { passive: true });
+  grid.addEventListener('focusin', loadMore);
+  loadMore();
+}
+
 export function binderGrid(s, u, { ids, tab, shown } = binderData(s, u)) {
+  if (tab === 'all' && shown.length)
+    return collectionTiles(s, u, shown.slice(0, u.collectionLimit || batchSize));
   if (shown.length || tab === 'saved')
     return cardGrid(s, u, shown.map(id => id ? cardById[id] : null), true);
   if (u.pickSlot != null)
@@ -813,10 +846,14 @@ function myBinder(s, u) {
     const help = !ids.length ? btn('Find packs', s.summons.length ? 'stash' : 'packs', 'gold')
       : tab === 'saved' && (saved.length || u.lastMove) ? (u.lastMove ? btn('Undo', 'undo-move') : btn('Arrange', 'arrange-binder')) + addPage
       : tab === 'extras' && count ? btn('Sell ' + count + ' extra Common' + (count === 1 ? '' : 's') + ' · +' + count, 'review-extras', 'gold')
+      : tab === 'all' ? btn(icon('settings') + ' Sell matches', 'sell-many/matches', 'sell-matches',
+          'aria-haspopup="dialog" title="Use your Auto Sell settings"') +
+          btn(icon('sell') + ' Sell all', 'sell-many/all', 'sell-all', 'aria-haspopup="dialog"')
       : tab === 'saved' ? '<b>Tap a pocket to add a card.</b>'
       : tab === 'extras' ? '<b>Extra Commons · 1 point each</b>'
       : `<span class="pocket-key">${icon('sell')} Sell ${icon('move')} Move</span>`;
-    tools = tabsBar + `<div class="binder-rule binder-actions">${help}</div>`;
+    const retry = tab === 'all' ? btn('↻', 'retry-images', 'retry-stream', 'aria-label="Retry images"') : '';
+    tools = tabsBar + `<div class="binder-rule binder-actions">${help}${retry}</div>`;
   }
   return `<div class="binder-tools">
     <div class="binder-totals">
@@ -830,7 +867,8 @@ function myBinder(s, u) {
     </div>
     ${tools}
     </div>
-    <div id="grid" data-size="large">${binderGrid(s, u, data)}</div>`;
+    <div id="grid" data-size="large" ${tab === 'all' && data.shown.length
+      ? 'class="card-stream" role="region" aria-label="All cards" tabindex="0"' : ''}>${binderGrid(s, u, data)}</div>`;
 }
 
 export function pagePicker(s, u) {
@@ -875,9 +913,44 @@ export function autoSellOptions(settings) {
           <span class="sale-dot ${tier}"></span>${name}${tier === 'common' ? ' · Weak' : ''}</label>`).join('')}
     </fieldset>
     <p class="ultra-note">Ultra Rare+ includes special cards like illustration and secret rares.</p>
-    <p>Saved cards, stars and your current collection stay safe. Sales can’t be undone.</p>
+    <p>These settings apply to new pulls. Use Sell matches in All cards to review cards you already have. Saved and starred cards stay safe.</p>
     ${byTier || price || settings.autoToss ? btn('Turn off Auto Sell', 'stop-selling', 'wide') : ''}
   </section>`;
+}
+
+export function bulkPreview(settings, quote) {
+  const { mode, protectedCount } = quote;
+  const matches = mode === 'matches';
+  const rule = settings.autoToss ? 'Extra Commons only' : [
+    settings.autoSellTiers.map(key => saleTiers[key]).join(', '),
+    settings.autoSellCents ? 'Under ' + cashText(settings.autoSellCents) : '',
+  ].filter(Boolean).join(' · ');
+  return `<section class="bulk-review">
+    <h2>${matches ? 'Sell matches?' : 'Sell all cards?'}</h2>
+    ${matches ? '<p>Auto Sell · ' + rule + '</p>' : ''}
+    ${protectedCount && !matches ? `<label><input type="checkbox" data-include-protected>
+      Include saved and starred cards (${protectedCount})</label>` : ''}
+    <div class="bulk-summary" aria-live="polite">${bulkSummary(quote)}</div>
+  </section>`;
+}
+
+export function bulkSummary({ mode, rows, count, cents, unpriced, openingCount, lastCopies }) {
+  const groups = new Map();
+  for (const item of rows) {
+    const name = saleTiers[rarityInfo(item.id)?.tier] || 'Other';
+    groups.set(name, (groups.get(name) || 0) + item.count);
+  }
+  return `${mode === 'everything' ? '<p class="sale-warning">This also clears those Binder pockets and stars.</p>'
+      : '<p>Saved and starred cards stay safe.</p>'}
+    ${openingCount ? '<p>Cards in an unfinished pack stay safe.</p>' : ''}
+    <div class="bulk-total">
+      ${count ? `<b>${count.toLocaleString('en-US')} ${count === 1 ? 'card' : 'cards'}</b>
+        <strong>+${cashText(cents)}</strong><span>+${count.toLocaleString('en-US')} ${count === 1 ? 'point' : 'points'}</span>`
+        : mode === 'matches' ? 'No cards match your rules.' : 'No unprotected cards to sell.'}
+    </div>
+    ${count ? `<div class="sale-breakdown">${[...groups].map(([key, n]) => row(key, n)).join('')}</div>
+      ${unpriced ? '<p>Points only for ' + unpriced + ' without a price.</p>' : ''}
+      <small>${lastCopies ? 'You’ll sell your last copy of ' + lastCopies + (lastCopies === 1 ? ' card. ' : ' cards. ') : ''}Sales can’t be undone.</small>` : ''}`;
 }
 
 export function salePreview(s, id) {

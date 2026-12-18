@@ -4,6 +4,84 @@
   gap: 7px;
 }
 .binder-tools { display: grid; gap: 8px; }
+/* All cards keeps the controls in reach while the collection scrolls. */
+#grid.card-stream {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(108px, 16vw, 164px)), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: start;
+  gap: 10px 7px;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 115px;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-width: thin;
+  scrollbar-color: #eab57288 transparent;
+  padding: 4px;
+  scroll-padding: 5px;
+}
+#grid.card-stream .pocket {
+  container-type: inline-size;
+  grid-template-rows: auto auto;
+  border-radius: 12px;
+  background: linear-gradient(165deg, #333348, #0c1020);
+  box-shadow: 0 2px 5px #0006, inset 0 0 0 1px #ffd39a45;
+}
+#shell #grid.card-stream .album-card {
+  display: grid;
+  padding: 4px;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  box-shadow: none;
+  background: transparent;
+}
+#grid.card-stream .book-art { container-type: normal; }
+#grid.card-stream .book-art .card-face { width: 100%; }
+#grid.card-stream .catalog-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 800 13px/1.25 var(--body);
+  color: #fff4e2;
+}
+#grid.card-stream .album-card small svg { fill: none; }
+#grid.card-stream .pocket-action { min-height: 35px; margin: 0; }
+#grid.card-stream .pocket-action .symbol { width: 19px; }
+#grid.card-stream .pocket > card-market { margin: 0; }
+#grid.card-stream .quote {
+  display: block;
+  white-space: nowrap;
+  font-size: clamp(11px, 10cqw, 14px);
+}
+#grid.card-stream .long-price .quote { font-size: clamp(10px, 8.8cqw, 12px); }
+.binder-actions .symbol { width: 18px; height: 18px; }
+#shell .binder-actions .sell-all { color: #aaffd8; background: linear-gradient(#184d45,#0b2b2b); border-color: #5fe0aa99; }
+.binder-actions .retry-stream { display: none; flex: 0 0 36px; }
+main:has(.card-stream catalog-photo[data-unavailable]) .retry-stream { display: block; }
+.bulk-review, .bulk-summary { display: grid; gap: 12px; text-align: left; }
+.bulk-review :is(h2,p) { margin: 0; }
+.bulk-review h2 { color: #ffda8b; }
+.bulk-review label { display: flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; }
+.bulk-review input { width: 21px; height: 21px; flex-shrink: 0; accent-color: #ffcf71; }
+.bulk-review .sale-warning { color: #ffb597; }
+.bulk-total {
+  display: grid;
+  text-align: center;
+  padding: 12px;
+  gap: 4px;
+  border: 1px solid #77e5bc6b;
+  background: #0b1d27;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.bulk-total strong { color: #85ffd3; font-size: 1.5em; }
+.bulk-total span { color: #ffdb88; }
+.bulk-review small { color: #ffdfbd; }
+.sale-breakdown .row { min-height: 0; padding: 4px; }
 #grid:has(.book-window) {
   display: grid;
   flex: 1 1 0;
@@ -256,8 +334,8 @@
   width: min(100cqw, 72.72cqh);
 }
 .book-leaf .catalog-name,
-.book-leaf .album-card > small[data-copies=""]:not(:has(svg)) { display: none; }
-.book-leaf .album-card > small {
+:is(.card-stream,.book-leaf) .album-card > small[data-copies=""]:not(:has(svg)) { display: none; }
+:is(.card-stream,.book-leaf) .album-card > small {
   pointer-events: none;
   font-size: 0;
   position: absolute;
@@ -269,7 +347,7 @@
   color: var(--gold);
   gap: 0;
 }
-.book-leaf .album-card > small::after {
+:is(.card-stream,.book-leaf) .album-card > small::after {
   content: attr(data-copies);
   font: 800 12px/1 var(--body);
 }
@@ -288,7 +366,7 @@
 #grid .book-leaf .card-rank { display: none; }
 #grid .book-leaf .quote { display: block; }
 #grid[data-size=large] .book-leaf .album-card card-market { display: none; }
-#grid .book-leaf .pocket > card-market {
+#grid .pocket > card-market {
   grid-area: 2 / 2;
   place-self: center;
   margin-top: -3px;
@@ -298,7 +376,7 @@
   text-align: center;
   z-index: 1;
 }
-#grid .book-leaf .pocket > card-market.long-price {
+#grid .pocket > card-market.long-price {
   font-size: clamp(10px, 10cqw, 14px);
   letter-spacing: -.02em;
 }

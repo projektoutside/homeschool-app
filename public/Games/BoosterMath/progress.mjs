@@ -416,17 +416,23 @@ export function collectionValue(owned, prices) {
 }
 
 // Record the sale in the same save as the removed copies. Later quotes never reprice cash.
-function creditSale(s, count, cents) {
-  if (!Number.isSafeInteger(cents) || cents < 0) throw Error('Invalid card price');
+function creditSale(s, count, totalCents) {
+  if (!Number.isSafeInteger(totalCents) || totalCents < 0) throw Error('Invalid sale total');
   creditPoints(s.journey, count);
-  s.journey.cashCents += count * cents;
+  s.journey.cashCents += totalCents;
 }
 
 export function tossCopies(s, id, count, cents = 0) {
   if (!Number.isSafeInteger(count) || count <= 0 || count > extraCopies(s, id)) return 0;
   s.owned[id].count -= count;
-  creditSale(s, count, cents);
+  creditSale(s, count, count * cents);
   return count;
+}
+
+function rememberCompleteSet(s, setId) {
+  const set = setById[setId];
+  if (!s.settings.completedSets.includes(setId) && collected(s, set) === set.cards.length)
+    s.settings.completedSets.push(setId);
 }
 
 // Only an explicit, confirmed sale can remove a saved card or its last copy.
@@ -435,9 +441,7 @@ export function sellCard(s, id, cents = 0) {
   if (s.owned[id].count === 1) {
     if (s.reveal?.items.some(item => item.id === id && !item.tossed)) return false;
     // Older saves predate last-copy sales. Remember the completed set before breaking it up.
-    const set = setById[cardById[id].series];
-    if (!s.settings.completedSets.includes(set.id) && collected(s, set) === set.cards.length)
-      s.settings.completedSets.push(set.id);
+    rememberCompleteSet(s, cardById[id].series);
     const slot = s.settings.binderCards.indexOf(id);
     if (slot !== -1) s.settings.binderCards[slot] = null;
     s.favorites = s.favorites.filter(card => card !== id);
@@ -449,11 +453,10 @@ export function sellCard(s, id, cents = 0) {
   return true;
 }
 
-function shouldAutoSell(s, id, prices) {
+function matchesSaleRule(s, id, prices) {
   if (prices === null) return false; // Price list failed to load.
   const {autoToss, autoSellTiers, autoSellCents} = s.settings;
   const tier = rarityInfo(id)?.tier;
-  if (protectedCard(s, id)) return false;
   // Older saves only opted in to extra Commons.
   if (autoToss) return tier === 'common' && !!s.owned[id];
   if (autoSellTiers.length && !autoSellTiers.includes(tier)) return false;
@@ -461,6 +464,59 @@ function shouldAutoSell(s, id, prices) {
   // Match the Pokédex's USD ranking. Every priced finish must be below the limit.
   const high = prices?.get(id)?.high;
   return Number.isFinite(high) && high > 0 && Math.round(high * 100) < autoSellCents;
+}
+
+// One quote for the whole collection, including copies outside the visible grid.
+export function reviewSale(s, mode, prices) {
+  if (!['matches', 'all', 'everything'].includes(mode) || !prices) return null;
+  const reserved = new Set([...s.favorites, ...s.settings.binderCards]);
+  const opening = new Set(s.reveal?.items.filter(i => !i.tossed).map(i => i.id));
+  const rows = [];
+  let count = 0, cents = 0, unpriced = 0, protectedCount = 0, openingCount = 0, lastCopies = 0;
+  for (const [id, owned] of Object.entries(s.owned)) {
+    if (opening.has(id)) {
+      openingCount += owned.count;
+      continue;
+    }
+    if (reserved.has(id)) {
+      protectedCount += owned.count;
+      if (mode !== 'everything') continue;
+    }
+    let copies = owned.count;
+    if (mode === 'matches') {
+      if (!matchesSaleRule(s, id, prices)) continue;
+      if (s.settings.autoToss) copies--;
+    }
+    if (!copies) continue;
+    const price = cardCents(prices, id);
+    rows.push({ id, count: copies, cents: price });
+    if (copies === owned.count) lastCopies++;
+    count += copies;
+    cents += price * copies;
+    if (!price) unpriced += copies;
+  }
+  return { mode, revision: s.revision, rows, count, cents, unpriced, protectedCount, openingCount, lastCopies };
+}
+
+export function confirmSale(s, quote, prices) {
+  if (!quote?.count || quote.revision !== s.revision) return false;
+  const sale = reviewSale(s, quote.mode, prices);
+  if (!sale || sale.cents !== quote.cents || sale.count !== quote.count ||
+      sale.rows.length !== quote.rows.length || sale.rows.some(({id, count, cents}, i) =>
+        id !== quote.rows[i].id || count !== quote.rows[i].count || cents !== quote.rows[i].cents)) return false;
+  // Remember completed sets before removing any cards, including on old saves.
+  const sets = new Set(sale.rows.map(row => cardById[row.id].series));
+  for (const id of sets) rememberCompleteSet(s, id);
+  for (const row of sale.rows) {
+    s.owned[row.id].count -= row.count;
+    if (!s.owned[row.id].count) delete s.owned[row.id];
+  }
+  if (sale.mode === 'everything') {
+    s.favorites = s.favorites.filter(id => s.owned[id]);
+    s.settings.binderCards = s.settings.binderCards.map(id => s.owned[id] ? id : null);
+  }
+  creditSale(s, sale.count, sale.cents);
+  return true;
 }
 
 function drawPack(s, pack, xp, random, photos, product, prices) {
@@ -471,7 +527,7 @@ function drawPack(s, pack, xp, random, photos, product, prices) {
   const hadMissing = available.some(c => !s.owned[c.id]);
   const items = [];
   for (const id of drawPrints(packPools(set, available), size, random, photos)) {
-    if (shouldAutoSell(s, id, prices)) {
+    if (!protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
       creditSale(s, 1, cardCents(prices, id));
       items.push({ id, isNew: false, tossed: true });
     } else {

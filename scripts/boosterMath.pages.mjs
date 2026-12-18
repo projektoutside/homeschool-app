@@ -59,6 +59,10 @@ for (const engine of [chromium, webkit, firefox]) {
           }
           if (document.querySelector('dialog[open]')) return errors;
           const limit = main.getBoundingClientRect();
+          const stream = main.querySelector('.card-stream');
+          if (stream && (stream.scrollWidth > stream.clientWidth + 1 ||
+              (innerWidth <= 400 && stream.scrollHeight <= stream.clientHeight) || main.querySelector('.book-window,.album-pages')))
+            errors.push(['collection must scroll vertically without a book']);
           if (main.querySelector('.binder-tools')) {
             if (document.querySelector('#hud > *,[data-size-choice]') ||
                 !main.querySelector('#grid[data-size=large]')) errors.push(['binder controls']);
@@ -94,7 +98,8 @@ for (const engine of [chromium, webkit, firefox]) {
               continue;
             }
             const r = el.getBoundingClientRect();
-            if (r.width < 28 || r.height < 28 || r.top < limit.top - 1 || r.bottom > limit.bottom + 1)
+            if (r.width < 28 || r.height < 28 || (!stream?.contains(el) &&
+                (r.top < limit.top - 1 || r.bottom > limit.bottom + 1)))
               errors.push([el.className, r.width, r.height, r.top, r.bottom]);
             if (el.matches('.card-face') && Math.abs(r.width / r.height - 600/825) > .02)
               errors.push(['aspect',r.width/r.height]);
@@ -201,9 +206,13 @@ for (const engine of [chromium, webkit, firefox]) {
     await hit(sel('my-binder'));
     await index(0,0);
     await hit(sel('binder-tab/all'));
+    // Prices are requested on visibility. Bring row three into view, then return.
+    await p.locator('.pocket').nth(8).scrollIntoViewIfNeeded();
     await p.locator('.pocket .quote').filter({ hasText:'$0.15+' }).nth(6).waitFor();
+    await p.locator('.card-stream').evaluate(el => { el.scrollTop = 0; });
     await p.locator('#card-value').filter({hasText: '$2,476.92+'}).waitFor();
-    assert.deepEqual(await p.locator('.pocket .quote').allTextContents(),
+    assert.equal(await p.locator('.card-stream .pocket').count(), 28);
+    assert.deepEqual((await p.locator('.pocket .quote').allTextContents()).slice(0,9),
       ['—', '$1,234.56', ...Array(7).fill('$0.15+')]);
     await checkViewports('picks');
     await hit(sel('card/base1-27'));

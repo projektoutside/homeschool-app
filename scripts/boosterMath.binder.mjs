@@ -188,7 +188,8 @@ for (const engine of [chromium, webkit]) {
     await check('sell-settings');
     await tap('confirm');
     await tap('binder-tab/all');
-    await tap('binder-page/1');
+    assert.equal(await page.locator('.book-window, .album-pages').count(), 0);
+    await sel('card/base1-1').scrollIntoViewIfNeeded();
     await tap('card/base1-1');
     await tap('turn-card');
     await checkBack('.detail-art .card-face[data-back]');

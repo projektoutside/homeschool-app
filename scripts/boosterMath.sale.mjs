@@ -86,8 +86,73 @@ for (const engine of [chromium, webkit]) {
     await tap('auto-sell');
     await tap('stop-selling');
     assert.equal((await read()).settings.autoSellCents,0);
+    // A large collection needs multiple batches. Sales must cover unseen cards too.
+    await p.evaluate(async () => (await import('./store.mjs')).transaction(s => {
+      s.owned = Object.fromEntries(Array.from({length:102}, (_,i) =>
+        ['base1-'+(i+1),{count:2,date:'2026-12-16'}]));
+      s.settings.binderCards = ['base1-1'];
+      s.favorites = ['base1-2'];
+      s.settings.autoSellTiers = ['rare'];
+      s.settings.autoSellCents = 50;
+    }));
+    await p.reload();
+    await tap('my-binder');
+    await tap('binder-tab/all');
+    const grid = p.locator('.card-stream');
+    const close = () => p.locator('#dialog button[value=close]').tap();
+    const protectedBox = p.locator('[data-include-protected]');
+    const scrollToEnd = () => grid.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await tap('sell-many/matches');
+    assert.equal(await button('confirm').innerText(),'Sell 60 cards');
+    assert.match(await p.locator('.bulk-total').innerText(),/\$6\.00/);
+    await close();
+    const before = await read();
+    assert.equal(Object.keys(before.owned).length,102);
+    for (const index of [48,96]) {
+      await scrollToEnd();
+      await grid.locator('.pocket').nth(index).waitFor();
+    }
+    await scrollToEnd();
+    await tap('card/base1-1');
+    await tap('binder-return');
+    assert.ok(await grid.evaluate(el => el.scrollTop > 0 && el.scrollTop+el.clientHeight >= el.scrollHeight-2));
+    await tap('move-card/base1-1');
+    await tap('cancel-move');
+    assert.ok(await grid.evaluate(el => el.scrollTop > 0));
+    await tap('sell-many/matches');
+    await tap('confirm');
+    const matched = await read();
+    assert.equal(matched.journey.points,before.journey.points+60);
+    assert.equal(matched.journey.cashCents,before.journey.cashCents+600);
+    assert.equal(Object.keys(matched.owned).length,72);
+    await tap('sell-many/matches');
+    assert.equal(await button('confirm').isDisabled(),true);
+    await close();
+    await tap('sell-many/all');
+    assert.equal(await protectedBox.isChecked(),false);
+    assert.equal(await button('confirm').innerText(),'Sell 140 cards');
+    await protectedBox.check();
+    assert.equal(await button('confirm').innerText(),'Sell 144 cards');
+    await close();
+    await tap('sell-many/all');
+    assert.equal(await protectedBox.isChecked(),false);
+    await tap('confirm');
+    assert.deepEqual(Object.keys((await read()).owned),['base1-1','base1-2']);
+    await tap('sell-many/all');
+    assert.equal(await button('confirm').isDisabled(),true);
+    await protectedBox.check();
+    await tap('confirm');
+    await p.reload();
+    const sold = await read();
+    assert.deepEqual(sold.owned,{});
+    assert.deepEqual(sold.settings.binderCards,[null]);
+    assert.deepEqual(sold.favorites,[]);
+    assert.equal(sold.journey.points,before.journey.points+204);
+    assert.equal(sold.journey.cashCents,before.journey.cashCents+2040);
+    assert.deepEqual(sold.settings.autoSellTiers,['rare']);
+    assert.equal(sold.settings.autoSellCents,50);
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'price input, combined filters, reload, missing prices, under-limit sales and disable passed');
+    console.log(engine.name(),'sale rules, missing prices, collection scroll, bulk payouts, protections and reload passed');
   } finally {
     await browser.close();
   }

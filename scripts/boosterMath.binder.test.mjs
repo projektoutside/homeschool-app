@@ -9,7 +9,7 @@ import { shop } from '../public/Games/BoosterMath/run-rules.mjs';
 import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
 import {
   fresh, migrate, valid, openPack, openProduct, openSummon, commonExtras, tossCopies, sellCard,
-  cardCents, collectionValue,
+  cardCents, collectionValue, reviewSale, confirmSale,
   newBinderPage, removeEmptyPage, toggleBinderCard, placeBinderCard, undoBinderMove,
 } from '../public/Games/BoosterMath/progress.mjs';
 
@@ -210,7 +210,8 @@ test('a confirmed sale awards one point and only vacates a pocket on the last co
   assert.equal(migrate(structuredClone(s)).journey.points,2);
   s.packs.push({id:'base1',xp:0});
   openPack(s,'base1',()=>0);
-  assert.equal(sellCard(s,s.reveal.items[0].id),false);
+  const pending = s.reveal.items.find(item => s.owned[item.id].count === 1);
+  assert.equal(sellCard(s,pending.id),false);
   assert.ok(valid(s));
 });
 
@@ -227,6 +228,81 @@ test('selling and finding the last card again never repeats the set completion b
   assert.equal(s.reveal.completed,false);
   assert.equal(s.journey.points,before);
   assert.ok(s.owned['base1-1']);
+  assert.ok(valid(s));
+});
+
+test('bulk matches use the same strict price, tier and legacy extra-copy rules as new pulls', () => {
+  const s = fresh();
+  const [a,b,c,d,e,f] = ['base1-43','base1-44','base1-45','base1-46','base1-47','base1-1'];
+  s.owned = Object.fromEntries([a,b,c,d,e,f].map(id => [id, copies(2)]));
+  s.settings.binderCards = [b];
+  s.favorites = [c];
+  const prices = new Map([a,b,c,d,f].map(id => [id,{low:.12, high:id === d ? .50 : .49}]));
+  const matching = () => reviewSale(s,'matches',prices);
+  assert.equal(matching().count,0);
+  s.settings.autoToss = true;
+  assert.equal(matching().count,3);
+  assert.equal(matching().lastCopies,0);
+  s.settings.autoToss = false;
+  s.settings.autoSellCents = 50;
+  assert.deepEqual(matching().rows.map(row => row.id),[a,f]);
+  s.settings.autoSellTiers = ['common'];
+  const quote = matching();
+  assert.deepEqual(quote.rows,[{id:a,count:2,cents:12}]);
+  assert.equal(confirmSale(s,quote,prices),true);
+  assert.equal(confirmSale(s,quote,prices),false);
+  assert.equal(s.journey.cashCents,24);
+  assert.equal(s.journey.points,2);
+  assert.equal(s.owned[a],undefined);
+  assert.equal(s.owned[b].count,2);
+  assert.equal(s.owned[c].count,2);
+  assert.equal(s.owned[d].count,2);
+  assert.equal(s.owned[e].count,2);
+  s.settings.autoSellCents = 0;
+  assert.equal(matching().count,4);
+  assert.equal(matching().unpriced,2);
+  assert.ok(valid(s));
+});
+
+test('Sell all requires explicit protected opt-in, rejects stale quotes and preserves completed sets', () => {
+  const s = fresh();
+  const a = 'base1-43', b = 'base1-1';
+  s.owned = Object.fromEntries(setById.base1.cards.map(card => [card.id, copies(2)]));
+  s.settings.binderCards = [a,null];
+  s.favorites = [a,b];
+  const prices = new Map([[a,{low:2}],[b,{low:.35}]]);
+  const quote = reviewSale(s,'all',prices);
+  assert.equal(quote.count,200);
+  assert.equal(quote.lastCopies,100);
+  assert.equal(quote.protectedCount,4);
+  assert.equal(reviewSale(s,'all',null),null);
+  const before = structuredClone(s);
+  assert.equal(confirmSale(s,{...quote,revision:5},prices),false);
+  assert.equal(confirmSale(s,{...quote,cents:99999},prices),false);
+  assert.deepEqual(s,before);
+  assert.equal(confirmSale(s,quote,prices),true);
+  assert.ok(s.settings.completedSets.includes('base1'));
+  assert.deepEqual(s.owned,{[a]:copies(2),[b]:copies(2)});
+  assert.equal(reviewSale(s,'all',prices).count,0);
+  assert.equal(confirmSale(s,reviewSale(s,'everything',prices),prices),true);
+  assert.deepEqual(s.favorites,[]);
+  assert.deepEqual(s.settings.binderCards,[null,null]);
+  assert.deepEqual(s.owned,{});
+  assert.equal(s.journey.cashCents,470);
+  assert.equal(s.journey.points,204);
+  assert.ok(valid(s));
+});
+
+test('no bulk mode removes cards from an unfinished reveal', () => {
+  const s = fresh();
+  s.packs.push({id:'base1',xp:0});
+  openPack(s,'base1',()=>.5);
+  for (const mode of ['matches','all','everything']) {
+    const offer = reviewSale(s,mode,new Map());
+    assert.equal(offer.count,0);
+    assert.equal(offer.openingCount,5);
+    assert.equal(confirmSale(s,offer,new Map()),false);
+  }
   assert.ok(valid(s));
 });
 

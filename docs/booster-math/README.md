@@ -96,7 +96,9 @@ To refresh the bundled price list, run `node scripts/boosterMath.prices.mjs` fro
 
 **Stash** shows only unopened packs, grouped by set and product. Milestones unlocked on the Collector Shelf stay there. They do not count as gym prizes. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
 
-**My Cards → Binder** brings together cards from every set. Tap a star to protect every copy. **Extras** lets you review extra Commons and trade them for one point each. **Auto-toss** starts off and only applies to future extra Commons once enabled. You can also trade a single extra from its card details. The last copy always stays. The Pokédex lights up cards in your game binder. **At home** tracks physical cards separately.
+**Binder → Saved** keeps your custom pages. **All cards** scrolls vertically inside the screen with the controls always in reach. Copies share one tile. Tap a card for details or use Move to choose a Binder pocket.
+
+**Auto Sell** applies to future pulls. **Sell matches** reviews existing copies against those same rules, including the highest price being strictly below the limit. **Sell all** ignores rarity and price filters. Both show a preview before selling, keep cards from unfinished openings, and protect saved and starred cards by default. Only Sell all offers an explicit checkbox to include those protected copies. Each sale earns a point per copy plus its starting price in green cash. A card without a price earns only a point. **Extras** still keeps one of each Common.
 
 ## Run the project
 

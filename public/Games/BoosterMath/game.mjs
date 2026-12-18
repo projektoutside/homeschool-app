@@ -44,6 +44,8 @@ import {
   extraCopies,
   tossCopies,
   sellCard,
+  reviewSale,
+  confirmSale,
   claimQuest,
   localDay,
   fresh,
@@ -56,6 +58,7 @@ import {
   subjectPreview,
   albumGrid,
   binderGrid,
+  bindCollection,
   pagePicker,
   cardFacts,
   btn,
@@ -66,6 +69,8 @@ import {
   packCheckout,
   tossPreview,
   salePreview,
+  bulkPreview,
+  bulkSummary,
   autoSellOptions,
   fullInspect,
 } from './ui.mjs';
@@ -179,6 +184,8 @@ function draw() {
   root.dataset.contrast = state.settings.contrast;
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  const stream = main.querySelector('.card-stream');
+  if (stream) bindCollection(stream, state, u);
   if ((u.page === 'home' || u.page === 'my-binder') && Object.keys(state.owned).length)
     loadMarket().then(updateCardValue, updateCardValue);
   const opening = main.querySelector('.opening');
@@ -375,7 +382,45 @@ function resetAlbum() {
     filters: false,
   });
 }
+async function reviewCollection(mode) {
+  if (u.page !== 'my-binder' || u.binderTab !== 'all' || u.pickSlot != null ||
+      !['matches', 'all'].includes(mode)) return;
+  const { autoSellTiers, autoSellCents, autoToss } = state.settings;
+  if (mode === 'matches' && !autoSellTiers.length && !autoSellCents && !autoToss)
+    return act('auto-sell');
+  const market = await loadMarket().catch(() => null);
+  if (!market) return notify('Couldn’t load prices. No cards sold. Try again.');
+  // Freeze only the quotes for owned cards. Live price updates must not change the offer.
+  const prices = new Map(Object.keys(state.owned).map(id => [id, market.get(id)]));
+  const player = state;
+  let quote = reviewSale(player, mode, prices);
+  modal(bulkPreview(player.settings, quote), async () => {
+    if (quote.revision !== state.revision || !await change(s => confirmSale(s, quote, prices)))
+      return notify('Your cards changed. Review the sale again.');
+    u.lastMove = null;
+    u.collectionScroll = u.collectionLimit = 0;
+    draw();
+    saleReceipt(quote.count, quote.cents);
+  });
+  const confirm = dialog.querySelector('[data-act=confirm]');
+  function updateButton() {
+    confirm.disabled = !quote.count;
+    confirm.textContent = quote.count
+      ? 'Sell ' + quote.count.toLocaleString('en-US') + (quote.count === 1 ? ' card' : ' cards')
+      : 'Nothing to sell';
+  }
+  const include = dialog.querySelector('[data-include-protected]');
+  include?.addEventListener('change', () => {
+    quote = reviewSale(player, include.checked ? 'everything' : 'all', prices);
+    dialog.querySelector('.bulk-summary').innerHTML = bulkSummary(quote);
+    updateButton();
+  });
+  updateButton();
+  dialog.querySelector('[value=close]').focus({preventScroll:true});
+}
+
 function openBinder(tab = 'saved', page = 0, packPicks = []) {
+  u.collectionScroll = u.collectionLimit = 0;
   Object.assign(u, { binderTab:tab, binderPage:page, packPicks, pickSlot:null, arranging:false, moving:null, moveFrom:null, lastMove:null });
   route('my-binder');
 }
@@ -588,6 +633,7 @@ async function act(action, button) {
       if (u.moving) cancelMove();
       break;
     case 'pick-slot':
+      u.collectionScroll = u.collectionLimit = 0;
       u.pickSlot = n;
       u.binderTab = 'all';
       u.binderPage = 0;
@@ -648,6 +694,8 @@ async function act(action, button) {
       notify(saved ? 'Saved in Binder · Safe from Auto Sell' : 'Removed from Binder · Still in All cards');
       break;
     }
+    case 'sell-many':
+      return reviewCollection(arg);
     case 'sell-card': {
       if (u.page !== 'my-binder' || u.arranging || !Object.hasOwn(state.owned, arg)) break;
       if (state.owned[arg].count === 1 && state.reveal?.items.some(i => i.id === arg && !i.tossed))
