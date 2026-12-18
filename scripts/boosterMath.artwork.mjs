@@ -650,8 +650,13 @@ async function bundledJourney() {
         document.querySelector('.card-back local-photo img')?.naturalWidth ===
         300,
     );
+    // The supplied rare scan belongs in the last slot of this five-card pack.
+    for (let i = 0; i < 4; i++) {
+      await click(p, 'flip');
+      await click(p, 'next-card');
+    }
     await click(p, 'flip');
-    await p.locator('.display-card local-photo img').waitFor();
+    await p.locator('.display-card local-photo[data-id="base1-4"] img').waitFor();
     await p.waitForFunction(
       () =>
         document.querySelector('.display-card local-photo img')?.naturalWidth ===
@@ -666,7 +671,7 @@ async function bundledJourney() {
       'contain',
     );
     await shot(p, 'supplied-card-reveal');
-    await click(p, 'all');
+    await click(p, 'next-card');
     assert.equal(await p.locator('.results .card-face').count(), 5);
     await p.locator('.results local-photo[data-id="base1-4"] img').waitFor();
     assert.equal(await p.locator('.results local-photo img').count(), 1);
