@@ -74,6 +74,14 @@ Swipe either way across the top of a wrapper or choose **Tear open**. Tap or swi
 
 Card reveals follow each card’s printed rarity, including duplicates. Common cards glint, Uncommons have green sparks and Rares send out blue rings. Higher rarities use violet crystals, golden rays or a red starburst. Unrated cards use a neutral effect. Reduced motion and Light quality skip these animations.
 
+### Pull rates
+
+Each featured set has its own odds in `pack-odds.mjs`. Two slots independently roll for upgrades, then choose a print within that set and rarity. Existing ownership never forces a new card. A full ten-card booster uses the listed rates once per category. A five-card game pack halves each upgrade chance. Within a rarity, a supplied scan takes priority. **Photos only** can change the distribution by restricting the pool.
+
+The rates are rounded estimates from published openings. [Zeltrix](https://zeltrix.ca/tools/pull-rates/) summarizes the Scarlet & Violet and Mega Evolution samples. [Ascended Heroes](https://www.tcgsetprices.com/pokemon/sets/ascended-heroes/pull-rates/) and [Delta Reign](https://www.tcgsetprices.com/pokemon/sets/delta-reign/pull-rates/) include the newer Mega rarities. [Evolving Skies](https://ripyourfix.com/pull-rates/evolving-skies) and [Lost Origin](https://pullnomics.com/sets/lost-origin/pull-rates) group some finishes differently from the catalog, so the game combines the corresponding odds.
+
+[30th Celebration](https://www.setpulls.com/blog/30th-celebration-pull-rates) keeps its fixed Pikachu slot within the game’s usual pack size. RGB Rare has no measured rate in that sample. Its 1 in 3,000 is a game setting. Unfeatured sets use a general profile. The simulation omits special multi-hit packs, box guarantees and separate subsets outside the selected set.
+
 ## Card values
 
 Open **Pokédex → Filters** and choose **Highest price**, **Lowest price** or **Default**. Price order applies to all matching cards before the list is split into pages. The highest or lowest quoted finish sets the order. Cards without a quote always come last. Euro quotes keep their original labels and use the [ECB reference rate](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) for comparison with US dollar prices.

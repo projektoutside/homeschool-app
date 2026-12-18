@@ -5,6 +5,7 @@ import { setById, cardById } from '../public/Games/BoosterMath/library.mjs';
 import { cardImageUrls, cardMeta, setMeta } from '../public/Games/BoosterMath/tcgdex.mjs';
 import { applyLiveOverlay, syncLiveCatalog } from '../public/Games/BoosterMath/tcgdex-live.mjs';
 import { fresh, openPack, openProduct, openSummon, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { drawPrints, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
 
 function checkPull(s, id, size) {
   assert.equal(s.reveal.pack, id);
@@ -24,21 +25,65 @@ test('every featured print is reachable and has its own matching set, number and
     assert.equal(info.name, set.name);
     assert.equal(info.id, id);
     assert.equal(set.cards.length, info.total);
-    for (const [i, card] of set.cards.entries()) {
+    const profile = packPools(set);
+    const reachable = new Set();
+    for (const [group, pool] of profile.pools) {
+      let roll = .99;
+      if (!['common','uncommon','rare',profile.fixed].includes(group)) {
+        const slot = profile.odds.find(slot => slot[group]);
+        assert.ok(slot, id + ' has no odds for ' + group);
+        roll = 0;
+        for (const [name, rate] of Object.entries(slot)) {
+          if (rate && profile.pools.has(name)) roll += (name === group ? .5 : 1) / rate;
+          if (name === group) break;
+        }
+      }
+      // Prefer a supplied scan only after hitting its rarity slot.
+      for (const card of pool) {
+        const ids = drawPrints(profile, 10, () => roll, new Set([card.id]));
+        assert.equal(new Set(ids).size, 10);
+        if (id === '30th') assert.equal(cardMeta(ids.at(-1)).rarity, 'Pikachu Rare');
+        if (ids.includes(card.id)) reachable.add(card.id);
+      }
+    }
+    for (const card of set.cards) {
       const meta = cardMeta(card);
       assert.equal(meta.name, card.name);
       assert.equal(meta.localId, card.num);
       const image = 'https://assets.tcgdex.net/en/' + info.serie.id + '/' + id + '/' + card.num;
       assert.deepEqual(cardImageUrls(card), { image, low: image + '/low.webp', high: image + '/high.webp' });
-      // Exercise every first-slot index, with an unrelated album selected.
-      const s = fresh();
-      s.selected = 'ja_S12a';
-      s.summons = [{ product: 'booster', pack: id, left: 1 }];
-      openSummon(s, 0, () => (i + 0.5) / set.cards.length);
-      assert.equal(s.reveal.items[0].id, card.id);
-      checkPull(s, id, 10);
+      assert.ok(reachable.has(card.id), card.id);
     }
   }
+});
+
+test('pack odds apply once per upgrade slot, with no ownership or photo boost', () => {
+  const set = setById.sv08;
+  const profile = packPools(set);
+  const special = profile.pools.get('special')[0].id;
+  const photo = new Set([special]);
+  // Sweep the full roll interval to check the rare tails without flaky random tests.
+  for (const size of [5,10]) {
+    const hits = {};
+    const groups = new Map([...profile.pools].flatMap(([key, cards]) => cards.map(c => [c.id,key])));
+    const trials = 20000;
+    for (let i = 0; i < trials; i++) {
+      const ids = drawPrints(profile,size,() => (i + .5) / trials,photo);
+      for (const id of ids) {
+        const key = groups.get(id);
+        hits[key] = (hits[key] || 0) + 1;
+      }
+    }
+    for (const [key, packs] of Object.entries({double:6, ultra:15, illustration:13, ace:20, special:87, gold:188}))
+      assert.ok(Math.abs(hits[key] - trials * size / (10 * packs)) <= 1, key);
+  }
+  const s = fresh();
+  s.owned = Object.fromEntries(set.cards.filter(c => c.id !== special)
+    .map(c => [c.id, {count:1,date:'2026-12-15'}]));
+  s.summons = [{product:'booster',pack:set.id,left:1}];
+  openSummon(s,0,() => .9,photo);
+  assert.equal(s.owned[special],undefined);
+  assert.ok(s.reveal.items.every(item => !item.isNew));
 });
 
 test('practice, shelf and stored boxes never borrow prints from a neighboring set', () => {

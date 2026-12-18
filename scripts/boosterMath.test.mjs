@@ -268,7 +268,7 @@ test('saved winnings and incomplete legacy reveals survive migration', () => {
   assert.equal(restored.owned[restored.favorites[0]].count, 5);
   assert.ok(valid(restored));
 });
-test('packs favor scans within a set, guarantee progress and pay completion points once', () => {
+test('a missing card is never forced and set completion still pays exactly once', () => {
   for (const pack of [
     'base1',
     'ja_S12a',
@@ -277,27 +277,27 @@ test('packs favor scans within a set, guarantee progress and pay completion poin
     const s = fresh();
     const set = setById[pack];
     const photos = new Set([set.cards.at(-1).id]);
+    const last = set.cards.at(-1).id;
+    for (const card of set.cards.slice(0,-1)) s.owned[card.id] = {count:1, date:'2026-12-15'};
     let completed = 0;
-    for (let n = 0; n <= set.cards.length; n++) {
+    for (let n = 0; n < 3; n++) {
       start(s, { mode: 'mixed', depth: 4, pack }, n * refillMs);
       for (let j = 0; j < 5; j++) solve(s);
       const before = s.journey.points;
-      const count = Object.keys(s.owned).length;
-      openPack(s, pack, () => 0, photos);
+      s.settings.photosOnly = n > 0;
+      openPack(s, pack, () => .5, n ? photos : new Set());
       const receipt = s.reveal;
       assert.equal(receipt.items.length, 5);
       assert.equal(receipt.xp, 0);
       assert.equal(s.packs.length, 0);
-      if (!n) assert.equal(receipt.items[0].id, set.cards.at(-1).id);
-      assert.equal(
-        new Set(receipt.items.map((c) => c.id)).size,
-        Math.min(set.cards.length, 5),
-      );
-      if (count < set.cards.length) assert.ok(receipt.items[0].isNew);
+      if (!n && set.cards.length > 1) {
+        assert.ok(!s.owned[last]);
+        assert.equal(new Set(receipt.items.map(c => c.id)).size, 5);
+      } else assert.ok(receipt.items.every(c => c.id === last));
       if (receipt.completed) {
         completed++;
         assert.ok(s.journey.points >= before + 100);
-      } else if (count === set.cards.length) assert.equal(s.journey.points, before);
+      } else if (n === 2) assert.equal(s.journey.points, before);
       openPack(s, pack);
       assert.equal(s.reveal, receipt);
       assert.ok(valid(s));

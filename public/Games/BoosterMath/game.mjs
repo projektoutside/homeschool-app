@@ -992,7 +992,12 @@ async function act(action, button) {
       break;
     case 'odds':
       modal(
-        '<h2>Inside each pack</h2><p>Round and practice packs have five cards. Summons, shop boosters and Collector Shelf packs have ten. Each pack starts with a missing card if possible. Your photos come first among eligible cards. The other slots use numbered sleeves. With Photos only on, packs use just the photos in the set and can repeat if there are too few. Sets with no photos use sleeves.</p><p>Complete a set for ' + rules.completionPoints + ' points. These are game rules, separate from printed booster odds. Tap a ball on your desk to spend it on one summon. Beat a Gym Master or visit the shop to get another ball.</p>',
+        `<h2>Inside each pack</h2>
+         <p>Most cards are Common or Uncommon. Two spots can hold something special. You can find cards you already own.</p>
+         <p>Summons, shop and shelf packs have ten cards. Five-card packs have half the chance for each special pull.</p>
+         <p>Odds vary by set and are estimates. Luck changes which pack you summon. It doesn’t change the cards inside.</p>
+         <p>Photos only uses your photos when available. Small photo sets can repeat cards and change the odds.</p>
+         <p>Complete a set for ${rules.completionPoints} points.</p>`,
       );
       break;
     case 'answer': {

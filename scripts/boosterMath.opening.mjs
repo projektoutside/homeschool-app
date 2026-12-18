@@ -26,18 +26,12 @@ for (const engine of [chromium, webkit]) {
     await page.evaluate(async numbers => {
       const {transaction} = await import('./store.mjs');
       const {openSummon} = await import('./progress.mjs');
-      const {setById} = await import('./library.mjs');
-      const pool = [...setById.sv03.cards];
       await transaction(s => {
         s.summons = [{product:'booster',pack:'sv03',left:1}];
-        openSummon(s,0,() => {
-          const id = numbers.shift();
-          const i = id ? pool.findIndex(c => c.num === id) : 0;
-          if (i < 0) throw Error('Unknown card '+id);
-          const roll = (i+.5)/pool.length;
-          pool.splice(i,1);
-          return roll;
-        });
+        openSummon(s,0,() => .9);
+        // Exercise every animation in one synthetic reveal, independent of pull odds.
+        s.reveal.items = [...numbers, '002','004','005','006'].map(n => ({id:'sv03-'+n, isNew:true}));
+        s.owned = Object.fromEntries(s.reveal.items.map(({id}) => [id,{count:1,date:'2026-12-15'}]));
       });
     },pulls.map(([n])=>n));
     await page.reload();
@@ -180,6 +174,8 @@ for (const engine of [chromium, webkit]) {
     assert.ok(await page.locator('.result-flight, .result-turn').evaluateAll(els => els.every(el => !el.style.length)));
     await act('results-home');
     // Interrupt the five-card reveal with pricing offline. Results and both exits still work.
+    // Block the bundled fallback as well, regardless of when the home screen finishes loading.
+    await page.route('**/market-prices.json', route => route.fulfill({status:503,body:''}));
     await page.route('https://api.tcgdex.net/v2/en/cards/base1-*', route => route.fulfill({
       status:503, headers:{'Access-Control-Allow-Origin':'*'}, body:'',
     }));

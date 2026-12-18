@@ -10,6 +10,7 @@ import { currentQuestion, newSeed } from './math.mjs';
 import { spendBolt } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
+import { drawPrints, packPools } from './pack-odds.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import {creditPoints, newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct, awardGymPrize, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
@@ -467,17 +468,9 @@ function drawPack(s, pack, xp, random, photos, product, prices) {
   const set = setById[pack];
   const scans = set.cards.filter((c) => photos.has(c.id));
   const available = s.settings.photosOnly && scans.length ? scans : set.cards;
-  const missing = available.filter((c) => !s.owned[c.id]);
+  const hadMissing = available.some(c => !s.owned[c.id]);
   const items = [];
-  let remaining = [...available];
-  for (let i = 0; i < size; i++) {
-    if (!remaining.length) remaining = [...available];
-    const pool = !i && missing.length ? missing : remaining;
-    const preferred = pool.filter((c) => photos.has(c.id));
-    const choices = preferred.length ? preferred : pool;
-    const card = choices[Math.floor(random() * choices.length)];
-    remaining.splice(remaining.indexOf(card), 1);
-    const id = card.id;
+  for (const id of drawPrints(packPools(set, available), size, random, photos)) {
     if (shouldAutoSell(s, id, prices)) {
       creditSale(s, 1, cardCents(prices, id));
       items.push({ id, isNew: false, tossed: true });
@@ -487,7 +480,7 @@ function drawPack(s, pack, xp, random, photos, product, prices) {
       s.owned[id].count++;
     }
   }
-  const completed = missing.length > 0 && !s.settings.completedSets.includes(pack) &&
+  const completed = hadMissing && !s.settings.completedSets.includes(pack) &&
     collected(s, set) === set.cards.length;
   if (completed) {
     s.settings.completedSets.push(pack);
