@@ -264,7 +264,7 @@ test('bulk matches use the same strict price, tier and legacy extra-copy rules a
   assert.ok(valid(s));
 });
 
-test('Sell all requires explicit protected opt-in, rejects stale quotes and preserves completed sets', () => {
+test('Sell all can include stars but never binder cards, rejects stale quotes and preserves completed sets', () => {
   const s = fresh();
   const a = 'base1-43', b = 'base1-1';
   s.owned = Object.fromEntries(setById.base1.cards.map(card => [card.id, copies(2)]));
@@ -274,7 +274,7 @@ test('Sell all requires explicit protected opt-in, rejects stale quotes and pres
   const quote = reviewSale(s,'all',prices);
   assert.equal(quote.count,200);
   assert.equal(quote.lastCopies,100);
-  assert.equal(quote.protectedCount,4);
+  assert.equal(quote.protectedCount,2);
   assert.equal(reviewSale(s,'all',null),null);
   const before = structuredClone(s);
   assert.equal(confirmSale(s,{...quote,revision:5},prices),false);
@@ -285,11 +285,11 @@ test('Sell all requires explicit protected opt-in, rejects stale quotes and pres
   assert.deepEqual(s.owned,{[a]:copies(2),[b]:copies(2)});
   assert.equal(reviewSale(s,'all',prices).count,0);
   assert.equal(confirmSale(s,reviewSale(s,'everything',prices),prices),true);
-  assert.deepEqual(s.favorites,[]);
-  assert.deepEqual(s.settings.binderCards,[null,null]);
-  assert.deepEqual(s.owned,{});
-  assert.equal(s.journey.cashCents,470);
-  assert.equal(s.journey.points,204);
+  assert.deepEqual(s.favorites,[a]);
+  assert.deepEqual(s.settings.binderCards,[a,null]);
+  assert.deepEqual(s.owned,{[a]:copies(2)});
+  assert.equal(s.journey.cashCents,70);
+  assert.equal(s.journey.points,202);
   assert.ok(valid(s));
 });
 

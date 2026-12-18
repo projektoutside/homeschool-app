@@ -466,19 +466,21 @@ function matchesSaleRule(s, id, prices) {
   return Number.isFinite(high) && high > 0 && Math.round(high * 100) < autoSellCents;
 }
 
-// One quote for the whole collection, including copies outside the visible grid.
+// Quote every unsaved copy, including rows not loaded yet. Binder cards never enter a bulk sale.
 export function reviewSale(s, mode, prices) {
   if (!['matches', 'all', 'everything'].includes(mode) || !prices) return null;
-  const reserved = new Set([...s.favorites, ...s.settings.binderCards]);
+  const saved = new Set(s.settings.binderCards);
+  const starred = new Set(s.favorites);
   const opening = new Set(s.reveal?.items.filter(i => !i.tossed).map(i => i.id));
   const rows = [];
   let count = 0, cents = 0, unpriced = 0, protectedCount = 0, openingCount = 0, lastCopies = 0;
   for (const [id, owned] of Object.entries(s.owned)) {
+    if (saved.has(id)) continue;
     if (opening.has(id)) {
       openingCount += owned.count;
       continue;
     }
-    if (reserved.has(id)) {
+    if (starred.has(id)) {
       protectedCount += owned.count;
       if (mode !== 'everything') continue;
     }
@@ -513,7 +515,6 @@ export function confirmSale(s, quote, prices) {
   }
   if (sale.mode === 'everything') {
     s.favorites = s.favorites.filter(id => s.owned[id]);
-    s.settings.binderCards = s.settings.binderCards.map(id => s.owned[id] ? id : null);
   }
   creditSale(s, sale.count, sale.cents);
   return true;

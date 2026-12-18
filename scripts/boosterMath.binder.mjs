@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
+import { ballInventory } from '../public/Games/BoosterMath/vault.mjs';
+import { energyStatus } from '../public/Games/BoosterMath/energy.mjs';
 import { boosterSets, products } from '../public/Games/BoosterMath/catalog.mjs';
 import { setById } from '../public/Games/BoosterMath/library.mjs';
 
@@ -80,27 +82,46 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await stash.locator('button').count(), 1);
       assert.equal((await stash.innerText()).replace(/\s+/g, ' '), 'My stash ×');
     };
-    // Seed a previous installation without starting the new game first.
+    // Cover both pre-reset installs and the save slot used through Play build 39.
     await page.route(url, route => route.fulfill({contentType: 'text/html', body: '<main></main>'}), {times: 1});
     await page.goto(url);
-    await page.evaluate(old => new Promise((resolve, reject) => {
+    await page.evaluate(async old => {
       localStorage.setItem('hub-test', 'unchanged');
       localStorage.setItem('booster-math-guide-v1', JSON.stringify({dismissed:true}));
-      const request = indexedDB.open('booster-math', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('progress');
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const tx = db.transaction('progress', 'readwrite');
-        tx.objectStore('progress').put(old, 'player');
-        tx.onabort = () => reject(tx.error);
-        tx.oncomplete = () => { db.close(); resolve(); };
-      };
-    }), data);
+      localStorage.setItem('booster-math:fresh-start:guide', JSON.stringify({dismissed:true}));
+      localStorage.setItem('booster-math:fresh-start:layout', JSON.stringify({wall:'lagoon'}));
+      const { journey, ...save } = old;
+      save.settings.journey = { ...journey, cashCents: 499, energy: { bolts: 0, since: Date.now() } };
+      for (const key of ['booster-math', 'booster-math:fresh-start:progress']) {
+        await new Promise((resolve, reject) => {
+          const request = indexedDB.open(key, 1);
+          request.onupgradeneeded = () => request.result.createObjectStore('progress');
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction('progress', 'readwrite');
+            tx.objectStore('progress').put(save, 'player');
+            tx.onabort = () => reject(tx.error);
+            tx.oncomplete = () => { db.close(); resolve(); };
+          };
+        });
+      }
+    }, data);
     await page.reload();
+    await page.waitForSelector('.desk-energy');
+    const starter = await progress();
+    assert.deepEqual(starter.owned, {});
+    assert.deepEqual(starter.packs, []);
+    assert.deepEqual(starter.summons, []);
+    assert.deepEqual(starter.favorites, []);
+    assert.deepEqual(starter.journey.gymWins, []);
+    assert.equal(starter.journey.points, 0);
+    assert.equal(starter.journey.cashCents, 0);
+    assert.equal(energyStatus(starter.journey).bolts, 10);
+    assert.deepEqual(ballInventory(starter.journey), {red:1, blue:1, yellow:0, purple:0});
+    assert.deepEqual(Object.keys(starter.journey.charms.items), ['figure']);
     await page.waitForSelector('.guide-invite');
-    assert.deepEqual((await progress()).owned, {});
-    assert.equal((await progress()).journey.points, 0);
+    await page.locator('.guide-invite button:last-child').tap();
     assert.equal(await page.evaluate(() => localStorage.getItem('hub-test')), 'unchanged');
     await page.evaluate(async () => {
       const { transaction } = await import('./store.mjs');
@@ -109,6 +130,9 @@ for (const engine of [chromium, webkit]) {
     await page.reload();
     await page.waitForSelector('.desk-energy');
     assert.equal((await progress()).owned['base1-1'].count, 1);
+    assert.equal((await progress()).journey.charms.seed, starter.journey.charms.seed);
+    assert.equal(await page.locator('.guide-invite').count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('hub-test')), 'unchanged');
     await tap('stash');
     await emptyStash();
     await closeStash();

@@ -645,7 +645,7 @@ async function act(action, button) {
       if (slot == null) break;
       if (key === 'choose-print') {
         const placed = await change(s => placeBinderCard(s, arg, slot));
-        notify(placed ? 'Saved to page ' + (Math.floor(slot / pocketsPerPage) + 1) : 'Pick another empty pocket.');
+        if (!placed) notify('Pick another empty pocket.');
       }
       openBinder('saved', Math.floor(slot / pocketsPerPage));
       break;
@@ -662,7 +662,6 @@ async function act(action, button) {
         if (!move) return notify('Pick another pocket.');
         u.lastMove = move;
         cue('correct');
-        notify(move.swapped ? (move.source < 0 ? 'Replaced card kept in All cards' : 'Cards swapped!') : 'Card moved!');
         if (u.moveFrom) u.arranging = false;
         u.moveFrom = null;
         u.moving = null;
@@ -680,7 +679,7 @@ async function act(action, button) {
       u.moving = null;
       u.lastMove = null;
       draw();
-      notify(undone ? 'Move undone' : 'The cards have changed.');
+      if (!undone) notify('The cards have changed.');
       break;
     }
     case 'keep': {
@@ -691,7 +690,6 @@ async function act(action, button) {
       draw();
       main.scrollTop = scroll;
       main.querySelector('[data-act="' + CSS.escape(action) + '"]')?.focus({preventScroll:true});
-      notify(saved ? 'Saved in Binder · Safe from Auto Sell' : 'Removed from Binder · Still in All cards');
       break;
     }
     case 'sell-many':
@@ -1148,7 +1146,7 @@ async function act(action, button) {
         return items.filter(i => !i.tossed).map(i => i.id);
       });
       if (key === 'results-home') route('home');
-      else openBinder(picks.length ? 'all' : 'saved', 0, picks);
+      else openBinder(picks.some(id => !state.settings.binderCards.includes(id)) ? 'all' : 'saved', 0, picks);
       break;
     }
     case 'card':

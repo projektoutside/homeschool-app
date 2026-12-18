@@ -242,6 +242,18 @@ main:has(.card-stream catalog-photo[data-unavailable]) .retry-stream { display: 
 #shell .book-leaf .kept .book-art { transition: transform .16s ease-out; }
 #shell .book-leaf .kept:active .book-art { transform: scale(.94); }
 #shell .book-leaf .kept > small { display: none; }
+/* Trace the actual card, including its rounded corners, without resizing the pocket. */
+#shell .kept .card-face {
+  outline: 2px solid white;
+  outline-offset: -1px;
+  box-shadow: 0 0 5px 1px #fff, 0 0 11px #e6f3ffb3;
+}
+#shell .card-reader .detail-art .card-face {
+  width: min(calc(100cqw - 12px), calc(72.72cqh - 9px));
+}
+#shell .card-reader .kept .card-face {
+  box-shadow: 0 0 6px 2px white, 0 0 16px #e6f3ff9c;
+}
 @media (prefers-reduced-motion: no-preference) {
   #shell:not([data-motion=reduced]) .kept.landed { animation: pocket-glow .52s ease-out; }
   #shell:not([data-motion=reduced],[data-quality=light]) .book-leaf.choosing::before {

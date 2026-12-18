@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 import { makePng } from './boosterMath.fixtures.mjs';
 
 const { chromium } = await import(
@@ -217,8 +218,8 @@ try {
     await p.locator('[data-tcgdex-status]').first().innerText(),
     /34,803 cards synced · 23,822 official images/,
   );
-  const overlay = await p.evaluate(() =>
-    JSON.parse(localStorage.getItem('booster-math:fresh-start:catalog') || 'null'),
+  const overlay = await p.evaluate(
+    key => JSON.parse(localStorage.getItem(key) || 'null'), saveKey('catalog'),
   );
   assert.equal(overlay.addedCards.length, 1);
   assert.equal(overlay.addedSets.length, 1);

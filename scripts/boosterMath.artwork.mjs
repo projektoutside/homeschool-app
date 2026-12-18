@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
+import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 import { makePng } from './boosterMath.fixtures.mjs';
 
 const { chromium } = await import(
@@ -728,9 +729,9 @@ async function thumbnailJourney() {
           ?.naturalHeight === 360,
     );
     const stored = await p.evaluate(
-      () =>
+      key =>
         new Promise((resolve, reject) => {
-          const request = indexedDB.open('booster-math:fresh-start:photos', 1);
+          const request = indexedDB.open(key, 1);
           request.onerror = () => reject(request.error);
           request.onsuccess = () => {
             const tx = request.result.transaction('photos', 'readonly');
@@ -744,6 +745,7 @@ async function thumbnailJourney() {
             get.onerror = () => reject(get.error);
           };
         }),
+      saveKey('photos'),
     );
     assert.equal(stored.hasThumb, true);
     assert.ok(stored.thumb > 0 && stored.thumb < stored.full);

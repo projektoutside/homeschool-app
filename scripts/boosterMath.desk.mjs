@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 import { makePng } from './boosterMath.fixtures.mjs';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/').href;
@@ -159,14 +160,15 @@ for (const engine of [chromium, webkit]) {
     await shop.waitFor();
     await desk('close');
     // Simulate a room saved by the previous version, including old button edits.
-    await p.evaluate(ids => localStorage.setItem('booster-math:fresh-start:layout', JSON.stringify({
+    const layoutKey = saveKey('layout');
+    await p.evaluate(({ids, key}) => localStorage.setItem(key, JSON.stringify({
       wall:'lagoon', items:Object.fromEntries(ids.map(id => [id,{x:.5,y:.5,size:1.3,hidden:true}]))
-    })), locked);
+    })), {ids:locked, key:layoutKey});
     await p.reload();
     await home();
     await wallpaper('lagoon');
     assert.deepEqual(await buttonBounds(), bounds, 'ignore old button changes');
-    const roomSave = () => p.evaluate(() => localStorage.getItem('booster-math:fresh-start:layout'));
+    const roomSave = () => p.evaluate(key => localStorage.getItem(key), layoutKey);
     const beforeTaps = await roomSave();
     const running = id => piece(id).locator('.prop-fx').evaluate(fx => fx.getAnimations().length);
     await piece('lamp').tap();
@@ -264,7 +266,7 @@ for (const engine of [chromium, webkit]) {
     await home();
     await wallpaper('cosmos');
     assert.deepEqual(await buttonBounds(), bounds, 'fixed after reload');
-    const savedIds = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('booster-math:fresh-start:layout')).items));
+    const savedIds = Object.keys(JSON.parse(await roomSave()).items);
     assert.deepEqual(savedIds.sort(), ['lamp','pencils']);
     assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'remember placement');
     assert.equal(await piece('pencils').isVisible(), false);

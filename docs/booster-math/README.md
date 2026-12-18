@@ -96,9 +96,9 @@ To refresh the bundled price list, run `node scripts/boosterMath.prices.mjs` fro
 
 **Stash** shows only unopened packs, grouped by set and product. Milestones unlocked on the Collector Shelf stay there. They do not count as gym prizes. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
 
-**Binder → Saved** keeps your custom pages. **All cards** scrolls vertically inside the screen with the controls always in reach. Copies share one tile. Tap a card for details or use Move to choose a Binder pocket.
+**Binder → Saved** keeps your custom pages. Saved cards have a glowing white border. **All cards** scrolls vertically and shows cards outside the binder. Copies share one tile. Adding a card moves the whole stack to Saved. Removing it returns the stack to All cards. Tap a card for details or use Move to choose a Binder pocket.
 
-**Auto Sell** applies to future pulls. **Sell matches** reviews existing copies against those same rules, including the highest price being strictly below the limit. **Sell all** ignores rarity and price filters. Both show a preview before selling, keep cards from unfinished openings, and protect saved and starred cards by default. Only Sell all offers an explicit checkbox to include those protected copies. Each sale earns a point per copy plus its starting price in green cash. A card without a price earns only a point. **Extras** still keeps one of each Common.
+**Auto Sell** applies to future pulls. **Sell matches** reviews existing copies against those same rules, including the highest price being strictly below the limit. **Sell all** ignores rarity and price filters. Both show a preview before selling and always exclude saved cards and cards from unfinished openings. Only Sell all offers a checkbox to include starred cards outside the binder. Each sale earns a point per copy plus its starting price in green cash. A card without a price earns only a point. **Extras** still keeps one of each Common.
 
 ## Run the project
 
@@ -149,7 +149,9 @@ The app catalog entry lives in `src/data/content/math.ts`. The normal catalog bu
 
 Each browser origin has one local player slot. Switching profiles uses export and import. Earned cards, learning history and preferences stay on the device. Opening a pack consumes it, adds its cards, records duplicates and saves the reveal cursor in one transaction. The current math question restores from its seed. A corrupt local record is retained under the recovery key before a fresh profile is created. Exports use version 1.
 
-Older saves keep their wallet and level progress. Each remaining gem converts into one point once. Old XP overlaps previous scores, so it counts toward lifetime level progress without a second payout. The new progress record travels with the existing v1 save. The game recalculates scores from the recorded choices and closes the round in the same transaction as the reward. Reopening a reveal never grants it again. These local rewards are separate from Hub account balances. An editable offline save cannot establish ownership for a server. Export the save before changing browser origins or devices.
+Play build 40 starts Booster Math in a new local slot once per installation. Keep the prefix in `save-slot.mjs` stable on subsequent releases. The previous collection, imports and desk stay separate on the device. No Hub data or other game's saves are cleared.
+
+Explicitly imported older saves keep their wallet and level progress. Each remaining gem converts into one point once. Old XP overlaps previous scores, so it counts toward lifetime level progress without a second payout. The new progress record travels with the existing v1 save. The game recalculates scores from the recorded choices and closes the round in the same transaction as the reward. Reopening a reveal never grants it again. These local rewards are separate from Hub account balances. An editable offline save cannot establish ownership for a server. Export the save before changing browser origins or devices.
 
 In the original lessons, correct answers move on after a 1.25-second confirmation. Turn off automatic progression in Settings for self-paced reading. After a miss, read the hint and choose another answer. The first five Beginner successes in each skill use smaller numbers. Each regular daily quest awards 18 points. The adventure has eighteen stages.
 

@@ -6,6 +6,7 @@ import { cardImageUrls, cardMeta, setMeta } from '../public/Games/BoosterMath/tc
 import { applyLiveOverlay, syncLiveCatalog } from '../public/Games/BoosterMath/tcgdex-live.mjs';
 import { fresh, openPack, openProduct, openSummon, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { drawPrints, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
+import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 
 function checkPull(s, id, size) {
   assert.equal(s.reveal.pack, id);
@@ -156,7 +157,7 @@ test('a conflicting sync response or cached image cannot change the featured pac
   });
   assert.equal(result.newCards, 0);
   assert.equal(result.errors.length, bad.length);
-  const key = 'booster-math:fresh-start:catalog';
+  const key = saveKey('catalog');
   const overlay = JSON.parse(memory.get(key));
   const art = cardImageUrls('sv03-001');
   overlay.meta.en.cards['sv03-001'] = cardMeta('sv02-001');
