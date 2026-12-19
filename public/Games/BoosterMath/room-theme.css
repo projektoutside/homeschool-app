@@ -98,7 +98,7 @@ body {
   box-shadow: inset 0 2px #fff3, inset 0 -5px #160914, 0 2px 0 #9d571e, 0 0 9px #ff7b2959;
 }
 #shell .answer:hover:enabled { background: linear-gradient(#6c472e, #2c1616); }
-#shell .gold, #shell [data-act='start'], #shell .success + button {
+#dialog:has(.binder-preview) .gold, #shell .gold, #shell [data-act='start'], #shell .success + button {
   color: white;
   border: 2px solid #deff57;
   border-radius: 25px;

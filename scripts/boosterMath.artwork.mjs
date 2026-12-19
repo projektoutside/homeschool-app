@@ -635,9 +635,11 @@ async function bundledJourney() {
       buffer: Buffer.from(JSON.stringify(fixture)),
     });
     await click(p, 'confirm');
-    await click(p, 'jobs');
-    await p.locator('.job-rewards local-photo img').first().waitFor();
+    await click(p, 'my-binder');
+    await click(p, 'binder-tab/packs');
+    await p.locator('.pack-stream local-photo img').first().waitFor();
     await p.locator('[data-act^="open-earned/"]').first().click();
+    await click(p, 'confirm');
     await pageIs(p, 'reveal');
     await p.locator('.opening .pack .wrapper local-photo img').waitFor();
     await shot(p, 'supplied-pack-opening');

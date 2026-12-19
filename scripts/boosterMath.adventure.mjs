@@ -279,8 +279,10 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('market');
     await tap('buy/frost');
     await tap('home');
-    await tap('jobs');
+    await tap('my-binder');
+    await tap('binder-tab/packs');
     await p.locator('[data-act^="open-earned/"]').first().tap();
+    await tap('confirm');
     await tap('tear');
     await p.waitForSelector('.card-back');
     assert.equal(
@@ -391,9 +393,9 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('campus');
     await tap('home');
     assert.deepEqual(await counters(), expected.map(n => '×' + n));
-    await tap('jobs');
-    await page('jobs');
-    const boxes = p.locator('.job-rewards [data-act^="open-summon/"]');
+    await tap('my-binder');
+    await tap('binder-tab/packs');
+    const boxes = p.locator('.pack-stream [data-act^="open-summon/"]');
     assert.equal(await boxes.count(), lastLevel === 7 ? 1 : 0, 'only actual gym prizes are listed');
     assert.equal(await visible('claim/leo').count(), 0);
     await tap('home');

@@ -96,7 +96,7 @@ for (const engine of [chromium, webkit, firefox]) {
     const common = 'rgb(85, 229, 163)';
     assert.equal(await color(button('job/1').locator('.pack-name')), common);
     assert.equal(await button('job/2').locator('.pack-name').count(), 0);
-    assert.equal(await color(button('open-summon/0').locator('.pack-name')), common);
+    assert.equal(await p.locator('.job-rewards,[data-act^="open-summon/"]').count(), 0);
     const checkGrades = async () => {
       const { offers } = (await read()).settings.jobs;
       assert.equal(new Set(offers.map(job => job.grade)).size, 7);
@@ -214,18 +214,21 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('unlocked');
     assert.match(await p.locator('.job-won h1').innerText(), /Stellar Crown/);
     assert.equal(await color(p.locator('.job-won h1 .pack-name')), 'rgb(98, 188, 255)');
-    await tap('jobs');
-    await page('jobs');
+    await tap('binder-tab/packs');
+    await page('my-binder');
     await p.reload();
     await page('home');
-    await tap('jobs');
-    assert.match(await p.locator('.job-rewards button').first().innerText(), /Stellar Crown/);
+    await tap('my-binder');
+    await tap('binder-tab/packs');
+    assert.match(await p.locator('.pack-stream button').first().innerText(), /Stellar Crown/);
+    assert.equal(await color(button('open-summon/1').locator('.pack-name')), common);
     const saved = await read();
     assert.equal(saved.journey.energy.bolts, 8);
     assert.equal(saved.session, null);
     assert.deepEqual(saved.summons[0], {pack:'sv07', product:'booster', left:1});
     assert.equal(saved.summons[1].left, 1);
     await tap('open-summon/1');
+    await tap('confirm');
     await page('reveal');
     const secondPack = await read();
     assert.equal(secondPack.reveal.pack, 'sv03');
@@ -234,8 +237,10 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('all');
     await tap('results-home');
     await page('home');
-    await tap('jobs');
+    await tap('my-binder');
+    await tap('binder-tab/packs');
     await tap('open-earned/base1');
+    await tap('confirm');
     await page('reveal');
     assert.equal((await read()).reveal.items.length, 5);
     assert.deepEqual(errors, []);

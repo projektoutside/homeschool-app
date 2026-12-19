@@ -26,7 +26,7 @@ const crown = `
     </g>
   </svg>`;
 
-function scene(ball, item, resume, tier, show) {
+function scene(ball, item, tier, show) {
   const product = productFor(item.product);
   const dialog = document.createElement('dialog');
   dialog.className = 'summon';
@@ -49,8 +49,8 @@ function scene(ball, item, resume, tier, show) {
       <h2>${packLabel(item.pack)}</h2>
       <p><b>${tier.name}</b> · 1 booster pack</p>
       <div>
-        <button type="button" value="keep">Save in Jobs</button>
-        <button type="button" value="open" class="gold">${resume ? 'Resume opening' : 'Open pack'}</button>
+        <button type="button" value="open" class="gold">Open Pack</button>
+        <button type="button" value="keep">Send to Binder</button>
       </div>
     </section>`;
   return dialog;
@@ -86,12 +86,12 @@ function soundTrack(color, show) {
   return cues.sort(([a],[b]) => a-b);
 }
 
-export function playSummon(color, item, settings, resume, paused) {
+export function playSummon(color, item, settings, paused) {
   const shell = document.querySelector('#shell');
   const ball = ballStyles.find(b => b.id === color);
   const tier = boosterTier(item.pack);
   const show = sequenceFor(color, tier.name);
-  const dialog = scene(ball, item, resume, tier, show);
+  const dialog = scene(ball, item, tier, show);
   const canvas = dialog.querySelector('.summon-action');
   const seal = dialog.querySelector('.summon-seal');
   const lights = dialog.querySelector('.summon-lights');

@@ -148,16 +148,23 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
   box-shadow: 0 0 13px color-mix(in srgb, var(--aura) 68%, transparent), inset 0 1px 3px #ffffff4a;
 }
 .summon-award div {
-  display: flex;
-  gap: min(3cqw,16px);
-  justify-content: center;
-  padding: 3px 4px 10px;
+  display: grid;
+  justify-items: center;
+  gap: clamp(8px, 1.5cqh, 16px);
+  padding: 4px 6px 10px;
 }
 .summon-award button {
+  width: min(82%, 285px);
+  min-height: clamp(42px, 6cqh, 54px);
+  padding: 6px 10px;
   font: 600 clamp(16px, 4.5cqw, 20px)/1.15 var(--display);
   border-radius: 30px;
-  padding-inline: clamp(9px, 3cqw, 34px);
-  min-height: clamp(46px,7cqh,60px);
+}
+#shell .summon-award .gold {
+  width: min(100%, 348px);
+  min-height: clamp(54px, 8cqh, 74px);
+  font-size: clamp(23px, 6cqw, 32px);
+  border-radius: 40px;
 }
 @keyframes summon-caption {
   from { opacity: 0; transform: translateY(12px); }
@@ -166,7 +173,17 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
   .summon-award { top: calc(var(--landing) + 2.5cqh); }
   .summon-award p { margin: 0 auto 3px; }
   .summon-award h2 { font-size: clamp(20px, 5.2cqh, 30px); }
-  .summon-award button { font-size: 16px; }
+  .summon-award:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    align-items: center;
+    align-content: center;
+  }
+  .summon-award div { grid-area: 1 / 2 / 3 / 3; padding-block: 4px; }
+  .summon-award h2 { align-self: end; }
+  .summon-award p { align-self: start; }
+  .summon-award button { width: min(100%, 220px); min-height: 38px; font-size: 16px; }
+  #shell .summon-award .gold { min-height: 46px; font-size: 21px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .summon-award { animation: none; }

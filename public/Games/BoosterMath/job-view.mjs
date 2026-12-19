@@ -1,7 +1,6 @@
 import { modes, boosterTier, productFor, rules } from './catalog.mjs';
 import { grades, difficulties, skills, jobNames, matchingJobs, jobMultiplier } from './jobs.mjs';
-import { escapeText } from './library.mjs';
-import { packLabel, productArt, prizeArt } from './products.mjs';
+import { packLabel, productArt } from './products.mjs';
 import { energyStatus, maxEnergy } from './energy.mjs';
 import { navArt } from './desk-art.mjs';
 
@@ -89,24 +88,6 @@ export function jobListings(s, u) {
     <button type="button" data-act="job-reset">Show all jobs</button></div>`;
 }
 
-// Earned rewards are opened directly here, including unopened items from older saves.
-function rewards(s) {
-  if (!s.summons.length && !s.packs.length) return '';
-  const rounds = new Map();
-  for (const p of s.packs) rounds.set(p.id, (rounds.get(p.id) || 0) + 1);
-  const rows = [
-    ...s.summons.map((item, i) => ({ ...item, action: 'open-summon/' + i })),
-    ...Array.from(rounds, ([pack, left]) => ({ pack, left, action: 'open-earned/' + pack })),
-  ];
-  return `<section class="job-rewards" aria-label="Earned rewards"><h2>Ready to open</h2>
-    <div>${rows.map(({pack, product, left, action}) => {
-      const item = productFor(product || 'booster');
-      return `<button type="button" data-act="${escapeText(action)}">
-        <span class="prize-art">${prizeArt(item, pack)}</span>
-        <span>${packLabel(pack)}<small>${product ? item.name : 'Practice pack'}${left > 1 ? ' · ' + left + ' left' : ''}</small>
-        <b>Open ${product ? rules.collectorSize : rules.packSize} cards ›</b></span></button>`;
-    }).join('')}</div></section>`;
-}
 export function jobBoard(s, u) {
   const { from = 0, to = grades.length - 1, mode = '', difficulty = '' } = u.jobFilters ?? {};
   const summary = [from || to !== grades.length - 1 ? from === to ? grades[from] : grades[from] + ' – ' + grades[to] : '',
@@ -131,7 +112,6 @@ export function jobBoard(s, u) {
   </section>` : ''}
   ${resume ? `<div class="job-resume"><button type="button" data-act="resume">${resume} <b>Resume ›</b></button>
     ${active && !unfinished ? '<button type="button" data-act="job-leave">Leave</button>' : ''}</div>` : ''}
-  ${unfinished ? '' : rewards(s)}
   <section class="job-list" aria-label="Open jobs">${jobListings(s, u)}</section>
   <div class="duo job-extras"><button type="button" data-act="challenges">Challenges</button><button type="button" data-act="achievements">Achievements</button></div>`;
 }

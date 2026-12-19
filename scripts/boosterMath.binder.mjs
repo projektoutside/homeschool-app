@@ -56,7 +56,7 @@ for (const engine of [chromium, webkit]) {
         await page.evaluate(() => new Promise(resolve =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         const overflow = await page.evaluate(() =>
-          [document.documentElement, ...document.querySelectorAll('main,dialog[open],.job-list,.album-top,.binder-heading,.binder-tabs,.pocket,.dex-heading,.print-tools,.dex-packs')]
+          [document.documentElement, ...document.querySelectorAll('main,dialog[open],.pack-stream,.album-top,.binder-heading,.binder-tabs,.pocket,.dex-heading,.print-tools,.dex-packs')]
             .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
             .map(el => [el.className || el.nodeName, el.scrollWidth, el.clientWidth]));
         if (out && engine === chromium && [390,320,844,1440].includes(width))
@@ -75,11 +75,12 @@ for (const engine of [chromium, webkit]) {
       }
       await page.setViewportSize({ width: 390, height: 844 });
     };
-    const rewards = page.locator('.job-rewards');
+    const packsTab = async () => { await tap('my-binder'); await tap('binder-tab/packs'); };
+    const rewards = page.locator('.pack-stream');
     const closeRewards = () => tap('home');
     const emptyRewards = async () => {
-      assert.equal(await rewards.count(), 0);
-      assert.ok(await page.locator('.job-offer').count() >= 2);
+      assert.equal(await rewards.locator('.pack-option').count(), 0);
+      assert.match(await rewards.innerText(), /No unopened packs/);
     };
     // Cover both pre-reset installs and the save slot used through Play build 39.
     await page.route(url, route => route.fulfill({contentType: 'text/html', body: '<main></main>'}), {times: 1});
@@ -131,23 +132,30 @@ for (const engine of [chromium, webkit]) {
     assert.equal((await progress()).journey.charms.seed, starter.journey.charms.seed);
     assert.equal(await page.locator('.guide-invite').count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem('hub-test')), 'unchanged');
-    await tap('jobs');
+    await packsTab();
     await emptyRewards();
     await closeRewards();
     await page.evaluate(async s => {
       await (await import('./store.mjs')).transaction(current => Object.assign(current, s));
     }, data);
     await page.reload();
-    await tap('jobs');
+    await packsTab();
     await check('rewards');
-    assert.equal(await rewards.locator('button').count(), 13);
-    assert.match(await sel('open-earned/base1').innerText(), /2 left/);
+    assert.equal(await rewards.locator('button').count(), 4);
+    assert.match(await sel('open-earned/base1').innerText(), /×2/);
     assert.doesNotMatch(await rewards.innerText(), /Opened|points|My balls|Card display/i);
     assert.equal(await sel('open-earned/sv03.5').count(), 1);
-    const art = page.locator('.job-rewards .prize-art > .product-art:first-child .desk-package');
+    const art = rewards.locator('.product-art .desk-package');
     assert.deepEqual(await art.evaluateAll(nodes => nodes.map(n => [n.dataset.shape, n.dataset.packSet])),
-      data.summons.map(p => [p.product, p.pack]).concat([['booster','base1'],['booster','sv03.5']]));
-    await tap('open-summon/4');
+      ['ja_S12a','sv03.5','base1','sv03.5'].map(id => ['booster',id]));
+    const total = data.summons.filter(p => p.pack === 'ja_S12a').reduce((sum, p) => sum + p.left, 0);
+    assert.equal(await sel('open-summon/0').locator('.pack-quantity').innerText(), '×' + total);
+    await tap('open-summon/0');
+    await check('pack-confirm');
+    await page.locator('#dialog [value=close]').tap();
+    assert.deepEqual((await progress()).summons, data.summons);
+    await tap('open-summon/0');
+    await tap('confirm');
     const foil = page.locator('.opening .desk-package');
     assert.equal(await foil.getAttribute('data-pack-set'), 'ja_S12a');
     assert.equal(await foil.getAttribute('data-shape'), 'booster');
@@ -168,9 +176,10 @@ for (const engine of [chromium, webkit]) {
     await checkBack('.display-card .card-back');
     await tap('all');
     await tap('results-home');
-    await tap('jobs');
-    assert.equal(await art.count(), 13);
-    assert.equal(await sel('open-summon/4').locator('small').innerText().then(text => text.split(' · ').at(-1)), (data.summons[4].left - 1) + ' left');
+    await packsTab();
+    assert.equal(await art.count(), 4);
+    const stack = rewards.locator('.pack-option').filter({has:page.locator('[data-pack-set="ja_S12a"]')});
+    assert.equal(await stack.locator('.pack-quantity').innerText(), '×' + (total - 1));
     assert.equal((await progress()).opened, 2);
     await closeRewards();
     await tap('my-binder');
@@ -286,7 +295,7 @@ for (const engine of [chromium, webkit]) {
     await page.locator('[data-filter=owned]').tap();
     assert.equal(await page.locator('[data-entry]').count(), 5);
     await tap('home');
-    await tap('jobs');
+    await packsTab();
     await page.evaluate(async () => {
       // A single local test image makes the photos-only pack deterministic.
       const { uploadPhoto } = await import('./print-binder.mjs');
@@ -296,6 +305,7 @@ for (const engine of [chromium, webkit]) {
       await uploadPhoto('base1-43', new File([blob], '43.png', { type: 'image/png' }));
     });
     await tap('open-earned/base1');
+    await tap('confirm');
     await tap('all');
     assert.equal(await page.locator('.results small').filter({ hasText: 'Sold +1' }).count(), 5);
     await page.reload();
@@ -318,9 +328,9 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(resumed.packs, saved.packs);
     assert.equal(resumed.journey.points, saved.journey.points);
     await tap('home');
-    await tap('jobs');
+    await packsTab();
     assert.equal((await progress()).opened, 3);
-    assert.doesNotMatch(await sel('open-earned/base1').innerText(), /left/);
+    assert.equal(await sel('open-earned/base1').locator('.pack-quantity').count(), 0);
     await closeRewards();
 
     // An older save has past openings, one earned pack and one summoned pack.
@@ -332,8 +342,9 @@ for (const engine of [chromium, webkit]) {
       });
     });
     await page.reload();
-    await tap('jobs');
+    await packsTab();
     await tap('open-summon/0');
+    await tap('confirm');
     await tap('home');
     await tap('jobs');
     assert.equal(await rewards.count(), 0, 'resume the current reveal before opening a second reward');
@@ -341,16 +352,17 @@ for (const engine of [chromium, webkit]) {
     assert.equal((await progress()).packs.length, 1, 'finish the first reveal before spending another pack');
     await tap('all');
     await tap('results-home');
-    await tap('jobs');
+    await packsTab();
     await check('reward-one');
     await tap('open-earned/base1');
+    await tap('confirm');
     await tap('all');
     await tap('results-home');
-    await tap('jobs');
+    await packsTab();
     await emptyRewards();
     await check('reward-empty');
     await page.reload();
-    await tap('jobs');
+    await packsTab();
     await emptyRewards();
     assert.equal((await progress()).opened, 15, 'past draws are saved but stay out of the bag');
     // Shelf-only rewards stay off the desk even if a player has opened part of a box.
@@ -361,7 +373,7 @@ for (const engine of [chromium, webkit]) {
       });
     });
     await page.reload();
-    await tap('jobs');
+    await packsTab();
     await emptyRewards();
     await closeRewards();
     await tap('shop');
@@ -371,7 +383,7 @@ for (const engine of [chromium, webkit]) {
     await tap('open-product/blister');
     await tap('all');
     await tap('results-home');
-    await tap('jobs');
+    await packsTab();
     await emptyRewards();
     assert.equal((await progress()).productOpens.blister, 3);
     // First-copy sales have no ownership entry. Restore the reveal without paying twice.

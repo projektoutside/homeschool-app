@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { products, productFor } from '../public/Games/BoosterMath/catalog.mjs';
 import { sets, setById, photoIds } from '../public/Games/BoosterMath/library.mjs';
-import { productKey, productArt, packageLayers } from '../public/Games/BoosterMath/products.mjs';
+import { binderPacks, productKey, productArt, packageLayers } from '../public/Games/BoosterMath/products.mjs';
 import { packImage } from '../public/Games/BoosterMath/collectibles.mjs';
 import { purchase } from '../public/Games/BoosterMath/vault.mjs';
 import { shop } from '../public/Games/BoosterMath/run-rules.mjs';
@@ -45,6 +45,29 @@ test('every set uses the same loose wrapper and exact outer product across all v
   } finally {
     photoIds.clear();
   }
+});
+
+test('Binder stacks matching unopened packs by size and uses only one from the chosen stack', () => {
+  const s = fresh();
+  assert.deepEqual(binderPacks(s), []);
+  s.summons = [
+    { pack: 'sv03', product: 'booster', left: 1 },
+    { pack: 'sv02', product: 'booster', left: 1 },
+    { pack: 'sv03', product: 'tin', left: 2 },
+  ];
+  s.packs = [{ id: 'sv03', xp: 50 }, { id: 'sv03', xp: 50 }];
+  assert.deepEqual(binderPacks(s), [
+    { pack: 'sv03', cards: 10, count: 3, action: 'open-summon/0' },
+    { pack: 'sv02', cards: 10, count: 1, action: 'open-summon/1' },
+    { pack: 'sv03', cards: 5, count: 2, action: 'open-earned/sv03' },
+  ]);
+  openSummon(s, 0);
+  assert.equal(s.reveal.items.length, 10);
+  assert.deepEqual(binderPacks(s)[1], { pack: 'sv03', cards: 10, count: 2, action: 'open-summon/1' });
+  s.reveal = null;
+  openPack(s, 'sv03');
+  assert.equal(s.reveal.items.length, 5);
+  assert.deepEqual(binderPacks(s).map(p => p.count), [1, 2, 1]);
 });
 
 test('history tracks actual pack sets, not current selection or reveal replay', () => {

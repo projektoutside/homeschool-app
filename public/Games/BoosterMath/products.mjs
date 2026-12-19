@@ -1,11 +1,26 @@
 import { escapeText, photoIds, setById } from './library.mjs';
 import { packagingPreview } from './packaging.mjs';
-import { boosterTier, productFor, products } from './catalog.mjs';
+import { boosterTier, productFor, products, rules } from './catalog.mjs';
 
 export function packLabel(id) {
   const name = escapeText(setById[id].name);
   const tier = boosterTier(id);
   return tier ? `<span class="pack-name" style="color:${tier.color}">${name}</span>` : name;
+}
+
+// Show matching wrappers as one stack, keeping five-card practice packs separate.
+// The first matching source is the one spent by the existing pack-opening flow.
+export function binderPacks(s) {
+  const stacks = new Map();
+  function add(pack, cards, count, action) {
+    const key = pack + '/' + cards;
+    const stack = stacks.get(key);
+    if (stack) stack.count += count;
+    else stacks.set(key, { pack, cards, count, action });
+  }
+  s.summons.forEach(({pack, left}, i) => add(pack, rules.collectorSize, left, 'open-summon/' + i));
+  for (const {id} of s.packs) add(id, rules.packSize, 1, 'open-earned/' + id);
+  return [...stacks.values()];
 }
 
 export const readyProducts = (s) =>

@@ -205,9 +205,15 @@
 :is(.binder-totals, .desk-dock) .cash { --balance: #79ffac; }
 :is(.binder-totals, .desk-dock) .card-value { --balance: #73caff; }
 .binder-totals :is(.cash, .card-value) strong { color: var(--balance); }
-.binder-heading { flex-wrap: wrap; }
+.binder-heading { flex-wrap: wrap; gap: clamp(4px, 1.5vw, 8px); }
+.binder-heading .binder-packs { margin-right: auto; }
+.binder-heading button { white-space: nowrap; }
+@media (max-width: 359px) {
+  .binder-heading .symbol { display: none; }
+  .binder-heading .auto-sell span { padding: 3px 4px; }
+}
 .binder-heading .symbol { width: 18px; height: 18px; }
-.binder-heading h1 { flex: 1; font-size: clamp(22px, 6vw, 27px); }
+.binder-heading h1 { font-size: clamp(20px, 6vw, 27px); }
 .binder-heading:has(#sale-receipt:not(:empty)) h1, #sale-receipt:empty { display: none; }
 #sale-receipt {
   flex: 1;
@@ -217,7 +223,7 @@
   line-height: 1.2;
 }
 .binder-heading button {
-  padding: 4px clamp(8px, 3vw, 15px);
+  padding: 4px clamp(6px, 2vw, 14px);
   font-size: clamp(14px, 3.8vw, 16px);
 }
 .binder-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
@@ -228,7 +234,7 @@
   font-size: clamp(13px, 3.8vw, 16px);
   line-height: 1.1;
 }
-#shell .binder-tabs [aria-pressed=true], #shell .protect[aria-pressed=true] {
+#shell .binder-packs[aria-pressed=true], #shell .binder-tabs [aria-pressed=true], #shell .protect[aria-pressed=true] {
   color: #311808;
   background: linear-gradient(#ffeaaa, #ffb84b);
   border-color: #ffe4a4;

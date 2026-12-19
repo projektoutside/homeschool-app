@@ -69,8 +69,10 @@ for (const engine of [chromium, webkit]) {
     await tap('home');
     for (const noQuote of [true,false]) {
       offline = noQuote;
-      await tap('jobs');
+      await tap('my-binder');
+      await tap('binder-tab/packs');
       await tap('open-earned/base1');
+      await tap('confirm');
       await tap('all');
       const s = await read();
       assert.equal(s.reveal.items.filter(i=>i.tossed).length,noQuote ? 0 : 5);

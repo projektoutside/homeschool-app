@@ -23,13 +23,16 @@ for (const engine of [chromium, webkit]) {
     const stage = p.locator('dialog.summon');
     const action = stage.locator('.summon-action');
     const award = stage.locator('.summon-award');
-    const rewards = p.locator('.job-rewards');
+    const rewards = p.locator('.pack-stream');
     const keep = async () => {
       await award.locator('[value=keep]').tap();
       await stage.waitFor({state:'detached'});
     };
     const checkAward = async ball => {
       await award.waitFor();
+      assert.deepEqual(await award.locator('button').allTextContents(), ['Open Pack', 'Send to Binder']);
+      const [open, send] = await award.locator('button').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+      assert.ok(open.bottom <= send.top && send.bottom <= await p.evaluate(() => innerHeight) && open.height > send.height);
       const photo = stage.locator('local-photo');
       const id = (await photo.getAttribute('data-id')).split(':')[1];
       const tier = boosterTier(id);
@@ -109,11 +112,20 @@ for (const engine of [chromium, webkit]) {
     await p.locator('[data-piece=jobs]').waitFor();
     assert.deepEqual(await counters(), ['×1','×1','×1','×0']);
     await act('jobs');
+    assert.equal(await p.locator('.job-rewards').count(), 0);
+    await act('my-binder');
+    await act('binder-tab/packs');
     assert.match(await rewards.innerText(),new RegExp(title));
     assert.equal(await rewards.locator('local-photo').getAttribute('data-id'), slot);
     await rewards.locator('img.framed-pack').evaluate(img => img.decode());
     assert.doesNotMatch(await rewards.innerText(), /left/);
     await act('open-summon/0');
+    assert.match(await p.locator('#dialog h2').innerText(), new RegExp(title));
+    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack', 'Cancel']);
+    await p.locator('#dialog [value=close]').tap();
+    assert.equal(await rewards.locator('button').count(), 1);
+    await act('open-summon/0');
+    await act('confirm');
     await p.locator('.opening').waitFor();
     assert.equal(await p.locator('.opening local-photo').getAttribute('data-id'), slot);
     await p.reload();
@@ -124,8 +136,9 @@ for (const engine of [chromium, webkit]) {
     // A random pack can contain several consecutive full-screen reveals.
     await p.locator('#shell[aria-busy=false]').waitFor({timeout:60000});
     await act('results-home');
-    await act('jobs');
-    assert.equal(await rewards.count(), 0);
+    await act('my-binder');
+    await act('binder-tab/packs');
+    assert.equal(await rewards.locator('.pack-option').count(), 0);
     await act('home');
     assert.deepEqual(await counters(), ['×1','×1','×1','×0']);
 

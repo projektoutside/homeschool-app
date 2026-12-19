@@ -385,8 +385,10 @@ for (const engine of [chromium, webkit]) {
     await roundSetup();
     await p.locator('[data-field=photosOnly]').check();
     await p.locator('[data-field=photosOnly][checked]').waitFor();
-    await act('jobs');
+    await act('my-binder');
+    await act('binder-tab/packs');
     await act('open-earned/base1');
+    await act('confirm');
     await p.locator('.opening .wrapper local-photo[data-id="pack:base1"] img').waitFor();
     await act('tear');
     if (engine === chromium)

@@ -192,8 +192,10 @@ async function mainJourney() {
     assert.doesNotMatch(await p.locator('main').innerText(), /mystery ball/i);
     await click(p, 'home');
     await p.reload();
-    await click(p, 'jobs');
+    await click(p, 'my-binder');
+    await click(p, 'binder-tab/packs');
     await p.locator('[data-act^="open-earned/"]').first().click();
+    await click(p, 'confirm');
     await capture(p, '11-opening');
     await p.reload();
     await pageIs(p, 'reveal');

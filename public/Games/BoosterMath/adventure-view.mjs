@@ -417,7 +417,7 @@ export function odds(j) {
      return minutes < 60 ? minutes + ' min' : minutes / 60 + ' hr';
    })}
    ${packOdds(j)}
-   <h2>Gym prizes</h2><p>Open your prize after the win or later in Jobs. All packs inside share one random set.</p>
+   <h2>Gym prizes</h2><p>Open your prize after the win or later in Binder → Packs. All packs inside share one random set.</p>
    <div class="run-data">${gymPrizes.map(({product, chance}) => info(product.name, chance + '%')).join('')}</div>
    <h2>Collectible designs</h2><p>Gym leaders give you a design you can equip. Designs don’t refill your desk.</p>
    <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>

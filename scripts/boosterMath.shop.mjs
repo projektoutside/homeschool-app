@@ -134,7 +134,7 @@ for (const engine of [chromium,webkit]) {
     assert.equal(await p.locator('.pack-wallet .pack-cash').innerText(),'Cash $0.00');
     assert.equal(after.journey.points,wallet-offer('yellow').cost-400);
     assert.deepEqual(after.summons[0],{pack:'sv03',product:'booster',left:1});
-    assert.match(await p.locator('#dialog-body').innerText(), /later in Jobs/);
+    assert.match(await p.locator('#dialog-body').innerText(), /later in Binder/);
     await tap('#dialog [value=close]');
     await act('preview-booster/sv03');
     await act('shop-offer/sv03');
@@ -145,8 +145,9 @@ for (const engine of [chromium,webkit]) {
     await home();
     assert.deepEqual((await state()).summons,after.summons);
     assert.equal((await state()).journey.cashCents,0);
-    await act('jobs');
-    assert.match(await p.locator('.job-rewards').innerText(), /Obsidian Flames/);
+    await act('my-binder');
+    await act('binder-tab/packs');
+    assert.match(await p.locator('.pack-stream').innerText(), /Obsidian Flames/);
     assert.deepEqual(issues,[]);
     console.log(engine.name(),'all purchasable props, cancel, hide, save, odds, ball, pack and balance passed');
   } finally { await browser.close(); }

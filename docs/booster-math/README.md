@@ -48,11 +48,11 @@ New players start with one Poké Ball and one Great Ball. Ultra and Master start
 | Ultra Ball | 6 hours |
 | Master Ball | 24 hours |
 
-Each slot holds one ball. Only empty slots count down, including while the game is closed. Tap an empty slot to check the remaining time or spend points on an instant refill. Buying cancels that wait. A full slot stays ready without banking more time. Each successful summon saves one ten-card English booster before the animation starts. Unopened packs are available in **Jobs**.
+Each slot holds one ball. Only empty slots count down, including while the game is closed. Tap an empty slot to check the remaining time or spend points on an instant refill. Buying cancels that wait. A full slot stays ready without banking more time. Each successful summon saves one ten-card English booster before the animation starts. Choose **Open Pack** to open it immediately or **Send to Binder** to keep it sealed.
 
 ## Jobs
 
-Each board keeps seven to nine live listings, including every grade from K4 through Grade 5. A Hot Job awards two boosters of its listed set and doubles job points for one energy bolt. The bonus survives a reload or the signup deadline once a player has started. Opening the first pack leaves the other in Jobs.
+Each board keeps seven to nine live listings, including every grade from K4 through Grade 5. A Hot Job awards two boosters of its listed set and doubles job points for one energy bolt. The bonus survives a reload or the signup deadline once a player has started. Opening the first pack leaves the other in **Binder → Packs**.
 
 Players have two minutes to sign up for a Hot Job. A new one appears one minute after the previous one expires or is taken. Grades take turns in shuffled order. Active filters still apply to the highlighted note.
 
@@ -62,7 +62,7 @@ Spend points on balls, props and cosmetics. Each ten-card booster needs both poi
 
 The 16 English single booster prices in `luck.mjs` are a US market snapshot checked December 17, 2026. They use [TCG Prices](https://tcgprices.app/games/pokemon/booster-pack) for 15 sets and [PokeFocus](https://pokefocus.com/sealed/evolving-skies-booster-pack) for Evolving Skies. Update the amounts in cents and the display date together. These are game prices with no real-money checkout.
 
-The four free lamp colors are separate from the ball inventory. Bought packs go to Jobs. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
+The four free lamp colors are separate from the ball inventory. Bought packs go to **Binder → Packs**. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
 
 Place a lucky prop and tap **Save**. Tap the Luck number below the Master Ball to get back to Props. Reorder any number of lucky props from left to right. The best group of up to three neighbors counts, ignoring hidden items and ordinary decorations. Each pair or trio has a bonus fixed by a random seed in that player's save. Moving a group back restores its bonus. The maximum possible rating is 30%.
 
@@ -81,7 +81,7 @@ For example, 10% Luck moves a tenth of each eligible pack group up one step. The
 
 The ball sets the throw. The pack sets the reveal. Common has mint leaves, Rare has blue waves, Elite has violet crystals, Legendary has golden wings and Mythical has a red eclipse. **Skip** goes straight to the saved pack. Reduced motion and Light quality show the result immediately.
 
-Each Gym Master win also upgrades the usual round pack to one random multi-pack prize. All packs in that prize come from the same randomly chosen featured set. Open them one at a time in **Jobs** without spending balls. The prize types, weights and pack counts are in `catalog.mjs`. The wrapper photos are bundled with the game. The outer boxes use the game’s illustrations unless a matching photo is available.
+Each Gym Master win also upgrades the usual round pack to one random multi-pack prize. All packs in that prize come from the same randomly chosen featured set. Open them one at a time in **Binder → Packs** without spending balls. The prize types, weights and pack counts are in `catalog.mjs`. The wrapper photos are bundled with the game. The outer boxes use the game’s illustrations unless a matching photo is available.
 
 Swipe either way across the top of a wrapper or choose **Tear open**. Tap or swipe each card to flip it, then tap again to see the next one. **Reveal all** jumps to the results. The pack is saved before the tear, so reloading during an opening keeps the same cards.
 
@@ -107,7 +107,9 @@ To refresh the bundled price list, run `node scripts/boosterMath.prices.mjs` fro
 
 **My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers permanent cosmetics and links to Card Packs. Draws are free and never sold.
 
-The rewards section in **Jobs** shows only unopened packs, grouped by set and product. Milestones unlocked on the Collector Shelf stay there. They do not count as gym prizes. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
+**Binder → Packs** shows unopened packs from summons, jobs, the shop and gym prizes, including earlier saves. Matching boosters share a stack with a quantity such as **×2**. Five-card round packs stay separate from ten-card boosters. Tap a pack and choose **Open Pack** to use one, or **Cancel** to keep the whole stack. Return to the cards using any card tab.
+
+Milestones unlocked on the Collector Shelf stay there. They do not count as gym prizes. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
 
 **Binder → Saved** keeps your custom pages. Saved cards have a glowing white border. **All cards** scrolls vertically and shows cards outside the binder. Copies share one tile. Adding a card moves the whole stack to Saved. Removing it returns the stack to All cards. Tap a card for details or use Move to choose a Binder pocket.
 
@@ -179,7 +181,7 @@ In **My Cards**, the three grid buttons show large, medium or small cards. The a
 
 Open **Poke Shop → Card Packs** and choose a product. Tap its picture to enlarge it, or use the photo control to add your own picture. Each set can have a different photo for the loose pack and for each outer package. Opening a box reveals the loose pack inside.
 
-When a matching photo is unavailable, `packaging.mjs` builds a desk preview from the room artwork. The shop, Stash, and summons share the same product display. Long collections, expanded settings, short screens and zoomed layouts allow contained scrolling so every control stays reachable.
+When a matching photo is unavailable, `packaging.mjs` builds a desk preview from the room artwork. The shop, Binder and summons share the same product display. Long collections, expanded settings, short screens and zoomed layouts allow contained scrolling so every control stays reachable.
 
 **Breath and Wood** loops on Home and pauses when you leave the desk or summon an item. If playback needs a tap, tap the desk lamp. **Settings → Home music** starts at 28%. Set it to zero to silence the song. The game music and sound effects have separate controls. The service worker caches the local audio files for offline playback.
 

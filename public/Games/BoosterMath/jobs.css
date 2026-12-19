@@ -28,7 +28,6 @@
 .jobs-head .job-filter-toggle { min-width: 44px; }
 .job-filter-toggle svg { width: 19px; color: #95edff; }
 .job-filter-toggle[aria-expanded=true] { border-color: #ffe391; color: #ffe391; }
-.job-rewards h2 { font: 600 20px/1.2 var(--display); }
 .job-filters {
   display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px;
   padding: 12px; border: 1px solid #837da1; border-radius: 16px;
@@ -222,19 +221,6 @@
 .job-empty p { margin-block: 8px 14px; }
 .job-resume button:first-child { flex: 1; background: linear-gradient(#115557,#123039); border-color: #59ead4; }
 .job-resume b { color: #82ffe0; margin-left: 4px; }
-.job-rewards > div {
-  display: flex; overflow-x: auto; gap: 10px; padding: 6px 0; scroll-snap-type: x proximity; scrollbar-width: thin;
-}
-.job-rewards button {
-  flex: 1 0 min(80%, 260px); scroll-snap-align: start; display: flex; align-items: center;
-  text-align: left; gap: 9px; padding: 7px; background: linear-gradient(140deg, #4d352c, #1b1425);
-  border-color: #f8bf64; font: 600 17px/1.1 var(--display);
-}
-.job-rewards .prize-art { width: 66px; flex: none; }
-.job-rewards .product-art { height: 68px; }
-.job-rewards small, .job-rewards b { display: block; font: 800 13px/1.15 var(--body); margin-top: 3px; }
-.job-rewards small { color: #d9dcec; }
-.job-rewards b { color: #ffdc84; }
 .job-preview {
   display: grid; place-items: center; height: clamp(115px, 24dvh, 255px); margin: 10px 0;
   background: radial-gradient(ellipse closest-side, #ffbd4682, transparent);

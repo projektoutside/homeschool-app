@@ -7,7 +7,7 @@ import {
   productFor,
   boosterTier,
 } from './catalog.mjs';
-import { productKey } from './products.mjs';
+import { binderPacks, productKey } from './products.mjs';
 import { buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
@@ -66,6 +66,7 @@ import {
   inspectExtra,
   inspectProduct,
   inspectBooster,
+  confirmPack,
   packPrice,
   packCheckout,
   tossPreview,
@@ -324,7 +325,8 @@ async function persist(edit) {
 channel?.addEventListener('message', () => {
   if (!busy) sync().catch(() => notify('Could not refresh progress.'));
 });
-function modal(html, confirm, label = 'Confirm') {
+function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
+  dialog.querySelector('form > [value=close]').textContent = dismiss;
   confirmAction = confirm;
   $('dialog-body').innerHTML =
     html + (confirm ? btn(label, 'confirm', 'gold wide') : '');
@@ -591,9 +593,9 @@ async function act(action, button) {
         refreshBalls();
         notify('+1 ' + item.name + ' on your desk!');
       } else {
-        modal('<h2>Pack purchased!</h2><p>Open your pack now or later in Jobs.</p>', () => {
+        modal('<h2>Pack purchased!</h2><p>Open your pack now or later in Binder → Packs.</p>', () => {
           const index = state.summons.findIndex(p => p.pack === arg && p.product === 'booster');
-          return index >= 0 ? act('open-summon/' + index) : act('jobs');
+          return index >= 0 ? act('open-summon/' + index) : openBinder('packs');
         }, 'Open pack');
       }
     }, label);
@@ -821,22 +823,35 @@ async function act(action, button) {
       break;
     }
     case 'open-earned':
-    case 'open-summon':
+    case 'open-summon': {
       if (state.reveal && state.reveal.phase !== 'results') {
         resume();
         notify('Finish your open pack first.');
         break;
       }
-      await openWithPrices((s, prices) => {
-        if (s.reveal?.phase === 'results') s.reveal = null;
-        if (key === 'open-earned') openPack(s, arg, Math.random, photoIds, prices);
-        else openSummon(s, n, Math.random, photoIds, prices);
-      });
-      resume();
+      const revision = state.revision;
+      const open = async () => {
+        if (revision !== state.revision) return notify('Your packs changed. Pick a pack again.');
+        await openWithPrices((s, prices) => {
+          if (s.reveal?.phase === 'results') s.reveal = null;
+          if (key === 'open-earned') openPack(s, arg, Math.random, photoIds, prices);
+          else openSummon(s, n, Math.random, photoIds, prices);
+        });
+        resume();
+      };
+      if (u.page !== 'my-binder') return open();
+      const stack = binderPacks(state).find(p => p.action === action);
+      if (stack) modal(confirmPack(stack.pack, stack.cards), open, 'Open Pack', 'Cancel');
       break;
+    }
     case 'summon': {
       if (u.page !== 'home') break;
       if (ballWait(state.journey, arg)) return act('shop-offer/' + arg);
+      if (state.reveal && state.reveal.phase !== 'results') {
+        resume();
+        notify('Finish your open pack first. Your ball is still ready.');
+        break;
+      }
       const item = await change(s => summon(s, arg));
       updateDeskInventory(state);
       refreshBalls();
@@ -844,15 +859,10 @@ async function act(action, button) {
       $('shell').setAttribute('aria-busy', 'false');
       configure(state.settings, 'summon');
       try {
-        const unfinished = state.reveal && state.reveal.phase !== 'results';
-        const open = await playSummon(arg, item, state.settings, unfinished, () => hostPaused);
-        if (open) {
-          if (!unfinished) await openWithPrices((s, prices) => {
-            if (s.reveal?.phase === 'results') s.reveal = null;
-            openSummon(s, 0, Math.random, photoIds, prices);
-          });
-          resume();
-        }
+        const open = await playSummon(arg, item, state.settings, () => hostPaused);
+        // The summon transaction already saved the pack. Keeping it never awards a second copy.
+        if (open) await act('open-summon/0');
+        else notify('Saved in Binder → Packs');
       } finally {
         configure(state.settings, u.page);
       }
@@ -1134,7 +1144,7 @@ async function act(action, button) {
       if (u.page !== 'unlocked' || !u.reward) break;
       if (u.reward.style === 'job') {
         const index = state.summons.findIndex(p => p.pack === u.reward.pack && p.product === 'booster');
-        if (index < 0) return route('jobs');
+        if (index < 0) return openBinder('packs');
         return act('open-summon/' + index);
       }
       await takePack(u.reward.pack);

@@ -12,7 +12,7 @@ import {
   boosterTiers,
 } from './catalog.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { packLabel, productArt, productKey, readyProducts } from './products.mjs';
+import { binderPacks, packLabel, productArt, productKey, readyProducts } from './products.mjs';
 import { jobBoard, jobArt } from './job-view.mjs';
 import { grades, jobNames, jobMultiplier } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
@@ -216,7 +216,7 @@ export function packCheckout(item, j, hasCards) {
     ? hasCards ? 'Sell cards in Binder to earn green cash.' : 'Open a pack, then sell cards in Binder to earn cash.'
     : points < 0 ? 'Play math or finish jobs for points.' : 'Only green cash and points are spent.';
   return inspectBooster(item.id) + `<div class="pack-checkout">
-    <b>10 cards · Open now or later in Jobs</b>
+    <b>10 cards · Open now or later in Binder → Packs</b>
     <div class="pack-budget">
       <div class="pack-cash">Cash ${cashText(item.cashCents)}
         <small>${cashText(Math.abs(cash))} ${cash < 0 ? 'more needed' : 'left after'}</small></div>
@@ -498,8 +498,8 @@ function unlocked(s, u) {
       <h2>${u.reward.goal} solved · ${hot ? '2 packs · ' : ''}${rules.collectorSize * u.reward.packs} cards</h2>
       <p>+${u.reward.goal * rules.answerPoints * u.reward.packs + u.reward.bonus} points</p>
       ${btn(hot ? 'Open first pack' : 'Open pack', 'reward-open', 'gold wide')}
-      ${btn('Back to Jobs', 'jobs', 'wide')}
-      <small>${hot ? 'Open both packs anytime in Jobs.' : 'Your unopened reward stays in Jobs.'}</small></section>`;
+      ${btn('Send to Binder', 'binder-tab/packs', 'wide')}
+      <small>Unopened packs stay in Binder → Packs.</small></section>`;
   }
   const unlocked = readyProducts(s).find(
     (p) => p.unlock > s.solved - u.reward.goal && !s.productOpens[p.id],
@@ -772,7 +772,29 @@ export function bindCollection(grid, s, u) {
   loadMore();
 }
 
+function sealedPacks(s) {
+  const stacks = binderPacks(s);
+  if (!stacks.length) return `<div class="binder-empty">${icon('packs')}
+    <p>No unopened packs yet.</p>${btn('Find a job', 'jobs', 'gold')}</div>`;
+  return stacks.map(({pack, count, cards, action}) => {
+    const accent = boosterTier(pack)?.color || '#ffe19b';
+    const label = escapeText(setById[pack].name) + ' · ' + cards + ' cards · ' + count + (count === 1 ? ' pack' : ' packs');
+    const stack = count > 1 ? `<span class="pack-quantity">×${count}</span>` : '';
+    return btn(`${productArt(productFor('booster'), pack)}${stack}<b>${packLabel(pack)}</b><small>${cards} cards</small>`,
+      escapeText(action), 'pack-option', `style="--accent:${accent}" aria-label="${label}" aria-haspopup="dialog"`);
+  }).join('');
+}
+
+export function confirmPack(pack, cards) {
+  return `<div class="package-viewer pack-preview binder-preview">
+    <h2>Open ${packLabel(pack)}?</h2>
+    ${productArt(productFor('booster'), pack, true)}
+    <small>1 pack · ${cards} cards</small>
+  </div>`;
+}
+
 export function binderGrid(s, u, { ids, tab, shown, saved } = binderData(s, u)) {
+  if (tab === 'packs') return sealedPacks(s);
   if (tab === 'all' && shown.length)
     return collectionTiles(s, u, shown.slice(0, u.collectionLimit || batchSize));
   if (shown.length || tab === 'saved')
@@ -804,8 +826,13 @@ function myBinder(s, u) {
   const autoButton = btn('Auto Sell <span>' + (auto ? 'On' : 'Off') + '</span>', 'auto-sell', 'auto-sell',
     'aria-haspopup="dialog" data-enabled="' + auto + '" aria-label="Auto Sell · ' + (auto ? 'On' : 'Off') + '"');
   const addPage = btn('+ Page', 'new-page', 'new-page', 'aria-label="Add a new binder page"');
+  const packs = tab === 'packs';
+  const packsButton = btn('Packs', 'binder-tab/packs', 'binder-packs',
+    `aria-pressed="${packs}" aria-controls="grid"`);
   let tools;
-  if (arranging && u.moving) {
+  if (packs) {
+    tools = tabsBar;
+  } else if (arranging && u.moving) {
     const card = cardById[u.moving];
     const savedCard = saved.includes(card.id);
     tools = `<div class="binder-rule move-rule">
@@ -843,11 +870,12 @@ function myBinder(s, u) {
     <div class="binder-heading">
       <h1>${picking ? 'All cards' : 'Binder'}</h1>
       <span id="sale-receipt" role="status"></span>
-      ${arranging || picking ? '' : btn(icon('collection') + ' Sets', 'collection', 'binder-sets', 'aria-label="Browse card sets"') + autoButton}
+      ${arranging || picking ? '' : packsButton + btn(icon('collection') + ' Sets', 'collection', 'binder-sets', 'aria-label="Browse card sets"') + autoButton}
     </div>
     ${tools}
     </div>
-    <div id="grid" data-size="large" ${tab === 'all' && data.shown.length
+    <div id="grid" data-size="large" ${packs ? 'class="pack-stream" role="region" aria-label="Unopened packs" tabindex="0"'
+      : tab === 'all' && data.shown.length
       ? 'class="card-stream" role="region" aria-label="All cards" tabindex="0"' : ''}>${binderGrid(s, u, data)}</div>`;
 }
 

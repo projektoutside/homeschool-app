@@ -71,10 +71,11 @@ try {
     () => document.querySelector('[data-field=selected]').value !== 'base1',
   );
   await click(p, 'next-pack');
-  await Promise.all([click(p, 'jobs'), click(peer, 'jobs')]);
+  for (const action of ['my-binder', 'binder-tab/packs', 'open-earned/base1'])
+    await Promise.all([click(p, action), click(peer, action)]);
   const race = await Promise.allSettled([
-    click(p, 'open-earned/base1'),
-    click(peer, 'open-earned/base1'),
+    click(p, 'confirm'),
+    click(peer, 'confirm'),
   ]);
   assert.ok(race.some((r) => r.status === 'fulfilled'));
   await p.reload();

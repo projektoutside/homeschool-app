@@ -5,7 +5,7 @@
 }
 .binder-tools { display: grid; gap: 8px; }
 /* All cards keeps the controls in reach while the collection scrolls. */
-#grid.card-stream {
+#grid:is(.card-stream,.pack-stream) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(108px, 16vw, 164px)), 1fr));
   grid-auto-rows: max-content;
@@ -23,6 +23,34 @@
   scrollbar-color: #eab57288 transparent;
   padding: 4px;
   scroll-padding: 5px;
+}
+#grid.pack-stream {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(126px, 22vw, 175px)), 1fr));
+  gap: 12px 9px;
+  padding: 5px 4px 12px;
+}
+.pack-stream .binder-empty { grid-column: 1 / -1; justify-self: center; }
+#grid.pack-stream .pack-option {
+  position: relative;
+  padding: 14px 6px 10px;
+  gap: 4px;
+  background: radial-gradient(ellipse at 50% 36%, color-mix(in srgb, var(--accent) 38%, #18142a), #101223 73%);
+  border-color: color-mix(in srgb, var(--accent) 64%, #151331);
+}
+#grid.pack-stream .product-art { height: clamp(115px, min(42vw, 22dvh), 195px); max-height: none; }
+.pack-stream .pack-option small { color: #eee8fb; font: 800 13px/1.1 var(--body); }
+.pack-quantity {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 8px;
+  border: 1px solid #ffdf8d;
+  border-radius: 20px;
+  color: #ffdf8d;
+  background: #140f21;
+  box-shadow: 0 2px 6px #050617ad;
+  font: 600 17px/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
 }
 #grid.card-stream .pocket {
   container-type: inline-size;
