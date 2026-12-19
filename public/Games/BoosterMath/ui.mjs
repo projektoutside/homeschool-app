@@ -1,6 +1,7 @@
 import {
   levels,
   modes,
+  series,
   levelOf,
   challenges,
   rules,
