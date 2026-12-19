@@ -479,7 +479,7 @@ function round(s, u) {
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
   return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${r.job ? jobArt(r.job) : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
+    <div class="round-art scene-art" data-series="${set.id}">${r.job ? `<span class="job-wrapper" role="img" aria-label="Locked pack · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
     ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
     ${
       ok
@@ -492,14 +492,20 @@ function unlocked(s, u) {
   const set = setById[u.reward?.pack ?? s.selected];
   if (u.reward?.style === 'job') {
     const hot = u.reward.packs === 2;
-    return `<section class="job-won">
-      <small>${hot ? '🔥 HOT JOB complete · Double reward!' : '★ Job complete ★'}</small><h1>${packLabel(set.id)}</h1>
-      <div class="job-preview">${productArt(productFor('booster'), set.id, true)}</div>
+    return `<section class="job-won" style="--prize:${boosterTier(set.id).color}">
+      <small>${hot ? '🔥 HOT JOB complete · Double reward!' : '★ Job complete ★'}</small>
+      <h1>${packLabel(set.id)}</h1>
+      <button type="button" class="job-trophy" data-act="job-pack" aria-haspopup="dialog" aria-label="Choose what to do with ${escapeText(set.name)}">
+        <span class="job-stage">
+          <span class="job-rays" aria-hidden="true"></span>
+          <span class="job-wrapper">${productArt(productFor('booster'), set.id, true)}</span>
+          ${hot ? '<b class="job-pair">×2</b>' : ''}
+        </span>
+        <span class="job-tap">Tap your pack <span aria-hidden="true">›</span></span>
+      </button>
       <h2>${u.reward.goal} solved · ${hot ? '2 packs · ' : ''}${rules.collectorSize * u.reward.packs} cards</h2>
       <p>+${u.reward.goal * rules.answerPoints * u.reward.packs + u.reward.bonus} points</p>
-      ${btn(hot ? 'Open first pack' : 'Open pack', 'reward-open', 'gold wide')}
-      ${btn('Send to Binder', 'binder-tab/packs', 'wide')}
-      <small>Unopened packs stay in Binder → Packs.</small></section>`;
+    </section>`;
   }
   const unlocked = readyProducts(s).find(
     (p) => p.unlock > s.solved - u.reward.goal && !s.productOpens[p.id],
@@ -785,11 +791,11 @@ function sealedPacks(s) {
   }).join('');
 }
 
-export function confirmPack(pack, cards) {
+export function confirmPack(pack, cards, pair = false) {
   return `<div class="package-viewer pack-preview binder-preview">
     <h2>Open ${packLabel(pack)}?</h2>
     ${productArt(productFor('booster'), pack, true)}
-    <small>1 pack · ${cards} cards</small>
+    <small>${pair ? 'Open one now and keep the other in Binder.' : `1 pack · ${cards} cards`}</small>
   </div>`;
 }
 

@@ -146,9 +146,15 @@ for (const engine of [chromium, webkit, firefox]) {
         await ready();
       }
     };
+    await p.locator('.job-chain').waitFor();
+    const chain = () => p.locator('.job-chain').evaluate(c => c.toDataURL());
+    const intact = await chain();
     await solve(false);
+    assert.equal(await chain(), intact, 'A miss leaves the chain intact');
     assert.equal((await read()).session.done,0);
     await solve();
+    const shorter = await chain();
+    assert.notEqual(shorter, intact);
     await tap('jobs');
     await checkGrades();
     assert.match(await button('resume').innerText(), /Lisa/);
@@ -156,6 +162,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.reload();
     await page('round');
     assert.equal((await read()).session.done,1);
+    assert.equal(await chain(), shorter, 'Resume restores exactly the remaining links');
     assert.match(await p.locator('.round-head').innerText(), /Lisa/);
     assert.equal((await read()).journey.energy.bolts,9);
     await p.locator('.round-art img').waitFor();
@@ -163,13 +170,16 @@ for (const engine of [chromium, webkit, firefox]) {
     for(let i=1;i<5;i++) await solve();
     await page('unlocked');
     await p.locator('.job-won img').waitFor();
+    assert.equal(await p.locator('.job-chain').count(), 0, 'Reduced motion skips the fall');
     await check('reward');
     const reward = await read();
     assert.deepEqual(reward.summons[0], {pack:'sv03', product:'booster', left:2});
     assert.match(await p.locator('.job-won').innerText(), /2 packs · 20 cards/);
     assert.match(await p.locator('.job-won').innerText(), /104 points/);
     assert.equal(await color(p.locator('.job-won h1 .pack-name')), common);
-    await tap('reward-open');
+    await tap('job-pack');
+    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack','Send to Binder']);
+    await tap('confirm');
     await page('reveal');
     const opened = await read();
     assert.equal(opened.reveal.pack, 'sv03');
@@ -214,7 +224,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('unlocked');
     assert.match(await p.locator('.job-won h1').innerText(), /Stellar Crown/);
     assert.equal(await color(p.locator('.job-won h1 .pack-name')), 'rgb(98, 188, 255)');
-    await tap('binder-tab/packs');
+    await tap('job-pack');
+    await p.locator('#dialog [value=close]').tap();
     await page('my-binder');
     await p.reload();
     await page('home');

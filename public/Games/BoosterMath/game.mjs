@@ -1,3 +1,4 @@
+import { showChain } from './job-chain.mjs';
 import { saveKey } from './save-slot.mjs';
 import {
   series,
@@ -106,8 +107,9 @@ const u = {
   pace: 120,
   stage: null,
 };
+const asleep = () => document.hidden || hostPaused;
 const adventure=adventureController({u,main,read:()=>state,change,draw,route,run,resume,modal,notify,
-  asleep:()=>document.hidden || hostPaused});
+  asleep});
 const channel =
   typeof BroadcastChannel === 'function'
     ? new BroadcastChannel(saveKey('changes'))
@@ -222,7 +224,7 @@ function updateJobs() {
   const tick = 1000 - now % 1000;
   jobTimer = setTimeout(updateJobs, nextHotChange > 0 ? Math.min(tick, nextHotChange) : tick);
 }
-function draw() {
+function draw(releaseLink = false) {
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
   if (
     (u.page === 'round' && !state.session) ||
@@ -240,6 +242,10 @@ function draw() {
   root.dataset.contrast = state.settings.contrast;
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  if (u.page === 'round' && state.session.job) {
+    const { goal, done } = state.session;
+    showChain(main.querySelector('.job-wrapper'), { goal, done, release: releaseLink }, state.settings, asleep);
+  }
   const stream = main.querySelector('.card-stream');
   if (stream) bindCollection(stream, state, u);
   if ((u.page === 'home' || u.page === 'my-binder') && Object.keys(state.owned).length)
@@ -497,10 +503,17 @@ async function chooseSet(id) {
   draw();
 }
 function showReward(reward) {
+  const pack = main.querySelector('.job-wrapper');
+  const origin = pack?.getBoundingClientRect();
   cleanHelp();
   u.reward = reward;
   cue('badge');
   route('unlocked');
+  if (reward.style === 'job' && origin) {
+    showChain(main.querySelector('.job-wrapper'), {
+      goal: reward.goal, done: reward.goal, release: true, origin, cover: pack.querySelector('.sealed-job'),
+    }, state.settings, asleep);
+  }
 }
 function cleanHelp() {
   Object.assign(u, {
@@ -1109,7 +1122,7 @@ async function act(action, button) {
       });
       if (reward) return showReward(reward);
       cue(correct ? 'correct' : 'retry');
-      draw();
+      draw(correct);
       (
         main.querySelector(
           correct ? '[data-act^="advance/"]' : '.answer:enabled',
@@ -1140,6 +1153,17 @@ async function act(action, button) {
       draw();
       if (u[key]) main.lastElementChild?.scrollIntoView({ block: 'nearest' });
       break;
+    case 'job-pack': {
+      if (u.page !== 'unlocked' || u.reward?.style !== 'job') break;
+      modal(confirmPack(u.reward.pack, rules.collectorSize, u.reward.packs === 2),
+        () => act('reward-open'), 'Open Pack', 'Send to Binder');
+      // Only the explicit secondary choice navigates. Escape returns to the prize.
+      dialog.returnValue = '';
+      dialog.addEventListener('close', () => {
+        if (dialog.returnValue === 'close' && u.page === 'unlocked') openBinder('packs');
+      }, {once:true});
+      break;
+    }
     case 'reward-open':
       if (u.page !== 'unlocked' || !u.reward) break;
       if (u.reward.style === 'job') {
@@ -1608,6 +1632,7 @@ window.addEventListener('message', (e) => {
   )
     return;
   hostPaused = e.data.phase !== 'resume';
+  $('shell').classList.toggle('host-paused', hostPaused);
   if (!hostPaused) retryCardImages();
   refreshEnergy();
   refreshBalls();

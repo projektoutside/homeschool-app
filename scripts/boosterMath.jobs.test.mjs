@@ -8,6 +8,20 @@ import { rules } from '../public/Games/BoosterMath/catalog.mjs';
 import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 import { cardById } from '../public/Games/BoosterMath/library.mjs';
 import { OutOfEnergy } from '../public/Games/BoosterMath/energy.mjs';
+import { chainLinks } from '../public/Games/BoosterMath/job-chain.mjs';
+
+test('job chains lose one loose link per solve and both strands on the last answer', () => {
+  for (let goal = 5; goal <= 20; goal++) {
+    let previous = chainLinks(goal, 0);
+    for (let done = 1; done < goal; done++) {
+      const remaining = chainLinks(goal, done);
+      assert.deepEqual(remaining, previous.slice(1));
+      previous = remaining;
+    }
+    assert.ok(previous.length > 1);
+    assert.deepEqual(chainLinks(goal, goal), []);
+  }
+});
 
 function seeded(n) {
   return () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296);

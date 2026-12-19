@@ -235,9 +235,7 @@
 .job-deadline { color: #bcecff; margin-top: 9px; }
 .job-detail small { display: block; margin-block: 5px; font-size: 14px; color: #d9deef; }
 .job-won { display: grid; align-content: center; gap: 10px; margin-block: auto; }
-.job-won .job-preview { height: clamp(138px, 34dvh, 365px); }
 .job-won small, .job-won p { color: #ffe296; font-weight: 800; }
-.round-art > .product-art { width: 100%; height: 82%; max-height: 36dvh; aspect-ratio: auto; }
 #shell[data-page=unlocked] main:has(.job-won) {
   display: flex;
   padding-inline: max(16px, (100% - 460px)/2);
@@ -249,7 +247,6 @@
   .job-won { gap: 6px; }
   .job-won h1 { font-size: 24px; }
   .job-won h2 { font-size: 19px; }
-  .job-won .job-preview { height: 25dvh; margin-block: 4px; }
 }
 @media (max-height: 690px) {
   #dialog:has(.job-detail) { padding: 10px; }
@@ -270,7 +267,6 @@
   .job-detail .job-preview { grid-area: 1 / 1 / span 8; height: 42dvh; align-self: center; }
   #shell[data-page=unlocked] main > .job-won { grid-template-columns: 30% minmax(0, 1fr); gap: 5px; }
   .job-won > * { grid-column: 2; }
-  .job-won .job-preview { grid-area: 1 / 1 / span 7; height: 52dvh; align-self: center; }
   .job-won h1, .job-won h2 { font-size: 21px; }
 }
 .sealed-job {
