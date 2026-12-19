@@ -19,6 +19,10 @@ const CDN_HIGH = makePng(300, 420, [30, 80, 180]);
 const CDN_LOW = makePng(245, 337, [30, 80, 180]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function roundSetup(p) {
+  for (const id of ['jobs', 'challenges', 'challenge/ten', 'mode/add', 'depth/0'])
+    await click(p, id);
+}
 async function click(p, id) {
   if (id === 'collection' && !await p.locator('[data-act="collection"]:visible').count()) await click(p, 'my-binder');
   await p.locator('[data-act="' + id + '"]').first().click();
@@ -135,10 +139,8 @@ async function catalogJourney() {
     await p.locator('[data-window="showcase"] [data-desk="close"]').click();
     await fit(p, 'art-home-390');
 
-    await click(p, 'quests');
-    await click(p, 'achievements');
-    await click(p, 'packs');
-    await pageIs(p, 'packs');
+    await roundSetup(p);
+    await pageIs(p, 'round-setup');
     assert.equal(await p.locator('.carousel > .pack').count(), 1);
     assert.equal(await p.locator('.pack.has-photo').count(), 0);
     assert.equal(await p.locator('[data-act^="variant/"]').count(), 0);
@@ -349,10 +351,8 @@ async function catalogJourney() {
       await pageIs(p, 'home');
       await sleep(80);
       await fit(p, 'art-home-' + width + 'x' + height);
-      await click(p, 'quests');
-      await click(p, 'achievements');
-      await click(p, 'packs');
-      await pageIs(p, 'packs');
+      await roundSetup(p);
+      await pageIs(p, 'round-setup');
       await fit(p, 'art-packs-' + width + 'x' + height);
       await click(p, 'collection');
       await pageIs(p, 'collection');
@@ -547,7 +547,7 @@ async function bundledJourney() {
     await p.locator('.print-detail [data-close]').click();
     await p.locator('.print-detail').waitFor({ state: 'detached' });
     await click(p, 'collection');
-    await click(p, 'packs');
+    await roundSetup(p);
     await p.locator('.carousel > .pack .wrapper local-photo img').waitFor();
     await p.waitForFunction(
       () =>
@@ -579,7 +579,7 @@ async function bundledJourney() {
     // before drawing the first card so it can't randomly replace the good scan.
     await click(p, 'collection');
     await p.locator('[data-act="card/base1-5"] catalog-photo img').waitFor();
-    await click(p, 'packs');
+    await roundSetup(p);
     await p.waitForFunction(
       () =>
         document
@@ -635,11 +635,9 @@ async function bundledJourney() {
       buffer: Buffer.from(JSON.stringify(fixture)),
     });
     await click(p, 'confirm');
-    await click(p, 'quests');
-    await click(p, 'achievements');
-    await click(p, 'packs');
-    await p.locator('.carousel > .pack .wrapper local-photo img').waitFor();
-    await click(p, 'bank-open');
+    await click(p, 'jobs');
+    await p.locator('.job-rewards local-photo img').first().waitFor();
+    await p.locator('[data-act^="open-earned/"]').first().click();
     await pageIs(p, 'reveal');
     await p.locator('.opening .pack .wrapper local-photo img').waitFor();
     await shot(p, 'supplied-pack-opening');

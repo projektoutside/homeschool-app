@@ -197,10 +197,8 @@ async function mainJourney() {
     assert.doesNotMatch(await p.locator('main').innerText(), /mystery ball/i);
     await click(p, 'home');
     await p.reload();
-    await click(p, 'quests');
-    await click(p, 'achievements');
-    await click(p, 'packs');
-    await click(p, 'bank-open');
+    await click(p, 'jobs');
+    await p.locator('[data-act^="open-earned/"]').first().click();
     await capture(p, '11-opening');
     await p.reload();
     await pageIs(p, 'reveal');
@@ -248,9 +246,9 @@ async function mainJourney() {
     assert.match(await text(p, '#grid'), /No matching/);
     await click(p, 'map');
     await capture(p, '17-map');
-    await click(p, 'quests');
-    await click(p, 'claim/solved');
-    await capture(p, '18-quests');
+    await click(p, 'jobs');
+    assert.ok(await p.locator('.job-offer').count() >= 2);
+    await capture(p, '18-jobs');
     await click(p, 'achievements');
     await capture(p, '19-achievements');
     await click(p, 'home');
@@ -258,7 +256,7 @@ async function mainJourney() {
     await click(p, 'dashboard');
     await capture(p, '20-dashboard');
     await click(p, 'home');
-    await click(p, 'quests');
+    await click(p, 'jobs');
     await click(p, 'challenges');
     await capture(p, '21-challenges');
     await click(p, 'home');
@@ -319,10 +317,9 @@ async function mainJourney() {
       () => document.querySelector('[data-field=selected]').value === 'ja_S12a',
     );
     await click(p, 'home');
-    await click(p, 'quests');
-    await click(p, 'achievements');
-    await click(p, 'packs');
+    await click(p, 'shop');
     await click(p, 'products');
+    await click(p, 'show-shelf');
     assert.equal(await p.locator('.product-tile').count(), 11);
     await capture(p, '24-shelf');
     await click(p, 'product/ultra');

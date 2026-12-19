@@ -47,6 +47,11 @@ export async function transaction(edit, revision) {
         // Keep the v1 record readable in older, still open offline tabs.
         const {journey, ...save}=state;
         save.settings = {...save.settings, journey:savedJourney(journey)};
+        // A variable-length job is not a round understood by older builds.
+        if (save.session?.style === 'job') {
+          save.settings.jobSession = save.session;
+          save.session = null;
+        }
         // Older tabs reject a reveal containing a sold card the player doesn't own.
         if (save.reveal?.items.some(item => item.tossed && !save.owned[item.id])) {
           save.settings.saleReveal = { opened: save.opened, reveal: save.reveal };

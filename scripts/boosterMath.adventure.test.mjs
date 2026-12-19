@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import { refillMs } from '../public/Games/BoosterMath/energy.mjs';
 import {
   fresh,
-  claimQuest,
-  readyQuests,
-  updateDay,
   migrate,
   savedJourney,
   valid,
@@ -51,12 +48,10 @@ import {
 import {
   tierAt,
   rollBall,
-  claimWeek,
   craft,
   wear,
   purchase,
   weekKey,
-  updateWeek,
   checkGoals,
 } from '../public/Games/BoosterMath/vault.mjs';
 
@@ -75,7 +70,7 @@ function solve(r, ok = true, delay = 550) {
   return now;
 }
 const end = (s, r, random) => settle(s, r.seed, r.since + 67000, random);
-test('Leo gives a second multi-pack once per day only after a real victory', () => {
+test('Leo awards one gym prize per win without a second daily prize', () => {
   const s = fresh();
   s.journey.rounds = 6;
   s.journey.gymWins = [5, 5, 5, 5, 5, 5];
@@ -87,24 +82,12 @@ test('Leo gives a second multi-pack once per day only after a real victory', () 
     assert.ok(valid(s));
   }
   play(7);
-  assert.equal(claimQuest(s, 'leo'), undefined);
-  assert.equal(valid({...s, daily:{...s.daily, leo:'ready'}}), false);
+  assert.equal(s.summons.length, 0);
   play(8);
-  assert.equal(migrate(structuredClone(s)).daily.leo, 'ready');
-  const ready = readyQuests(s);
-  const prize = claimQuest(s, 'leo', () => 0);
-  assert.deepEqual(prize, {product:'blister', pack:boosterSets[0]});
-  assert.equal(s.summons[0].left, 6);
-  assert.equal(readyQuests(s), ready - 1);
+  assert.equal(s.summons[0].left, 3);
+  assert.equal(s.daily.leo, undefined);
   play(10);
-  assert.equal(claimQuest(s, 'leo'), undefined);
-  assert.deepEqual(migrate(structuredClone(s)).daily.leo, prize);
-  s.daily.date = '2025-01-01';
-  updateDay(s);
-  assert.equal(readyQuests(s), 0);
-  assert.equal(claimQuest(s, 'leo'), undefined);
-  play(10);
-  assert.equal(claimQuest(s, 'leo', n => n - 1).product, 'case');
+  assert.equal(migrate(structuredClone(s)).summons[0].left, 6);
   assert.ok(valid(s));
 });
 test('each gym requires six distinct wins and its master unlocks the next map or finishes the climb', () => {
@@ -677,7 +660,7 @@ test('idle, corrupt, legacy, paused and practice saves never mint a second prize
   assert.deepEqual(s.journey.draws, {});
   assert.ok(valid(s));
 });
-test('exact drop boundaries, secret variant, crafting, mastery, purchasing and weekly rewards', () => {
+test('exact drop boundaries, secret variant, crafting, mastery and purchasing', () => {
   const bins = tiers.map(() => 0);
   for (let i = 0; i < 10000; i++) bins[tierAt(i)]++;
   assert.deepEqual(bins, [5500, 2500, 1200, 600, 180, 20]);
@@ -716,13 +699,6 @@ test('exact drop boundaries, secret variant, crafting, mastery, purchasing and w
   assert.equal(s.packs.length, 0);
   assert.equal(j.points, 0);
   assert.ok(!purchase(s, 'constructor') && !craft(s, '__proto__'));
-  j.week.solved = 45;
-  assert.ok(claimWeek(j, 'solved'));
-  assert.ok(!claimWeek(j, 'solved'));
-  const balance = j.points;
-  updateWeek(j, '2035-1-1');
-  assert.equal(j.points, balance);
-  assert.equal(j.week.solved, 0);
   assert.equal(weekKey(new Date(2027, 0, 3)), '2026-12-28');
   assert.ok(valid(s));
 });

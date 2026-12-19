@@ -12,15 +12,16 @@ import {
   boosterTiers,
 } from './catalog.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { productArt, productKey, readyProducts, prizeArt } from './products.mjs';
-import { levelsPerMap } from './run-rules.mjs';
+import { productArt, productKey, readyProducts } from './products.mjs';
+import { jobBoard, jobArt } from './job-view.mjs';
+import { grades, roles } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
-import { badges, quests, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
-import {weeklyView, bonusDesign} from './adventure-view.mjs';
+import { badges, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
+import {bonusDesign} from './adventure-view.mjs';
 import { cardBalances, cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
 import { currentQuestion } from './math.mjs';
@@ -81,19 +82,17 @@ const avatar = (i) =>
   icon(series[i].id) +
   '</i>';
 const mastery = (s, k) => s.stats[k].solved;
-export function navigation(page, s) {
+export function navigation(page) {
   if (page === 'prints' || page === 'my-binder') page = 'collection';
-  if (page === 'products' || page === 'product') page = 'packs';
   return [
     ['home', 'Home'],
-    ['packs', 'Packs'],
+    ['jobs', 'Jobs'],
     ['collection', 'Binder'],
     ['map', 'Map'],
-    ['quests', 'Quests'],
   ]
     .map(([id, name]) =>
       btn(
-        `${navArt(id)}${name}${id === 'packs' && s.packs.length ? '<span class="ready">' + s.packs.length + '</span>' : ''}`,
+        navArt(id) + name,
         id === 'collection' ? 'my-binder' : id,
         page === id ? 'active' : '',
         page === id ? 'aria-current="page"' : '',
@@ -160,7 +159,7 @@ function modeScreen(s, u) {
       ? btn('Practice my weakest skill', 'weak', 'wide')
       : '<div class="desk-extras">' +
         btn(icon('practice') + ' Practice', 'practice') +
-        btn(icon('quests') + ' Challenges', 'challenges') +
+        btn(icon('jobs') + ' Challenges', 'challenges') +
         '</div>')
   );
 }
@@ -221,9 +220,9 @@ export function packCheckout(item, j, hasCards) {
   const points = j.points - item.cost;
   const tip = cash < 0
     ? hasCards ? 'Sell cards in Binder to earn green cash.' : 'Open a pack, then sell cards in Binder to earn cash.'
-    : points < 0 ? 'Play math or claim quests for points.' : 'Only green cash and points are spent.';
+    : points < 0 ? 'Play math or finish jobs for points.' : 'Only green cash and points are spent.';
   return inspectBooster(item.id) + `<div class="pack-checkout">
-    <b>10 cards · Goes to Stash</b>
+    <b>10 cards · Open now or later in Jobs</b>
     <div class="pack-budget">
       <div class="pack-cash">Cash ${cashText(item.cashCents)}
         <small>${cashText(Math.abs(cash))} ${cash < 0 ? 'more needed' : 'left after'}</small></div>
@@ -245,7 +244,7 @@ export function inspectBooster(id) {
 function productShelf(s, u) {
   if (u.shopShelf && !u.showShelf) return packGallery(s);
   const next = products.find((p) => p.unlock > s.solved);
-  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>Collector Shelf</h1></div>${u.shopShelf ? btn('‹ Card Packs', 'show-boosters') : btn('‹ Packs', 'packs')}</div>
+  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>Collector Shelf</h1></div>${u.shopShelf ? btn('‹ Card Packs', 'show-boosters') : btn('‹ Shop', 'shop')}</div>
  ${next ? `<div class="next-unlock">${next.unlock - s.solved} more to unlock ${next.name}${progress(s.solved, next.unlock, 'Next product')}</div>` : '<p>All 11 rewards unlocked!</p>'}
  <div class="product-grid">${products
    .map((p) => {
@@ -396,12 +395,10 @@ function picker(s) {
     set.id,
   )}</div>`;
 }
-function packsScreen(s, u) {
+function roundSetup(s) {
   const set = setById[s.selected],
     list = sets.filter((x) => x.lang === set.lang),
     index = list.indexOf(set);
-  const bank = s.packs.filter((p) => p.id === set.id).length;
-  const other = s.packs.find((p) => p.id !== set.id);
   const neighbors = [-1, 1].map(
     (n) => list[(index + n + list.length) % list.length],
   );
@@ -409,35 +406,13 @@ function packsScreen(s, u) {
   const wrapper = productKey(productFor('booster'), set.id);
   return (
     heading(
-      u.selecting ? 'Choose your pack' : 'Booster packs',
+      'Choose your pack',
       list.length + ' sets · ' + languages[set.lang],
     ) +
     picker(s) +
     `<div class="carousel scene-art" data-swipe="packs"><div class="side-packs" aria-hidden="true">${neighbors.map((p) => packImage(p)).join('')}</div>${btn('‹', 'prev-pack', 'arrow', 'aria-label="Previous set"')}${packImage(set)}${btn('›', 'next-pack', 'arrow', 'aria-label="Next set"')}</div>
  <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton(wrapper, 'pack art')}${variantButton(wrapper, 'Pack design')}${coverButton('sleeve:' + set.id, 'sleeve')}${variantButton('sleeve:' + set.id, 'Sleeve design')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
-    (s.reveal
-      ? btn('Resume opening', 'resume', 'gold wide')
-      : bank
-        ? btn('Open earned pack · ' + bank, 'bank-open', 'gold wide')
-        : '') +
-    (!s.reveal
-      ? btn(
-          s.session
-            ? 'Resume round'
-            : u.selecting
-              ? 'Start round'
-              : 'Earn this pack',
-          s.session ? 'resume' : u.selecting ? 'start' : 'earn',
-          bank ? 'wide' : 'gold wide',
-        )
-      : '') +
-    (other && !s.reveal
-      ? btn(
-          'Go to saved pack · ' + escapeText(setById[other.id].name),
-          'saved-pack',
-          'wide',
-        )
-      : '') +
+    btn('Start round', 'start', 'gold wide') +
     '<div class="pack-actions">' +
     shelfLink(s) +
     btn('Pack rules', 'odds', 'link') +
@@ -509,18 +484,28 @@ function round(s, u) {
     set = setById[r.pack],
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
-  return `<div class="round-head"><small>${modes[r.mode][0]} · ${levels[r.depth]}</small><b>${r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
+  return `<div class="round-head"><small>${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? roles[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
+    <div class="round-art scene-art" data-series="${set.id}">${r.job ? jobArt(r.job) : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
     ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
     ${
       ok
-        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>${s.settings.autoAdvance ? '' : btn(r.done === r.goal ? 'Finish round' : 'Next question', 'advance/' + q.seed, 'gold wide')}`
+        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>${s.settings.autoAdvance ? '' : btn(r.done === r.goal ? (r.job ? 'Finish job' : 'Finish round') : 'Next question', 'advance/' + q.seed, 'gold wide')}`
         : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>${retry ? '<div class="panel" role="status"><b>Try another answer</b><p>' + q.hint + '</p>' + (u.solution ? '<p>' + q.explanation + '</p>' : btn('Show solution', 'solution', 'link')) + '</div>' : ''}`
     }
     <div class="duo">${s.settings.hints ? btn('Hint', 'hint', 'link') : ''}${btn('Visual model', 'model', 'link')}</div>${u.hint ? '<p class="panel">' + q.hint + '</p>' : ''}${u.model ? '<div class="panel">' + crystals(q, u.combine) + '</div>' : ''}`;
 }
 function unlocked(s, u) {
   const set = setById[u.reward?.pack ?? s.selected];
+  if (u.reward?.style === 'job') {
+    return `<section class="job-won">
+      <small>★ Job complete ★</small><h1>${escapeText(set.name)}</h1>
+      <div class="job-preview">${productArt(productFor('booster'), set.id, true)}</div>
+      <h2>${u.reward.goal} solved · ${rules.collectorSize} cards</h2>
+      <p>+${u.reward.goal * rules.answerPoints + u.reward.bonus} points</p>
+      ${btn('Open pack', 'reward-open', 'gold wide')}
+      ${btn('Back to Jobs', 'jobs', 'wide')}
+      <small>Your unopened reward stays in Jobs.</small></section>`;
+  }
   const unlocked = readyProducts(s).find(
     (p) => p.unlock > s.solved - u.reward.goal && !s.productOpens[p.id],
   );
@@ -805,7 +790,7 @@ export function binderGrid(s, u, { ids, tab, shown, saved } = binderData(s, u)) 
   return `<div class="binder-empty">${icon(tab === 'stars' ? 'star' : 'collection')}
     <p>${text}</p>
     ${ids.length ? btn('Show all cards', 'binder-tab/all') : saved.length
-      ? btn('View saved cards', 'binder-tab/saved') : btn('Find a pack', 'packs', 'gold')}
+      ? btn('View saved cards', 'binder-tab/saved') : btn('Find a job', 'jobs', 'gold')}
   </div>`;
 }
 
@@ -843,7 +828,7 @@ function myBinder(s, u) {
     tools = `<div class="binder-rule"><b>Pick a card for page ${Math.floor(u.pickSlot / pocketsPerPage) + 1}</b>
       ${btn('Cancel', 'cancel-pick')}</div>`;
   } else {
-    const help = !ids.length && (tab === 'all' || !saved.length) ? btn('Find packs', s.summons.length ? 'stash' : 'packs', 'gold')
+    const help = !ids.length && (tab === 'all' || !saved.length) ? btn('Find jobs', 'jobs', 'gold')
       : tab === 'saved' && (saved.length || u.lastMove) ? (u.lastMove ? btn('Undo', 'undo-move') : btn('Arrange', 'arrange-binder')) + addPage
       : tab === 'extras' && count ? btn('Sell ' + count + ' extra Common' + (count === 1 ? '' : 's') + ' · +' + count, 'review-extras', 'gold')
       : tab === 'all' ? btn(icon('settings') + ' Sell matches', 'sell-many/matches', 'sell-matches',
@@ -1210,42 +1195,6 @@ function map(s) {
     `<div class="trail">${series.map((set, i) => `<section class="region" data-series="${set.id}"><small>${icon(set.id)} Region ${i + 1}</small><h2>${set.region}</h2><div class="stages">${[0, 1, 2].map((n) => btn((i * 3 + n < s.stage ? '✓ ' : '') + 'Stage ' + (n + 1), 'stage/' + (i * 3 + n), '', i * 3 + n > s.stage ? 'disabled' : '')).join('')}</div></section>`).join('')}</div>`
   );
 }
-function dailyQuests(s) {
-  const { leo } = s.daily;
-  const level = Math.min((s.journey.gymWins?.length ?? 0) + 1, levelsPerMap);
-  const resume = s.session || s.journey.run || (s.reveal && s.reveal.phase !== 'results');
-  const claimed = leo && leo !== 'ready';
-  const prize = claimed && productFor(leo.product);
-  const next = resume ? 'Resume game' : level === levelsPerMap ? 'Challenge Leo' : 'Play level ' + level;
-  const action = claimed ? btn('Open Stash', 'stash') : leo
-    ? btn('Claim bundle', 'claim/leo', 'gold') : btn(next, 'quest-leo', 'gold');
-  return `<div class="leo-daily">
-    ${claimed ? '<span class="prize-art">' + prizeArt(prize, leo.pack) + '</span>' : '<span class="campus-master"></span>'}
-    <div><small>${claimed ? 'Won today' : leo ? 'You did it!' : 'Level 7 • Gym leader'}</small>
-    <h2>${claimed ? prize.name : 'Beat Master Leo'}</h2>
-    <p>${claimed ? prize.count + ' packs' : leo ? 'Your bonus is ready!' : 'Win a mystery bundle!'}</p>${action}</div>
-  </div><div class="daily-list">${quests.map(([id, label, goal], i) => {
-    const count = Math.min(s.daily[id], goal);
-    const done = s.daily.claimed.includes(id);
-    const reward = count === goal;
-    return `<div class="daily-task" data-task="${id}">
-      <span aria-hidden="true">${['★','+','−'][i]}</span>
-      <div><b>${label}</b><small>+${rules.questPoints} points</small>
-      <div>${progress(count, goal, label)} ${count}/${goal}</div></div>
-      ${done ? btn('✓ Done', '', '', 'disabled') : reward ? btn('Claim','claim/' + id,'gold')
-        : btn(resume ? 'Resume' : 'Play', 'quest-play/' + id)}
-    </div>`;
-  }).join('')}</div>`;
-}
-function questsView(s, u) {
-  const today = !u.weekly;
-  const done = Number(!!s.daily.leo) + quests.filter(([id,,goal]) => s.daily[id] >= goal).length;
-  return `<div class="quest-heading"><h1>Quests</h1><b>${done} / 4 done today</b></div>
-    <div class="duo quest-switch">${btn('Today', 'quest-tab/day', today ? 'gold' : '', `aria-pressed="${today}"`)}
-    ${btn('This week', 'quest-tab/week', today ? '' : 'gold', `aria-pressed="${!today}"`)}</div>
-    ${today ? dailyQuests(s) : weeklyView(s)}
-    <div class="duo quest-more">${btn('Challenges', 'challenges') + btn('Achievements', 'achievements')}</div>`;
-}
 function achievementView(s) {
   return (
     heading(
@@ -1346,8 +1295,8 @@ export function screen(s, u) {
       return modeScreen(s, u);
     case 'difficulty':
       return difficulty(s, u);
-    case 'packs':
-      return packsScreen(s, u);
+    case 'round-setup':
+      return roundSetup(s);
     case 'products':
       return productShelf(s, u);
     case 'product':
@@ -1377,8 +1326,8 @@ export function screen(s, u) {
       return detail(s, u);
     case 'map':
       return map(s);
-    case 'quests':
-      return questsView(s, u);
+    case 'jobs':
+      return jobBoard(s, u);
     case 'achievements':
       return achievementView(s);
     case 'dashboard':
@@ -1396,7 +1345,7 @@ export function screen(s, u) {
         ) +
         challenges
           .map(([id, name, desc]) =>
-            tile(name, 'challenge/' + id, icon('quests'), desc),
+            tile(name, 'challenge/' + id, icon('jobs'), desc),
           )
           .join('') +
         select(

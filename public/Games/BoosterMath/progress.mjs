@@ -6,13 +6,14 @@ import {
   defaultSet,
   collected,
 } from './library.mjs';
+import { newBoard, refreshBoard, validBoard, validJob } from './jobs.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
 import { spendBolt } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
 import { drawPrints, packPools } from './pack-odds.mjs';
 import { deskLuck, packChances } from './luck.mjs';
-import {creditPoints, newJourney, validJourney, updateWeek, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, stashProduct, awardGymPrize, validGymPrize} from './vault.mjs';
+import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, addReward, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -59,6 +60,7 @@ export function fresh() {
     daily: newDay(),
     badges: [],
     settings: {
+      jobs: newBoard(),
       difficulty: 0,
       music: 0,
       homeMusic: defaultHomeMusic,
@@ -81,7 +83,6 @@ export function fresh() {
 }
 export function updateDay(s) {
   if (s.daily.date !== localDay()) s.daily = newDay();
-  updateWeek(s.journey);
 }
 export function settle(s,seed,now,random) {
   updateDay(s);
@@ -94,15 +95,6 @@ export function settle(s,seed,now,random) {
   receipt.earned = s.journey.points - start;
   receipt.badges=s.badges.slice(count);
   return receipt;
-}
-export const quests = [
-  ['solved', 'Get 5 right', 5],
-  ['add', 'Add 3 times', 3],
-  ['sub', 'Subtract 3 times', 3],
-];
-export function readyQuests(s) {
-  return Number(s.daily.leo === 'ready') + quests.filter(([id,,goal]) =>
-    s.daily[id] >= goal && !s.daily.claimed.includes(id)).length;
 }
 export const badges = [
   ['answer', 'First light', (s) => s.solved > 0],
@@ -120,19 +112,20 @@ export function milestones(s) {
       creditPoints(s.journey, rules.badgePoints);
     }
 }
-export function claimQuest(s, id, random) {
-  updateDay(s);
-  if (id === 'leo' && s.daily.leo === 'ready') {
-    const prize = awardGymPrize(s, random);
-    s.daily.leo = prize;
-    return prize;
-  }
-  const quest = quests.find((q) => q[0] === id);
-  if (quest && s.daily[id] >= quest[2] && !s.daily.claimed.includes(id)) {
-    s.daily.claimed.push(id);
-    creditPoints(s.journey, rules.questPoints);
-    return true;
-  }
+export function acceptJob(s, id, now = Date.now()) {
+  const board = s.settings.jobs;
+  const job = board.offers.find(item => item.id === id && item.expires > now);
+  if (!job || s.session || s.journey.run || (s.reveal && s.reveal.phase !== 'results')) return false;
+  spendBolt(s.journey, now);
+  s.reveal = null;
+  s.session = {
+    style: 'job', job, mode: job.mode, pack: job.pack, goal: job.goal,
+    depth: Math.min(4, Math.max(0, job.grade - 1)), stage: null, pace: 0,
+    started: now, seed: newSeed(), warmup: false, tried: [], feedback: '',
+    misses: 0, done: 0, first: 0,
+  };
+  refreshBoard(board, now, Math.random, id);
+  return true;
 }
 export function start(
   s,
@@ -200,8 +193,6 @@ export function answer(s, seed, choice) {
     if (!r.misses) stat.first++;
   }
   if (!r.misses) r.first++;
-  s.daily.solved++;
-  if (q.kind === 'add' || q.kind === 'sub') s.daily[q.kind]++;
   s.history.push({ mode: r.mode, first: !r.misses, date: localDay() });
   s.history = s.history.slice(-100);
   milestones(s);
@@ -211,15 +202,21 @@ export function advance(s) {
   const r = s.session;
   if (!r || r.feedback !== 'correct') return;
   if (r.done < r.goal) {
+    const previous = r.job && currentQuestion(r).expression;
     r.seed = newSeed();
-    r.warmup = r.depth === 0 && s.stats[r.mode].solved < 5;
+    for (let i = 0; previous && i < 8 && currentQuestion(r).expression === previous; i++)
+      r.seed = newSeed();
+    r.warmup = !r.job && r.depth === 0 && s.stats[r.mode].solved < 5;
     r.tried = [];
     r.misses = 0;
     r.feedback = '';
     return;
   }
   let bonus = 0;
-  if (r.style === 'practice') bonus = rules.practicePoints;
+  if (r.style === 'job') {
+    addReward(s, r.pack, productFor('booster'));
+    bonus = rules.roundBonus;
+  } else if (r.style === 'practice') bonus = rules.practicePoints;
   else {
     bonus = rules.roundBonus;
     if (r.goal === 10) {
@@ -256,7 +253,7 @@ export function summon(s, color, random = Math.random) {
     Math.floor(random() * 10000));
   const pack = tier.sets[Math.floor(random() * tier.sets.length)];
   if (!setById[pack] || setById[pack].cards.length < rules.collectorSize) return;
-  const item = stashProduct(s, pack, productFor('booster'));
+  const item = addReward(s, pack, productFor('booster'));
   const spent = s.journey.spentBalls ??= {};
   spent[color] = (spent[color] ?? 0) + 1;
   return item;
@@ -639,10 +636,10 @@ export function valid(s) {
     !date(d.date) ||
     (d.leo !== undefined && (!s.journey.gymWins?.[levelsPerMap-1] ||
       (d.leo !== 'ready' && !validGymPrize(d.leo)))) ||
-    !quests.every(([id]) => nat(d[id])) ||
+    !['solved','add','sub'].every(id => nat(d[id])) ||
     !Array.isArray(d.claimed) ||
-    !d.claimed.every((id) => quests.some((q) => q[0] === id)) ||
-    !record(t) ||
+    !d.claimed.every(id => ['solved','add','sub'].includes(id)) ||
+    !record(t) || !validBoard(t.jobs) ||
     (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
     !validBinder(t.binderCards, s.owned) ||
     !Array.isArray(t.autoSellTiers) ||
@@ -672,6 +669,7 @@ export function valid(s) {
       !packOk(r.pack) ||
       ![
         'learn',
+        'job',
         'practice',
         'adventure',
         ...challenges.map((c) => c[0]),
@@ -680,7 +678,11 @@ export function valid(s) {
       !nat(r.seed, 4294967295) ||
       !nat(r.started, 9e15) ||
       !nat(r.pace, 3600) ||
-      ![5, 10].includes(r.goal) ||
+      (r.style === 'job'
+        ? !validJob(r.job) || r.job.goal !== r.goal || r.job.mode !== r.mode ||
+          r.job.pack !== r.pack || r.job.expires <= r.started || r.job.id > t.jobs.serial ||
+          t.jobs.offers.some(j => j.id === r.job.id) || (r.done === r.goal && r.feedback !== 'correct')
+        : r.job !== undefined || ![5, 10].includes(r.goal)) ||
       !nat(r.done, r.goal) ||
       !nat(r.first, r.done) ||
       !nat(r.high ?? 0, r.done) || !nat(r.chain ?? 0, r.done) ||
@@ -805,6 +807,12 @@ export function migrate(data) {
   if (data?.version === 1 && record(data.settings) && data.settings.homeMusic === undefined)
     data.settings.homeMusic = defaultHomeMusic;
   if (data?.version === 1 && record(data.settings)) {
+    if (data.settings.jobs === undefined) data.settings.jobs = newBoard();
+    if (data.settings.jobSession !== undefined) {
+      if (data.session === null && !data.settings.journey?.run)
+        data.session = data.settings.jobSession;
+      delete data.settings.jobSession;
+    }
     if (data.settings.autoToss === undefined) data.settings.autoToss = false;
     if (data.settings.autoSellTiers === undefined) data.settings.autoSellTiers = [];
     if (data.settings.autoSellCents === undefined) data.settings.autoSellCents = 0;

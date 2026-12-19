@@ -162,7 +162,6 @@ export const rules = {
   challengePoints: 50,
   levelPoints: 100,
   completionPoints: 100,
-  questPoints: 18,
   badgePoints: 15,
 };
 export const levelOf = (earnedPoints) => 1 + Math.floor(earnedPoints / rules.levelPoints);

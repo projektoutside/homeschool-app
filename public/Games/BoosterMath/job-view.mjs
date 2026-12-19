@@ -1,0 +1,115 @@
+import { modes, boosterTier, productFor, rules } from './catalog.mjs';
+import { grades, difficulties, skills, roles, matchingJobs } from './jobs.mjs';
+import { escapeText, setById } from './library.mjs';
+import { productArt, prizeArt } from './products.mjs';
+import { energyStatus, maxEnergy } from './energy.mjs';
+import { navArt } from './desk-art.mjs';
+
+const booster = productFor('booster');
+const packName = job => job.mystery ? 'Mystery pack' : escapeText(setById[job.pack].name);
+const clock = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>';
+const filterIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6h5m5 0h10M2 17h10m5 0h5"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>';
+function timeLeft(seconds) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+function timer(job) {
+  return `<span class="job-clock">${clock}<time data-expires="${job.expires}">${timeLeft(Math.max(0, Math.ceil((job.expires - Date.now()) / 1000)))}</time></span>`;
+}
+export function tickClocks(root, now) {
+  for (const time of root.querySelectorAll('[data-expires]')) {
+    const left = Math.ceil((Number(time.dataset.expires) - now) / 1000);
+    time.textContent = left > 0 ? timeLeft(left) : 'Closed';
+    time.parentElement.classList.toggle('ending', left <= 60);
+    if (left <= 0 && time.closest('[data-signup]')) {
+      const confirm = time.closest('#dialog-body')?.querySelector('[data-act=confirm]');
+      if (confirm) { confirm.disabled = true; confirm.textContent = 'Job closed'; }
+    }
+  }
+}
+export function jobArt(job, full = false) {
+  return job.mystery
+    ? '<span class="sealed-job" aria-hidden="true"><b>?</b></span>'
+    : productArt(booster, job.pack, full);
+}
+const labels = j => `<span class="job-labels"><span>${grades[j.grade]}</span><span data-diff="${j.difficulty}">${difficulties[j.difficulty]}</span></span>`;
+function jobButton(job) {
+  const [subject, sign, color] = modes[job.mode];
+  return `<button type="button" class="job-offer" data-act="job/${job.id}" style="--skill:${color}">
+    <span class="job-image" aria-hidden="true">${jobArt(job)}<i>${sign}</i></span>
+    <span class="job-copy">${labels(job)}<strong>${roles[job.role]}</strong>
+      <span>${job.goal} ${subject.toLowerCase()} problems</span>
+      <b>${packName(job)}</b></span>
+    <span class="job-end"><span class="sr-only">Sign up within </span>${timer(job)}<span aria-hidden="true">›</span></span>
+  </button>`;
+}
+export function jobDetails(job, signup = true) {
+  const reward = job.mystery ? 'Surprise set' :
+    boosterTier(job.pack).name + ' booster';
+  return `<section class="job-detail" ${signup ? 'data-signup' : ''}>
+    <h2>${roles[job.role]}</h2>${labels(job)}
+    <p>Solve <b>${job.goal} ${modes[job.mode][0].toLowerCase()} problems</b>. Try again if you miss one!</p>
+    <div class="job-preview">${jobArt(job, true)}</div>
+    <h3>${packName(job)}</h3><p>${reward} · ${rules.collectorSize} cards</p>
+    <div class="job-deadline">Join within ${timer(job)}</div>
+    <small>Once you start, take all the time you need.</small>
+  </section>`;
+}
+
+function filterSelect(label, key, options, value) {
+  return `<label>${label}<select data-job-filter="${key}">${options.map(([id, name]) =>
+    `<option value="${id}" ${String(id) === String(value) ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
+}
+const indexed = values => values.map((name, i) => [i, name]);
+export function jobListings(s, u) {
+  const jobs = matchingJobs(s.settings.jobs.offers, u.jobFilters ?? {});
+  return jobs.length ? jobs.map(jobButton).join('') : `<div class="job-empty">
+    <h2>No matches yet</h2><p>New jobs arrive as the timers run out.</p>
+    <button type="button" data-act="job-reset">Show all jobs</button></div>`;
+}
+
+// Earned rewards are opened directly here, including unopened items from older saves.
+function rewards(s) {
+  if (!s.summons.length && !s.packs.length) return '';
+  const rounds = new Map();
+  for (const p of s.packs) rounds.set(p.id, (rounds.get(p.id) || 0) + 1);
+  const rows = [
+    ...s.summons.map((item, i) => ({ ...item, action: 'open-summon/' + i })),
+    ...Array.from(rounds, ([pack, left]) => ({ pack, left, action: 'open-earned/' + pack })),
+  ];
+  return `<section class="job-rewards" aria-label="Earned rewards"><h2>Ready to open</h2>
+    <div>${rows.map(({pack, product, left, action}) => {
+      const item = productFor(product || 'booster');
+      return `<button type="button" data-act="${escapeText(action)}">
+        <span class="prize-art">${prizeArt(item, pack)}</span>
+        <span>${escapeText(setById[pack].name)}<small>${product ? item.name : 'Practice pack'}${left > 1 ? ' · ' + left + ' left' : ''}</small>
+        <b>Open ${product ? rules.collectorSize : rules.packSize} cards ›</b></span></button>`;
+    }).join('')}</div></section>`;
+}
+export function jobBoard(s, u) {
+  const { from = 0, to = grades.length - 1, mode = '', difficulty = '' } = u.jobFilters ?? {};
+  const summary = [from || to !== grades.length - 1 ? from === to ? grades[from] : grades[from] + ' – ' + grades[to] : '',
+    mode && modes[mode][0], difficulties[difficulty]].filter(Boolean).join(' · ');
+  const active = s.session?.job;
+  const unfinished = s.reveal && s.reveal.phase !== 'results';
+  const resume = unfinished ? 'Finish opening' : active ? roles[active.role] + ' · ' + s.session.done + '/' + active.goal
+    : s.session || s.journey.run ? 'Finish your round' : '';
+  return `<header class="jobs-head">
+    ${navArt('jobs')}<div><h1>Jobs</h1><p>Pick a job. Earn a pack!</p></div>
+    <button type="button" data-act="energy" aria-label="Energy">⚡ <span data-bolt-count>${energyStatus(s.journey).bolts}/${maxEnergy}</span></button>
+  </header>
+  ${resume ? `<div class="job-resume"><button type="button" data-act="resume">${resume} <b>Resume ›</b></button>
+    ${active && !unfinished ? '<button type="button" data-act="job-leave">Leave</button>' : ''}</div>` : ''}
+  ${unfinished ? '' : rewards(s)}
+  <section class="job-tools">
+    <div><h2>Open jobs</h2><button type="button" data-act="job-filters" aria-expanded="${!!u.jobFiltersOpen}">${filterIcon} Filters</button></div>
+    ${u.jobFiltersOpen ? `<div class="job-filters">
+      ${filterSelect('From grade', 'from', indexed(grades), from)}
+      ${filterSelect('To grade', 'to', indexed(grades), to)}
+      ${filterSelect('Math skill', 'mode', [['','All skills'], ...skills.map(k => [k, modes[k][0]])], mode)}
+      ${filterSelect('Difficulty', 'difficulty', [['','All levels'], ...indexed(difficulties)], difficulty)}
+    </div>` : ''}
+    ${summary ? `<div class="job-summary">${summary}<button type="button" data-act="job-reset">Clear ×</button></div>` : ''}
+  </section>
+  <div class="job-list">${jobListings(s, u)}</div>
+  <div class="duo job-extras"><button type="button" data-act="challenges">Challenges</button><button type="button" data-act="achievements">Achievements</button></div>`;
+}

@@ -4,7 +4,7 @@ import { energyStatus, OutOfEnergy, refillMs } from '../public/Games/BoosterMath
 import { fresh, migrate, start, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { freeze, startRun, unfreeze } from '../public/Games/BoosterMath/sprint.mjs';
 
-test('gyms, Free Play and quests share ten starts without charging invalid starts or resumes', () => {
+test('gyms, Free Play and lessons share ten starts without charging invalid starts or resumes', () => {
   const s = migrate(fresh());
   const j = s.journey;
   const now = 5000;

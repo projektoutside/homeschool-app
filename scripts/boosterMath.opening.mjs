@@ -22,7 +22,7 @@ for (const engine of [chromium, webkit]) {
     };
     const read = () => page.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
     await page.goto(url.href);
-    await page.locator('[data-piece=stash]').waitFor();
+    await page.locator('[data-piece=jobs]').waitFor();
     await page.evaluate(async numbers => {
       const {transaction} = await import('./store.mjs');
       const {openSummon} = await import('./progress.mjs');

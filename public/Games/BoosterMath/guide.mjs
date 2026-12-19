@@ -23,14 +23,14 @@ const steps = [
     `What’s two plus three? Take your time here. In Level 1, get 4 out of 5 right in ${gymStage(1).seconds} seconds!`],
   ['combo', 'Keep the combo going!', 'Home',
     'Nice work! Fast answers build a combo. In timed games, misses cost seconds. Tap Home to take a break.'],
-  ['quests', 'Claim your reward', 'Claim',
-    'You earn points for solving problems. Check Quests for today’s goals, then tap Claim to get your prize!'],
-  ['ball', 'Summon a pack', 'Try a Poké Ball',
+  ['jobs', 'Choose a job', 'Jobs',
+    'Choose your grade and math skill with Filters. Sign up before the clock runs out, then take your time!'],
+  ['reward', 'Try a job!', 'Sign up',
+    'This job costs one energy bolt. Solve five addition problems to win this pack. A question mark means a surprise pack!'],
+  ['ball', 'Another way to get a pack', 'Try a Poké Ball',
     'Each ball gives one pack. Better balls can give rarer packs! Pick a practice ball for free.'],
-  ['prize', 'Your pack is ready!', 'Open Stash',
-    'Your pack goes in the Stash. Beat a gym leader for a mystery ball and a box of packs! Tap the chest.'],
-  ['stash', 'Pick a pack', 'Open pack',
-    'Your unopened packs wait here. Pick one to open it. An empty chest means you’ve opened them all!'],
+  ['open-job', 'Time to open', 'Open pack',
+    'Open your reward now, or find it later in Jobs under Ready to open.'],
   ['tear', 'Tear the top', 'Tear open',
     'Slide across the top to tear the wrapper, or tap to open it!'],
   ['flip', 'What’s inside?', 'Flip card',
@@ -50,7 +50,7 @@ const steps = [
   ['ready', 'You’re ready!', 'Let’s play',
     'Tap your name for your profile. In Settings, change your sound or replay this guide. Ready to play for real?'],
 ];
-const chapters = [['Gym', 'play'], ['Prizes', 'quests'], ['Cards', 'flip'], ['Desk', 'shop']]
+const chapters = [['Gym', 'play'], ['Jobs', 'jobs'], ['Cards', 'flip'], ['Desk', 'shop']]
   .map(([name, id]) => [name, steps.findIndex(step => step[0] === id)]);
 const key = saveKey('guide');
 const guide = document.getElementById('guide');
@@ -103,9 +103,9 @@ function illustration(id) {
     case 'leo': return hero + '<b class="sign">Master Leo</b>';
     case 'path': return '<span class="trail"><b>1</b><b>2</b><b>3</b><b>…</b><b>7</b></span>';
     case 'combo': return '<span class="combo-example">2× combo!<i></i></span>' + icon('home');
-    case 'quests': return shortcut('quests') + '<b class="sign">✓ Goal met</b>';
-    case 'prize': return pack() + shortcut('stash');
-    case 'stash': return pack();
+    case 'jobs': return shortcut('jobs');
+    case 'reward': return pack() + '<b class="sign">5 sums · ⚡ 1</b>';
+    case 'open-job': return pack();
     case 'tear': return pack() + '<span class="practice-seam">‹ · · · · · · ›</span>';
     case 'flip': return '<img class="practice-back" src="art/card-back.png" alt="">';
     case 'binder': return sample + shortcut('binder');

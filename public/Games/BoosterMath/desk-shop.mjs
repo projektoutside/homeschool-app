@@ -140,7 +140,7 @@ export function shopView(page, layout, set, photo, j) {
     default:
       title = 'Poke Shop';
       tiles = categories(set);
-      extra = '<div class="duo shop-more"><button type="button" data-act="quests">Earn points</button><button type="button" data-act="market">More prizes ›</button></div>';
+      extra = '<div class="duo shop-more"><button type="button" data-act="jobs">Earn points</button><button type="button" data-act="market">More prizes ›</button></div>';
   }
   return `<div class="shop-header">
     ${page ? '<button type="button" data-desk="shop-back" aria-label="Back to shop">‹</button>' : ''}

@@ -1,3 +1,4 @@
+import { problemLimit } from './jobs.mjs';
 import { modes, levels } from './catalog.mjs';
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 export function fraction(n, d) {
@@ -6,9 +7,9 @@ export function fraction(n, d) {
 }
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export function currentQuestion(round) {
-  return question(round.mode, round.depth, round.seed, round.warmup === true);
+  return question(round.mode, round.depth, round.seed, round.warmup === true, round.job);
 }
-export function question(mode, depth, seed, warmup = false) {
+export function question(mode, depth, seed, warmup = false, job) {
   if (!Object.hasOwn(modes, mode) || !levels[depth] || !Number.isInteger(seed))
     throw Error('Invalid lesson');
   let word = seed >>> 0;
@@ -17,8 +18,9 @@ export function question(mode, depth, seed, warmup = false) {
     return min + Math.floor((word / 4294967296) * (max - min + 1));
   };
   const gentle = depth === 0 && warmup;
-  const limit = gentle ? 5 : [10, 20, 50, 100, 250][depth],
-    table = gentle ? 2 : [3, 5, 10, 12, 20][depth];
+  const cap = job && problemLimit(job);
+  const limit = cap || (gentle ? 5 : [10, 20, 50, 100, 250][depth]),
+    table = cap || (gentle ? 2 : [3, 5, 10, 12, 20][depth]);
   const ops = ['add', 'sub', 'mul', 'div'];
   const kind =
     mode === 'mixed'
@@ -34,6 +36,12 @@ export function question(mode, depth, seed, warmup = false) {
     explanation,
     model = [],
     den = 1;
+  if (job && (kind === 'add' || kind === 'sub')) {
+    const total = rand(Math.ceil(limit / 2), limit);
+    const minimum = total > 5 ? 1 : 0;
+    a = kind === 'add' ? rand(minimum, total - minimum) : total;
+    b = total - a;
+  }
   switch (kind) {
     case 'add':
       value = a + b;
@@ -42,23 +50,23 @@ export function question(mode, depth, seed, warmup = false) {
       model = [a, b];
       break;
     case 'sub':
-      b = rand(0, a);
+      b = rand(job && a > 5 ? 1 : 0, a);
       value = a - b;
       expression = a + ' − ' + b;
       hint = 'Start at ' + a + ' and take away ' + b + '.';
       model = [a, -b];
       break;
     case 'mul':
-      a = rand(1, table);
-      b = rand(1, table);
+      a = rand(job && table > 3 ? 2 : 1, table);
+      b = rand(job ? Math.ceil(table / 2) : 1, table);
       value = a * b;
       expression = a + ' × ' + b;
       hint = 'Make ' + a + ' equal groups of ' + b + '.';
       model = Array(a).fill(b);
       break;
     case 'div':
-      b = rand(1, table);
-      value = rand(1, table);
+      b = rand(job ? 2 : 1, table);
+      value = rand(job ? Math.ceil(table / 2) : 1, table);
       a = b * value;
       expression = a + ' ÷ ' + b;
       hint = 'Share ' + a + ' pieces equally among ' + b + ' groups.';

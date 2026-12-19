@@ -50,7 +50,7 @@ function scene(ball, item, resume, tier, show) {
       <h2>${escapeText(setById[item.pack].name)}</h2>
       <p><b>${tier.name}</b> · 1 booster pack</p>
       <div>
-        <button type="button" value="keep">Keep in Stash</button>
+        <button type="button" value="keep">Save in Jobs</button>
         <button type="button" value="open" class="gold">${resume ? 'Resume opening' : 'Open pack'}</button>
       </div>
     </section>`;

@@ -12,7 +12,6 @@ import {
   mysteryBalls,
   mysteryBallFor,
   guaranteed,
-  weekly,
   goods,
   shop,
   sets,
@@ -351,11 +350,11 @@ function gymPrize(s, prize) {
   if (!prize) return '';
   const product = productFor(prize.product);
   const name = escapeText(setById[prize.pack].name);
-  const stored = s.summons.some(p => p.pack === prize.pack && p.product === prize.product);
+  const stored = s.summons.findIndex(p => p.pack === prize.pack && p.product === prize.product);
   const label = `<span><b>${product.name}</b><small>${name} · ${product.count} packs</small></span>`;
   const content = `<span class="prize-art">${prizeArt(product, prize.pack)}</span>` + label;
-  return stored
-    ? button(content + '<strong>Stash ›</strong>', 'stash', 'gym-prize')
+  return stored >= 0
+    ? button(content + '<strong>Open ›</strong>', 'open-summon/' + stored, 'gym-prize')
     : `<div class="gym-prize">${content}<strong>Opened</strong></div>`;
 }
 function finish(s, u) {
@@ -396,8 +395,7 @@ function finish(s, u) {
     ${gymPrize(s, v.prize)}
     ${notes.length ? `<div class="round-medals">${notes.map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
     <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold')
-      : nextMap ? button('Next Map', 'gym-map/' + (stage.map + 1), 'gold') : ''}${v.gymLevel === levelsPerMap && s.daily.leo === 'ready'
-      ? button('Claim daily bundle', 'quests', 'gold') : ''}${passed
+      : nextMap ? button('Next Map', 'gym-map/' + (stage.map + 1), 'gold') : ''}${passed
       ? button('Gym Map', 'gym', next || nextMap ? '' : 'gold') + button('Replay', 'retry-run')
       : button('Play Again', 'retry-run', 'gold') + (stage ? button('Gym Map', 'gym') : button('Change Challenge', 'choose'))}${button('Home', 'home')}</div>`,
     stage ? 'finish gym-finish' + gymMaps[stage.map].theme : 'finish',
@@ -422,7 +420,7 @@ export function odds(j) {
   return `<h2>Mystery ball odds</h2><p>Beat the leader on the last level of any gym to win a Mystery Ball and a special prize. Rematches count too!</p>
    ${ballRow('odds', (b) => b.weight / 100 + '%')}
    ${packOdds(j)}
-   <h2>Gym prizes</h2><p>Your prize goes straight to your Stash. All packs inside share one random set.</p>
+   <h2>Gym prizes</h2><p>Open your prize after the win or later in Jobs. All packs inside share one random set.</p>
    <div class="run-data">${gymPrizes.map(({product, chance}) => info(product.name, chance + '%')).join('')}</div>
    <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>
    <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
@@ -471,10 +469,6 @@ function vault(s, u) {
     ${button('Trophies & records', 'journey')}${button('Point shop', 'market')}`,
   );
 }
-export function weeklyView(s) {
-  const w = s.journey.week;
-  return `<h2>This week</h2>${weekly.map(([id, label, goal]) => `<div class="quest-week">${progressLine(label, '', w[id], goal)}${button(w.claimed.includes(id) ? 'Claimed' : '+' + pace.weeklyPoints + ' pts', 'week/' + id, '', w[id] < goal || w.claimed.includes(id) ? 'disabled' : '')}</div>`).join('')}`;
-}
 function journey(s) {
   const j = s.journey,
     next = Math.min(...guaranteed.map(([step]) => step - (j.rounds % step)));
@@ -497,14 +491,14 @@ function journey(s) {
       .join('')}</div>
     <h2>Badges · +${rules.badgePoints} points</h2>
     ${badges.map(([id, name, desc, total, count]) => progressLine((j.awards.includes(id) ? '★ ' : '') + name, desc, count(s), total)).join('')}
-    ${button('Daily & weekly quests', 'quests')}${button('Point shop', 'market')}`,
+    ${button('Jobs', 'jobs')}${button('Point shop', 'market')}`,
   );
 }
 function store(s) {
   const j = s.journey;
   return page(
     top('Shop', 'shop', 'Point shop', lootButton()) +
-      `<div class="wallet"><b>★ ${j.points.toLocaleString('en-US')} points</b>${button('My packs · ' + s.packs.length, 'packs')}</div>
+      `<div class="wallet"><b>★ ${j.points.toLocaleString('en-US')} points</b>${button('Jobs', 'jobs')}</div>
     <div class="goods-grid"><article>
       <div class="goods-art">${productArt(productFor('booster'), boosterTiers[0].sets[0])}</div>
       <h2>Card Packs</h2><small>Green cash + points</small>

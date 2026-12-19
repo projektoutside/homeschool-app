@@ -46,11 +46,12 @@ import {
   sellCard,
   reviewSale,
   confirmSale,
-  claimQuest,
-  localDay,
+  acceptJob,
   fresh,
   migrate,
 } from './progress.mjs';
+import { refreshBoard, grades } from './jobs.mjs';
+import { jobDetails, jobListings, tickClocks } from './job-view.mjs';
 import { transaction } from './store.mjs';
 import {
   navigation,
@@ -77,7 +78,7 @@ import {
 import { bindPageGestures, turnPage, animatePlacement } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
 import { showGuide, guidePrompt } from './guide.mjs';
-import { setUpRoom, showStash, updateDeskInventory } from './desk.mjs';
+import { setUpRoom, updateDeskInventory } from './desk.mjs';
 import { playSummon } from './summon.mjs';
 import { bindOpening } from './pack-opening.mjs';
 import { presentCard, presentPack, readyCard } from './card-reveal.mjs';
@@ -103,11 +104,9 @@ const u = {
 
   pace: 120,
   stage: null,
-  selecting: false,
 };
 const adventure=adventureController({u,main,read:()=>state,change,draw,route,run,resume,modal,notify,
   asleep:()=>document.hidden || hostPaused});
-// Do not ask older tabs that predate the stash field to revalidate this save.
 const channel =
   typeof BroadcastChannel === 'function'
     ? new BroadcastChannel(saveKey('changes'))
@@ -120,7 +119,7 @@ function notify(text) {
 let refillTimer;
 function refreshEnergy() {
   clearTimeout(refillTimer);
-  const meter = main.querySelector('.desk-energy');
+  const meter = main.querySelector('.desk-energy, .jobs-head [data-act=energy]');
   const popup = dialog.open && dialog.querySelector('.energy-info');
   if ((!meter && !popup) || document.hidden || hostPaused) return;
   const { bolts, wait } = energyStatus(state.journey);
@@ -130,7 +129,8 @@ function refreshEnergy() {
   if (meter) {
     meter.setAttribute('aria-label', 'Energy ' + count + (wait ? ' · Next bolt in ' + time : ' · Full'));
     meter.querySelector('[data-bolt-count]').textContent = count;
-    meter.querySelector('[data-refill]').textContent = wait ? time : '';
+    const timer = meter.querySelector('[data-refill]');
+    if (timer) timer.textContent = wait ? time : '';
   }
   if (popup) {
     popup.querySelector('h2').textContent = bolts ? 'Energy' : 'Out of energy';
@@ -166,6 +166,16 @@ function scheduleAdvance() {
     else run('advance/' + r.seed);
   }, 1250);
 }
+let jobTimer;
+function updateJobs() {
+  clearTimeout(jobTimer);
+  if (u.page !== 'jobs' || hostPaused || document.hidden) return;
+  const now = Date.now();
+  tickClocks(main, now);
+  if (dialog.open) tickClocks(dialog, now);
+  if (!busy && state.settings.jobs.offers.some(job => job.expires <= now)) run('job-refresh');
+  jobTimer = setTimeout(updateJobs, 1000 - now % 1000);
+}
 function draw() {
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
   if (
@@ -182,7 +192,7 @@ function draw() {
   root.dataset.quality = state.settings.quality;
   root.dataset.holo = state.settings.holo;
   root.dataset.contrast = state.settings.contrast;
-  $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, state);
+  $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
   const stream = main.querySelector('.card-stream');
   if (stream) bindCollection(stream, state, u);
@@ -200,6 +210,7 @@ function draw() {
   });
   if (u.page === 'home') guidePrompt(main.querySelector('collector-desk'));
   refreshEnergy();
+  updateJobs();
   if (u.guidedStart) {
     const target = {campus:'[data-subject=math] .campus-sign',
       leaders:'[data-act="gym-map/0"]', gym:'.gym-node.current'}[u.page];
@@ -255,8 +266,9 @@ async function persist(edit) {
   state = r.state;
   if (r.conflict) {
     if(dialog.open)dialog.close();
-    resume();
-    notify('Progress changed in another tab. Your latest round is ready.');
+    if (u.page === 'jobs') draw();
+    else resume();
+    notify('Progress changed in another tab. Your latest save is ready.');
     throw Error('conflict');
   }
   channel?.postMessage('updated');
@@ -291,7 +303,6 @@ function begin(style, mode = 'add') {
       style,
       mode,
       stage: null,
-      selecting: false,
       depth: state.settings.difficulty,
     });
     route('modes');
@@ -444,6 +455,12 @@ async function chooseSet(id) {
   resetAlbum();
   draw();
 }
+function showReward(reward) {
+  cleanHelp();
+  u.reward = reward;
+  cue('badge');
+  route('unlocked');
+}
 function cleanHelp() {
   Object.assign(u, {
     hint: false,
@@ -461,7 +478,7 @@ const pages = [
   'prints',
   'collection',
   'map',
-  'quests',
+  'jobs',
   'profile',
   'dashboard',
   'achievements',
@@ -512,13 +529,13 @@ async function act(action, button) {
     const preview = pack ? packCheckout(item, j, hasCards) : rewardPreview(item,j);
     const label = enough
       ? pack ? 'Buy for ' + packPrice(item) : 'Buy for ★ ' + item.cost.toLocaleString('en-US')
-      : needsCash ? (hasCards ? 'Sell cards in Binder' : 'Get cards') : 'Earn points in Quests';
+      : needsCash ? (hasCards ? 'Sell cards in Binder' : 'Get cards') : 'Earn points in Jobs';
     modal(preview, async () => {
       const desk = main.querySelector('collector-desk');
       if (desk?.shop.open) desk.shop.close();
       if (!enough) {
         if (needsCash) return hasCards ? openBinder('all') : act('home');
-        return act('quests');
+        return act('jobs');
       }
       if (!await change(s => buyReward(s,arg))) {
         draw();
@@ -532,7 +549,10 @@ async function act(action, button) {
       } else if (item.kind === 'ball') {
         notify('+1 ' + item.name + ' on your desk!');
       } else {
-        notify(setById[arg].name + ' saved to your Stash!');
+        modal('<h2>Pack purchased!</h2><p>Open your pack now or later in Jobs.</p>', () => {
+          const index = state.summons.findIndex(p => p.pack === arg && p.product === 'booster');
+          return index >= 0 ? act('open-summon/' + index) : act('jobs');
+        }, 'Open pack');
       }
     }, label);
     return;
@@ -554,10 +574,8 @@ async function act(action, button) {
         }
       }
     }
-    if (key === 'quests') {
-      if (state.daily.date !== localDay()) await sync();
-      u.weekly = false;
-    }
+    if (key === 'jobs' && state.settings.jobs.offers.some(job => job.expires <= Date.now()))
+      await change(s => refreshBoard(s.settings.jobs));
     if (key === 'products' && u.page !== 'product') {
       u.shopShelf = u.page === 'home' || u.page === 'market';
       u.showShelf = false;
@@ -759,14 +777,7 @@ async function act(action, button) {
       });
       break;
     }
-    case 'stash':
-      if (u.page !== 'home') route('home');
-      showStash(state);
-      break;
-    case 'stash-page':
-      showStash(state, n);
-      break;
-    case 'stash-open':
+    case 'open-earned':
     case 'open-summon':
       if (state.reveal && state.reveal.phase !== 'results') {
         resume();
@@ -775,7 +786,7 @@ async function act(action, button) {
       }
       await openWithPrices((s, prices) => {
         if (s.reveal?.phase === 'results') s.reveal = null;
-        if (key === 'stash-open') openPack(s, arg, Math.random, photoIds, prices);
+        if (key === 'open-earned') openPack(s, arg, Math.random, photoIds, prices);
         else openSummon(s, n, Math.random, photoIds, prices);
       });
       resume();
@@ -912,9 +923,6 @@ async function act(action, button) {
       u.photo = u.card;
       route('prints');
       break;
-    case 'saved-pack':
-      await chooseSet(state.packs.find((p) => p.id !== state.selected).id);
-      break;
     case 'subject':
       if (arg !== 'math') return modal(subjectPreview(arg));
       u.practice = false;
@@ -968,8 +976,7 @@ async function act(action, button) {
       if (u.style === 'practice') {
         await launch();
       } else {
-        u.selecting = true;
-        route('packs');
+        route('round-setup');
       }
       break;
     case 'browse-pack':
@@ -1012,10 +1019,6 @@ async function act(action, button) {
       await openWithPrices((s, prices) => openProduct(s, arg, Math.random, photoIds, prices));
       resume();
       break;
-    case 'packs':
-      u.selecting = false;
-      route('packs');
-      break;
     case 'prev-pack':
     case 'next-pack': {
       const list = sets.filter(
@@ -1029,9 +1032,6 @@ async function act(action, button) {
       );
       break;
     }
-    case 'earn':
-      begin('learn');
-      break;
     case 'start':
       cleanHelp();
       await launch();
@@ -1050,7 +1050,13 @@ async function act(action, button) {
       const r = state.session;
       if (!r || r.seed !== Number(button.dataset.seed)) break;
       const q = currentQuestion(r);
-      const correct = await change((s) => answer(s, q.seed, q.options[n]));
+      const { correct, reward } = await change(s => {
+        const correct = answer(s, q.seed, q.options[n]);
+        // A job pays on the last answer, even if the player leaves immediately.
+        const finished = correct && s.session.job && s.session.done === s.session.goal;
+        return { correct, reward: finished ? advance(s) : undefined };
+      });
+      if (reward) return showReward(reward);
       cue(correct ? 'correct' : 'retry');
       draw();
       (
@@ -1070,12 +1076,9 @@ async function act(action, button) {
       const reward = await change((s) =>
         s.session?.seed === n ? advance(s) : undefined,
       );
+      if (reward) return showReward(reward);
       cleanHelp();
-      if (reward) {
-        u.reward = reward;
-        cue('badge');
-        route('unlocked');
-      } else route('round');
+      route('round');
       break;
     }
     case 'hint':
@@ -1086,10 +1089,13 @@ async function act(action, button) {
       draw();
       if (u[key]) main.lastElementChild?.scrollIntoView({ block: 'nearest' });
       break;
-    case 'bank-open':
-      await takePack(state.selected);
-      break;
     case 'reward-open':
+      if (u.page !== 'unlocked' || !u.reward) break;
+      if (u.reward.style === 'job') {
+        const index = state.summons.findIndex(p => p.pack === u.reward.pack && p.product === 'booster');
+        if (index < 0) return route('jobs');
+        return act('open-summon/' + index);
+      }
       await takePack(u.reward.pack);
       break;
     case 'tear':
@@ -1196,33 +1202,58 @@ async function act(action, button) {
       await launch();
       break;
     }
-    case 'quest-tab':
-      u.weekly = arg === 'week';
-      draw();
+    case 'job-refresh': {
+      if (u.page !== 'jobs') break;
+      await change(s => refreshBoard(s.settings.jobs));
+      const list = main.querySelector('.job-list');
+      if (list) {
+        const focused = list.contains(document.activeElement) && document.activeElement.dataset.act;
+        list.innerHTML = jobListings(state, u);
+        if (focused) (list.querySelector('[data-act="' + CSS.escape(focused) + '"]') ||
+          list.querySelector('button'))?.focus({ preventScroll: true });
+      }
       break;
-    case 'quest-play':
-      if (u.page !== 'quests' || !['solved','add','sub'].includes(arg)) break;
-      if (state.session || state.journey.run || (state.reveal && state.reveal.phase !== 'results')) {
-        resume();
+    }
+    case 'job-filters':
+    case 'job-reset':
+      if (u.page !== 'jobs') break;
+      if (key === 'job-reset') u.jobFilters = {};
+      else u.jobFiltersOpen = !u.jobFiltersOpen;
+      draw();
+      main.querySelector('[data-act=job-filters]')?.focus({ preventScroll: true });
+      break;
+    case 'job-leave': {
+      const id = state.session?.job?.id;
+      if (u.page !== 'jobs' || !id) break;
+      modal('<h2>Leave this job?</h2><p>You’ll keep your points, but lose this job and its reward. Your energy won’t be refunded.</p>',
+        async () => {
+          await change(s => { if (s.session?.job?.id === id) s.session = null; });
+          cleanHelp();
+          draw();
+        }, 'Leave job');
+      break;
+    }
+    case 'job': {
+      if (u.page !== 'jobs') break;
+      const job = state.settings.jobs.offers.find(item => item.id === n);
+      if (!job || job.expires <= Date.now()) {
+        notify('This job closed. Pick a new one!');
+        return act('job-refresh');
+      }
+      const ongoing = state.session || state.journey.run || (state.reveal && state.reveal.phase !== 'results');
+      if (ongoing) {
+        modal(jobDetails(job, false) + '<p>Finish your current activity before starting another job.</p>', resume, 'Resume');
         break;
       }
-      await change(s => {
-        if (s.reveal?.phase === 'results') s.reveal = null;
-        start(s, {mode: arg === 'sub' ? 'sub' : 'add', depth:0, pack:s.selected});
-      });
-      cleanHelp();
-      resume();
-      break;
-    case 'claim': {
-      const reward = await change((s) => claimQuest(s, arg));
-      draw();
-      if (reward) {
-        cue('badge');
-        if (arg === 'leo') {
-          const prize = productFor(reward.product);
-          notify(prize.name + ' · ' + prize.count + ' packs saved to Stash!');
-        } else notify('+' + rules.questPoints + ' points');
-      }
+      modal(jobDetails(job), async () => {
+        const started = await change(s => acceptJob(s, n));
+        if (!started) {
+          notify('This job is no longer available.');
+          return act('jobs');
+        }
+        cleanHelp();
+        resume();
+      }, 'Sign up · ⚡ 1');
       break;
     }
     case 'avatar':
@@ -1293,9 +1324,9 @@ async function run(action, button) {
   $('shell').setAttribute('aria-busy', 'true');
   try {
     const key = action.split('/')[0];
-    if (!['advance','finish-tear','settle','skip-loot'].includes(key)) unlock();
+    if (!['advance','finish-tear','settle','skip-loot','job-refresh'].includes(key)) unlock();
     if (
-      !['answer', 'flip', 'tear', 'claim', 'advance', 'finish-tear','pick','settle','skip-loot'].includes(
+      !['answer', 'flip', 'tear', 'job-refresh', 'advance', 'finish-tear','pick','settle','skip-loot'].includes(
         key,
       )
     )
@@ -1335,6 +1366,18 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target,
     id = el.dataset.field;
+  if (el.dataset.jobFilter && u.page === 'jobs') {
+    const key = el.dataset.jobFilter;
+    const filters = u.jobFilters ??= {};
+    if (key === 'from' || key === 'to') {
+      filters[key] = Number(el.value);
+      if ((filters.from ?? 0) > (filters.to ?? grades.length - 1))
+        filters[key === 'from' ? 'to' : 'from'] = filters[key];
+    } else filters[key] = el.value;
+    draw();
+    main.querySelector('[data-job-filter="' + key + '"]')?.focus({ preventScroll: true });
+    return;
+  }
   if (el.id === 'import') {
     try {
       const file = el.files[0];
@@ -1488,9 +1531,10 @@ document.addEventListener('visibilitychange', () => {
   if(document.hidden) adventure.pause();
   else retryCardImages();
   refreshEnergy();
-  if (state) scheduleAdvance();
+  if (state) { updateJobs(); scheduleAdvance(); }
 });
 window.addEventListener('pageshow', refreshEnergy);
+window.addEventListener('pageshow', updateJobs);
 window.addEventListener('online', retryCardImages);
 window.addEventListener('pagehide',adventure.pause);
 window.addEventListener('booster-wall-changed',()=>{
@@ -1530,11 +1574,11 @@ window.addEventListener('message', (e) => {
     main.querySelector('collector-desk')?.interruptDrag();
     adventure.pause();
   }
-  if (state) scheduleAdvance();
+  if (state) { updateJobs(); scheduleAdvance(); }
 });
 dialog.addEventListener('close', () => {
   refreshEnergy();
-  if (state) scheduleAdvance();
+  if (state) { updateJobs(); scheduleAdvance(); }
 });
 function useOfflineLibrary() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return false;

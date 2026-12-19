@@ -22,10 +22,10 @@ for (const engine of [chromium, webkit]) {
     const style = p.locator('[data-window=style]');
     const shop = p.locator('[data-window=shop][open]');
     const category = name => shop.getByRole('button', {name, exact:true}).tap();
-    const routes = {shop:'products', quests:'quests',
+    const routes = {shop:'products', jobs:'jobs',
       binder:'my-binder', play:'campus', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
-    const locked = [...Object.keys(routes), 'stash', ...counters];
+    const locked = [...Object.keys(routes), ...counters];
     const props = ['mat','plant','lamp','pencils','stack','figure'];
     const buttonBounds = () => Promise.all(locked.map(id => piece(id).boundingBox()));
     const wallpaper = id => p.locator('.room-backdrop[data-wall="' + id + '"]').waitFor();
@@ -66,8 +66,8 @@ for (const engine of [chromium, webkit]) {
     await p.reload();
     await home();
     assert.equal(await piece('rewards').count(), 0);
-    assert.equal(await p.getByRole('button', {name:'Stash', exact:true}).count(), 1);
-    assert.equal(await p.locator('.room-piece.shortcut').count(), 6);
+    assert.equal(await p.getByRole('button', {name:/^(Stash|Quests|Packs)$/}).count(), 0);
+    assert.equal(await p.locator('.room-piece.shortcut').count(), 5);
     for (const [width,height] of sizes) {
       await p.setViewportSize({width,height});
       await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -105,11 +105,7 @@ for (const engine of [chromium, webkit]) {
       assert.ok(row.every(r => r.y + r.height < dock.y), 'buttons clear the bottom controls');
       const points = await p.locator('.desk-points').boundingBox();
       assert.ok(points.y + points.height <= (await piece('shop').boundingBox()).y, 'points above shop');
-      const chest = await piece('stash').boundingBox();
-      const store = await piece('shop').boundingBox();
-      assert.ok(chest.x + chest.width / 2 < width / 2, 'single Stash on the left');
-      if (height >= 520 || width / height <= 1.25)
-        assert.ok(chest.y >= store.y + store.height, 'chest below the shop');
+      await piece('jobs').tap({trial:true});
       await piece('shop').tap();
       assert.deepEqual(await shop.locator('.shop-name').allTextContents(), ['Props', 'Wallpaper', 'Poke Balls', 'Card Packs']);
       assert.ok(await shop.evaluate(d => d.scrollWidth <= d.clientWidth + 1 && d.scrollHeight <= d.clientHeight + 1), 'shop fits ' + width);
@@ -190,10 +186,9 @@ for (const engine of [chromium, webkit]) {
     await p.waitForFunction(() => [...document.querySelectorAll('.prop-fx')].every(el => !el.getAnimations().length));
     assert.equal(await roomSave(), beforeTaps, 'props must not change the room');
     await p.emulateMedia({reducedMotion:'reduce'});
-    await piece('stash').tap();
-    assert.equal(await p.locator('dialog[open] .summon-list').innerText(), '');
-    assert.equal(await p.locator('dialog[open] button').count(), 1);
-    await desk('close');
+    await piece('jobs').tap();
+    assert.equal(await p.locator('.job-rewards').count(), 0);
+    await p.locator('#nav [data-act=home]').tap();
     await piece('shop').tap();
     await category('Props');
     await desk('showcase');
@@ -237,10 +232,6 @@ for (const engine of [chromium, webkit]) {
     await drag('lamp', 185, 422);
     await piece('lamp').press('Shift+ArrowRight');
     assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'nudge');
-    await piece('stash').tap();
-    await p.locator('dialog[open] .summon-list button').first().waitFor();
-    await desk('close');
-    assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'keep draft after stash');
     for (const [id, page] of Object.entries(routes)) {
       await piece(id).tap();
       if (id === 'shop') await category('Card Packs');
@@ -274,7 +265,7 @@ for (const engine of [chromium, webkit]) {
       await p.screenshot({path: process.env.BOOSTER_QA + '/custom-' + engine.name() + '.jpg'});
     await p.setViewportSize({width:844,height:390});
     await p.waitForFunction(() => document.querySelector('[data-piece=lamp]').getBoundingClientRect().x > 350);
-    for (const id of ['shop','quests','stash','binder','play','dex']) {
+    for (const id of ['shop','jobs','binder','play','dex']) {
       await piece(id).tap({trial:true});
     }
     await p.setViewportSize({width:390,height:844});

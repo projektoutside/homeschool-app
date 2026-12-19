@@ -2,7 +2,6 @@ import { validEnergy } from './energy.mjs';
 import {
   gymStage,
   gymLevels,
-  levelsPerMap,
   gymOpen,
   wonGymMaster,
   mysteryBalls,
@@ -13,7 +12,6 @@ import {
   trophies,
   byId,
   badges,
-  weekly,
   pace,
   guaranteed,
   secretEvery,
@@ -31,6 +29,7 @@ export function weekKey(now = new Date()) {
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   return [start.getFullYear(), start.getMonth() + 1, start.getDate()].join('-');
 }
+// Retain the empty weekly record for older offline saves.
 function week(key) {
   return { key, solved: 0, rounds: 0, streak: 0, claimed: [] };
 }
@@ -69,18 +68,6 @@ export function newJourney(points = 0, { legacy = false } = {}) {
 export function creditPoints(j, amount) {
   j.lifetimePoints = Math.max(j.lifetimePoints, j.points) + amount;
   j.points += amount;
-}
-export function updateWeek(j, key = weekKey()) {
-  if (j.week.key !== key) j.week = week(key);
-}
-export function claimWeek(j, id) {
-  updateWeek(j);
-  const goal = weekly.find(([key]) => key === id);
-  if (!goal || j.week[id] < goal[2] || j.week.claimed.includes(id))
-    return false;
-  j.week.claimed.push(id);
-  creditPoints(j, pace.weeklyPoints);
-  return true;
 }
 function randomBelow(limit) {
   const bound = 4294967296 - (4294967296 % limit);
@@ -191,7 +178,7 @@ export function buyReward(s, id, random = randomBelow) {
     bought[id] = (bought[id] ?? 0) + 1;
   } else {
     j.cashCents -= item.cashCents;
-    stashProduct(s, id, productFor('booster'));
+    addReward(s, id, productFor('booster'));
   }
   j.points -= item.cost;
   return true;
@@ -219,9 +206,6 @@ function grant(s, score, random) {
   j.draws = drawCounts(j);
   j.rounds++;
   creditPoints(j, score.points);
-  j.week.solved += score.correct;
-  j.week.rounds++;
-  j.week.streak = Math.max(j.week.streak, score.best);
   j.bestCombo = Math.max(j.bestCombo, score.best);
   if (score.perfect) j.perfects++;
   let drop = null;
@@ -251,7 +235,7 @@ export function lessonReward(s, lesson) {
   return result;
 }
 // Merge only identical products from the same print set. The newest comes first.
-export function stashProduct(s, pack, product) {
+export function addReward(s, pack, product) {
   const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id);
   const item = index < 0
     ? { product: product.id, pack, left: 0 }
@@ -263,7 +247,7 @@ export function stashProduct(s, pack, product) {
 export function awardGymPrize(s, random = randomBelow) {
   const { product } = prizeAt(gymPrizes, random(100));
   const pack = boosterSets[random(boosterSets.length)];
-  stashProduct(s, pack, product);
+  addReward(s, pack, product);
   return { product: product.id, pack };
 }
 export function validGymPrize(prize) {
@@ -301,7 +285,6 @@ export function finishRun(s, seed, now, random = randomBelow) {
   s.solved += score.correct;
   s.streak =
     (score.correct === score.count ? s.streak : 0) + score.correctStreak;
-  s.daily.solved += score.correct;
   // The dashboard's history uses one record for each completed fact.
   score.outcomes.forEach((first, index) => {
     const mode = operationFor(r, index);
@@ -310,7 +293,6 @@ export function finishRun(s, seed, now, random = randomBelow) {
     if (first) {
       stats.solved++;
       stats.first++;
-      if (mode === 'add' || mode === 'sub') s.daily[mode]++;
     }
     s.history.push({ mode, first, date: s.daily.date });
   });
@@ -329,7 +311,6 @@ export function finishRun(s, seed, now, random = randomBelow) {
   creditPoints(j, score.correct * (r.style === 'timed' ? pace.timedBonus : pace.practiceBonus));
   if (loot.drop) {
     loot.prize = awardGymPrize(s, random);
-    if (r.gymLevel === levelsPerMap) s.daily.leo ??= 'ready';
   } else if (score.correct >= 5) {
     s.packs.push({ id: s.selected, xp: 0 });
   }
@@ -466,8 +447,8 @@ export function validJourney(j) {
     obj(j.week) &&
     typeof j.week.key === 'string' &&
     /^\d{4}-\d{1,2}-\d{1,2}$/.test(j.week.key) &&
-    weekly.every(([id]) => amount(j.week[id])) &&
-    list(j.week.claimed, (key) => weekly.some(([id]) => key === id)) &&
+    ['solved','rounds','streak'].every(id => amount(j.week[id])) &&
+    list(j.week.claimed, (key) => ['solved','rounds','streak'].includes(key)) &&
     (j.run === null || (validRun(j.run) &&
       (!j.run.gymLevel || gymOpen(j, j.run.gymLevel)))) &&
     (j.last === null || validReceipt(j.last, j)) &&

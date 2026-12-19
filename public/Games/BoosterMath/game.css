@@ -181,7 +181,7 @@ main:focus {
 }
 #nav {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 3px 5px calc(3px + env(safe-area-inset-bottom));
   border-top: 1px solid #8794ad77;
   background: #0c1037f7;
@@ -1295,7 +1295,7 @@ dialog form,
   }
   #shell:is(
       [data-page='round'],
-      [data-page='packs'],
+      [data-page='round-setup'],
       [data-page='unlocked']
     )
     main {
@@ -1307,7 +1307,7 @@ dialog form,
   }
   #shell:is(
       [data-page='round'],
-      [data-page='packs'],
+      [data-page='round-setup'],
       [data-page='unlocked']
     )
     main
@@ -1316,7 +1316,7 @@ dialog form,
   }
   #shell:is(
       [data-page='round'],
-      [data-page='packs'],
+      [data-page='round-setup'],
       [data-page='unlocked']
     )
     main
@@ -1427,7 +1427,7 @@ dialog form,
   overflow-wrap: anywhere;
 }
 @media (max-height: 700px) and (orientation: portrait) {
-  #shell[data-page='packs'] main {
+  #shell[data-page='round-setup'] main {
     gap: 7px;
     padding-block: 8px;
   }

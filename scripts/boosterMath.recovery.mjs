@@ -64,17 +64,17 @@ try {
   });
   await click(p, 'confirm');
   await peer.goto(url);
-  await Promise.all([click(p, 'quests'), click(peer, 'quests')]);
-  await Promise.all([click(p, 'achievements'), click(peer, 'achievements')]);
-  await Promise.all([click(p, 'packs'), click(peer, 'packs')]);
+  for (const action of ['jobs', 'challenges', 'challenge/ten', 'mode/add', 'depth/0'])
+    await Promise.all([click(p, action), click(peer, action)]);
   await drag(p, p.locator('.carousel'), false);
   await p.waitForFunction(
     () => document.querySelector('[data-field=selected]').value !== 'base1',
   );
   await click(p, 'next-pack');
+  await Promise.all([click(p, 'jobs'), click(peer, 'jobs')]);
   const race = await Promise.allSettled([
-    click(p, 'bank-open'),
-    click(peer, 'bank-open'),
+    click(p, 'open-earned/base1'),
+    click(peer, 'open-earned/base1'),
   ]);
   assert.ok(race.some((r) => r.status === 'fulfilled'));
   await p.reload();
@@ -136,7 +136,7 @@ try {
   await click(p, 'stage/0');
   await p.locator('.answer').first().waitFor();
   await click(p, 'home');
-  await click(p, 'quests');
+  await click(p, 'jobs');
   await click(p, 'challenges');
   await p.locator('[data-field=pace]').selectOption('60');
   await click(p, 'challenge/timed');

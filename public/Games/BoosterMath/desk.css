@@ -172,7 +172,7 @@ button.room-piece {
   box-shadow: 0 4px 4px #301100a6, 0 6px 10px #39210059, 0 0 5px #fff95e, 0 0 15px #c4ff12bf;
 }
 .room-piece[data-piece='play'] { border-radius: 50%; }
-[data-piece='binder'] .piece-art, .practice-icon:has(.binder-plate) { container-type: inline-size; }
+:is([data-piece='binder'], [data-piece='jobs']) .piece-art, .practice-icon:has(.binder-plate) { container-type: inline-size; }
 .binder-plate {
   position: absolute;
   inset: 75.8% 5% 2.9%;
@@ -185,6 +185,7 @@ button.room-piece {
   transform: skewX(-10deg);
   text-shadow: 0 2px 2px #000;
 }
+.jobs-plate { inset: 74% 9% 3%; font-size: 14cqw; }
 .play-button {
   display: block;
   width: 100%;

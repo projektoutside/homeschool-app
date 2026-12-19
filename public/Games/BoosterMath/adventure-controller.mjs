@@ -14,7 +14,7 @@ import {
   submit,
 } from './sprint.mjs';
 import { adventureViews, comboPrompt, scoring, odds, packOdds, gymInvite, leaderPreview } from './adventure-view.mjs';
-import { claimWeek, purchase, craft, wear } from './vault.mjs';
+import { purchase, craft, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
 import { byId, goods, tiers, pace, levelsPerMap, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
 import { cue } from './audio.mjs';
@@ -186,16 +186,10 @@ export function adventureController({
         route('gym');
         break;
       }
-      case 'quest-leo':
       case 'gym-level': {
-        const daily = key === 'quest-leo';
-        if (u.page !== (daily ? 'quests' : 'gym')) break;
-        const stage = gymStage(daily ? Math.min((j.gymWins?.length ?? 0)+1, levelsPerMap) : Number(arg));
+        if (u.page !== 'gym') break;
+        const stage = gymStage(Number(arg));
         if (!stage || !gymOpen(j, stage.level)) break;
-        if (daily && (s.session || r)) {
-          resume();
-          break;
-        }
         if (r?.gymLevel || (s.reveal && s.reveal.phase !== 'results')) {
           resume();
           break;
@@ -376,10 +370,6 @@ export function adventureController({
         break;
       case 'ball-set':
         u.set = Number(arg);
-        draw();
-        break;
-      case 'week':
-        if (await change((next) => claimWeek(next.journey, arg))) cue('badge');
         draw();
         break;
       case 'craft':

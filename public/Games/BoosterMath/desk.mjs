@@ -1,19 +1,17 @@
 import { saveKey } from './save-slot.mjs';
 import { furniture, ornaments, pieceArt, shortcuts, sprite, roomBackground, starterProps, walls } from './desk-art.mjs';
 import { icon, showcase } from './collectibles.mjs';
-import { escapeText, setById } from './library.mjs';
-import { ballStyles, boosterTier, productFor, rules } from './catalog.mjs';
+import { escapeText } from './library.mjs';
+import { ballStyles } from './catalog.mjs';
 import { rasterFile } from './photo-library.mjs';
 import { ballArt, shopView, totalPoints, energyMeter } from './desk-shop.mjs';
 import {avatarArt,jar} from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { cardBalances } from './card-market.mjs';
 import { ballInventory } from './vault.mjs';
-import { readyQuests } from './progress.mjs';
 import { deskLuck, ownsProp, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { installPackaging } from './packaging.mjs';
-import { prizeArt } from './products.mjs';
 
 const key = saveKey('layout');
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -125,7 +123,7 @@ function animateProp(button) {
   });
 }
 
-function piece(item, resume, rewards) {
+function piece(item, resume) {
   const { id, name, action, ball } = item;
   const style = ball && ballStyles.find(b => b.counter === id);
   const label = ball ? style.name : id === 'play' && resume ? 'Play · Resume' : name;
@@ -136,7 +134,6 @@ function piece(item, resume, rewards) {
     : pieceArt(item, 'desk');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
     <span class="piece-art">${art}${item.classic ? propEffect(item) : ''}</span>
-    ${id === 'quests' && rewards ? '<span class="quest-ready">' + rewards + '</span>' : ''}
   </button>`;
 }
 
@@ -188,47 +185,6 @@ function deskDock(s) {
   </div>`;
 }
 
-function stashTile({ pack, product, left, action }) {
-  const set = setById[pack];
-  const round = product === 'round';
-  const item = productFor(round ? 'booster' : product);
-  const tier = item.id === 'booster' && boosterTier(pack);
-  const quantity = left > 1 ? `<b>${left} left</b>` : '';
-  return `<button type="button" data-act="${escapeText(action)}" style="--tint:${tier ? tier.color : item.color}">
-    <span class="stash-art prize-art">${prizeArt(item, pack)}${quantity}</span>
-    <span class="stash-label">${escapeText(set.name)}${set.lang === 'ja' ? ' · JP' : ''}<small>${tier ? tier.name + ' pack' : item.name}</small></span>
-    <strong>Open ${round ? rules.packSize : rules.collectorSize} cards ›</strong></button>`;
-}
-
-export function showStash(s, page = 0) {
-  const dialog = document.querySelector('[data-window=stats]');
-  const list = dialog.querySelector('.summon-list');
-  // Keep the saved index for each prize even when a newer single pack is first.
-  const rows = [], singles = [];
-  s.summons.forEach((item, i) => {
-    const group = productFor(item.product).count > 1 ? rows : singles;
-    group.push({ ...item, action: 'open-summon/' + i });
-  });
-  // Only owned inventory belongs here. Milestone unlocks stay on the Collector Shelf.
-  rows.push(...singles);
-  const rounds = new Map();
-  for (const { id } of s.packs) rounds.set(id, (rounds.get(id) || 0) + 1);
-  for (const [pack, left] of rounds)
-    rows.push({ pack, left, product: 'round', action: 'stash-open/' + pack });
-
-  const batch = 12;
-  const last = Math.max(0, Math.ceil(rows.length / batch) - 1);
-  page = clamp(page, 0, last);
-  list.innerHTML = rows.slice(page * batch, (page + 1) * batch).map(stashTile).join('');
-  dialog.querySelector('.stash-pages').innerHTML = last ? `
-    <button type="button" data-act="stash-page/${page - 1}" ${!page ? 'disabled' : ''}>‹ Back</button>
-    <span>${page + 1} / ${last + 1}</span>
-    <button type="button" data-act="stash-page/${page + 1}" ${page === last ? 'disabled' : ''}>Next ›</button>` : '';
-  if (!dialog.open) dialog.showModal();
-  else list.firstElementChild?.focus({ preventScroll: true });
-  dialog.scrollTop = list.scrollTop = 0;
-}
-
 export function deskHome(s) {
   return `<collector-desk aria-label="Booster Math desk">
     ${deskDock(s)}
@@ -239,7 +195,7 @@ export function deskHome(s) {
       <div class="luck-preview" role="status" hidden></div>
       ${s.journey.equipped.decor?jar():''}
       ${furniture.filter(item => !item.luck || ownsProp(s.journey, item))
-        .map((item) => piece(item, s.session || s.reveal || s.journey.run, item.id === 'quests' && readyQuests(s))).join('')}
+        .map((item) => piece(item, s.session || s.reveal || s.journey.run)).join('')}
     </div>
     <div class="desk-edit-bar" hidden>
       <button type="button" data-desk="cancel">Cancel</button>
@@ -250,11 +206,6 @@ export function deskHome(s) {
     </div>
     <div class="desk-tip" role="status"></div>
     <dialog data-window="shop" data-set="${escapeText(s.selected)}" aria-labelledby="shop-title"></dialog>
-    <dialog data-window="stats" aria-label="My stash">
-      <div class="stash-title"><h2>My stash</h2><button type="button" data-desk="close" aria-label="Close">×</button></div>
-      <div class="summon-list" role="group" aria-label="Unopened packs"></div>
-      <div class="stash-pages"></div>
-    </dialog>
     <dialog data-window="showcase" aria-label="Card display">
       <h2>Card display</h2>
       <div class="desk-display">${showcase(s)}</div>
@@ -316,14 +267,13 @@ function placement(item, pos, w, h, dockSpace) {
     y = h * .78;
   } else if (short) {
     const positions = {
-      shop: [.105,.17], stash: [.29,.17], quests: [.49,.17],
+      shop: [.105,.17], jobs: [.49,.17],
       bank: [.895,.055], cards: [.895,.14], gems: [.895,.225], badges: [.895,.31],
     };
     x = positions[id][0] * w;
     y = positions[id][1] * h;
   } else if (wide) {
     if (id === 'shop') y = .095 * h;
-    if (id === 'stash') y = .24 * h;
   }
   // Keep the three buttons level when a short screen brings the dock up.
   const boundary = h - Math.max(inRow && short ? 48 : 52, h * .115, dockSpace);
@@ -503,10 +453,6 @@ class CollectorDesk extends HTMLElement {
       if (names.get(id).ball) box.y += counterShift;
       if (id === 'shop') {
         box.y = Math.max(box.y, this.points.offsetTop + this.points.offsetHeight + 4 + box.h / 2);
-      }
-      if (id === 'stash' && !(w / h > 1.25 && h < 520)) {
-        const shop = this.boxes.get('shop');
-        box.y = Math.max(box.y, shop.y + (shop.h + box.h) / 2 + 5);
       }
       if (prop) {
         for (const button of bottomRow) {

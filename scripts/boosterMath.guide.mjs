@@ -87,11 +87,14 @@ for (const engine of [chromium, webkit]) {
     await tap('[data-answer="5"]');
     await step('combo');
     await next();
-    await step('quests');
+    await step('jobs');
+    await next();
+    await step('reward');
+    assert.match(await page.locator('#guide .sign').innerText(), /5 sums/);
     await next();
     await step('ball');
     await tap('[data-practice-ball=purple]');
-    for (const lesson of ['prize','stash','tear']) {
+    for (const lesson of ['open-job','tear']) {
       await step(lesson);
       assert.equal(await page.locator('#guide .desk-package').getAttribute('data-pack-set'), 'swsh7');
       if (lesson !== 'tear') await next();

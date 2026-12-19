@@ -34,7 +34,6 @@ import {
   openProduct,
   summon,
   openSummon,
-  claimQuest,
   valid,
   migrate,
   updateDay,
@@ -102,7 +101,7 @@ function solve(s) {
   assert.equal(answer(s, r.seed, q.answer), false);
   return advance(s);
 }
-test('retry, practice, points, levels, quests and local-day reset', () => {
+test('retry, practice, points, levels and local-day reset', () => {
   const s = fresh();
   start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'base1' });
   const r = s.session,
@@ -122,11 +121,8 @@ test('retry, practice, points, levels, quests and local-day reset', () => {
   assert.equal(s.stats.add.first, 4);
   assert.equal(s.packs.length, 0);
   assert.equal(s.journey.points, 90);
-  claimQuest(s, 'solved');
-  claimQuest(s, 'solved');
   assert.equal(s.gems, 0);
-  assert.equal(s.journey.points, 108);
-  assert.equal(levelOf(s.journey.lifetimePoints), 2);
+  assert.equal(levelOf(s.journey.lifetimePoints), 1);
   s.daily.date = '2000-01-01';
   updateDay(s);
   assert.deepEqual(s.daily.claimed, []);

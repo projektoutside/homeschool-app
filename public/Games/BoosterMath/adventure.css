@@ -36,7 +36,6 @@
 }
 .quest-page button,
 .point-shop,
-.quest-week button,
 .loot button {
   touch-action: manipulation;
   font-family: var(--display);
@@ -48,14 +47,12 @@
     transform 0.12s;
 }
 .quest-page :where(button:not(.gold)),
-.quest-week button,
 .point-shop {
   background: linear-gradient(#383553, #181628);
   border: 1px solid #afaadc70;
   box-shadow: var(--shine);
 }
-.quest-page :is(.quest-top, .run-header, .finish-level, .wallet),
-.quest-week {
+.quest-page :is(.quest-top, .run-header, .finish-level, .wallet) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -530,8 +527,7 @@
 .quest-meter,
 .mastery-grid > div,
 .vault-grid article,
-.goods-grid article,
-.quest-week {
+.goods-grid article {
   padding: 11px 8px;
   border: 1px solid #bbb7f84a;
   border-radius: 18px;
@@ -774,10 +770,6 @@
 .quest-meter small:empty {
   display: none;
 }
-.quest-week {
-  padding: 6px 10px;
-}
-.quest-week .quest-meter,
 .mastery-grid .quest-meter {
   border: 0;
   flex: 1;

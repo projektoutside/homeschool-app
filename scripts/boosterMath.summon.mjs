@@ -23,7 +23,7 @@ for (const engine of [chromium, webkit]) {
     const stage = p.locator('dialog.summon');
     const action = stage.locator('.summon-action');
     const award = stage.locator('.summon-award');
-    const stash = p.locator('[data-window=stats][open]');
+    const rewards = p.locator('.job-rewards');
     const keep = async () => {
       await award.locator('[value=keep]').tap();
       await stage.waitFor({state:'detached'});
@@ -104,12 +104,13 @@ for (const engine of [chromium, webkit]) {
     const slot = await stage.locator('local-photo').getAttribute('data-id');
     await keep();
     await p.reload();
-    await act('stash');
+    await p.locator('[data-piece=jobs]').waitFor();
     assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
-    assert.match(await stash.locator('.summon-list').innerText(),new RegExp(title));
-    assert.equal(await stash.locator('.summon-list local-photo').getAttribute('data-id'), slot);
-    await stash.locator('img.framed-pack').evaluate(img => img.decode());
-    assert.equal(await stash.locator('.stash-art b').count(), 0);
+    await act('jobs');
+    assert.match(await rewards.innerText(),new RegExp(title));
+    assert.equal(await rewards.locator('local-photo').getAttribute('data-id'), slot);
+    await rewards.locator('img.framed-pack').evaluate(img => img.decode());
+    assert.doesNotMatch(await rewards.innerText(), /left/);
     await act('open-summon/0');
     await p.locator('.opening').waitFor();
     assert.equal(await p.locator('.opening local-photo').getAttribute('data-id'), slot);
@@ -121,9 +122,9 @@ for (const engine of [chromium, webkit]) {
     // A random pack can contain several consecutive full-screen reveals.
     await p.locator('#shell[aria-busy=false]').waitFor({timeout:60000});
     await act('results-home');
-    await act('stash');
-    assert.equal(await stash.locator('.summon-list button').count(), 0);
-    await stash.locator('[data-desk=close]').tap();
+    await act('jobs');
+    assert.equal(await rewards.count(), 0);
+    await act('home');
     assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
 
     await act('summon/blue');
@@ -191,7 +192,7 @@ for (const engine of [chromium, webkit]) {
       } else await keep();
     }
     assert.deepEqual(errors,[]);
-    console.log(engine.name(), 'animation, skip, rotation, reduced motion, stash, reopening and cards passed');
+    console.log(engine.name(), 'animation, skip, rotation, reduced motion, saved rewards, reopening and cards passed');
   } finally {
     await browser.close();
   }

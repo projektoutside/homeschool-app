@@ -52,7 +52,7 @@ export async function readGuide(id, text, onError) {
   stopGuideVoice();
   if (quiet() || !settings.sound || !host.sound) return onError('Sound is muted');
   // Old recordings describe automatic filing and duplicate-only sales.
-  if (id === 'binder' || id === 'star') return readCaption(text, onError);
+  if (['binder', 'star', 'jobs', 'reward', 'open-job'].includes(id)) return readCaption(text, onError);
   if (context && effectsBus) {
     const current = narrator = {};
     const key = 'guide/' + id;

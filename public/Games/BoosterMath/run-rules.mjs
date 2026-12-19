@@ -17,7 +17,6 @@ export const pace = {
   practiceBonus: 3,
   timedBonus: 5,
   setPoints: 150,
-  weeklyPoints: 100,
 };
 export const difficulties = [
   { name: 'Easy', range: [6, 10], table: [3, 5], base: 10 },
@@ -184,11 +183,6 @@ export const shop = [
   rounds,
 }));
 export const goods = Object.fromEntries(shop.map((i) => [i.id, i]));
-export const weekly = [
-  ['solved', 'Solve 45 problems', 45],
-  ['rounds', 'Finish 5 rounds', 5],
-  ['streak', 'Reach a 7 combo', 7],
-];
 export const badges = [
   ['plus', 'Addition ace', 'Solve 25 additions', 25, (s) => s.stats.add.solved],
   ['combo', 'Math Genius', 'Reach a 10 combo', 10, (s) => s.journey.bestCombo],

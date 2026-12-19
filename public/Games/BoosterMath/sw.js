@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '94';
+const cacheName = prefix + '95';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -30,7 +30,9 @@ const files = [
   'summon-reveals.mjs',
   'pack-opening.mjs',
   'pack-opening.css',
-  'quests.css',
+  'jobs.css',
+  'jobs.mjs',
+  'job-view.mjs',
   'card-reveal.mjs',
   'summon.css',
   'desk-shop.mjs',
@@ -92,8 +94,8 @@ const files = [
   'audio.mjs',
   homeSong,
   ...[
-    'play', 'math', 'leo', 'path', 'sum', 'combo', 'quests', 'ball', 'prize',
-    'stash', 'tear', 'flip', 'binder', 'star', 'dex', 'shop', 'place', 'luck', 'ready',
+    'play', 'math', 'leo', 'path', 'sum', 'combo', 'ball',
+    'tear', 'flip', 'binder', 'star', 'dex', 'shop', 'place', 'luck', 'ready',
   ].map(id => 'audio/guide/' + id + '.mp3'),
   ...[
     'fly',

@@ -68,6 +68,10 @@ for (const engine of [chromium, webkit]) {
           'true',
       );
     };
+    async function roundSetup() {
+      for (const id of ['jobs', 'challenges', 'challenge/ten', 'mode/add', 'depth/0'])
+        await act(id);
+    }
     const act = (id) => click('[data-act="' + id + '"]');
     const showFilters = async () => {
       if (!(await p.locator('[data-options][aria-expanded=true]').count()))
@@ -319,16 +323,14 @@ for (const engine of [chromium, webkit]) {
         await click('[data-cancel]');
         await choose();
         await click('[data-use]');
-        await act('packs');
+        await roundSetup();
         await p.locator('.carousel > .pack local-photo img').waitFor();
         await act('products');
         await p
           .locator('[data-act="product/display"] local-photo img')
           .waitFor();
         await p.reload();
-        await act('quests');
-        await act('achievements');
-        await act('packs');
+        await roundSetup();
         assert.equal(
           await p.locator('.carousel > .pack local-photo').count(),
           0,
@@ -347,9 +349,7 @@ for (const engine of [chromium, webkit]) {
         await p.locator('[data-photo]').waitFor();
         await click('[data-close]');
         await p.reload();
-        await act('quests');
-        await act('achievements');
-        await act('packs');
+        await roundSetup();
         await p.locator('.carousel > .pack local-photo img').waitFor();
         await act('products');
         await act('product/display');
@@ -365,7 +365,7 @@ for (const engine of [chromium, webkit]) {
         await rmdir(root);
       }
     }
-    await act('packs');
+    await roundSetup();
     await act('cover/pack:base1');
     await p.locator('#cover-file').setInputFiles(sample);
     await p.locator('.carousel > .pack local-photo img').waitFor();
@@ -382,10 +382,11 @@ for (const engine of [chromium, webkit]) {
     await act('confirm');
     await p.locator('.product-stage .desk-package[data-shape="trainer"]').waitFor();
     assert.equal(await p.locator('.product-stage local-photo').count(), 0);
-    await act('packs');
+    await roundSetup();
     await p.locator('[data-field=photosOnly]').check();
     await p.locator('[data-field=photosOnly][checked]').waitFor();
-    await act('bank-open');
+    await act('jobs');
+    await act('open-earned/base1');
     await p.locator('.opening .wrapper local-photo[data-id="pack:base1"] img').waitFor();
     await act('tear');
     if (engine === chromium)
@@ -429,7 +430,7 @@ for (const engine of [chromium, webkit]) {
     await act('photo');
     await p.locator('.print-detail [data-photo]').waitFor();
     await click('[data-close]');
-    await act('packs');
+    await roundSetup();
     await act('cover/pack:base1');
     await act('remove-cover/pack:base1');
     await act('confirm');

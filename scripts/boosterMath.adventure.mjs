@@ -46,7 +46,7 @@ for (const engine of [chromium, webkit, firefox]) {
     };
     const page = (id) => p.waitForSelector('#shell[data-page=' + id + ']');
     const achievements = async () => {
-      await tap('quests');
+      await tap('jobs');
       await tap('achievements');
     };
     const text = (sel) => p.locator(sel).first().innerText();
@@ -279,9 +279,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('market');
     await tap('buy/frost');
     await tap('home');
-    await achievements();
-    await tap('packs');
-    await tap('bank-open');
+    await tap('jobs');
+    await p.locator('[data-act^="open-earned/"]').first().tap();
     await tap('tear');
     await p.waitForSelector('.card-back');
     assert.equal(
@@ -290,10 +289,8 @@ for (const engine of [chromium, webkit, firefox]) {
     );
     await tap('all');
     await tap('results-album');
-    await tap('quests');
-    await tap('quest-tab/week');
-    await tap('week/streak');
-    assert.equal(await visible('week/streak').isDisabled(), true);
+    await tap('jobs');
+    assert.ok(await p.locator('.job-offer').count() >= 2);
     await tap('achievements');
     await tap('journey');
     await shot('journey');
@@ -355,7 +352,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await page('finish');
       assert.equal(await text('.finish-title h1'), level === 7 ? 'Gym Champion!' : 'Level cleared!');
       assert.deepEqual(await p.locator('.finish-actions button').allTextContents(),
-        [...(level < 7 ? ['Next Level'] : ['Next Map','Claim daily bundle']), 'Gym Map', 'Replay', 'Home']);
+        [level < 7 ? 'Next Level' : 'Next Map', 'Gym Map', 'Replay', 'Home']);
       if (level === 1) await shot('gym-finish');
       if (level !== 7) await noDraw();
       else {
@@ -397,27 +394,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('campus');
     await tap('home');
     assert.deepEqual(await counters(), expected.map(n => '×' + n));
-    await p.locator('[data-piece=quests] .quest-ready').waitFor();
-    await tap('quests');
-    await page('quests');
-    if (lastLevel === 7) {
-      await tap('home');
-      await tap('stash');
-      const boxes = p.locator('.summon-list [data-act^="open-summon/"]');
-      assert.equal(await boxes.count(), 1, 'only the actual gym prize is a new box');
-      assert.equal(await p.locator('.summon-list [data-act^="stash-product/"]').count(), 0);
-      await p.locator('[data-window=stats] [data-desk=close]').tap();
-      await tap('quests');
-      await tap('claim/leo');
-      assert.equal(await visible('claim/leo').count(), 0);
-      await tap('stash');
-      await p.locator('[data-window=stats][open] [data-act^="open-summon/"]').first().waitFor();
-      await p.locator('[data-window=stats] [data-desk=close]').tap();
-    } else {
-      assert.equal(await visible('claim/leo').count(), 0);
-      assert.equal(await text('[data-act=quest-leo]'), 'Play level 3');
-      await tap('home');
-    }
+    await tap('jobs');
+    await page('jobs');
+    const boxes = p.locator('.job-rewards [data-act^="open-summon/"]');
+    assert.equal(await boxes.count(), lastLevel === 7 ? 1 : 0, 'only actual gym prizes are listed');
+    assert.equal(await visible('claim/leo').count(), 0);
+    await tap('home');
     await achievements();
     await tap('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
@@ -425,7 +407,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.deepEqual(errors, []);
     console.log(
       engine.name(),
-      'timed pause and recover, practice, replay, sevens, loot, shop, inventory, sleeve, quests and 10 viewport widths passed',
+      'timed pause and recover, practice, replay, sevens, loot, shop, inventory, sleeve, jobs and 10 viewport widths passed',
     );
     if (engine === chromium) {
       // Resume just before Skye's challenge and play through to the third map.

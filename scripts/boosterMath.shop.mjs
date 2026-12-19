@@ -26,7 +26,7 @@ for (const engine of [chromium,webkit]) {
     await act('shop-offer/star');
     assert.match(await p.locator('#dialog').innerText(),/90 more needed/);
     await act('confirm');
-    await p.locator('.daily-list').waitFor();
+    await p.locator('.job-list .job-offer').first().waitFor();
     assert.deepEqual(Object.keys((await state()).journey.charms.items),['figure']);
     await p.evaluate(async () => {
       const {transaction} = await import('./store.mjs');
@@ -127,15 +127,19 @@ for (const engine of [chromium,webkit]) {
     assert.equal(await p.locator('.pack-wallet .pack-cash').innerText(),'Cash $0.00');
     assert.equal(after.journey.points,wallet-350-400);
     assert.deepEqual(after.summons[0],{pack:'sv03',product:'booster',left:1});
+    assert.match(await p.locator('#dialog-body').innerText(), /later in Jobs/);
+    await tap('#dialog [value=close]');
     await act('preview-booster/sv03');
     await act('shop-offer/sv03');
     await act('confirm');
-    await p.locator('.book-window').waitFor();
+    await p.locator('.card-stream[aria-label="All cards"]').waitFor();
     assert.deepEqual(await state(),after, 'Binder shortcut does not charge or sell');
     await p.reload();
     await home();
     assert.deepEqual((await state()).summons,after.summons);
     assert.equal((await state()).journey.cashCents,0);
+    await act('jobs');
+    assert.match(await p.locator('.job-rewards').innerText(), /Obsidian Flames/);
     assert.deepEqual(issues,[]);
     console.log(engine.name(),'all purchasable props, cancel, hide, save, odds, ball, pack and balance passed');
   } finally { await browser.close(); }

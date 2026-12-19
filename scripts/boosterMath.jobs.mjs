@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const { chromium, webkit, firefox } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/').href;
+const out = process.env.BOOSTER_QA;
+if (out) await mkdir(out, { recursive: true });
+const sizes = [[320,568],[384,824],[390,844],[844,390],[768,1024],[1024,768],[1440,900]];
+for (const engine of [chromium, webkit, firefox]) {
+  const browser = await engine.launch(engine === chromium
+    ? { chromiumSandbox: true, executablePath: process.env.QA_CHROME } : {});
+  try {
+    const ctx = await browser.newContext({
+      viewport: { width: 384, height: 824 }, hasTouch: true, reducedMotion: 'reduce',
+    });
+    const p = await ctx.newPage();
+    const errors = [];
+    p.on('pageerror', error => errors.push(error.message));
+    p.setDefaultTimeout(8000);
+    const ready = () => p.waitForSelector('#shell[aria-busy=false]');
+    const page = name => p.waitForSelector('#shell[data-page="' + name + '"]');
+    const button = action => p.locator('[data-act="' + action + '"]:visible').first();
+    async function tap(action) {
+      await button(action).tap();
+      await ready();
+    }
+    const read = () => p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
+    async function check(name) {
+      for (const [width, height] of sizes) {
+        await p.setViewportSize({ width, height });
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const overflow = await p.evaluate(() => {
+          const doc = document.documentElement;
+          const measurable = ['main', 'nav', '.job-offer', '.job-filters', '.job-preview', '.job-won', '#dialog[open]'];
+          return [doc.scrollWidth - doc.clientWidth, doc.scrollHeight - doc.clientHeight,
+            ...[...document.querySelectorAll(measurable.join(','))].map(el => el.scrollWidth - el.clientWidth)];
+        });
+        assert.ok(Math.max(...overflow) <= 1, name + ' ' + width + ' overflow ' + overflow);
+        if (out && engine === chromium)
+          await p.screenshot({path: join(out, name + '-' + width + '.png')});
+      }
+      await p.setViewportSize({width:384, height:824});
+    }
+
+    await p.goto(url);
+    await page('home');
+    assert.equal(await p.locator('[data-piece=stash],[data-piece=quests],[data-window=stats]').count(), 0);
+    await p.evaluate(async () => {
+      const {transaction} = await import('./store.mjs');
+      await transaction(s => {
+        s.settings.autoAdvance = false;
+        const [a, b] = s.settings.jobs.offers;
+        Object.assign(a, { goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
+        Object.assign(b, { grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
+        s.summons.push({pack:'sv03', product:'blister', left:3});
+        s.packs.push({id:'base1', xp:0});
+      });
+    });
+    await p.reload();
+    await page('home');
+    await tap('jobs');
+    await page('jobs');
+    assert.equal(await p.locator('#nav [data-act=packs],#nav [data-act=quests]').count(), 0);
+    await p.locator('.job-image img').first().waitFor();
+    await check('board');
+    await tap('job-filters');
+    const filter = (id, value) => p.locator('[data-job-filter=' + id + ']').selectOption(value);
+    await filter('to','0');
+    await filter('mode','div');
+    assert.equal(await p.locator('.job-offer').count(), 0);
+    await p.locator('.job-empty button').tap();
+    await filter('from','6');
+    await filter('mode','div');
+    await filter('difficulty','2');
+    assert.ok(await button('job/2').count());
+    await check('filters');
+    await tap('job/2');
+    assert.equal(await p.locator('.job-preview .sealed-job').count(), 1);
+    assert.doesNotMatch(await p.locator('.job-detail').innerText(), /Stellar Crown/);
+    await check('mystery');
+    await p.locator('#dialog [value=close]').tap();
+    await tap('job-reset');
+    await tap('job-filters');
+    await tap('job/1');
+    await p.locator('.job-detail img').waitFor();
+    assert.match(await p.locator('.job-detail').innerText(), /Obsidian Flames/);
+    await check('details');
+    await tap('confirm');
+    await page('round');
+    const solve = async (correct = true) => {
+      const index = await p.evaluate(async correct => {
+        const s = (await (await import('./store.mjs')).transaction()).state;
+        const q = (await import('./math.mjs')).currentQuestion(s.session);
+        return q.options.findIndex(value => (value === q.answer) === correct);
+      }, correct);
+      await tap('answer/' + index);
+      if (correct && (await p.locator('#shell[data-page=round]').count())) {
+        await p.locator('[data-act^="advance/"]').tap();
+        await ready();
+      }
+    };
+    await solve(false);
+    assert.equal((await read()).session.done,0);
+    await solve();
+    await tap('jobs');
+    await tap('resume');
+    await p.reload();
+    await page('round');
+    assert.equal((await read()).session.done,1);
+    assert.equal((await read()).journey.energy.bolts,9);
+    await p.locator('.round-art img').waitFor();
+    await check('math');
+    for(let i=1;i<5;i++) await solve();
+    await page('unlocked');
+    await p.locator('.job-won img').waitFor();
+    await check('reward');
+    const reward = await read();
+    assert.deepEqual(reward.summons[0], {pack:'sv03', product:'booster', left:1});
+    await tap('reward-open');
+    await page('reveal');
+    const opened = await read();
+    assert.equal(opened.reveal.pack, 'sv03');
+    assert.equal(opened.reveal.items.length, 10);
+    assert.deepEqual(opened.summons, [{pack:'sv03', product:'blister', left:3}]);
+    await tap('all');
+    await tap('results-home');
+    await page('home');
+    await p.evaluate(async () => {
+      const {transaction} = await import('./store.mjs');
+      await transaction(s => {
+        s.settings.jobs.offers[0].expires = Date.now() + 5000;
+        Object.assign(s.settings.jobs.offers[1], {
+          grade: 6, difficulty: 2, mode: 'div', goal: 5, mystery: true, pack: 'sv07',
+        });
+        s.settings.autoAdvance = true;
+      });
+    });
+    await p.reload();
+    await page('home');
+    await tap('jobs');
+    await tap('job/2');
+    await p.waitForSelector('#dialog [data-act=confirm]:disabled');
+    await p.locator('#dialog [value=close]').tap();
+    await p.locator('[data-act="job/2"]').waitFor({state:'detached'});
+    assert.equal((await read()).journey.energy.bolts,9);
+    // Play through a mystery job with automatic advance. Bank its prize and reload.
+    await tap('job/3');
+    await tap('confirm');
+    await page('round');
+    await p.locator('.round-art .sealed-job').waitFor();
+    for (let i = 0; i < 5; i++) {
+      await p.locator('.answer:enabled').first().waitFor();
+      const s = await read();
+      assert.equal(s.session.done, i);
+      const q = await p.evaluate(async session => (await import('./math.mjs')).currentQuestion(session), s.session);
+      await tap('answer/' + q.options.indexOf(q.answer));
+    }
+    await page('unlocked');
+    assert.match(await p.locator('.job-won h1').innerText(), /Stellar Crown/);
+    await tap('jobs');
+    await page('jobs');
+    await p.reload();
+    await page('home');
+    await tap('jobs');
+    assert.match(await p.locator('.job-rewards button').first().innerText(), /Stellar Crown/);
+    const saved = await read();
+    assert.equal(saved.journey.energy.bolts, 8);
+    assert.equal(saved.session, null);
+    assert.deepEqual(saved.summons[0], {pack:'sv07', product:'booster', left:1});
+    await tap('open-earned/base1');
+    await page('reveal');
+    assert.equal((await read()).reveal.items.length, 5);
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), 'jobs, filters, expiry, resume, opening, prior rewards and 7 viewport sizes passed');
+  } finally {
+    await browser.close();
+  }
+}
