@@ -32,16 +32,28 @@ export function jobArt(job, full = false) {
     : productArt(booster, job.pack, full);
 }
 const labels = j => `<span class="job-labels"><span>${grades[j.grade]}</span><span data-diff="${j.difficulty}">${difficulties[j.difficulty]}</span></span>`;
+const symbols = {
+  add: 'M7 16h18M16 7v18',
+  sub: 'M7 16h18',
+  mul: 'M9.5 9.5l13 13M22.5 9.5l-13 13',
+  div: 'M7 16h18M16 8v.2M16 23.8v.2',
+};
+function jobTask(job) {
+  const [subject] = modes[job.mode];
+  return `<span class="job-task">
+    <svg class="job-symbol" aria-hidden="true" viewBox="0 0 32 32">
+      <path d="${symbols[job.mode]}" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/>
+    </svg>
+    <span class="job-skill">${subject}</span>
+    <span>${job.goal} problems</span>
+  </span>`;
+}
 function jobButton(job) {
-  const [subject, sign] = modes[job.mode];
   return `<button type="button" class="job-offer" data-act="job/${job.id}">
     <span class="job-pin" aria-hidden="true"></span>
     ${labels(job)}
     <strong class="job-title">${roles[job.role]}</strong>
-    <span class="job-task">
-      <span class="job-skill"><span aria-hidden="true">${sign}</span> ${subject}</span>
-      <span>${job.goal} problems</span>
-    </span>
+    ${jobTask(job)}
     <span class="job-image" aria-hidden="true">${jobArt(job)}</span>
     <span class="job-prize"><span class="sr-only">Reward: </span>${packName(job)}</span>
     <span class="job-end"><span class="sr-only">Sign up within </span>${timer(job)}
@@ -53,7 +65,8 @@ export function jobDetails(job, signup = true) {
     boosterTier(job.pack).name + ' booster';
   return `<section class="job-detail" ${signup ? 'data-signup' : ''}>
     <h2>${roles[job.role]}</h2>${labels(job)}
-    <p>Solve <b>${job.goal} ${modes[job.mode][0].toLowerCase()} problems</b>. Try again if you miss one!</p>
+    ${jobTask(job)}
+    <p>Try again if you miss one!</p>
     <div class="job-preview">${jobArt(job, true)}</div>
     <h3>${packName(job)}</h3><p>${reward} · ${rules.collectorSize} cards</p>
     <div class="job-deadline">Join within ${timer(job)}</div>

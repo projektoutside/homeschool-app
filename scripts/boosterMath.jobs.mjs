@@ -32,7 +32,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const overflow = await p.evaluate(() => {
           const doc = document.documentElement;
-          const measurable = ['main', 'nav', '.jobs-head', '.job-list', '.job-offer', '.job-title', '.job-skill', '.job-prize', '.job-end', '.job-filters', '.job-preview', '.job-won', '#dialog[open]'];
+          const measurable = ['main', 'nav', '.jobs-head', '.job-list', '.job-offer', '.job-title', '.job-labels', '.job-task', '.job-skill', '.job-prize', '.job-end', '.job-filters', '.job-preview', '.job-won', '#dialog[open]'];
           return [doc.scrollWidth - doc.clientWidth, doc.scrollHeight - doc.clientHeight,
             ...[...document.querySelectorAll(measurable.join(','))].map(el => el.scrollWidth - el.clientWidth)];
         });
@@ -41,6 +41,14 @@ for (const engine of [chromium, webkit, firefox]) {
           const titles = await p.locator('.job-title').evaluateAll(elements => elements.every(el =>
             parseFloat(getComputedStyle(el).borderTopWidth) > 0 && el.scrollHeight <= el.clientHeight + 1));
           assert.ok(titles, 'Job titles fit their borders at ' + width);
+          const readable = await p.locator('.job-offer').evaluateAll(notes => notes.every(note => {
+            const [grade, difficulty] = note.querySelectorAll('.job-labels span');
+            const symbol = note.querySelector('.job-symbol').getBoundingClientRect();
+            const skill = note.querySelector('.job-skill').getBoundingClientRect();
+            return grade.offsetTop === difficulty.offsetTop &&
+              Math.min(symbol.width, symbol.height) >= 26 && symbol.right < skill.left;
+          }));
+          assert.ok(readable, 'Badges share a row and the math sign has room at ' + width);
           const [first, second, third] = await p.locator('.job-offer').evaluateAll(notes =>
             notes.slice(0, 3).map(note => note.getBoundingClientRect().toJSON()));
           assert.ok(Math.abs(first.top - second.top) < 1 && first.right < second.left &&
@@ -60,9 +68,10 @@ for (const engine of [chromium, webkit, firefox]) {
       const {transaction} = await import('./store.mjs');
       await transaction(s => {
         s.settings.autoAdvance = false;
-        const [a, b] = s.settings.jobs.offers;
+        const [a, b, c] = s.settings.jobs.offers;
         Object.assign(a, { role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
         Object.assign(b, { role: 11, grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
+        Object.assign(c, { grade: 6, mode: 'mul', difficulty: 1, goal: 20 });
         s.summons.push({pack:'sv03', product:'blister', left:3});
         s.packs.push({id:'base1', xp:0});
       });
@@ -73,6 +82,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('jobs');
     assert.equal(await p.locator('#nav [data-act=packs],#nav [data-act=quests]').count(), 0);
     await p.locator('.job-image img').first().waitFor();
+    assert.equal(await button('job/1').locator('.job-title').innerText(), 'Police Officer');
     await check('board');
     await tap('job-filters');
     const filter = (id, value) => p.locator('[data-job-filter=' + id + ']').selectOption(value);
@@ -88,6 +98,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('job/2');
     assert.equal(await p.locator('.job-preview .sealed-job').count(), 1);
     assert.doesNotMatch(await p.locator('.job-detail').innerText(), /Stellar Crown/);
+    assert.equal(await p.locator('.job-detail h2').innerText(), 'Babysitter');
     await check('mystery');
     await p.locator('#dialog [value=close]').tap();
     await tap('job-reset');
@@ -95,6 +106,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await button('job/1').locator('.job-title').tap();
     await p.locator('.job-detail img').waitFor();
     assert.match(await p.locator('.job-detail').innerText(), /Obsidian Flames/);
+    assert.equal(await p.locator('.job-detail h2').innerText(), 'Police Officer');
     await check('details');
     await tap('confirm');
     await page('round');

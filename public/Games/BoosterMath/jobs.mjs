@@ -3,10 +3,11 @@ import { boosterSets, boosterTiers } from './catalog.mjs';
 export const grades = ['K4', 'K5', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'];
 export const skills = ['add', 'sub', 'mul', 'div'];
 export const difficulties = ['Easy', 'Medium', 'Hard'];
+// Saved jobs reference these 15 positions by number.
 export const roles = [
-  'Berry Picker', 'Star Scout', 'Garden Keeper', 'Trail Guide', 'Rocket Pilot',
-  'Gem Miner', 'Ball Builder', 'Cake Baker', 'Mail Carrier', 'Night Ranger',
-  'Cafe Helper', 'Bridge Builder', 'Pet Sitter', 'Cloud Catcher', 'Shop Helper',
+  'Farmer', 'Teacher', 'Police Officer', 'Doctor', 'Pilot',
+  'Nurse', 'Artist', 'Baker', 'Firefighter', 'Musician',
+  'Chef', 'Babysitter', 'Lawyer', 'Dentist', 'Bus Driver',
 ];
 
 // Maximum total for + and −, or largest factor for × and exact division.
