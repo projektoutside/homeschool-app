@@ -8,8 +8,7 @@ body {
   --muted: #e0daec;
   --rim: #f2b56a70;
 }
-#shell:not([data-page='home']) .room-wall::before,
-#shell:not([data-page='home']) .room-wall::after { display: none; }
+#shell:not([data-page='home']) .room-wall::before { display: none; }
 #shell:not([data-page='home']) .room-backdrop::after {
   content: '';
   inset: 0;

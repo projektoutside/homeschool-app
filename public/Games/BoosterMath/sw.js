@@ -16,8 +16,6 @@ const files = [
   'adventure.css',
   'sphere.mjs',
   'game.css',
-  'guide.mjs',
-  'guide.css',
   'desk.css',
   'room-theme.css',
   'desk-art.mjs',
@@ -96,10 +94,6 @@ const files = [
   'ui.mjs',
   'audio.mjs',
   homeSong,
-  ...[
-    'play', 'math', 'leo', 'path', 'sum', 'combo', 'ball',
-    'tear', 'flip', 'binder', 'star', 'dex', 'shop', 'place', 'luck',
-  ].map(id => 'audio/guide/' + id + '.mp3'),
   ...[
     'fly',
     'land',
@@ -254,7 +248,7 @@ self.addEventListener('fetch', (e) => {
           });
         }
         const range = e.request.headers.get('Range');
-        return range && (path === homeSong || path.startsWith('audio/guide/'))
+        return range && path === homeSong
           ? songRange(hit, range) : hit;
       }),
     );

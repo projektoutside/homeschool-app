@@ -75,7 +75,7 @@
   height: 82.6%;
   mask-image: linear-gradient(92deg, black 24%, #000a 38%, transparent 62%);
 }
-.room-wall::before, .room-wall::after {
+.room-wall::before {
   content: '';
   position: absolute;
   left: 6%;
@@ -86,11 +86,6 @@
   background: #fff9ca;
   border-radius: 10px;
   box-shadow: 0 0 3px #ff9c30, 0 0 11px 2px #ff7300, 0 8px 18px 4px #ff923278;
-}
-.room-wall::after {
-  left: 12%;
-  width: 34%;
-  top: 17.6%;
 }
 .room-wood {
   top: 50.9%;
@@ -172,7 +167,7 @@ button.room-piece {
   box-shadow: 0 4px 4px #301100a6, 0 6px 10px #39210059, 0 0 5px #fff95e, 0 0 15px #c4ff12bf;
 }
 .room-piece[data-piece='play'] { border-radius: 50%; }
-[data-piece='binder'] .piece-art, .practice-icon:has(.binder-plate) { container-type: inline-size; }
+[data-piece='binder'] .piece-art { container-type: inline-size; }
 .binder-plate {
   position: absolute;
   inset: 75.8% 5% 2.9%;

@@ -37,94 +37,6 @@ let summonGeneration = 0;
 const buffers = new Map();
 const voices = new Map();
 const quiet = () => document.hidden || host.muted || host.paused;
-let narrator;
-const musicLevel = () => host.music * (narrator ? 0.22 : 1);
-
-export function stopGuideVoice() {
-  if (!narrator) return;
-  const current = narrator;
-  narrator = null;
-  current.cancel?.();
-  applyMix();
-}
-
-export async function readGuide(id, text, onError) {
-  stopGuideVoice();
-  if (quiet() || !settings.sound || !host.sound) return onError('Sound is muted');
-  // Read updated steps whose recordings describe older screens.
-  if (['binder', 'star', 'jobs', 'reward', 'open-job', 'ready'].includes(id)) return readCaption(text, onError);
-  if (context && effectsBus) {
-    const current = narrator = {};
-    const key = 'guide/' + id;
-    const buffer = await load(key);
-    // Keep only the playing clip decoded. The worker caches the small MP3s.
-    buffers.delete(key);
-    if (current !== narrator) return;
-    if (buffer && context.state !== 'closed') {
-      const voice = play(buffer, effectsBus, 1, {
-        onEnd() {
-          if (narrator !== current) return;
-          narrator = null;
-          applyMix();
-        },
-      });
-      current.cancel = () => stop(voice);
-      applyMix();
-      return;
-    }
-    narrator = null;
-  } else {
-    // Some WebKit ports can play MP3s but have no AudioContext or speech engine.
-    const track = new Audio('audio/guide/' + id + '.mp3');
-    const current = narrator = { cancel: () => track.pause() };
-    track.volume = settings.sound / 100 * host.sound;
-    track.onended = () => {
-      if (current !== narrator) return;
-      narrator = null;
-      applyMix();
-    };
-    applyMix();
-    try {
-      await track.play();
-      return;
-    } catch {
-      if (current !== narrator) return;
-      narrator = null;
-      applyMix();
-    }
-  }
-  return readCaption(text, onError);
-}
-
-function readCaption(text, onError) {
-  try {
-    const synth = window.speechSynthesis;
-    if (!synth) return onError('Voice unavailable');
-    const line = new SpeechSynthesisUtterance(text);
-    const voices = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang) && v.localService);
-    const voice = voices.find(v => /\b(Evan|Alex|Ryan|Daniel|Guy|Aaron|David)\b/i.test(v.name)) || voices[0];
-    line.lang = voice?.lang || 'en-US';
-    if (voice) line.voice = voice;
-    line.pitch = 1.18;
-    line.rate = 0.98;
-    line.volume = settings.sound / 100 * host.sound;
-    const current = narrator = {cancel() {
-      line.onend = line.onerror = null;
-      synth.cancel();
-    }};
-    line.onend = line.onerror = e => {
-      if (narrator !== current) return;
-      narrator = null;
-      applyMix();
-      if (e.type === 'error') onError('Voice unavailable');
-    };
-    applyMix();
-    synth.speak(line);
-  } catch {
-    stopGuideVoice();
-    onError('Voice unavailable');
-  }
-}
 
 function load(id) {
   if (!buffers.has(id)) {
@@ -175,7 +87,7 @@ function updateHomeTrack() {
     if (!homeTrack.paused) homeTrack.pause();
     return;
   }
-  if (!homeSource) homeTrack.volume = (settings.homeMusic / 100) * musicLevel();
+  if (!homeSource) homeTrack.volume = (settings.homeMusic / 100) * host.music;
   if (homeTrack.paused) homeTrack.play().catch(() => {});
 }
 
@@ -207,7 +119,7 @@ function applyMix() {
   const now = context.currentTime;
   const volume = screen === 'home' ? settings.homeMusic : settings.music;
   musicBus.gain.setTargetAtTime(
-    quiet() ? 0 : (volume / 100) * musicLevel(),
+    quiet() ? 0 : (volume / 100) * host.music,
     now,
     0.015,
   );
@@ -219,7 +131,6 @@ function applyMix() {
   updateBed();
 }
 function lifecycle() {
-  if (quiet() || !host.sound) stopGuideVoice();
   if (!context) return updateHomeTrack();
   if (quiet()) {
     generation++;
@@ -271,7 +182,6 @@ export function configure(value, page) {
     settings.music !== value.music || settings.sound !== value.sound;
   screen = page;
   settings = { music: value.music, homeMusic: value.homeMusic, sound: value.sound };
-  if (!settings.sound) stopGuideVoice();
   if (changed) applyMix();
 }
 

@@ -119,8 +119,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(energyStatus(starter.journey).bolts, 10);
     assert.deepEqual(ballInventory(starter.journey), {red:1, blue:1, yellow:0, purple:0});
     assert.deepEqual(Object.keys(starter.journey.charms.items), ['figure']);
-    await page.waitForSelector('.guide-invite');
-    await page.locator('.guide-invite button:last-child').tap();
+    assert.equal(await page.locator('.guide-invite, #guide').count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem('hub-test')), 'unchanged');
     await page.evaluate(async () => {
       const { transaction } = await import('./store.mjs');
