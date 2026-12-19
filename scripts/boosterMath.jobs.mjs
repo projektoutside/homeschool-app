@@ -6,7 +6,7 @@ const { chromium, webkit, firefox } = await import(process.env.PLAYWRIGHT_MODULE
 const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/').href;
 const out = process.env.BOOSTER_QA;
 if (out) await mkdir(out, { recursive: true });
-const sizes = [[320,568],[384,824],[390,844],[844,390],[768,1024],[1024,768],[1440,900]];
+const sizes = [[320,568],[384,824],[390,844],[430,920],[844,390],[768,1024],[1024,768],[1440,900]];
 for (const engine of [chromium, webkit, firefox]) {
   const browser = await engine.launch(engine === chromium
     ? { chromiumSandbox: true, executablePath: process.env.QA_CHROME } : {});
@@ -32,11 +32,21 @@ for (const engine of [chromium, webkit, firefox]) {
         await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const overflow = await p.evaluate(() => {
           const doc = document.documentElement;
-          const measurable = ['main', 'nav', '.job-offer', '.job-filters', '.job-preview', '.job-won', '#dialog[open]'];
+          const measurable = ['main', 'nav', '.jobs-head', '.job-list', '.job-offer', '.job-title', '.job-skill', '.job-prize', '.job-end', '.job-filters', '.job-preview', '.job-won', '#dialog[open]'];
           return [doc.scrollWidth - doc.clientWidth, doc.scrollHeight - doc.clientHeight,
             ...[...document.querySelectorAll(measurable.join(','))].map(el => el.scrollWidth - el.clientWidth)];
         });
         assert.ok(Math.max(...overflow) <= 1, name + ' ' + width + ' overflow ' + overflow);
+        if (name === 'board') {
+          const titles = await p.locator('.job-title').evaluateAll(elements => elements.every(el =>
+            parseFloat(getComputedStyle(el).borderTopWidth) > 0 && el.scrollHeight <= el.clientHeight + 1));
+          assert.ok(titles, 'Job titles fit their borders at ' + width);
+          const [first, second, third] = await p.locator('.job-offer').evaluateAll(notes =>
+            notes.slice(0, 3).map(note => note.getBoundingClientRect().toJSON()));
+          assert.ok(Math.abs(first.top - second.top) < 1 && first.right < second.left &&
+            first.bottom < third.top && Math.abs(first.left - third.left) < 1,
+            'Two columns of separate job notes at ' + width);
+        }
         if (out && engine === chromium)
           await p.screenshot({path: join(out, name + '-' + width + '.png')});
       }
@@ -51,8 +61,8 @@ for (const engine of [chromium, webkit, firefox]) {
       await transaction(s => {
         s.settings.autoAdvance = false;
         const [a, b] = s.settings.jobs.offers;
-        Object.assign(a, { goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
-        Object.assign(b, { grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
+        Object.assign(a, { role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
+        Object.assign(b, { role: 11, grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
         s.summons.push({pack:'sv03', product:'blister', left:3});
         s.packs.push({id:'base1', xp:0});
       });
@@ -82,7 +92,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.locator('#dialog [value=close]').tap();
     await tap('job-reset');
     await tap('job-filters');
-    await tap('job/1');
+    await button('job/1').locator('.job-title').tap();
     await p.locator('.job-detail img').waitFor();
     assert.match(await p.locator('.job-detail').innerText(), /Obsidian Flames/);
     await check('details');
@@ -172,7 +182,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('reveal');
     assert.equal((await read()).reveal.items.length, 5);
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'jobs, filters, expiry, resume, opening, prior rewards and 7 viewport sizes passed');
+    console.log(engine.name(), 'jobs, filters, expiry, resume, opening, prior rewards and', sizes.length, 'viewport sizes passed');
   } finally {
     await browser.close();
   }
