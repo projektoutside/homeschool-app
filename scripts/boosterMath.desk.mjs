@@ -231,14 +231,15 @@ for (const engine of [chromium, webkit]) {
     for (const id of counters) {
       await piece(id).tap();
       if (id === 'gems' || id === 'badges') {
-        assert.match(await p.locator('#notice').innerText(), /earn a mystery ball/);
+        assert.match(await p.locator('#dialog').innerText(), /Free refill in/);
+        await p.locator('#dialog [value=close]').tap();
         assert.equal(await p.locator('.summon').count(), 0);
         continue;
       }
       await p.locator('.summon.revealed [value=keep]').tap();
       await p.locator('.summon').waitFor({state:'detached'});
     }
-    assert.deepEqual(await p.locator('.ball-count b').allTextContents(), ['×4','×0','×0','×0']);
+    assert.deepEqual(await p.locator('.ball-count b').allTextContents(), ['×0','×0','×0','×0']);
     if (process.env.BOOSTER_QA)
       await p.screenshot({path: process.env.BOOSTER_QA + '/locked-' + engine.name() + '.jpg'});
     await drag('lamp', 196, 620);

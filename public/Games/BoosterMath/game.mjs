@@ -77,7 +77,8 @@ import {
 } from './ui.mjs';
 import { bindPageGestures, turnPage, animatePlacement } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
-import { setUpRoom, updateDeskInventory } from './desk.mjs';
+import { ballWait, refillClock } from './ball-cooldowns.mjs';
+import { setUpRoom, updateDeskInventory, updateBallCounters } from './desk.mjs';
 import { playSummon } from './summon.mjs';
 import { bindOpening } from './pack-opening.mjs';
 import { presentCard, presentPack, readyCard } from './card-reveal.mjs';
@@ -115,6 +116,34 @@ function notify(text) {
   $('notice').textContent = text;
   noticeTimer = setTimeout(() => ($('notice').textContent = ''), 3200);
 }
+let ballTimer;
+function refreshBalls() {
+  clearTimeout(ballTimer);
+  if (!state || document.hidden || hostPaused) return;
+  const desk = main.querySelector('collector-desk');
+  if (!desk && u.page !== 'vault') return;
+  const j = state.journey;
+  const now = Date.now();
+  if (desk) updateBallCounters(desk, j, now);
+  for (const counter of main.querySelectorAll('[data-ball-stock]')) {
+    const count = ballWait(j, counter.dataset.ballStock, now) ? '×0' : '×1';
+    if (counter.textContent !== count) counter.textContent = count;
+  }
+  const preview = dialog.open && dialog.querySelector('[data-ball-wait]');
+  if (preview) {
+    const wait = ballWait(j, preview.dataset.ballWait, now);
+    preview.textContent = wait ? 'Free refill in ' + refillClock(wait) : 'Ready on your desk! Use it to summon a pack.';
+    if (!wait) {
+      dialog.querySelector('[data-offer-cost]')?.remove();
+      dialog.querySelector('[data-act=confirm]')?.remove();
+      confirmAction = null;
+    }
+  }
+  // One visible clock for the whole desk. No writes or timers while away or full.
+  const waits = Object.keys(j.ballCooldowns).map(id => ballWait(j, id, now)).filter(Boolean);
+  if (waits.length) ballTimer = setTimeout(refreshBalls, Math.min(1000, ...waits));
+}
+
 let refillTimer;
 function refreshEnergy() {
   clearTimeout(refillTimer);
@@ -225,6 +254,7 @@ function draw() {
     return state.journey;
   });
   refreshEnergy();
+  refreshBalls();
   updateJobs();
   adventure.update();
   configure(state.settings, u.page);
@@ -524,6 +554,11 @@ async function act(action, button) {
     const j = state.journey;
     if (item.kind === 'prop' && j.charms?.items[arg]) return;
     const pack = item.kind === 'pack';
+    if (item.kind === 'ball' && !ballWait(j, arg)) {
+      modal(rewardPreview(item, j));
+      refreshBalls();
+      return;
+    }
     const enough = canBuy(j, item);
     const needsCash = pack && j.cashCents < item.cashCents;
     const hasCards = needsCash && Object.keys(state.owned).length > 0;
@@ -533,6 +568,10 @@ async function act(action, button) {
       : needsCash ? (hasCards ? 'Sell cards in Binder' : 'Get cards') : 'Earn points in Jobs';
     modal(preview, async () => {
       const desk = main.querySelector('collector-desk');
+      if (item.kind === 'ball' && !ballWait(state.journey, arg)) {
+        refreshBalls();
+        return;
+      }
       if (desk?.shop.open) desk.shop.close();
       if (!enough) {
         if (needsCash) return hasCards ? openBinder('all') : act('home');
@@ -540,6 +579,7 @@ async function act(action, button) {
       }
       if (!await change(s => buyReward(s,arg))) {
         draw();
+        if (item.kind === 'ball' && !ballWait(state.journey, arg)) return notify(item.name + ' is ready!');
         return notify('Check your balance and try again.');
       }
       cue('badge');
@@ -548,6 +588,7 @@ async function act(action, button) {
       if (item.kind === 'prop') {
         main.querySelector('collector-desk').previewChoice({propChoice:arg}, true);
       } else if (item.kind === 'ball') {
+        refreshBalls();
         notify('+1 ' + item.name + ' on your desk!');
       } else {
         modal('<h2>Pack purchased!</h2><p>Open your pack now or later in Jobs.</p>', () => {
@@ -556,6 +597,7 @@ async function act(action, button) {
         }, 'Open pack');
       }
     }, label);
+    if (item.kind === 'ball') refreshBalls();
     return;
   }
   if (key === 'shop') {
@@ -794,12 +836,10 @@ async function act(action, button) {
       break;
     case 'summon': {
       if (u.page !== 'home') break;
-      if (button.hasAttribute('data-empty')) {
-        notify('Beat a leader to earn a mystery ball or visit the shop!');
-        break;
-      }
+      if (ballWait(state.journey, arg)) return act('shop-offer/' + arg);
       const item = await change(s => summon(s, arg));
       updateDeskInventory(state);
+      refreshBalls();
       if (!item) break;
       $('shell').setAttribute('aria-busy', 'false');
       configure(state.settings, 'summon');
@@ -1519,9 +1559,11 @@ document.addEventListener('visibilitychange', () => {
   if(document.hidden) adventure.pause();
   else retryCardImages();
   refreshEnergy();
+  refreshBalls();
   if (state) { updateJobs(); scheduleAdvance(); }
 });
 window.addEventListener('pageshow', refreshEnergy);
+window.addEventListener('pageshow', refreshBalls);
 window.addEventListener('pageshow', updateJobs);
 window.addEventListener('online', retryCardImages);
 window.addEventListener('pagehide',adventure.pause);
@@ -1558,6 +1600,7 @@ window.addEventListener('message', (e) => {
   hostPaused = e.data.phase !== 'resume';
   if (!hostPaused) retryCardImages();
   refreshEnergy();
+  refreshBalls();
   if (hostPaused) {
     main.querySelector('collector-desk')?.interruptDrag();
     adventure.pause();
@@ -1566,6 +1609,7 @@ window.addEventListener('message', (e) => {
 });
 dialog.addEventListener('close', () => {
   refreshEnergy();
+  refreshBalls();
   if (state) { updateJobs(); scheduleAdvance(); }
 });
 function useOfflineLibrary() {

@@ -66,9 +66,11 @@ for (const engine of [chromium, webkit]) {
     await p.waitForSelector('.ball-count');
     assert.deepEqual(await counters(), ['×1','×1','×0','×0']);
     await act('summon/purple');
-    assert.match(await p.locator('#notice').innerText(), /earn a mystery ball/);
+    assert.match(await p.locator('#dialog').innerText(), /Free refill in/);
+    await p.locator('#dialog [value=close]').tap();
     assert.equal(await stage.count(), 0);
     const profile = fresh();
+    delete profile.journey.ballCooldowns;
     profile.journey.boughtBalls = { red: 4 };
     profile.journey.rounds = 6;
     profile.journey.draws = { blue: 2, yellow: 2, purple: 2 };
@@ -78,7 +80,7 @@ for (const engine of [chromium, webkit]) {
     });
     await act('confirm');
     await p.waitForSelector('.ball-count');
-    assert.deepEqual(await counters(), ['×5','×3','×2','×2']);
+    assert.deepEqual(await counters(), ['×1','×1','×1','×1']);
     await act('summon/purple');
     await action.waitFor();
     // Use rendered pixels to confirm the mechanism, full bloom and smoke actually run.
@@ -105,7 +107,7 @@ for (const engine of [chromium, webkit]) {
     await keep();
     await p.reload();
     await p.locator('[data-piece=jobs]').waitFor();
-    assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
+    assert.deepEqual(await counters(), ['×1','×1','×1','×0']);
     await act('jobs');
     assert.match(await rewards.innerText(),new RegExp(title));
     assert.equal(await rewards.locator('local-photo').getAttribute('data-id'), slot);
@@ -125,7 +127,7 @@ for (const engine of [chromium, webkit]) {
     await act('jobs');
     assert.equal(await rewards.count(), 0);
     await act('home');
-    assert.deepEqual(await counters(), ['×5','×3','×2','×1']);
+    assert.deepEqual(await counters(), ['×1','×1','×1','×0']);
 
     await act('summon/blue');
     await action.waitFor();
@@ -134,9 +136,11 @@ for (const engine of [chromium, webkit]) {
     await checkAward(ballStyles[1]);
     await keep();
 
+    await p.clock.install();
     // Pick known results in this isolated profile, including two different
     // effects from the same ball. Restore the RNG as soon as the roll is saved.
     for (const [index,roll,name] of [[0,.2,'Common'],[1,.14,'Rare'],[2,.22,'Elite'],[0,.98,'Legendary']]) {
+      await p.clock.fastForward(86400000);
       const ball = ballStyles[index];
       const {hit,burst,tail} = sequenceFor(ball.id, name);
       await p.evaluate(n => { window.savedRandom = Math.random; Math.random = () => n; },roll);
@@ -173,6 +177,7 @@ for (const engine of [chromium, webkit]) {
       await ctx.setOffline(true);
       await p.reload();
     }
+    await p.clock.fastForward(86400000);
     const sizes = [[393,852],[1024,1366],[1440,900],[568,320]];
     for (const [i,ball] of ballStyles.entries()) {
       const [width,height] = sizes[i];
@@ -181,7 +186,7 @@ for (const engine of [chromium, webkit]) {
       await checkAward(ball);
       assert.equal(await action.isVisible(),false);
       if (i === 3) {
-        assert.deepEqual(await counters(), ['×2','×0','×0','×0']);
+        assert.deepEqual(await counters(), ['×0','×0','×0','×0']);
         await award.locator('[value=open]').tap();
         await p.locator('.opening').waitFor();
         await act('all');

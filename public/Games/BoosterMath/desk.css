@@ -326,12 +326,45 @@ collector-desk:not([editing]) .room-piece.prop:active .piece-art { filter: brigh
   z-index: 1;
   display: grid;
   place-items: center;
-  font: 800 min(51cqh, calc(76cqw / var(--length, 2)))/1 var(--body);
+  font: 800 min(51cqh, 38cqw)/1 var(--body);
   font-variant-numeric: tabular-nums;
   letter-spacing: -.035em;
   color: #fff;
   white-space: nowrap;
   text-shadow: 0 2px 3px #000;
+}
+.ball-clock {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font: 800 clamp(11px, 1.5cqh, 14px)/1.08 var(--body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #a4ffdd;
+  background: #071329e8;
+  box-shadow: inset 0 0 0 1px #8fffd840, 0 1px 3px #03072170;
+}
+.room-piece[data-empty] .ball-clock {
+  color: #fff2cb;
+  box-shadow: inset 0 0 0 1px #ffcb6c70, 0 1px 3px #03072170;
+}
+.room-piece[data-empty] .ball-clock::before {
+  content: '';
+  width: .8em;
+  height: .8em;
+  border: 1px solid #ffcf76;
+  border-radius: 50%;
+  background: linear-gradient(#ffcf76 0 0) 50% 25% / 1px 40% no-repeat,
+              linear-gradient(#ffcf76 0 0) 75% 50% / 35% 1px no-repeat;
+}
+@container (max-height: 520px) {
+  .ball-clock { padding: 1px 4px; gap: 2px; }
 }
 .room-piece.counter[data-empty] .piece-art {
   filter: drop-shadow(0 3px 4px #110a21);

@@ -13,7 +13,8 @@ import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
 import { drawPrints, packPools } from './pack-odds.mjs';
 import { deskLuck, packChances } from './luck.mjs';
-import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, ballInventory, drawCounts, addReward, validGymPrize} from './vault.mjs';
+import { ballWait } from './ball-cooldowns.mjs';
+import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, restoreBallSlots, addReward, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -245,9 +246,9 @@ export function openPack(s, pack, random = Math.random, photos = new Set(), pric
   drawPack(s, pack, earned.xp, random, photos, undefined, prices);
 }
 // Summons are separate from both earned round packs and one-time shelf unlocks.
-export function summon(s, color, random = Math.random) {
+export function summon(s, color, random = Math.random, now = Date.now()) {
   const ball = ballStyles.find(b => b.id === color);
-  if (!ball || ballInventory(s.journey)[color] < 1) return;
+  if (!ball || ballWait(s.journey, color, now)) return;
   const chances = packChances(ball, deskLuck(s.journey.charms).total);
   // Use whole hundredths of a percent so fractional Luck odds cannot lose the last roll.
   const tier = prizeAt(chances.map(t => ({...t, chance:Math.round(t.chance * 100)})),
@@ -255,8 +256,7 @@ export function summon(s, color, random = Math.random) {
   const pack = tier.sets[Math.floor(random() * tier.sets.length)];
   if (!setById[pack] || setById[pack].cards.length < rules.collectorSize) return;
   const item = addReward(s, pack, productFor('booster'));
-  const spent = s.journey.spentBalls ??= {};
-  spent[color] = (spent[color] ?? 0) + 1;
+  s.journey.ballCooldowns[color] = now;
   return item;
 }
 export function openSummon(s, index, random = Math.random, photos = new Set(), prices) {
@@ -863,7 +863,7 @@ export function migrate(data) {
   }
   // A clock correction or a save from another device must not freeze refills.
   if (data.journey.energy?.since > Date.now()) data.journey.energy.since = Date.now();
-  data.journey.draws ??= drawCounts(data.journey);
+  restoreBallSlots(data.journey);
   if (!data.journey.packLog && data.opened && packOk(data.reveal?.pack))
     recordPack(data, data.reveal.pack, data.reveal.product);
   return data;

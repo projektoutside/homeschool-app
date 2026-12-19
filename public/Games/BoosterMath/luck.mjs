@@ -1,3 +1,4 @@
+import { ballWait } from './ball-cooldowns.mjs';
 import { ballStyles, boosterTiers } from './catalog.mjs';
 
 import { ornaments } from './desk-art.mjs';
@@ -28,8 +29,9 @@ export function offer(id) {
     return {kind:'pack', cost:packPoints[index], cashCents:packCash[id], id};
 }
 
-export function canBuy(j, item) {
+export function canBuy(j, item, now = Date.now()) {
   return j.points >= item.cost &&
+    (item.kind !== 'ball' || ballWait(j, item.id, now) > 0) &&
     (item.kind !== 'pack' || (Number.isSafeInteger(j.cashCents) && j.cashCents >= item.cashCents));
 }
 

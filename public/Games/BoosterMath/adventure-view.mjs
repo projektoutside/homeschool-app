@@ -9,7 +9,6 @@ import {
   difficulties,
   tiers,
   mysteryBalls,
-  mysteryBallFor,
   guaranteed,
   goods,
   shop,
@@ -32,7 +31,8 @@ import {
   trophyGoal,
   secretEvery,
 } from './run-rules.mjs';
-import { craftCost, ballInventory } from './vault.mjs';
+import { craftCost } from './vault.mjs';
+import { ballInventory, refillTimes } from './ball-cooldowns.mjs';
 import {
   scoreRun,
   stageForRun,
@@ -180,7 +180,7 @@ export function gymInvite(stage, best, replace) {
     <p>Get <b>${stage.goal} of ${stage.count}</b> right in <b>${stage.seconds} seconds</b>.<br>
       <b>${stage.base} points</b> per correct answer.</p>
     <small class="gym-cost">1 energy bolt to start</small>
-    ${stage.boss ? '<small>Win a Mystery Ball and a surprise box of packs!</small>' : ''}
+    ${stage.boss ? '<small>Win a collectible design and a surprise box of packs!</small>' : ''}
     ${best ? '<small>Best so far · ' + best + ' / ' + stage.count + '</small>' : ''}
     ${replace ? '<p>Starting this level ends your saved round. Your cards and earned points stay safe.</p>' : ''}
   </div>`;
@@ -319,24 +319,23 @@ export const bonusDesign = gift => `Bonus design · ${byId[gift.id].name} ${gift
 export function summonView(s, loot, phase = 'ready') {
   if (!wonGymMaster(loot) || !loot.drop) return '';
   const b = byId[loot.drop.id],
-    ball = mysteryBallFor(b.tier),
+    tier = tiers[b.tier],
     shown = phase === 'shown';
   const particles = Array.from(
     { length: 14 },
     (_, i) => `<i style="--i:${i}"></i>`,
   ).join('');
-  return `<div class="loot ${shown ? 'shown' : 'loot-' + phase} tier-${b.tier}" style="--light:${phase === 'ready' ? '#90caff' : ball.glow}">
+  return `<div class="loot ${shown ? 'shown' : 'loot-' + phase} tier-${b.tier}" style="--light:${phase === 'ready' ? '#90caff' : tier.tint}">
     <div class="loot-burst" aria-hidden="true">${particles}</div>
     ${
       shown
-        ? `<div class="loot-img"><span class="gem-orb">${counterBall(ball.counter, 'reveal')}</span></div>
-      <div><h2>${ball.name}</h2>
-      <span class="loot-label">${b.name} design · ${giftText(loot.drop)}</span>
-      <small>${ballInventory(s.journey)[ball.id]} in your inventory</small>
+        ? `<div class="loot-img">${sphere(b)}</div>
+      <div><h2>${b.name}</h2>
+      <span class="loot-label">${tier.name} design · ${giftText(loot.drop)}</span>
       ${loot.gift ? `<small>${bonusDesign(loot.gift)}</small>` : ''}
       ${button('View collection ›', 'vault', 'loot-link')}</div>`
         : `<button type="button" class="loot-tap" data-act="discover" ${phase === 'opening' ? 'disabled' : ''}>
-      <span class="mystery-shell">${sphere()}${phase === 'opening' ? sphere() : ''}<i></i></span><span><b>Mystery ball</b><small>${phase === 'opening' ? 'Opening…' : 'Tap to reveal'}</small></span></button>
+      <span class="mystery-shell">${sphere()}${phase === 'opening' ? sphere() : ''}<i></i></span><span><b>Mystery design</b><small>${phase === 'opening' ? 'Opening…' : 'Tap to reveal'}</small></span></button>
       ${button('Skip', 'skip-loot', 'subtle')}`
     }
   </div>`;
@@ -398,7 +397,7 @@ function finish(s, u) {
 }
 
 function ballRow(scope, value) {
-  return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b>${value(b)}</b></div>`).join('')}</div>`;
+  return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b${scope === 'vault' ? ` data-ball-stock="${b.id}"` : ''}>${value(b)}</b></div>`).join('')}</div>`;
 }
 export function packOdds(j) {
   const {total} = deskLuck(j?.charms);
@@ -412,12 +411,15 @@ export function packOdds(j) {
     </table>`;
 }
 export function odds(j) {
-  return `<h2>Mystery ball odds</h2><p>Beat the leader on the last level of any gym to win a Mystery Ball and a special prize. Rematches count too!</p>
-   ${ballRow('odds', (b) => b.weight / 100 + '%')}
+  return `<h2>Free refills</h2><p>Each slot holds one ball. Use it to start the timer or buy a refill in the shop.</p>
+   ${ballRow('odds', b => {
+     const minutes = refillTimes[b.id] / 60000;
+     return minutes < 60 ? minutes + ' min' : minutes / 60 + ' hr';
+   })}
    ${packOdds(j)}
    <h2>Gym prizes</h2><p>Open your prize after the win or later in Jobs. All packs inside share one random set.</p>
    <div class="run-data">${gymPrizes.map(({product, chance}) => info(product.name, chance + '%')).join('')}</div>
-   <h2>Collectible designs</h2><p>Each ball comes with a design you can equip.</p>
+   <h2>Collectible designs</h2><p>Gym leaders give you a design you can equip. Designs don’t refill your desk.</p>
    <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
    <p>Each set is equally likely. One in ${secretEvery} Mythic drops is a secret variant. Craft one for 120 shards.</p>
    <h2>Bonus designs</h2><p>Every ${[...guaranteed]
@@ -439,7 +441,7 @@ function vault(s, u) {
     top('Home', 'home', 'My balls', button('Odds', 'ball-odds')) +
       `${ballRow('vault', (b) => '×' + inventory[b.id])}
     <div class="wallet"><b>${j.owned.length}/${allBalls.length} designs</b><b>◆ ${shardCount(j.shards)}</b></div>
-    ${j.last && !j.run && !s.session && !s.reveal ? button(pending ? 'Reveal your mystery ball' : 'Last round', 'last-result', pending ? 'gold' : 'subtle') : ''}
+    ${j.last && !j.run && !s.session && !s.reveal ? button(pending ? 'Reveal your design' : 'Last round', 'last-result', pending ? 'gold' : 'subtle') : ''}
     <div class="ball-tabs">${[...sets, 'Special'].map((name, i) => tab(name, 'ball-set/' + i, u.set === i)).join('')}</div>
     ${progressLine(u.set === 3 ? 'Trophies & secrets' : sets[u.set], u.set === 3 ? 'Master a skill or craft a secret' : n === 6 ? 'Complete!' : 'Finish for +' + pace.setPoints + ' points', n, contents.length)}
     <div class="vault-grid">${contents

@@ -63,9 +63,10 @@ test('all Luck ratings shift only eligible pack odds and never lower the top pri
     }
   }
   const s = fresh();
-  s.journey.boughtBalls = {red:1};
+  s.journey.points = offer('red').cost;
   s.journey.charms.items.figure.hidden=true;
   assert.equal(boosterTier(summon(s,'red',()=>.69).pack).name,'Common');
+  assert.ok(buyReward(s,'red'));
   s.journey.charms.items.figure.hidden=false;
   assert.equal(boosterTier(summon(s,'red',()=>.69).pack).name,'Rare');
   assert.equal(ballInventory(s.journey).red,0);
@@ -77,6 +78,7 @@ test('buying a ball or a specific pack never creates a fake win or changes the p
   const selected = s.selected;
   for(const {id} of ballStyles) {
     j.points=offer(id).cost;
+    if (ballInventory(j)[id]) assert.ok(summon(s,id,()=>.1));
     const count=ballInventory(j)[id];
     assert.ok(buyReward(s,id));
     assert.equal(j.points,0);

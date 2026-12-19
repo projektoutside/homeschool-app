@@ -1,3 +1,5 @@
+import { refillTimes, ballWait } from './ball-cooldowns.mjs';
+export { ballInventory } from './ball-cooldowns.mjs';
 import { validEnergy } from './energy.mjs';
 import {
   gymStage,
@@ -34,6 +36,7 @@ function week(key) {
   return { key, solved: 0, rounds: 0, streak: 0, claimed: [] };
 }
 export function newJourney(points = 0, { legacy = false } = {}) {
+  const now = Date.now();
   return {
     version: 1,
     ...(!legacy && {
@@ -49,6 +52,7 @@ export function newJourney(points = 0, { legacy = false } = {}) {
     shards: 0,
     rounds: 0,
     draws: {},
+    ballCooldowns: { yellow: now, purple: now },
     owned: [],
     sets: [],
     awards: [],
@@ -164,17 +168,16 @@ export function purchase(s, id) {
   wear(j, id);
   return true;
 }
-export function buyReward(s, id, random = randomBelow) {
+export function buyReward(s, id, random = randomBelow, now = Date.now()) {
   const j = s.journey;
   const item = offer(id);
-  if (!item || !canBuy(j, item)) return false;
+  if (!item || !canBuy(j, item, now)) return false;
   if (item.kind === 'prop') {
     if (ownsProp(j, item)) return false;
     const charms = j.charms ??= {seed:random(1000000000), items:{}};
     charms.items[id] = {hidden:true};
   } else if (item.kind === 'ball') {
-    const bought = j.boughtBalls ??= {};
-    bought[id] = (bought[id] ?? 0) + 1;
+    delete j.ballCooldowns[id];
   } else {
     j.cashCents -= item.cashCents;
     addReward(s, id, productFor('booster'));
@@ -183,26 +186,30 @@ export function buyReward(s, id, random = randomBelow) {
   return true;
 }
 // Older profiles only kept their last draw. Crafted designs and gifts don't count.
-export function drawCounts(j) {
+function drawCounts(j) {
   if (j.draws) return j.draws;
   if (!j.last?.drop || !j.rounds) return {};
   return { [mysteryBallFor(byId[j.last.drop.id].tier).id]: 1 };
 }
-// Keep purchases separate from real Mystery Ball wins.
-const starterBalls = { red: 1, blue: 1, yellow: 0, purple: 0 };
-export function ballInventory(j) {
-  const earned = drawCounts(j);
-  return Object.fromEntries(
-    mysteryBalls.map(({ id }) => [
-      id,
-      // The original five red balls are part of existing players’ balances.
-      (id === 'red' && !j.starterKit ? 5 : starterBalls[id]) + (earned[id] ?? 0) + (j.boughtBalls?.[id] ?? 0) - (j.spentBalls?.[id] ?? 0),
-    ]),
-  );
+// Only pre-cooldown saves use the old starter, prize, purchase and spending totals.
+function legacyBalance(j, id) {
+  const start = id === 'red' ? (j.starterKit ? 1 : 5) : id === 'blue' ? 1 : 0;
+  return start + (drawCounts(j)[id] ?? 0) + (j.boughtBalls?.[id] ?? 0) - (j.spentBalls?.[id] ?? 0);
+}
+
+export function restoreBallSlots(j, now = Date.now()) {
+  if (!j.ballCooldowns) {
+    const empty = Object.keys(refillTimes).filter(id => !legacyBalance(j, id));
+    j.ballCooldowns = Object.fromEntries(empty.map(id => [id, now]));
+  }
+  j.draws ??= drawCounts(j);
+  for (const id of Object.keys(j.ballCooldowns)) {
+    if (!ballWait(j, id, now)) delete j.ballCooldowns[id];
+    else if (j.ballCooldowns[id] > now) j.ballCooldowns[id] = now;
+  }
 }
 function grant(s, score, random) {
   const j = s.journey;
-  j.draws = drawCounts(j);
   j.rounds++;
   creditPoints(j, score.points);
   j.bestCombo = Math.max(j.bestCombo, score.best);
@@ -211,8 +218,6 @@ function grant(s, score, random) {
   if (wonGymMaster(score)) {
     const design = rollBall(random);
     drop = collect(j, design);
-    const ball = mysteryBallFor(design.tier);
-    j.draws[ball.id] = (j.draws[ball.id] ?? 0) + 1;
   }
   const tier = guaranteed.find(([step]) => j.rounds % step === 0)?.[1];
   let gift = null;
@@ -417,8 +422,11 @@ export function validJourney(j) {
         best >= gymLevels[i].goal && best <= gymLevels[i].count))) &&
     validCharms(j.charms) &&
     (j.starterKit === undefined || (j.starterKit === 2 && !!j.charms?.items.figure)) &&
+    (j.ballCooldowns === undefined || (obj(j.ballCooldowns) &&
+      Object.entries(j.ballCooldowns).every(([id, since]) =>
+        Object.hasOwn(refillTimes, id) && Number.isSafeInteger(since) && since >= 0))) &&
     (j.boughtBalls === undefined || (obj(j.boughtBalls) &&
-      Object.entries(j.boughtBalls).every(([id,n]) => Object.hasOwn(starterBalls,id) && amount(n)))) &&
+      Object.entries(j.boughtBalls).every(([id,n]) => Object.hasOwn(refillTimes,id) && amount(n)))) &&
     (j.draws === undefined ||
       (obj(j.draws) &&
         Object.entries(j.draws).every(
@@ -456,8 +464,8 @@ export function validJourney(j) {
     (j.spentBalls === undefined ||
       (obj(j.spentBalls) &&
         Object.entries(j.spentBalls).every(
-          ([id, n]) => Object.hasOwn(starterBalls, id) && amount(n),
+          ([id, n]) => Object.hasOwn(refillTimes, id) && amount(n),
         ) &&
-        Object.values(ballInventory(j)).every((n) => n >= 0)))
+        Object.keys(refillTimes).every(id => legacyBalance(j, id) >= 0)))
   );
 }

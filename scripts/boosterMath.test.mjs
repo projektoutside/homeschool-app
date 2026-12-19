@@ -5,7 +5,8 @@ import {
   cardById,
 } from '../public/Games/BoosterMath/library.mjs';
 import test from 'node:test';
-import { ballInventory } from '../public/Games/BoosterMath/vault.mjs';
+import { ballWait, refillTimes, refillClock } from '../public/Games/BoosterMath/ball-cooldowns.mjs';
+import { ballInventory, buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import {
   planPhotos,
   maxPhotoBytes,
@@ -345,18 +346,79 @@ test('starter balls, old rewards and spending survive reloads without free refil
   assert.equal(summon(saved, 'blue'), undefined);
   assert.deepEqual(saved, s);
   const old = fresh();
+  delete old.journey.ballCooldowns;
   delete old.journey.starterKit;
   delete old.journey.charms;
   old.journey.rounds = 3;
   old.journey.draws = { red: 1, purple: 2 };
-  assert.deepEqual(ballInventory(migrate(old).journey), {...starter, red:6, purple:2});
+  assert.deepEqual(ballInventory(migrate(structuredClone(old)).journey), {...starter, purple:1});
   old.journey.spentBalls = {red: 5};
   assert.equal(ballInventory(migrate(structuredClone(old)).journey).red, 1);
-  assert.ok(summon(old, 'purple'));
-  assert.equal(ballInventory(migrate(structuredClone(old)).journey).purple, 1);
+  const upgraded = migrate(structuredClone(old));
+  assert.ok(summon(upgraded, 'purple'));
+  assert.equal(ballInventory(migrate(structuredClone(upgraded)).journey).purple, 0);
+  old.journey.spentBalls = {red:6, blue:1, purple:2};
+  old.journey.boughtBalls = {yellow:3};
+  assert.deepEqual(ballInventory(migrate(structuredClone(old)).journey), {red:0,blue:0,yellow:1,purple:0});
   for (const bad of [{red:7}, {red:-1}, {green:1}, {purple:2.5}, null, []]) {
     old.journey.spentBalls = bad;
     assert.throws(() => migrate(old));
+  }
+});
+test('empty slots refill independently, never stack, and restart only on a successful summon', () => {
+  const s = fresh();
+  const j = s.journey;
+  const start = j.ballCooldowns.purple;
+  const times = {red:900_000, blue:3_600_000, yellow:21_600_000, purple:86_400_000};
+  assert.deepEqual(refillTimes, times);
+  assert.deepEqual(Object.values(times).map(refillClock), ['15:00','1:00:00','6:00:00','24:00:00']);
+  assert.equal(refillClock(1), '0:01');
+  assert.deepEqual(j.ballCooldowns, {yellow:start, purple:start});
+  assert.ok(summon(s, 'red', () => 0, start));
+  assert.ok(summon(s, 'blue', () => 0, start));
+  assert.deepEqual(ballInventory(j, start + times.blue), {red:1, blue:1, yellow:0, purple:0});
+  j.points = 10000;
+  for (const [id, duration] of Object.entries(times)) {
+    const ready = start + duration;
+    assert.equal(ballWait(j, id, ready - 1), 1);
+    assert.equal(summon(s, id, () => 0, ready - 1), undefined);
+    assert.equal(ballInventory(j, ready)[id], 1);
+    assert.equal(buyReward(s, id, undefined, ready), false);
+    assert.equal(j.points, 10000);
+    const later = ready + 10 * times.purple;
+    assert.equal(ballInventory(j, later)[id], 1);
+    assert.ok(summon(s, id, () => 0, later));
+    assert.equal(ballWait(j, id, later), duration);
+    assert.equal(summon(s, id, () => 0, later), undefined);
+    assert.equal(ballWait(j, id, later + 1), duration - 1);
+  }
+  assert.ok(valid(s));
+});
+test('shop refills cancel the current wait and leave no banked time', () => {
+  const s = fresh();
+  const j = s.journey;
+  j.points = 6000;
+  const start = j.ballCooldowns.purple;
+  const deadline = start + refillTimes.purple;
+  assert.ok(buyReward(s, 'purple', undefined, deadline - 10));
+  assert.equal(j.points, 3500);
+  assert.equal(j.ballCooldowns.purple, undefined);
+  assert.equal(buyReward(s, 'purple', undefined, deadline - 9), false);
+  assert.equal(j.points, 3500);
+  assert.ok(summon(s, 'purple', () => 0, deadline - 5));
+  assert.equal(ballWait(j, 'purple', deadline), refillTimes.purple - 5);
+});
+test('reload restores elapsed waits and rejects malformed cooldown data', () => {
+  const s = fresh();
+  const now = Date.now();
+  s.journey.ballCooldowns = {red: now - refillTimes.red, blue: now - 10000, purple: now + 60000};
+  const j = migrate(structuredClone(s)).journey;
+  assert.equal(j.ballCooldowns.red, undefined);
+  assert.equal(j.ballCooldowns.blue, now - 10000);
+  assert.ok(j.ballCooldowns.purple <= Date.now());
+  for (const bad of [null, [], {foo:1}, {blue:-1}, {red:1.5}, {purple:'today'}, {yellow:Infinity}]) {
+    s.journey.ballCooldowns = bad;
+    assert.throws(() => migrate(s));
   }
 });
 test('every ball has the requested booster percentages, including exact roll boundaries', () => {
@@ -397,8 +459,8 @@ test('each ball spends once for a single photographed booster from its own tier'
       s.journey.charms.items.figure.hidden = true; // Check the base pools without a Luck boost.
       delete s.summons;
       assert.deepEqual(migrate(s).summons, []);
-      s.journey.rounds = 2;
-      s.journey.draws = { [color]: 2 };
+      s.journey.ballCooldowns = {};
+      s.journey.points = 3000;
       const balance = ballInventory(s.journey);
       start(s, {mode:'add',depth:0,pack:s.selected});
       const before = structuredClone(s.session);
@@ -409,13 +471,15 @@ test('each ball spends once for a single photographed booster from its own tier'
       const result = draw();
       assert.deepEqual(ballInventory(s.journey), {...balance, [color]: balance[color] - 1});
       assert.deepEqual(result, { product: 'booster', pack: id, left: 1 });
+      assert.equal(draw(), undefined);
+      assert.ok(buyReward(s, color));
       draw();
       assert.equal(s.summons.length, 1);
       assert.equal(result.left, 2);
       openSummon(s, 0, () => .1);
       openSummon(s, 0, () => .1);
       assert.equal(result.left, 1);
-      assert.deepEqual(ballInventory(s.journey), {...balance, [color]: balance[color] - 2});
+      assert.deepEqual(ballInventory(s.journey), {...balance, [color]: 0});
       assert.equal(s.reveal.items.length, 10);
       assert.ok(s.reveal.items.every(item => cardById[item.id].series === id));
       assert.equal(s.reveal.product, 'booster');
@@ -429,9 +493,10 @@ test('each ball spends once for a single photographed booster from its own tier'
 });
 test('featured boosters preserve the album language and reject malformed summons', () => {
   const s = fresh();
-  s.journey.boughtBalls = {red: 1};
+  s.journey.points = 120;
   s.selected = sets.find(set => set.lang === 'ja').id;
   const a = summon(s, 'red', () => 0);
+  assert.ok(buyReward(s, 'red'));
   const b = summon(s, 'red', () => .999999);
   assert.notEqual(a.pack,b.pack);
   for (const item of [a,b]) assert.equal(setById[item.pack].lang,'en');

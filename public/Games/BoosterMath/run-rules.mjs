@@ -99,7 +99,7 @@ export const tiers = [
   shards,
   pitch,
 }));
-// Each design determines its ball, even on a saved reveal. No second roll.
+// Historical design-to-ball mapping for saves made before automatic refills.
 const ballByTier = ['red', 'blue', 'yellow', 'yellow', 'purple', 'purple'];
 export const mysteryBalls = ballStyles.map((ball) => ({
   ...ball,

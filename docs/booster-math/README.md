@@ -24,18 +24,31 @@ In new timed rounds, the first correct answer starts an 8-second combo timer. Ea
 
 Correct answers add 5 bonus points in timed rounds and 3 in untimed rounds. Each 100 lifetime points earns a level. Spending points never lowers your level. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
 
-Each victory over a Gym Master at level 7, 14, 21 or 28, including a rematch, earns one Mystery Ball. No other result earns a draw. The game credits the ball when you win, so revealing it or reloading the game cannot add a second ball. Each draw includes a collectible design. The three design sets have equal chances.
+Each victory over a Gym Master at level 7, 14, 21 or 28, including a rematch, earns a collectible design and a box of packs. Designs can be equipped. They never refill a desk ball. The three design sets have equal chances.
 
-| Mystery ball | Chance | Included design rarity |
-| --- | ---: | --- |
-| Poké Ball | 55% | Common (55%) |
-| Great Ball | 25% | Uncommon (25%) |
-| Ultra Ball | 18% | Rare (12%) or Epic (6%) |
-| Master Ball | 2% | Legendary (1.8%) or Mythic (0.2%) |
+| Design | Chance |
+| --- | ---: |
+| Common | 55% |
+| Uncommon | 25% |
+| Rare | 12% |
+| Epic | 6% |
+| Legendary | 1.8% |
+| Mythic | 0.2% |
 
-One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies. Gifts and crafting only affect designs. Older profiles keep their recorded draws, including the last saved draw when no inventory counts are available.
+One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th completed round also gives a Rare, Epic, Legendary or Mythic gift respectively. Only the highest matching gift applies each round.
 
-The four desk counters and **My balls** show what you can spend. New players start with one Poké Ball and one Great Ball. Each summon spends one ball and saves one ten-card English booster in Stash before the animation starts. Reloading never repeats the award.
+## Desk balls
+
+New players start with one Poké Ball and one Great Ball. Ultra and Master start empty. Older saves keep one ball in each previously stocked slot. Empty slots begin their first wait when the save is upgraded.
+
+| Slot | Free refill after use |
+| --- | ---: |
+| Poké Ball | 15 minutes |
+| Great Ball | 1 hour |
+| Ultra Ball | 6 hours |
+| Master Ball | 24 hours |
+
+Each slot holds one ball. Only empty slots count down, including while the game is closed. Tap an empty slot to check the remaining time or spend points on an instant refill. Buying cancels that wait. A full slot stays ready without banking more time. Each successful summon saves one ten-card English booster before the animation starts. Unopened packs are available in **Jobs**.
 
 ## Jobs
 
@@ -49,7 +62,7 @@ Spend points on balls, props and cosmetics. Each ten-card booster needs both poi
 
 The 16 English single booster prices in `luck.mjs` are a US market snapshot checked December 17, 2026. They use [TCG Prices](https://tcgprices.app/games/pokemon/booster-pack) for 15 sets and [PokeFocus](https://pokefocus.com/sealed/evolving-skies-booster-pack) for Evolving Skies. Update the amounts in cents and the display date together. These are game prices with no real-money checkout.
 
-The four free lamp colors are separate from the ball inventory. Bought packs go to Stash. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
+The four free lamp colors are separate from the ball inventory. Bought packs go to Jobs. Buying a prop unlocks it permanently. Canceling a move keeps it in Props.
 
 Place a lucky prop and tap **Save**. Tap the Luck number below the Master Ball to get back to Props. Reorder any number of lucky props from left to right. The best group of up to three neighbors counts, ignoring hidden items and ordinary decorations. Each pair or trio has a bonus fixed by a random seed in that player's save. Moving a group back restores its bonus. The maximum possible rating is 30%.
 
@@ -68,7 +81,7 @@ For example, 10% Luck moves a tenth of each eligible pack group up one step. The
 
 The ball sets the throw. The pack sets the reveal. Common has mint leaves, Rare has blue waves, Elite has violet crystals, Legendary has golden wings and Mythical has a red eclipse. **Skip** goes straight to the saved pack. Reduced motion and Light quality show the result immediately.
 
-Each Gym Master win also upgrades the usual round pack to one random multi-pack prize. All packs in that prize come from the same randomly chosen featured set. Open them one at a time in **Stash** without spending balls. The prize types, weights and pack counts are in `catalog.mjs`. The wrapper photos are bundled with the game. The outer boxes use the game’s illustrations unless a matching photo is available.
+Each Gym Master win also upgrades the usual round pack to one random multi-pack prize. All packs in that prize come from the same randomly chosen featured set. Open them one at a time in **Jobs** without spending balls. The prize types, weights and pack counts are in `catalog.mjs`. The wrapper photos are bundled with the game. The outer boxes use the game’s illustrations unless a matching photo is available.
 
 Swipe either way across the top of a wrapper or choose **Tear open**. Tap or swipe each card to flip it, then tap again to see the next one. **Reveal all** jumps to the results. The pack is saved before the tear, so reloading during an opening keeps the same cards.
 
@@ -92,9 +105,9 @@ In default order the game stores up to 600 recent quotes locally, refreshes visi
 
 To refresh the bundled price list, run `node scripts/boosterMath.prices.mjs` from the repository root. It checkpoints each batch under `output/tcgdex-cache` and reuses that day's results on retry. It replaces `market-prices.json` only after checking the full catalog. Update the game’s offline cache version in `sw.js` when publishing a refreshed list.
 
-**Rewards → My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers permanent cosmetics and links to Card Packs. Draws are free and never sold.
+**My balls** shows the last challenge result, odds, crafting and equipped designs. Duplicates give 1, 2, 4, 6, 10 or 16 shards. Craft a missing design for 4, 8, 15, 25, 45 or 80 shards, or a secret for 120. Completing a set earns 150 points. The point shop offers permanent cosmetics and links to Card Packs. Draws are free and never sold.
 
-**Stash** shows only unopened packs, grouped by set and product. Milestones unlocked on the Collector Shelf stay there. They do not count as gym prizes. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
+The rewards section in **Jobs** shows only unopened packs, grouped by set and product. Milestones unlocked on the Collector Shelf stay there. They do not count as gym prizes. It stays blank when there are none. Open **Shop → Props → Card display** to see starred cards. Each set uses its own wrapper photo when supplied. Unassigned product pictures never stand in for another set. The illustrated previews show the game's pack designs.
 
 **Binder → Saved** keeps your custom pages. Saved cards have a glowing white border. **All cards** scrolls vertically and shows cards outside the binder. Copies share one tile. Adding a card moves the whole stack to Saved. Removing it returns the stack to All cards. Tap a card for details or use Move to choose a Binder pocket.
 
@@ -137,6 +150,7 @@ The app catalog entry lives in `src/data/content/math.ts`. The normal catalog bu
 | Module | Responsibility |
 | --- | --- |
 | `catalog.mjs` | Math regions, product types, ball rewards and selectable modes |
+| `ball-cooldowns.mjs` | Free refill times, slot availability and timer text |
 | `run-rules.mjs` | Difficulty, combo, rarity, crafting and price tables |
 | `sprint.mjs`, `vault.mjs` | Seeded facts, answer replay, round settlement, local wallet, mastery and verified reward receipts |
 | `adventure-controller.mjs`, `adventure-view.mjs`, `sphere.mjs`, `adventure.css` | Countdown, pause, feedback, results, reveal, ball art, progress and point shop |

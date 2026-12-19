@@ -8,7 +8,7 @@ import { ballArt, shopView, totalPoints, energyMeter } from './desk-shop.mjs';
 import { jar } from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { cardBalances } from './card-market.mjs';
-import { ballInventory } from './vault.mjs';
+import { ballWait, refillClock } from './ball-cooldowns.mjs';
 import { deskLuck, ownsProp, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { installPackaging } from './packaging.mjs';
@@ -131,6 +131,7 @@ function piece(item, resume) {
     : pieceArt(item, 'desk');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
     <span class="piece-art">${art}${item.classic ? propEffect(item) : ''}</span>
+    ${ball ? '<span class="ball-clock" aria-hidden="true">&nbsp;</span>' : ''}
   </button>`;
 }
 
@@ -155,19 +156,28 @@ export function updateDeskInventory(s, storeProps) {
     if (!desk.editing) Object.assign(desk.layout.items, clone(s.journey.charms?.items || {}));
   }
   desk.place();
-  const {total} = deskLuck(s.journey.charms);
-  const inventory = ballInventory(s.journey);
+}
+
+// Only touch counter text while the player is arranging props or browsing the shop.
+export function updateBallCounters(desk, journey, now) {
+  const {total} = deskLuck(journey.charms);
   for (const ball of ballStyles) {
-    const button = desk.querySelector(`[data-piece="${ball.counter}"]`);
-    const count = inventory[ball.id];
+    const button = desk.items.get(ball.counter);
+    const wait = ballWait(journey, ball.id, now);
+    const clock = button.querySelector('.ball-clock');
+    const time = wait ? refillClock(wait) : 'Ready';
+    if (clock.textContent !== time) clock.textContent = time;
     const value = button.querySelector('.ball-count b');
-    value.textContent = count > 9999 ? '9999+' : '×' + count;
-    value.style.setProperty('--length', value.textContent.length);
-    button.toggleAttribute('data-empty', !count);
-    button.title = count
-      ? `Summon · ${ball.name} · ${count} left · ${packChances(ball,total).map(t => t.chance + '% ' + t.name).join(' · ')}`
-      : `${ball.name} · 0 left · How to earn more`;
-    button.setAttribute('aria-label', button.title);
+    const count = wait ? '×0' : '×1';
+    if (value.textContent !== count) value.textContent = count;
+    button.toggleAttribute('data-empty', !!wait);
+    const label = wait
+      ? `${ball.name} · Free refill in ${time} · View in shop`
+      : `Summon · ${ball.name} · 1 left · ${packChances(ball,total).map(t => t.chance + '% ' + t.name).join(' · ')}`;
+    if (button.title !== label) {
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    }
   }
 }
 
@@ -402,7 +412,7 @@ class CollectorDesk extends HTMLElement {
     if (!badge) return;
     const label = this.luckLabel;
     label.style.left = badge.x + 'px';
-    label.style.top = (badge.y + badge.h / 2) + 'px';
+    label.style.top = (badge.y + badge.h / 2 + this.clockHeight) + 'px';
     const text = '✦ Luck ' + total + '%';
     if (label.textContent !== text) label.textContent = text;
     const preview = this.luckPreview;
@@ -434,7 +444,9 @@ class CollectorDesk extends HTMLElement {
       this.boxes = new Map();
       this.dockSpace = this.plane.getBoundingClientRect().bottom - this.dock.getBoundingClientRect().top + 5;
     }
-    let counterShift = 0;
+    // Reserve a line beneath every counter, including on short landscape screens.
+    if (!moving) this.clockHeight = this.items.get('bank').querySelector('.ball-clock').offsetHeight;
+    let nextCounterTop = w / h > 1.25 && h < 520 ? 3 : this.energy.offsetTop + this.energy.offsetHeight + 4;
     for (const [id, el] of this.items) {
       if (moving && id !== this.selected) continue;
       const prop = movable.has(id);
@@ -442,11 +454,10 @@ class CollectorDesk extends HTMLElement {
       el.hidden = this.hidden(id);
       if (el.hidden) continue;
       const box = placement(names.get(id), pos, w, h, this.dockSpace);
-      if (id === 'bank' && !(w / h > 1.25 && h < 520)) {
-        const top = this.energy.offsetTop + this.energy.offsetHeight + 4;
-        counterShift = Math.max(0, top - (box.y - box.h / 2));
+      if (names.get(id).ball) {
+        box.y = Math.max(box.y, nextCounterTop + box.h / 2);
+        nextCounterTop = box.y + box.h / 2 + this.clockHeight + 3;
       }
-      if (names.get(id).ball) box.y += counterShift;
       if (id === 'shop') {
         box.y = Math.max(box.y, this.points.offsetTop + this.points.offsetHeight + 4 + box.h / 2);
       }
@@ -652,6 +663,7 @@ class CollectorDesk extends HTMLElement {
           this.journey = await this.storeProps(clone(items));
           if (!this.isConnected) return;
           updateDeskInventory({journey:this.journey});
+          updateBallCounters(this, this.journey, Date.now());
         }
       }
       const changedWall=saved.wall!==this.layout.wall || this.layout.wall==='photo';

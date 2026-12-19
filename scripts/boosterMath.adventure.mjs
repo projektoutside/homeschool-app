@@ -234,10 +234,10 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
     await tap('ball-odds');
     assert.deepEqual(await p.locator('#dialog .ball-row b').allTextContents(), [
-      '55%',
-      '25%',
-      '18%',
-      '2%',
+      '15 min',
+      '1 hr',
+      '6 hr',
+      '24 hr',
     ]);
     await p.locator('#dialog [value=close]').click();
     await tap('ball-set/3');
@@ -363,15 +363,12 @@ for (const engine of [chromium, webkit, firefox]) {
         const credited = await counters();
         await achievements();
         await tap('vault');
-        assert.equal(await text('[data-act=last-result]'), 'Reveal your mystery ball');
+        assert.equal(await text('[data-act=last-result]'), 'Reveal your design');
         await tap('last-result');
         await tap('discover');
         await p.waitForSelector('.loot.shown');
         await shot('reveal');
-        const ball = await text('.loot h2');
-        const index = ['Poké Ball', 'Great Ball', 'Ultra Ball', 'Master Ball'].indexOf(ball);
-        assert.ok(index >= 0);
-        expected[index]++;
+        assert.match(await text('.loot'), /design/);
         assert.deepEqual(credited, expected.map(n => '×' + n));
         assert.equal(await p.locator('.loot-img svg').count(), 1);
         assert.match(await text('.loot'), /NEW/);

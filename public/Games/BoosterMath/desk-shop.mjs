@@ -3,7 +3,7 @@ import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { productArt } from './products.mjs';
 import { luckyProps, deskLuck, ownsProp, offer, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
-import { ballInventory } from './vault.mjs';
+import { ballInventory } from './ball-cooldowns.mjs';
 import { cashText } from './card-market.mjs';
 import { maxEnergy, refillMs } from './energy.mjs';
 
@@ -90,7 +90,7 @@ function ballShelf(j) {
     const odds = packChances(ball,total);
     const note = odds.length === 1 ? 'Always Mythical' : odds[0].name + ' or better';
     return tile(name, `data-act="shop-offer/${id}"`,
-      ballArt(id) + `<span class="luck-tag">×${inventory[id]}</span>`, glow, note + '<br>' + points(offer(id).cost));
+      ballArt(id) + `<span class="luck-tag" data-ball-stock="${id}">×${inventory[id]}</span>`, glow, note + '<br>' + points(offer(id).cost));
   }).join('');
 }
 
@@ -99,11 +99,11 @@ export function rewardPreview(item, j) {
   const affordable = j.points >= cost;
   const art = item.classic ? prop(id) : kind === 'prop' ? propArt(item,'preview') : ballArt(id);
   const text = kind === 'prop' ? `+${item.luck}% Luck. Place it with other lucky props, then save your desk.` :
-    'One random pack. Tap the ball on your desk to summon.';
+    `<span data-ball-wait="${id}"></span>`;
   const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
   return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${name}</h2><p>${text}</p>
     ${chances.map(t => `<div class="row" style="color:${t.color}">${t.name}<b>${t.chance}%</b></div>`).join('')}
-    <strong>${points(j.points)} · ${affordable ? points(j.points-cost) + ' left after buying' : points(cost-j.points) + ' more needed'}</strong></div>`;
+    <strong data-offer-cost>${points(j.points)} · ${affordable ? points(j.points-cost) + ' left after buying' : points(cost-j.points) + ' more needed'}</strong></div>`;
 }
 
 export function shopView(page, layout, set, photo, j) {
@@ -126,7 +126,7 @@ export function shopView(page, layout, set, photo, j) {
       break;
     case 'balls':
       title = 'Poke Balls';
-      hint = 'Pick a ball to see its pack chances.';
+      hint = 'Hold one of each. Wait for a free refill or buy one now.';
       tiles = ballShelf(j);
       if (ownsProp(j, ornaments.find(p => p.id === 'lamp')))
         extra = '<button type="button" data-shop="lamps">Change lamp color · Free</button>';

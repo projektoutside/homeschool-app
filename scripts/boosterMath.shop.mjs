@@ -98,8 +98,15 @@ for (const engine of [chromium,webkit]) {
     await act('shop-offer/blue');
     const expected=packChances(ballStyles[1],deskLuck(saved).total).map(t=>t.chance+'%');
     assert.deepEqual(await p.locator('#dialog .row b').allTextContents(),expected);
+    assert.match(await p.locator('#dialog').innerText(), /Ready on your desk/);
+    assert.equal(await p.locator('#dialog [data-act=confirm]').count(), 0);
+    await tap('#dialog [value=close]');
+    await act('shop-offer/yellow');
+    assert.match(await p.locator('#dialog').innerText(), /Free refill in/);
     await act('confirm');
-    assert.equal((await state()).journey.boughtBalls.blue,1);
+    assert.equal((await state()).journey.ballCooldowns.yellow, undefined);
+    assert.equal((await state()).journey.points, wallet - offer('yellow').cost);
+    assert.equal(await p.locator('[data-piece=gems] .ball-clock').innerText(), 'Ready');
     await act('shop');
     await act('products');
     for(const [width,height] of [[320,568],[844,390],[1024,768],[390,844]]) {
@@ -125,7 +132,7 @@ for (const engine of [chromium,webkit]) {
     assert.equal(after.journey.cashCents,0);
     assert.equal(after.owned['base1-4'].count,1);
     assert.equal(await p.locator('.pack-wallet .pack-cash').innerText(),'Cash $0.00');
-    assert.equal(after.journey.points,wallet-350-400);
+    assert.equal(after.journey.points,wallet-offer('yellow').cost-400);
     assert.deepEqual(after.summons[0],{pack:'sv03',product:'booster',left:1});
     assert.match(await p.locator('#dialog-body').innerText(), /later in Jobs/);
     await tap('#dialog [value=close]');

@@ -46,6 +46,7 @@ import {
   allBalls,
 } from '../public/Games/BoosterMath/run-rules.mjs';
 import {
+  ballInventory,
   tierAt,
   rollBall,
   craft,
@@ -124,11 +125,11 @@ test('each gym requires six distinct wins and its master unlocks the next map or
     }
     assert.equal(seen.size, stage.ops.length);
     assert.ok(valid(s));
-    const before = structuredClone(s.journey.draws);
-    const winsBall = bossLevels.includes(stage.level) && correct >= 8;
+    const before = structuredClone(s.journey.ballCooldowns);
+    const winsDesign = bossLevels.includes(stage.level) && correct >= 8;
     const balance = s.journey.points;
     const result = end(s, r, () => {
-      assert.ok(winsBall, 'only a win against the Gym Master may roll a ball');
+      assert.ok(winsDesign, 'only a win against the Gym Master may roll a design');
       return 0;
     });
     assert.equal(result.correct, correct);
@@ -138,14 +139,14 @@ test('each gym requires six distinct wins and its master unlocks the next map or
     const finish = adventureViews.finish(s, { badgeLabels: {} });
     const advance = correct >= stage.goal && !stage.boss;
     assert.equal(finish.includes('data-act="next-level"'), advance);
-    assert.equal(finish.includes('Next Map'), stage.level < boss.level && winsBall);
+    assert.equal(finish.includes('Next Map'), stage.level < boss.level && winsDesign);
     if (advance) assert.ok(finish.indexOf('Next Level') < finish.indexOf('Gym Map'));
-    assert.equal(!!result.drop, winsBall);
-    assert.equal(!!result.prize, winsBall);
-    assert.equal(finish.includes('class="gym-prize"'), winsBall);
-    assert.equal(summonView(s, result).includes('Mystery ball'), winsBall);
-    assert.equal(adventureViews.vault(s, { set: 0 }).includes('Reveal your mystery ball'), winsBall);
-    assert.deepEqual(s.journey.draws, winsBall ? { red: (before.red ?? 0) + 1 } : before);
+    assert.equal(!!result.drop, winsDesign);
+    assert.equal(!!result.prize, winsDesign);
+    assert.equal(finish.includes('class="gym-prize"'), winsDesign);
+    assert.equal(summonView(s, result).includes('Mystery design'), winsDesign);
+    assert.equal(adventureViews.vault(s, { set: 0 }).includes('Reveal your design'), winsDesign);
+    assert.deepEqual(s.journey.ballCooldowns, before);
     roundTrip();
     assert.equal(end(s, r), undefined);
     assert.ok(valid(s));
@@ -163,7 +164,7 @@ test('each gym requires six distinct wins and its master unlocks the next map or
   }
   assert.equal(s.journey.gymWins.length, 28);
   assert.equal(Object.keys(s.journey.gymRecords).length, 28);
-  assert.deepEqual(s.journey.draws, { red: 4 });
+  assert.deepEqual(s.journey.draws, {});
   assert.ok(launch(boss));
   const forged = structuredClone(s);
   forged.journey.gymWins = [5, 5, 5, 5, 5];
@@ -539,13 +540,14 @@ test('every special Gym prize pays once, keeps the chosen wrapper and opens one 
     }
   }
 });
-test('Gym Master rematches award one desk ball per win and never duplicate a saved draw', () => {
+test('Gym Master rematches award designs and prize boxes without refilling empty slots', () => {
   const bins = { red: 0, blue: 0, yellow: 0, purple: 0 };
   for (let i = 0; i < 10000; i++) bins[mysteryBallFor(tierAt(i)).id]++;
   assert.deepEqual(bins, { red: 5500, blue: 2500, yellow: 1800, purple: 200 });
   for (const b of mysteryBalls) assert.equal(b.weight, bins[b.id]);
   const s = fresh();
-  delete s.journey.draws;
+  const since = Date.now();
+  s.journey.ballCooldowns = {red:since, blue:since, yellow:since, purple:since};
   s.journey.gymWins = [5, 5, 5, 5, 5, 5];
   s.journey.rounds = 6;
   const win = () => {
@@ -555,45 +557,37 @@ test('Gym Master rematches award one desk ball per win and never duplicate a sav
     return r;
   };
   assert.ok(valid(s));
-  for (const [roll, name, id] of [
-    [0, 'Poké Ball', 'red'],
-    [5500, 'Great Ball', 'blue'],
-    [8000, 'Ultra Ball', 'yellow'],
-    [9200, 'Ultra Ball', 'yellow'],
-    [9800, 'Master Ball', 'purple'],
-    [9999, 'Master Ball', 'purple'],
-  ]) {
+  for (const roll of [0, 5500, 8000, 9200, 9800, 9999]) {
     const r = win();
     const result = end(s, r, (limit) => (limit === 10000 ? roll : 0));
     const saved = migrate(structuredClone(s));
     const html = summonView(saved, saved.journey.last, 'shown');
-    assert.ok(html.includes('<h2>' + name + '</h2>'));
-    assert.ok(
-      html.includes(
-        'reveal-' + mysteryBalls.find((b) => b.id === id).counter + '-shell',
-      ),
-    );
-    assert.equal(html, summonView(s, result, 'shown'));
+    assert.ok(html.includes(tiers[tierAt(roll)].name + ' design'));
+    assert.match(html, /class="gem-orb/);
+    assert.ok(result.prize);
+    assert.deepEqual(ballInventory(saved.journey), {red:0,blue:0,yellow:0,purple:0});
+    assert.doesNotMatch(html, /in your inventory/);
     assert.equal(end(s, r), undefined);
   }
-  assert.deepEqual(s.journey.draws, { red: 1, blue: 1, yellow: 2, purple: 2 });
+  assert.deepEqual(s.journey.draws, {});
   const corrupt = structuredClone(s);
   corrupt.journey.last.drop = null;
   corrupt.journey.last.revealed = true;
   assert.ok(!valid(corrupt));
-  delete s.journey.draws;
-  assert.match(adventureViews.vault(s, { set: 0 }), /Master Ball<\/span><b>×1/);
   const legacy = structuredClone(s);
+  delete legacy.journey.draws;
+  delete legacy.journey.ballCooldowns;
   delete legacy.journey.last.prize;
   delete legacy.journey.last.gymLevel;
   migrate(legacy);
   assert.deepEqual(legacy.journey.draws, { purple: 1 });
+  assert.equal(ballInventory(legacy.journey).purple, 1);
   assert.equal(summonView(legacy, legacy.journey.last), '');
-  assert.doesNotMatch(adventureViews.vault(legacy, { set: 0 }), /Reveal your mystery ball/);
+  assert.doesNotMatch(adventureViews.vault(legacy, { set: 0 }), /Reveal your design/);
   const repeat = end(s, win(), () => 0);
   assert.equal(repeat.drop.shards, 1);
   assert.match(summonView(s, repeat, 'shown'), /\+1 shard</);
-  assert.deepEqual(s.journey.draws, { purple: 1, red: 1 });
+  assert.deepEqual(s.journey.draws, {});
   for (const draws of [
     { other: 1 },
     { red: s.journey.rounds + 1 },
