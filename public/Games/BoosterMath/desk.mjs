@@ -1,6 +1,6 @@
 import { saveKey } from './save-slot.mjs';
 import { furniture, ornaments, pieceArt, shortcuts, sprite, roomBackground, starterProps, walls } from './desk-art.mjs';
-import { icon, showcase } from './collectibles.mjs';
+import { showcase } from './collectibles.mjs';
 import { escapeText } from './library.mjs';
 import { ballStyles } from './catalog.mjs';
 import { rasterFile } from './photo-library.mjs';
@@ -89,8 +89,6 @@ export function setUpRoom() {
   }).catch(() => {});
 }
 
-const arrows = `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 3-3 3 3M5 9l-3 3 3 3m10 4-3 3-3-3m10-4 3-3-3-3M12 2v20M2 12h20"/></svg>`;
-
 // Animate only the moving layer. The prop's hit area and saved position stay put.
 function propEffect({ id, rect, path }) {
   const layer = ['plant', 'pencils', 'stack'].includes(id) ? sprite(rect, path) : '';
@@ -176,8 +174,8 @@ export function updateDeskInventory(s, storeProps) {
 function deskDock(s) {
   return `<div class="desk-dock">
     <div class="desk-controls">
-      <button type="button" data-desk="arrange">${arrows} Edit desk</button>
-      <button type="button" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
+      <button type="button" data-desk="arrange"><img src="art/edit-desk.svg" alt="" draggable="false">Edit desk</button>
+      <button type="button" data-act="settings"><img src="art/settings.svg" alt="" draggable="false">Settings</button>
     </div>
     ${cardBalances(s)}
   </div>`;

@@ -88,6 +88,7 @@ for (const engine of [chromium, webkit]) {
     await step('combo');
     await next();
     await step('jobs');
+    await page.locator('#guide img.jobs-art').evaluate(img => img.decode());
     await next();
     await step('reward');
     assert.match(await page.locator('#guide .sign').innerText(), /5 sums/);

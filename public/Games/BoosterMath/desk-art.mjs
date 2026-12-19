@@ -27,8 +27,14 @@ export function sprite(rect, path, cls = '') {
   return `<i aria-hidden="true" class="room-sprite ${cls}" style="${crop(rect)};${path ? 'clip-path:' + shape(rect, path) : ''}"></i>`;
 }
 
+// The supplied PNG has dark patches in its transparent margins.
+const jobsShape = shape([0, 0, 1536, 1024],
+  '320,225 330,180 367,131 417,113 512,104 542,114 600,108 624,70 669,40 710,28 765,28 811,46 853,90 902,87 922,74 1009,65 1058,76 1090,105 1104,148 1111,204 1098,226 1132,371 1162,391 1181,425 1214,462 1239,517 1246,587 1260,605 1258,678 1244,693 1338,824 1236,967 288,967 192,824 300,686 393,684 383,615 394,598 352,342 335,326');
+const jobsArt = `<img class="jobs-art" src="art/jobs.png" alt="" draggable="false" style="clip-path:${jobsShape}">`;
+
 export function pieceArt(item, scope) {
   if (item.id === 'play') return playButton(scope);
+  if (item.id === 'jobs') return jobsArt;
   return sprite(item.rect, item.path) + (item.plate || '');
 }
 
@@ -36,9 +42,7 @@ export function pieceArt(item, scope) {
 export const shortcuts = [
   { id: 'shop', name: 'Poke Shop', action: 'shop', rect: [58,56,204,177],
     path: '58,206 76,182 88,180 80,140 68,144 68,127 86,86 134,84 138,72 145,63 158,57 170,57 184,62 194,72 199,83 217,83 242,119 241,134 228,136 227,180 244,183 261,205 245,231 78,232' },
-  { id: 'jobs', name: 'Jobs', action: 'jobs',
-    plate: '<span class="binder-plate jobs-plate" aria-hidden="true">Jobs</span>', rect: [417,89,251,195],
-    path: '418,213 422,202 437,194 444,124 431,118 435,101 445,92 469,90 478,97 481,105 598,106 610,94 626,90 646,97 654,108 652,121 646,123 656,194 666,202 667,221 649,234 636,233 652,255 633,281 456,283 436,255 451,234 434,232 420,226' },
+  { id: 'jobs', name: 'Jobs', action: 'jobs', rect: [417,89,251,195] },
   { id: 'binder', name: 'Binder', action: 'my-binder', rect: [73,951,230,223],
     plate: '<span class="binder-plate" aria-hidden="true">Binder</span>',
     path: '74,1144 96,1116 144,1114 135,1099 119,1071 98,1055 98,1026 85,1001 95,977 110,971 118,971 125,963 205,951 219,958 240,989 246,1008 269,1059 265,1072 262,1096 238,1114 280,1116 301,1142 280,1171 96,1172' },
@@ -101,7 +105,8 @@ export function navArt(page) {
   const item = furniture.find(({id}) => id === navPieces[page]);
   // Crop the nameplate so the navigation can keep its own readable labels.
   const [x, y, w, h] = item.rect;
-  const height = { binder: 162, jobs: 143 }[item.id] || h;
+  if (item.id === 'jobs') return `<span class="nav-art jobs-emblem">${jobsArt}</span>`;
+  const height = item.id === 'binder' ? 162 : h;
   return `<span class="nav-art" style="aspect-ratio:${w}/${height}">${sprite([x,y,w,height], item.path)}</span>`;
 }
 

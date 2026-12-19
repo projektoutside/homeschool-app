@@ -54,6 +54,11 @@ for (const engine of [chromium, webkit]) {
     };
     await p.goto(url);
     await home();
+    const icons = p.locator('[data-piece=jobs] img, .desk-controls img');
+    assert.deepEqual(await icons.evaluateAll(async images => {
+      await Promise.all(images.map(image => image.decode()));
+      return images.map(image => image.getAttribute('src')).sort();
+    }), ['art/edit-desk.svg', 'art/jobs.png', 'art/settings.svg']);
     const balances = p.locator('.desk-dock strong');
     assert.deepEqual(await balances.allTextContents(), ['$0.00', '$0.00']);
     assert.deepEqual(await p.locator('.room-piece.prop').evaluateAll(els => els.map(el => el.dataset.piece)), ['figure']);
@@ -102,6 +107,8 @@ for (const engine of [chromium, webkit]) {
           Math.abs(r.height - counter.height * .85) < 1;
       }));
       assert.deepEqual(icons, counters.map(() => true), 'four smaller icons stay centered in their original tap areas');
+      assert.ok(await p.locator('.desk-controls button').evaluateAll(nodes =>
+        nodes.every(button => button.scrollWidth <= button.clientWidth + 1)), 'dock buttons fit ' + width);
       const dock = await p.locator('.desk-dock').boundingBox();
       const amounts = await balances.evaluateAll(nodes => nodes.map(el => {
         const r = el.getBoundingClientRect();
