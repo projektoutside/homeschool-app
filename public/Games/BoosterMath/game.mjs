@@ -50,7 +50,7 @@ import {
   fresh,
   migrate,
 } from './progress.mjs';
-import { refreshBoard, grades } from './jobs.mjs';
+import { needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
 import { jobDetails, jobListings, tickClocks } from './job-view.mjs';
 import { transaction } from './store.mjs';
 import {
@@ -173,7 +173,7 @@ function updateJobs() {
   const now = Date.now();
   tickClocks(main, now);
   if (dialog.open) tickClocks(dialog, now);
-  if (!busy && state.settings.jobs.offers.some(job => job.expires <= now)) run('job-refresh');
+  if (!busy && needsJobRefresh(state.settings.jobs, now)) run('job-refresh');
   jobTimer = setTimeout(updateJobs, 1000 - now % 1000);
 }
 function draw() {
@@ -573,7 +573,7 @@ async function act(action, button) {
         }
       }
     }
-    if (key === 'jobs' && state.settings.jobs.offers.some(job => job.expires <= Date.now()))
+    if (key === 'jobs' && needsJobRefresh(state.settings.jobs))
       await change(s => refreshBoard(s.settings.jobs));
     if (key === 'products' && u.page !== 'product') {
       u.shopShelf = u.page === 'home' || u.page === 'market';

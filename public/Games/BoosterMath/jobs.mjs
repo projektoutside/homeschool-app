@@ -29,9 +29,11 @@ export function validJob(job) {
     int(job.goal, 5, 20) && typeof job.mystery === 'boolean' &&
     boosterSets.includes(job.pack) && int(job.expires, 1, 9e15);
 }
+const maxOffers = 9;
+// Continue to load older boards with as few as two offers.
 export function validBoard(board) {
   return !!board && int(board.serial, 2, Number.MAX_SAFE_INTEGER) &&
-    Array.isArray(board.offers) && int(board.offers.length, 2, 9) &&
+    Array.isArray(board.offers) && int(board.offers.length, 2, maxOffers) &&
     board.offers.every(j => validJob(j) && j.id <= board.serial) &&
     new Set(board.offers.map(j => j.id)).size === board.offers.length;
 }
@@ -42,17 +44,33 @@ export function newBoard(now = Date.now(), random = Math.random) {
   return board;
 }
 
-// Keep live listings stable across visits. Replace expired or taken offers only.
+export function needsJobRefresh({ offers }, now = Date.now()) {
+  return offers.some(job => job.expires <= now) ||
+    new Set(offers.map(job => job.grade)).size < grades.length;
+}
+
 export function refreshBoard(board, now = Date.now(), random = Math.random, taken) {
-  const live = board.offers.filter(j => j.expires > now && j.id !== taken);
-  if (live.length && live.length === board.offers.length) return;
+  if (!taken && !needsJobRefresh(board, now)) return;
+  const covered = new Set();
+  let extras = maxOffers - grades.length;
+  const live = board.offers.filter(job => {
+    if (job.expires <= now || job.id === taken) return false;
+    // Older boards may have more duplicates than will fit alongside all seven grades.
+    if (covered.has(job.grade)) {
+      if (!extras) return false;
+      extras--;
+    }
+    covered.add(job.grade);
+    return true;
+  });
   const roll = n => Math.floor(random() * n);
   const pick = pool => pool[roll(pool.length)];
   const varied = (key, pool) => {
     const missing = pool.filter(value => !live.some(job => job[key] === value));
     return pick(missing.length ? missing : pool);
   };
-  const target = !board.serial ? 7 + roll(3) : taken ? board.offers.length : 2 + roll(8);
+  const desired = taken ? board.offers.length : grades.length + roll(maxOffers - grades.length + 1);
+  const target = Math.max(desired, live.length + grades.length - covered.size);
   while (live.length < target) {
     const grade = varied('grade', grades.map((_, i) => i));
     const mode = varied('mode', factors[grade] ? skills : skills.slice(0, 2));

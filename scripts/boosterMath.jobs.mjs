@@ -68,6 +68,7 @@ for (const engine of [chromium, webkit, firefox]) {
       const {transaction} = await import('./store.mjs');
       await transaction(s => {
         s.settings.autoAdvance = false;
+        s.settings.jobs.offers.length = 3; // An older board missing several grades.
         const [a, b, c] = s.settings.jobs.offers;
         Object.assign(a, { role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
         Object.assign(b, { role: 11, grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
@@ -83,6 +84,12 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await p.locator('#nav [data-act=packs],#nav [data-act=quests]').count(), 0);
     await p.locator('.job-image img').first().waitFor();
     assert.equal(await button('job/1').locator('.job-title').innerText(), 'Police Officer');
+    const checkGrades = async () => {
+      const { offers } = (await read()).settings.jobs;
+      assert.equal(new Set(offers.map(job => job.grade)).size, 7);
+      assert.equal(await p.locator('.job-offer').count(), offers.length);
+    };
+    await checkGrades();
     await check('board');
     await tap('job-filters');
     const filter = (id, value) => p.locator('[data-job-filter=' + id + ']').selectOption(value);
@@ -126,6 +133,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal((await read()).session.done,0);
     await solve();
     await tap('jobs');
+    await checkGrades();
     await tap('resume');
     await p.reload();
     await page('round');
@@ -165,6 +173,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.waitForSelector('#dialog [data-act=confirm]:disabled');
     await p.locator('#dialog [value=close]').tap();
     await p.locator('[data-act="job/2"]').waitFor({state:'detached'});
+    await checkGrades();
     assert.equal((await read()).journey.energy.bolts,9);
     // Play through a mystery job with automatic advance. Bank its prize and reload.
     await tap('job/3');

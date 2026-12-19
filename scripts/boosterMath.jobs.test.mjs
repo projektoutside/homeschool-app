@@ -12,7 +12,7 @@ function seeded(n) {
   return () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296);
 }
 
-test('personal boards persist and rotate, with two to nine distinct live jobs and no reroll on visit', () => {
+test('personal boards persist and rotate, with seven to nine live jobs covering every grade and no reroll on visit', () => {
   const rng = seeded(5748);
   const board = newBoard(0, rng);
   assert.notDeepEqual(board, newBoard(0, rng));
@@ -27,6 +27,7 @@ test('personal boards persist and rotate, with two to nine distinct live jobs an
     refreshBoard(board, now, rng);
     assert.ok(validBoard(board));
     assert.ok(board.offers.every(j => j.expires > now));
+    assert.equal(new Set(board.offers.map(job => job.grade)).size, grades.length);
     assert.deepEqual(board.offers.slice(0, kept.length), kept);
     counts.add(board.offers.length);
     for (const job of board.offers) {
@@ -35,10 +36,32 @@ test('personal boards persist and rotate, with two to nine distinct live jobs an
       rewards.add(job.mystery);
     }
   }
-  assert.ok(counts.has(2) && counts.has(9));
+  assert.deepEqual(counts, new Set([7, 8, 9]));
   assert.equal(goals.size, 16);
   assert.deepEqual(types, new Set(skills));
   assert.equal(rewards.size, 2);
+});
+
+test('old boards fill missing grades and every grade remains available after signup', () => {
+  const rng = seeded(24);
+  for (const size of [2, 7, 9]) {
+    const board = newBoard(0, () => 0.99);
+    board.offers.length = size;
+    for (const job of board.offers) Object.assign(job, { grade: 0, mode: 'add' });
+    assert.ok(validBoard(board));
+    const kept = structuredClone(board.offers.slice(0, 2));
+    refreshBoard(board, 10, rng);
+    assert.deepEqual(board.offers.slice(0, 2), kept);
+    for (let i = 0; i < 70; i++) {
+      assert.ok(validBoard(board));
+      const grade = i % grades.length;
+      const [job] = matchingJobs(board.offers, { from: grade, to: grade }, 10);
+      assert.ok(job);
+      refreshBoard(board, 10, rng, job.id);
+      assert.ok(!board.offers.some(j => j.id === job.id));
+      assert.equal(new Set(board.offers.map(j => j.grade)).size, grades.length);
+    }
+  }
 });
 
 test('all grade, skill and difficulty combinations have bounded answers and inclusive filters', () => {
@@ -86,6 +109,7 @@ test('closed, unknown, busy and out-of-energy signups are free and cannot take a
   assert.equal(acceptJob(s, s.settings.jobs.offers[0].id), false);
   assert.equal(s.journey.energy.bolts, 9);
   assert.equal(s.settings.jobs.offers.some(o => o.id === job.id), false);
+  assert.equal(new Set(s.settings.jobs.offers.map(o => o.grade)).size, grades.length);
 });
 
 test('5 through 20 correct answers earn exactly one promised ten-card booster even after expiry and reload', () => {
