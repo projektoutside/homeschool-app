@@ -468,7 +468,7 @@ class CollectorDesk extends HTMLElement {
       }
       if (id === 'play') {
         const mat = this.items.has('mat') && !this.hidden('mat');
-        this.caseBox = caseBounds(box, this.boxes.get('jobs'), w, h, mat);
+        this.caseBox = caseBounds(box, this.boxes.get('jobs'), w, h, mat, this.trophy.querySelector('.case-plaque').textContent.length);
         const frame = this.caseBox;
         this.trophy.style.width = frame.w + 'px';
         this.trophy.style.top = frame.top + 'px';

@@ -1,10 +1,11 @@
 import { cardById, escapeText, setById } from './library.mjs';
 import { cardFace } from './collectibles.mjs';
 
-export function caseBounds(play, jobs, width, height, mat) {
+export function caseBounds(play, jobs, width, height, mat, titleLength) {
   const gap = Math.max(7, height * .018);
   const minTop = jobs.y + jobs.h / 2 + gap;
-  const bottom = Math.min(height * (mat ? .556 : .66), play.y - play.h / 2 - gap);
+  const caption = titleLength > 22 ? 28 : titleLength && height < 540 ? 12 : 0;
+  const bottom = Math.min(height * (mat ? .556 : .66), play.y - play.h / 2 - gap - caption);
   const h = Math.min(395, width * .60, height * .33, Math.max(60, bottom - minTop));
   return { top: bottom - h, bottom, w: h * 220 / 324 };
 }
@@ -38,8 +39,8 @@ export function lightCase(button) {
 
 export function trophyCase(s) {
   const card = cardById[s.settings.trophyCard];
-  const label = card ? 'Change display card · ' + card.name : 'Choose a display card';
-  return `<button type="button" class="desk-trophy" data-act="show-trophy" aria-haspopup="dialog"
+  const label = card ? 'Enlarge display card · ' + card.name : 'Choose a display card';
+  return `<button type="button" class="desk-trophy" data-act="${card ? 'enlarge-trophy' : 'show-trophy'}" aria-haspopup="dialog"
     aria-label="${escapeText(label)}" title="${escapeText(label)}">
     <span class="case-pool" aria-hidden="true"></span>
     <span class="case-glass" aria-hidden="true">
@@ -70,7 +71,15 @@ export function trophyCase(s) {
         <path fill="white" d="m30 6 2 13 10 2-10 2-2 12-2-12-11-2 11-2zm60 76 2 10 8 2-8 2-2 10-2-10-8-2 8-2z"/>
       </svg>`}</span>
     <span class="case-plaque">${card ? escapeText(card.name) : 'Add card'}</span></span>
+    ${card ? '<span class="case-value" data-trophy-value>…</span>' : ''}
   </button>`;
+}
+
+export function trophyView(card) {
+  return `<section class="trophy-view">
+    <header><h2>${escapeText(card.name)}</h2><strong data-trophy-value>…</strong></header>
+    <div class="card-lightbox">${cardFace(card, true)}</div>
+  </section>`;
 }
 
 export function trophyPicker(root, s) {

@@ -54,7 +54,13 @@ Each slot holds one ball. Only empty slots count down, including while the game 
 
 Each board keeps seven to nine live listings, including every grade from K4 through Grade 5. A Hot Job awards two boosters of its listed set and doubles job points for one energy bolt. The bonus survives a reload or the signup deadline once a player has started. Opening the first pack leaves the other in **Binder → Packs**.
 
-Players have two minutes to sign up for a Hot Job. A new one appears one minute after the previous one expires or is taken. Grades take turns in shuffled order. Active filters still apply to the highlighted note.
+Devices with accurate clocks share a six-minute schedule. Everyone sees the same offers and mystery sets. Hot Jobs accept signups for the first five minutes, then pause for one minute. Each player can take the Hot Job once per window. Regular jobs can be repeated for another bolt. Questions and rewards are individual. A player who signs up before the deadline can finish later.
+
+Every listing and signup shows its mistake limit. One regular job per board requires a perfect run. The other jobs allow whole-number limits between 10% and 25% of the goal, except that Hot Jobs can also require a perfect run. The next wrong answer after the allowance ends the job without a pack or completion bonus. Points already earned are kept. Repeated taps on a disabled answer don’t count.
+
+## Trophy case
+
+Tap the empty case to pick an owned card. Its name and the starting dollar value of one copy appear on the case. Tap the displayed card for a full-screen view, then use **Change card** to swap it or clear the case. A missing market quote shows **No price**.
 
 ## Poke Shop and desk Luck
 
@@ -90,6 +96,8 @@ Card reveals follow each card’s printed rarity, including duplicates. Common c
 ### Pull rates
 
 Each featured set has its own odds in `pack-odds.mjs`. Two slots independently roll for upgrades, then choose a print within that set and rarity. Existing ownership never forces a new card. A full ten-card booster uses the listed rates once per category. A five-card game pack halves each upgrade chance. Within a rarity, a supplied scan takes priority. **Photos only** can change the distribution by restricting the pool.
+
+The natural roll runs first. Each local save has a hidden Ultra Rare countdown shared across pack sources. The first deadline is pack 1–3 after this update. Later deadlines favor the end of a 4–8 pack window until the player has pulled 5–8 Ultra Rares, then switch to 10–20 packs. A natural Ultra Rare starts a fresh window. Selling a card does not change the counter. A due draw upgrades only an ordinary slot, using the lower-priced 60% of that set’s Ultra Rares in the bundled snapshot. If no eligible card is available (for example, 30th Celebration), the upgrade waits for an eligible pack.
 
 The rates are rounded estimates from published openings. [Zeltrix](https://zeltrix.ca/tools/pull-rates/) summarizes the Scarlet & Violet and Mega Evolution samples. [Ascended Heroes](https://www.tcgsetprices.com/pokemon/sets/ascended-heroes/pull-rates/) and [Delta Reign](https://www.tcgsetprices.com/pokemon/sets/delta-reign/pull-rates/) include the newer Mega rarities. [Evolving Skies](https://ripyourfix.com/pull-rates/evolving-skies) and [Lost Origin](https://pullnomics.com/sets/lost-origin/pull-rates) group some finishes differently from the catalog, so the game combines the corresponding odds.
 

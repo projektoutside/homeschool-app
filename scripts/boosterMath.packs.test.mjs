@@ -4,8 +4,10 @@ import { boosterSets, products } from '../public/Games/BoosterMath/catalog.mjs';
 import { setById, cardById } from '../public/Games/BoosterMath/library.mjs';
 import { cardImageUrls, cardMeta, setMeta } from '../public/Games/BoosterMath/tcgdex.mjs';
 import { applyLiveOverlay, syncLiveCatalog } from '../public/Games/BoosterMath/tcgdex-live.mjs';
-import { fresh, openPack, openProduct, openSummon, valid } from '../public/Games/BoosterMath/progress.mjs';
-import { drawPrints, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
+import { readFileSync } from 'node:fs';
+import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
+import { fresh, migrate, openPack, openProduct, openSummon, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { drawPrints, drawWithLuck, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
 import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 
 function checkPull(s, id, size) {
@@ -181,4 +183,85 @@ test('a conflicting sync response or cached image cannot change the featured pac
   applyLiveOverlay();
   assert.deepEqual(setById['test-set'].cards, [cardById['test-set-001']]);
   assert.equal(cardById['test-set-001'].name, 'Test print');
+});
+
+test('hidden Ultra protection only swaps an ordinary slot for a modest same-set print', () => {
+  const prices = buildPriceIndex(JSON.parse(readFileSync(new URL('../public/Games/BoosterMath/market-prices.json', import.meta.url))));
+  for (const pack of boosterSets) {
+    const profile = packPools(setById[pack]);
+    const ultras = profile.pools.get('ultra') ?? [];
+    const value = card => prices.get(card.id).low;
+    const modest = [...ultras].sort((a, b) => value(a) - value(b)).slice(0, Math.floor(.6 * ultras.length));
+    const chosen = new Set();
+    for (let n = 0; n < 100; n++) {
+      const settings = { pullLuck: { early: 5, hits: 0, left: 1 } };
+      // Force an ordinary last slot then sample the entire assist pool.
+      let calls = 0;
+      const normal = drawPrints(profile, 10, () => { calls++; return .99; }, new Set());
+      const ids = drawWithLuck(settings, profile, 10, () => calls-- > 0 ? .99 : n / 100, new Set());
+      if (pack === '30th') {
+        assert.deepEqual(ids, normal);
+        assert.equal(settings.pullLuck.left, 0);
+      } else {
+        assert.deepEqual(ids.slice(0, 9), normal.slice(0, 9));
+        assert.equal(new Set(ids).size, 10);
+        chosen.add(ids[9]);
+      }
+    }
+    assert.deepEqual(chosen, new Set(modest.map(c => c.id)), pack);
+  }
+});
+
+test('first three, early 4–8 and ongoing 10–20 limits persist across reloads and Auto Sell', () => {
+  let s = fresh();
+  s.settings.autoSellTiers = ['ultra'];
+  const ultras = packPools(setById.sv08).pools.get('ultra').map(c => c.id);
+  for (let hit = 1; hit <= 10; hit++) {
+    const interval = hit === 1 ? 3 : hit <= 8 ? 8 : 20;
+    for (let i = 1; i <= interval; i++) {
+      s.reveal = null;
+      s.summons = [{ product: 'booster', pack: 'sv08', left: 1 }];
+      openSummon(s, 0, () => .999);
+      const ultra = s.reveal.items.find(item => ultras.includes(item.id));
+      assert.equal(!!ultra, i === interval);
+      if (ultra) assert.ok(ultra.tossed && !s.owned[ultra.id]);
+      const previous = structuredClone(s.settings.pullLuck);
+      openSummon(s, 0);
+      s = migrate(structuredClone(s));
+      assert.ok(valid(s));
+      assert.deepEqual(s.settings.pullLuck, previous);
+    }
+  }
+  for (const patch of [{ hits: -1 }, { early: 9 }, { left: 21 }, { left: 1.5 }]) {
+    const edited = structuredClone(s);
+    Object.assign(edited.settings.pullLuck, patch);
+    assert.equal(valid(edited), false);
+  }
+});
+
+test('natural hits reset the countdown immediately, including the most valuable Ultra', () => {
+  const profile = packPools(setById.sv08);
+  for (const [hits, left] of [[0, 4], [4, 10], [5, 10]]) {
+    const settings = { pullLuck: { early: 5, hits, left: 1 } };
+    const photos = new Set([profile.pools.get('ultra').at(-1).id]);
+    const ids = drawWithLuck(settings, profile, 10, () => 0, photos);
+    assert.deepEqual(ids, drawPrints(profile, 10, () => 0, photos));
+    assert.deepEqual(settings.pullLuck, { early: 5, hits: Math.min(5, hits + 1), left });
+  }
+  const settings = { pullLuck: { early: 6, hits: 2, left: 6 } };
+  drawWithLuck(settings, profile, 10, () => 0, new Set());
+  assert.deepEqual(settings.pullLuck, { early: 6, hits: 3, left: 4 });
+});
+
+test('photo-only and sets without Ultra Rares carry a pending hit to the next eligible pack', () => {
+  const s = fresh();
+  s.settings.photosOnly = true;
+  const scans = new Set([setById.sv03.cards[0].id]);
+  for (const pack of ['30th', 'sv03', '30th', 'sv03', 'sv08']) {
+    s.summons = [{ product: 'booster', pack, left: 1 }];
+    openSummon(s, 0, () => .99, scans);
+    checkPull(s, pack, 10);
+    assert.equal(s.settings.pullLuck.hits, Number(pack === 'sv08'));
+    s.reveal = null;
+  }
 });

@@ -1,5 +1,5 @@
 import { modes, boosterTier, productFor, rules } from './catalog.mjs';
-import { grades, difficulties, skills, jobNames, matchingJobs, jobMultiplier } from './jobs.mjs';
+import { grades, difficulties, skills, jobNames, matchingJobs, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { packLabel, productArt } from './products.mjs';
 import { energyStatus, maxEnergy } from './energy.mjs';
 import { navArt } from './desk-art.mjs';
@@ -39,12 +39,14 @@ const symbols = {
 };
 function jobTask(job) {
   const [subject] = modes[job.mode];
+  const limit = mistakeLimit(job);
   return `<span class="job-task">
     <svg class="job-symbol" aria-hidden="true" viewBox="0 0 32 32">
       <path d="${symbols[job.mode]}" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/>
     </svg>
     <span class="job-skill">${subject}</span>
     <span>${job.goal} problems</span>
+    <span class="job-limit">${limit} mistake${limit === 1 ? '' : 's'} allowed</span>
   </span>`;
 }
 function jobButton(job) {
@@ -71,7 +73,7 @@ export function jobDetails(job, signup = true) {
     <div class="job-preview">${jobArt(job, true)}</div>
     <h3>${packName(job)}</h3><p>${reward} · ${rules.collectorSize * jobMultiplier(job)} cards${job.hot ? ' total' : ''}</p>
     <div class="job-deadline">Join within ${timer(job)}</div>
-    <small>Once you start, take all the time you need.</small>
+    <small>Finish at your own pace. Go over the mistake limit and the job ends.</small>
   </section>`;
 }
 

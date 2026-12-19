@@ -33,12 +33,51 @@ export function validJob(job) {
 const maxOffers = 9;
 const gradeIds = grades.map((_, i) => i);
 const hotBreak = 60000;
-const hotWindow = 2 * 60000;
+const hotWindow = 5 * 60000;
+const cycle = hotWindow + hotBreak;
+const roundOf = now => Math.floor(now / cycle);
+
+// A shared clock and seed keep the board identical, including mystery rewards.
+// Individual questions and saved progress stay private to each player.
+function picker(seed) {
+  let word = Math.imul(seed + 1, 0x9e3779b1);
+  word = Math.imul(word ^ (word >>> 16), 0x85ebca6b);
+  return n => {
+    word = (Math.imul(word, 1664525) + 1013904223) >>> 0;
+    return Math.floor(word / 4294967296 * n);
+  };
+}
+
+export function mistakeLimit(job) {
+  const roll = picker(job.id);
+  const slot = (job.id - 1) % maxOffers;
+  const strict = picker(Math.floor((job.id - 1) / maxOffers) + 97)(grades.length);
+  if (slot === strict || (job.hot && !roll(5))) return 0;
+  const min = Math.ceil(job.goal / 10);
+  return min + roll(Math.floor(job.goal / 4) - min + 1);
+}
+
+function hotGrade(round) {
+  const block = Math.floor(round / grades.length);
+  const roll = picker(block);
+  const order = [...gradeIds];
+  // Fix a different starting grade each cycle and reserve the next starter.
+  const first = block % grades.length;
+  const next = (block + 1) % grades.length;
+  order.splice(first, 1);
+  order.splice(order.indexOf(next), 1);
+  const result = [first];
+  while (order.length) result.push(...order.splice(roll(order.length), 1));
+  result.splice(1 + roll(grades.length - 2), 0, next);
+  return result[round % grades.length];
+}
 export const jobMultiplier = job => job?.hot ? 2 : 1;
 
 // Continue to load older boards with as few as two offers.
 export function validBoard(board) {
   return !!board && int(board.serial, 2, Number.MAX_SAFE_INTEGER) &&
+    (board.round === undefined || (int(board.round, 0, Number.MAX_SAFE_INTEGER) &&
+      board.nextHot === (board.round + 1) * cycle)) &&
     Array.isArray(board.offers) && int(board.offers.length, 2, maxOffers) &&
     board.offers.every(j => validJob(j) && j.id <= board.serial) &&
     board.offers.filter(j => j.hot).length <= 1 &&
@@ -49,84 +88,59 @@ export function validBoard(board) {
     new Set(board.offers.map(j => j.id)).size === board.offers.length;
 }
 
-export function newBoard(now = Date.now(), random = Math.random) {
-  const board = { serial: 0, offers: [] };
-  refreshBoard(board, now, random);
-  return board;
-}
-
-// A saved Hot Job may still have a longer regular listing deadline.
-export function hotJobDelay(board, now) {
-  const hot = board.offers.find(job => job.hot);
-  if (!hot) return (board.nextHot ?? 0) - now;
-  const left = hot.expires - now;
-  return left > hotWindow ? 0 : left;
-}
-
-export function needsJobRefresh(board, now = Date.now()) {
-  const { offers } = board;
-  return offers.some(job => job.expires <= now) ||
-    new Set(offers.map(job => job.grade)).size < grades.length ||
-    hotJobDelay(board, now) <= 0;
-}
-
-// Give every grade a turn in random order, including across visits and reloads.
-function rotateHotJob(board, previous, now, pick) {
-  if (board.offers.some(job => job.hot)) return;
-  if (previous) board.nextHot = Math.min(now, previous.expires) + hotBreak;
-  if (now < (board.nextHot ?? 0)) return;
-  const played = board.hotGrades ?? [];
-  const freshCycle = played.length === grades.length;
-  const skip = freshCycle ? played.slice(-1) : played;
-  const grade = pick(gradeIds.filter(id => !skip.includes(id)));
-  const job = pick(board.offers.filter(offer => offer.grade === grade));
-  job.hot = true;
-  job.expires = now + hotWindow;
-  board.hotGrades = freshCycle ? [grade] : [...played, grade];
-  delete board.nextHot;
-}
-
-export function refreshBoard(board, now = Date.now(), random = Math.random, taken) {
-  if (!taken && !needsJobRefresh(board, now)) return;
-  const previous = board.offers.find(job => job.hot);
-  if (previous && previous.expires > now + hotWindow) previous.expires = now + hotWindow;
-  const covered = new Set();
-  let extras = maxOffers - grades.length;
-  const live = board.offers.filter(job => {
-    if (job.expires <= now || job.id === taken) return false;
-    // Older boards may have more duplicates than will fit alongside all seven grades.
-    if (covered.has(job.grade)) {
-      if (!extras) return false;
-      extras--;
-    }
-    covered.add(job.grade);
-    return true;
-  });
-  const roll = n => Math.floor(random() * n);
-  const pick = pool => pool[roll(pool.length)];
+export function newBoard(now = Date.now()) {
+  const round = roundOf(now);
+  const nextHot = (round + 1) * cycle;
+  const roll = picker(round);
+  const offers = [];
   const varied = (key, pool) => {
-    const missing = pool.filter(value => !live.some(job => job[key] === value));
-    return pick(missing.length ? missing : pool);
+    const missing = pool.filter(value => !offers.some(job => job[key] === value));
+    const choices = missing.length ? missing : pool;
+    return choices[roll(choices.length)];
   };
-  const refill = taken || (live.length > 0 && live.length === board.offers.length);
-  const desired = refill ? board.offers.length : grades.length + roll(maxOffers - grades.length + 1);
-  const target = Math.max(desired, live.length + grades.length - covered.size);
-  while (live.length < target) {
-    const grade = varied('grade', gradeIds);
+  const add = (grade, hot = false) => {
     const mode = varied('mode', factors[grade] ? skills : skills.slice(0, 2));
     const difficulty = varied('difficulty', [0, 1, 2]);
     const goal = 5 + roll(16);
-    // A longer or harder job can offer a rarer set at any grade.
     const tier = Math.min(4, Math.floor((goal - 5) / 5) + difficulty + roll(2));
     const mystery = roll(5) === 0;
     const pack = varied('pack', mystery ? boosterSets : boosterTiers[tier].sets);
     const role = varied('role', jobNames.map((_, i) => i));
-    const minutes = !board.serial ? 2 + roll(3) : 4 + roll(17);
-    live.push({ id: ++board.serial, role, grade, mode, difficulty, goal,
-      pack, mystery, expires: now + minutes * 60000 + roll(60) * 1000 });
+    offers.push({ id: round * maxOffers + offers.length + 1, role, grade, mode,
+      difficulty, goal, pack, mystery, hot, expires: hot ? nextHot - hotBreak : nextHot });
+  };
+  for (const grade of gradeIds) add(grade);
+  if (roll(2)) add(roll(grades.length));
+  if (now < nextHot - hotBreak) add(hotGrade(round), true);
+  return { round, nextHot, offers, serial: (round + 1) * maxOffers };
+}
+
+export function availableJob(board, id, now) {
+  if (board.round !== roundOf(now)) return;
+  return board.offers.find(item => item.id === id && item.expires > now);
+}
+
+export function hotJobDelay(board, now) {
+  if (board.round !== roundOf(now)) return 0;
+  const hot = board.offers.find(job => job.hot);
+  return (hot?.expires ?? board.nextHot) - now;
+}
+
+export function needsJobRefresh(board, now = Date.now()) {
+  return hotJobDelay(board, now) <= 0 || board.offers.some(job => job.expires <= now);
+}
+
+export function refreshBoard(board, now = Date.now()) {
+  if (!needsJobRefresh(board, now)) return;
+  if (board.round !== roundOf(now)) {
+    const serial = board.serial;
+    Object.assign(board, newBoard(now));
+    // A saved round can still be in progress after a device clock correction.
+    board.serial = Math.max(board.serial, serial);
+    delete board.hotGrades;
+  } else {
+    board.offers = board.offers.filter(job => job.expires > now);
   }
-  board.offers = live;
-  rotateHotJob(board, previous, now, pick);
 }
 
 export function matchingJobs(offers, filters, now = Date.now()) {

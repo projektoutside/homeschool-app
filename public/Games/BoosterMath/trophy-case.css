@@ -149,6 +149,95 @@
   text-overflow: ellipsis;
   align-content: center;
 }
+/* Keep the single-copy price on the upper rail, clear of the card art. */
+.case-value {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: .16em .68em;
+  border-radius: 1em;
+  border: 1px solid #ffda88;
+  background: linear-gradient(#24365e, #091329);
+  color: #92e5ff;
+  box-shadow: 0 2px 5px #090616a8, inset 0 1px 2px #fff3;
+  font: 900 clamp(11px, 10cqw, 21px)/1.15 var(--body);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.desk-trophy:has(.case-value) .case-plaque {
+  inset: 89% auto auto 50%;
+  translate: -50% 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: max(100%, min(45vw, 185px));
+  padding: 2px 4px;
+  border: 1px solid #ffe6a0;
+  border-radius: 6px;
+  background: linear-gradient(#fff2b8, #f5b346);
+  box-shadow: 0 2px 3px #291109a6;
+  font: 900 clamp(10px, 8cqw, 18px)/1.08 var(--body);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#dialog:has(.trophy-view) {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  border: none;
+  border-radius: 0;
+  background: radial-gradient(ellipse at center, #215893, #101b43 60%, #050919);
+}
+#dialog:has(.trophy-view) form {
+  height: 100%;
+  grid-template: minmax(120px,1fr) auto / repeat(2, minmax(0,1fr));
+  gap: 10px;
+}
+#dialog-body:has(.trophy-view) { display: contents; }
+.trophy-view {
+  grid-area: 1 / 1 / 2 / -1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+}
+.trophy-view header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px;
+}
+.trophy-view h2 {
+  font: 700 clamp(18px, 5vw, 32px)/1.1 var(--display);
+  color: #ffde85;
+  overflow-wrap: anywhere;
+}
+.trophy-view strong { font-size: clamp(18px, 5vw, 28px); color: #92e5ff; }
+.trophy-view .card-lightbox { container-type: size; }
+.trophy-view .card-face {
+  width: min(100cqw, 71.4cqh);
+  box-shadow: 0 0 22px #5fb9ff76, 0 8px 25px #040822;
+}
+#dialog:has(.trophy-view) form button {
+  width: min(100%, 300px);
+  min-height: 44px;
+  justify-self: end;
+}
+#dialog:has(.trophy-view) form > [value=close] { justify-self: start; }
+@media (orientation:landscape) {
+  #dialog:has(.trophy-view) form {
+    grid-template: 1fr auto auto 1fr / minmax(0, 71.4dvh) min(35vw, 300px);
+    justify-content: center;
+    column-gap: clamp(12px, 4vw, 60px);
+  }
+  .trophy-view { display: contents; }
+  .trophy-view header { grid-area: 1 / 2; flex-direction: column; align-self: end; text-align: center; }
+  .trophy-view .card-lightbox { grid-area: 1 / 1 / -1 / 2; justify-items: end; }
+  #dialog:has(.trophy-view) form button { grid-column: 2; }
+}
 #dialog:has(.trophy-picker) { width: min(96vw, 520px); max-width: 96vw; padding: 13px; }
 .trophy-picker { display: grid; gap: 10px; min-width: 0; }
 .trophy-picker h2 { color: #ffdc82; text-align: center; }

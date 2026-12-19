@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '110';
+const cacheName = prefix + '111';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -148,8 +148,8 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      // Only a tab controlled by the old game can still show the previous collection.
-      const upgrading = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 110);
+      // Reload tabs controlled by an older game so the board and reward rules update together.
+      const upgrading = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 111);
       const openGames = upgrading ? await self.clients.matchAll({ type: 'window' }) : [];
       for (const key of keys)
         if (key === oldArt || (key.startsWith(prefix) && key !== cacheName))

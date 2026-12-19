@@ -1,4 +1,4 @@
-import { trophyPicker } from './trophy-case.mjs';
+import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
 import { saveKey } from './save-slot.mjs';
 import {
@@ -52,7 +52,7 @@ import {
   fresh,
   migrate,
 } from './progress.mjs';
-import { hotJobDelay, needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
+import { hotJobDelay, availableJob, needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
 import { jobDetails, jobListings, tickClocks } from './job-view.mjs';
 import { transaction } from './store.mjs';
 import {
@@ -378,9 +378,21 @@ async function launch() {
   resume();
 }
 function updateCardValue() {
+  const prices = availablePrices();
+  const trophy = cardById[state.settings.trophyCard];
+  if (trophy) {
+    const cents = cardCents(prices, trophy.id);
+    const price = cents ? cashText(cents) : 'No price';
+    for (const label of document.querySelectorAll('[data-trophy-value]')) label.textContent = price;
+    const button = main.querySelector('.desk-trophy');
+    if (button) {
+      button.title = 'Enlarge display card · ' + trophy.name + ' · ' + price;
+      button.setAttribute('aria-label', button.title);
+    }
+  }
   const value = $('card-value');
   if (!value) return;
-  const { cents, unpriced } = collectionValue(state.owned, availablePrices());
+  const { cents, unpriced } = collectionValue(state.owned, prices);
   value.textContent = unpriced && !cents ? '—' : cashText(cents) + (unpriced ? '+' : '');
   value.classList.toggle('long-total', value.textContent.length > 9);
   value.title = 'All copies at their starting price in USD' +
@@ -651,9 +663,16 @@ async function act(action, button) {
     return;
   }
   switch (key) {
+    case 'enlarge-trophy': {
+      const card = cardById[state.settings.trophyCard];
+      if (u.page !== 'home' || !card) break;
+      modal(trophyView(card), () => act('show-trophy'), 'Change card');
+      updateCardValue();
+      break;
+    }
     case 'show-trophy': {
       if (u.page !== 'home') break;
-      button.closest('dialog')?.close();
+      button?.closest('dialog')?.close();
       if (!Object.keys(state.owned).length) {
         const hasPacks = state.packs.length || state.summons.length;
         modal('<h2>Trophy case</h2><p>Open a pack to find your first card. Then pick one to show here!</p>',
@@ -1143,13 +1162,22 @@ async function act(action, button) {
       const r = state.session;
       if (!r || r.seed !== Number(button.dataset.seed)) break;
       const q = currentQuestion(r);
-      const { correct, reward } = await change(s => {
+      const { correct, reward, failed } = await change(s => {
+        const activeJob = s.session?.job;
         const correct = answer(s, q.seed, q.options[n]);
+        if (activeJob && !s.session) return { failed: true };
         // A job pays on the last answer, even if the player leaves immediately.
         const finished = correct && s.session.job && s.session.done === s.session.goal;
         return { correct, reward: finished ? advance(s) : undefined };
       });
       if (reward) return showReward(reward);
+      if (failed) {
+        cue('retry');
+        cleanHelp();
+        await act('jobs');
+        modal('<h2>Job ended</h2><p>That was one mistake too many. You kept your points, but didn’t earn the pack. Pick a job to try again!</p>');
+        break;
+      }
       if (!correct || !r.job) cue(correct ? 'correct' : 'retry');
       draw(correct);
       (
@@ -1297,9 +1325,6 @@ async function act(action, button) {
         updateJobs();
         break;
       }
-      const preview = dialog.querySelector('[data-signup]');
-      const promoted = state.settings.jobs.offers.find(job => job.hot && job.id === Number(preview?.dataset.signup));
-      if (promoted && !preview.querySelector('.job-bonus')) preview.outerHTML = jobDetails(promoted);
       const list = main.querySelector('.job-list');
       if (list) {
         const focused = list.contains(document.activeElement) && document.activeElement.dataset.act;
@@ -1330,8 +1355,8 @@ async function act(action, button) {
     }
     case 'job': {
       if (u.page !== 'jobs') break;
-      const job = state.settings.jobs.offers.find(item => item.id === n);
-      if (!job || job.expires <= Date.now()) {
+      const job = availableJob(state.settings.jobs, n, Date.now());
+      if (!job) {
         notify('This job closed. Pick a new one!');
         return act('job-refresh');
       }

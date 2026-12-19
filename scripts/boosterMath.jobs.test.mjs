@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   fresh, acceptJob, advance, answer, openSummon, valid, migrate, savedJourney,
 } from '../public/Games/BoosterMath/progress.mjs';
-import { newBoard, refreshBoard, validBoard, hotJobDelay, matchingJobs, problemLimit, skills, grades } from '../public/Games/BoosterMath/jobs.mjs';
+import { newBoard, refreshBoard, validBoard, mistakeLimit, hotJobDelay, matchingJobs, problemLimit, skills, grades } from '../public/Games/BoosterMath/jobs.mjs';
 import { rules } from '../public/Games/BoosterMath/catalog.mjs';
 import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 import { cardById } from '../public/Games/BoosterMath/library.mjs';
@@ -40,29 +40,29 @@ test('the four strands recede from the lock and keep their progress when resized
   }
 });
 
-function seeded(n) {
-  return () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296);
-}
-
-test('personal boards persist and rotate, with seven to nine live jobs covering every grade and no reroll on visit', () => {
-  const rng = seeded(5748);
-  const board = newBoard(0, rng);
-  assert.notDeepEqual(board, newBoard(0, rng));
+test('shared listings align at different visit times, vary and always cover every grade', () => {
+  const board = newBoard(0);
+  assert.deepEqual(board, newBoard(299999));
   assert.equal(new Set(board.offers.map(j => j.grade)).size, grades.length);
   const first = structuredClone(board);
-  refreshBoard(board, 1000, rng);
+  refreshBoard(board, 1000);
   assert.deepEqual(board, first);
   const counts = new Set(), goals = new Set(), types = new Set(), rewards = new Set();
   for (let i = 0; i < 250; i++) {
     const now = Math.min(...board.offers.map(j => j.expires));
     const kept = board.offers.filter(job => job.expires > now);
-    refreshBoard(board, now, rng);
+    refreshBoard(board, now);
     assert.ok(validBoard(board));
     assert.ok(board.offers.every(j => j.expires > now));
     assert.equal(new Set(board.offers.map(job => job.grade)).size, grades.length);
     assert.deepEqual(board.offers.slice(0, kept.length), kept);
+    assert.deepEqual(board, newBoard(now));
+    assert.ok(board.offers.some(job => mistakeLimit(job) === 0));
+    assert.ok(board.offers.some(job => mistakeLimit(job) > 0));
     counts.add(board.offers.length);
     for (const job of board.offers) {
+      const limit = mistakeLimit(job);
+      assert.ok(limit === 0 || (limit >= job.goal * .1 && limit <= job.goal * .25));
       goals.add(job.goal);
       types.add(job.mode);
       rewards.add(job.mystery);
@@ -74,30 +74,23 @@ test('personal boards persist and rotate, with seven to nine live jobs covering 
   assert.equal(rewards.size, 2);
 });
 
-test('old boards fill missing grades and every grade remains available after signup', () => {
-  const rng = seeded(24);
-  for (const size of [2, 7, 9]) {
-    const board = newBoard(0, () => 0.99);
-    board.offers.length = size;
-    for (const job of board.offers) Object.assign(job, { grade: 0, mode: 'add' });
-    assert.ok(validBoard(board));
-    const kept = structuredClone(board.offers.slice(0, 2));
-    refreshBoard(board, 10, rng);
-    assert.deepEqual(board.offers.slice(0, 2), kept);
-    for (let i = 0; i < 70; i++) {
-      assert.ok(validBoard(board));
-      const grade = i % grades.length;
-      const [job] = matchingJobs(board.offers, { from: grade, to: grade }, 10);
-      assert.ok(job);
-      refreshBoard(board, 10, rng, job.id);
-      assert.ok(!board.offers.some(j => j.id === job.id));
-      assert.equal(new Set(board.offers.map(j => j.grade)).size, grades.length);
-    }
-  }
+test('legacy boards sync on visit without cancelling the accepted job', () => {
+  const s = fresh();
+  const active = s.settings.jobs.offers[0];
+  assert.ok(acceptJob(s, active.id));
+  delete s.session.jobMistakes;
+  s.settings.jobs = { serial: active.id + 3, offers: s.settings.jobs.offers.slice(1, 3) };
+  const restored = migrate(structuredClone(s));
+  assert.equal(restored.session.jobMistakes, 0);
+  const now = active.expires + 1;
+  refreshBoard(restored.settings.jobs, now);
+  assert.deepEqual(restored.session.job, active);
+  assert.deepEqual(restored.settings.jobs, newBoard(now));
+  assert.ok(valid(restored));
 });
 
 test('all grade, skill and difficulty combinations have bounded answers and inclusive filters', () => {
-  const board = newBoard(0, seeded(47));
+  const board = newBoard(0);
   for (let grade = 0; grade < grades.length; grade++) {
     for (const mode of grade < 3 ? skills.slice(0, 2) : skills) {
       let prior = 0;
@@ -140,14 +133,14 @@ test('closed, unknown, busy and out-of-energy signups are free and cannot take a
   assert.equal(acceptJob(s, job.id), true);
   assert.equal(acceptJob(s, s.settings.jobs.offers[0].id), false);
   assert.equal(s.journey.energy.bolts, 9);
-  assert.equal(s.settings.jobs.offers.some(o => o.id === job.id), false);
+  assert.deepEqual(s.settings.jobs, before.settings.jobs);
   assert.equal(new Set(s.settings.jobs.offers.map(o => o.grade)).size, grades.length);
 });
 
 test('5 through 20 correct answers earn exactly one promised ten-card booster even after expiry and reload', () => {
   for (let goal = 5; goal <= 20; goal++) {
     let s = fresh();
-    const job = s.settings.jobs.offers.find(j => !j.hot);
+    const job = s.settings.jobs.offers.find(j => !j.hot && mistakeLimit(j));
     job.goal = goal;
     job.mystery = goal % 2 === 0;
     assert.ok(acceptJob(s, job.id));
@@ -181,62 +174,80 @@ test('5 through 20 correct answers earn exactly one promised ten-card booster ev
   }
 });
 
-test('the two-minute Hot Job signup window survives reloads and caps older listings', () => {
-  const now = 80000, rng = seeded(637);
-  const board = newBoard(now, rng);
-  const hot = board.offers.find(job => job.hot);
-  assert.equal(hot.expires, now + 120000);
-  const regular = board.offers.filter(job => !job.hot).map(job => job.expires);
-  hot.expires = now + 900000;
-  assert.equal(hotJobDelay(board, now), 0);
-  refreshBoard(board, now, rng);
-  assert.equal(hot.expires, now + 120000);
-  assert.deepEqual(board.offers.filter(job => !job.hot).map(job => job.expires), regular);
-  const restored = structuredClone(board);
-  refreshBoard(restored, now + 119999, rng);
-  assert.equal(hotJobDelay(restored, now + 119999), 1);
-  assert.ok(matchingJobs(restored.offers, {}, now + 119999).some(job => job.hot));
-  assert.ok(!matchingJobs(restored.offers, {}, now + 120000).some(job => job.hot));
-  refreshBoard(restored, now + 120000, rng);
-  assert.ok(!restored.offers.some(job => job.id === hot.id));
-  assert.equal(hotJobDelay(restored, now + 120000), 60000);
-  assert.equal(new Set(restored.offers.map(job => job.grade)).size, grades.length);
-});
-
-test('Hot Jobs take shuffled turns, pause for one minute and survive reloads', () => {
-  const rng = seeded(650);
-  let now = 1000, board = newBoard(now, rng);
+test('five-minute shared window, one-minute pause, shuffled grades and individual Hot Job rewards', () => {
   const order = [];
   for (let turn = 0; turn < 21; turn++) {
-    const [hot] = board.offers.filter(j => j.hot);
+    const now = turn * 360000;
+    const board = newBoard(now);
+    const hot = board.offers.find(j => j.hot);
     assert.ok(hot && validBoard(board));
-    assert.equal(hot.expires, now + 120000);
+    assert.equal(hot.expires, now + 300000);
     assert.notEqual(hot.grade, order.at(-1));
     order.push(hot.grade);
-    const taken = turn % 2 === 0;
-    now = taken ? now + 10 : hot.expires;
-    refreshBoard(board, now, rng, taken ? hot.id : undefined);
-    assert.ok(!board.offers.some(j => j.hot));
-    board = structuredClone(board);
-    refreshBoard(board, now + 59999, rng);
-    assert.ok(!board.offers.some(j => j.hot));
-    now += 60000;
-    refreshBoard(board, now, rng);
+    assert.equal(hotJobDelay(board, now + 299999), 1);
+    assert.equal(matchingJobs(board.offers, {}, hot.expires).some(j => j.hot), false);
+    const players = [fresh(), fresh()];
+    for (const [i, s] of players.entries()) {
+      s.settings.jobs = newBoard(now + i * 299999);
+      assert.deepEqual(s.settings.jobs, board);
+      assert.ok(acceptJob(s, hot.id, now + i * 299999));
+      assert.deepEqual(s.session.job, hot);
+      assert.equal(s.settings.jobs.offers.some(j => j.hot), false);
+      for (let n = 0; n < hot.goal; n++) {
+        const q = currentQuestion(s.session);
+        assert.ok(answer(s, q.seed, q.answer));
+        advance(s);
+      }
+      assert.deepEqual(s.summons, [{ pack: hot.pack, product: 'booster', left: 2 }]);
+      assert.equal(acceptJob(s, hot.id, now + 299999), false);
+      assert.equal(s.journey.energy.bolts, 9);
+      assert.ok(valid(s));
+    }
+    refreshBoard(board, hot.expires);
+    assert.equal(hotJobDelay(board, hot.expires), 60000);
+    assert.deepEqual(board, newBoard(now + 359999));
+    refreshBoard(board, now + 360000);
     assert.equal(board.offers.filter(j => j.hot).length, 1);
-    const saved = structuredClone(board);
-    refreshBoard(board, now, rng);
-    assert.deepEqual(board, saved);
   }
   for (let i = 0; i < order.length; i += grades.length)
     assert.equal(new Set(order.slice(i, i + grades.length)).size, grades.length);
 });
 
+test('only distinct mistakes count across questions and reloads, exceeding the budget ends the job', () => {
+  for (const strict of [true, false]) {
+    let s = fresh();
+    const job = s.settings.jobs.offers.find(j => (mistakeLimit(j) === 0) === strict);
+    assert.ok(acceptJob(s, job.id));
+    const limit = mistakeLimit(job);
+    for (let i = 0; i <= limit; i++) {
+      const q = currentQuestion(s.session);
+      const wrong = q.options.find(v => v !== q.answer);
+      assert.equal(answer(s, q.seed + 1, wrong), false);
+      assert.equal(s.session.jobMistakes, i);
+      assert.equal(answer(s, q.seed, wrong), false);
+      if (i === limit) break;
+      assert.equal(answer(s, q.seed, wrong), false);
+      assert.equal(s.session.jobMistakes, i + 1);
+      assert.ok(answer(s, q.seed, q.answer));
+      advance(s);
+      s = migrate(structuredClone(s));
+    }
+    assert.equal(s.session, null);
+    assert.equal(s.summons.length, 0);
+    assert.equal(s.journey.energy.bolts, 9);
+    assert.ok(valid(s));
+  }
+});
+
 test('Hot Jobs double points and both boosters once, even after expiry, reload and a wrong try', () => {
   for (const mystery of [true, false]) {
     let s = fresh();
+    const now = 360000;
+    s.settings.jobs = newBoard(now);
     const job = s.settings.jobs.offers.find(j => j.hot);
     Object.assign(job, { mystery, goal: 5 });
-    assert.ok(acceptJob(s, job.id));
+    assert.ok(mistakeLimit(job) > 0);
+    assert.ok(acceptJob(s, job.id, now));
     assert.equal(s.journey.energy.bolts, 9);
     refreshBoard(s.settings.jobs, job.expires + 60001);
     s = migrate(structuredClone(s));
@@ -266,7 +277,7 @@ test('Hot Jobs double points and both boosters once, even after expiry, reload a
 });
 
 test('hot flags and the grade rotation reject invalid save data', () => {
-  const b = newBoard();
+  const b = newBoard(0);
   for (const patch of [{nextHot: -1}, {hotGrades: [0, 0]}, {hotGrades: [7]}, {hotGrades: '4'}])
     assert.equal(validBoard({ ...b, ...patch }), false);
   const other = b.offers.find(j => !j.hot);

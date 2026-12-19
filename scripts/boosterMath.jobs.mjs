@@ -61,6 +61,8 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.setViewportSize({width:384, height:824});
     }
 
+    // Start each browser at the beginning of the same shared signup window.
+    await p.clock.install({ time: new Date('2026-12-20T12:00:00Z') });
     await p.goto(url);
     await page('home');
     await button('play').press('Enter');
@@ -74,13 +76,12 @@ for (const engine of [chromium, webkit, firefox]) {
       const {transaction} = await import('./store.mjs');
       await transaction(s => {
         s.settings.autoAdvance = false;
-        s.settings.jobs.offers.length = 3; // An older board missing several grades.
-        const [a, b, c] = s.settings.jobs.offers;
-        s.settings.jobs.hotGrades = [0];
-        for (const job of s.settings.jobs.offers) delete job.hot;
-        Object.assign(a, { hot: true, expires: Date.now() + 600000, role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
-        Object.assign(b, { role: 11, grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
-        Object.assign(c, { grade: 6, mode: 'mul', difficulty: 1, goal: 20 });
+        const board = s.settings.jobs;
+        const hot = board.offers.find(j => j.hot);
+        Object.assign(hot, { id: 18, role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
+        Object.assign(board.offers[6], { id: 2, role: 11, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
+        board.offers.push({ ...board.offers[6], id: 3, mode: 'mul', difficulty: 1, goal: 20 });
+        if (board.offers.length > 9) board.offers.splice(7, 1);
         s.summons.push({pack:'sv03', product:'blister', left:3});
         s.packs.push({id:'base1', xp:0});
       });
@@ -91,8 +92,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('jobs');
     await page('jobs');
     assert.equal(await p.locator('.job-offer[data-hot]').count(), 1);
-    assert.equal(await p.locator('.job-offer').first().getAttribute('data-act'), 'job/1');
-    assert.equal(await button('job/1').locator('.job-double').innerText(), '×2');
+    assert.equal(await p.locator('.job-offer').first().getAttribute('data-act'), 'job/18');
+    assert.equal(await button('job/18').locator('.job-double').innerText(), '×2');
     assert.deepEqual(await p.locator('#nav button').allInnerTexts(), ['Home', 'Jobs', 'Binder', 'Packs']);
     const packsNav = p.locator('#nav').getByRole('button', { name: 'Packs', exact: true });
     const packCount = async n => {
@@ -104,12 +105,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await packsNav.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
     assert.equal(await packsNav.locator('img').count(), 3);
     await p.locator('.job-image img').first().waitFor();
-    assert.equal(await button('job/1').locator('.job-title').innerText(), 'Lisa');
-    const hotSeconds = await button('job/1').locator('time').innerText();
-    assert.match(hotSeconds, /^(?:2:00|1:[0-5]\d)$/);
+    assert.equal(await button('job/18').locator('.job-title').innerText(), 'Lisa');
+    const hotSeconds = await button('job/18').locator('time').innerText();
+    assert.match(hotSeconds, /^(?:5:00|4:[0-5]\d)$/);
     const color = locator => locator.evaluate(node => getComputedStyle(node).color);
     const common = 'rgb(85, 229, 163)';
-    assert.equal(await color(button('job/1').locator('.pack-name')), common);
+    assert.equal(await color(button('job/18').locator('.pack-name')), common);
     assert.equal(await button('job/2').locator('.pack-name').count(), 0);
     assert.equal(await p.locator('.job-rewards,[data-act^="open-summon/"]').count(), 0);
     const checkGrades = async () => {
@@ -118,6 +119,8 @@ for (const engine of [chromium, webkit, firefox]) {
       assert.equal(await p.locator('.job-offer').count(), offers.length);
     };
     await checkGrades();
+    assert.equal(await p.locator('.job-offer .job-limit').count(), await p.locator('.job-offer').count());
+    assert.equal(await button('job/18').locator('.job-limit').innerText(), '1 mistake allowed');
     await check('board');
     await tap('job-filters');
     const filter = (id, value) => p.locator('[data-job-filter=' + id + ']').selectOption(value);
@@ -139,13 +142,14 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.locator('#dialog [value=close]').tap();
     await tap('job-reset');
     await tap('job-filters');
-    await button('job/1').locator('.job-view').tap();
+    await button('job/18').locator('.job-view').tap();
     await p.locator('.job-detail img').waitFor();
     assert.match(await p.locator('.job-detail').innerText(), /2 packs.*2× points/);
     assert.match(await p.locator('.job-detail').innerText(), /20 cards total/);
     assert.match(await p.locator('.job-detail').innerText(), /Obsidian Flames/);
     assert.equal(await p.locator('.job-detail h2').innerText(), 'Lisa needs help with addition.');
     assert.equal(await color(p.locator('.job-detail .pack-name')), common);
+    assert.equal(await p.locator('.job-detail .job-limit').innerText(), '1 mistake allowed');
     await check('details');
     await tap('confirm');
     await page('round');
@@ -175,6 +179,7 @@ for (const engine of [chromium, webkit, firefox]) {
     });
     const intact = await chain();
     await solve(false);
+    assert.match(await p.locator('.equation').innerText(), /0 mistakes left/);
     assert.equal(await chain(), intact, 'A miss leaves the chain intact');
     assert.equal((await read()).session.done,0);
     await solve();
@@ -197,6 +202,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.reload();
     await page('round');
     assert.equal((await read()).session.done,1);
+    assert.equal((await read()).session.jobMistakes,1);
     assert.equal(await chain(), shorter, 'Resume restores exactly the remaining links');
     assert.match(await p.locator('.round-head').innerText(), /Lisa/);
     assert.equal((await read()).journey.energy.bolts,9);
@@ -228,9 +234,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.evaluate(async () => {
       const {transaction} = await import('./store.mjs');
       await transaction(s => {
-        s.settings.jobs.nextHot = Date.now() + 120000;
-        s.settings.jobs.offers[0].expires = Date.now() + 5000;
-        Object.assign(s.settings.jobs.offers[1], {
+        s.settings.jobs.offers.find(j => j.id === 2).expires = Date.now() + 5000;
+        Object.assign(s.settings.jobs.offers.find(j => j.id === 3), {
           grade: 6, difficulty: 2, mode: 'div', goal: 5, mystery: true, pack: 'sv07',
         });
         s.settings.autoAdvance = true;
@@ -285,6 +290,18 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('all');
     await tap('results-home');
     await page('home');
+    await tap('jobs');
+    const strict = p.locator('.job-offer').filter({ hasText: '0 mistakes allowed' }).first();
+    await strict.tap();
+    await tap('confirm');
+    await page('round');
+    const beforeFail = await read();
+    await solve(false);
+    await page('jobs');
+    assert.match(await p.locator('#dialog').innerText(), /Job ended/);
+    assert.equal((await read()).session, null);
+    assert.deepEqual((await read()).summons, beforeFail.summons);
+    await p.locator('#dialog [value=close]').tap();
     await tap('my-binder');
     await tap('binder-tab/packs');
     await tap('open-earned/base1');

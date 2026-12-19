@@ -6,12 +6,12 @@ import {
   defaultSet,
   collected,
 } from './library.mjs';
-import { newBoard, refreshBoard, validBoard, validJob, jobMultiplier } from './jobs.mjs';
+import { newBoard, availableJob, validBoard, validJob, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
 import { spendBolt } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
-import { drawPrints, packPools } from './pack-odds.mjs';
+import { drawWithLuck, packPools, validPullLuck } from './pack-odds.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import { ballWait } from './ball-cooldowns.mjs';
 import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, restoreBallSlots, addReward, validGymPrize} from './vault.mjs';
@@ -116,7 +116,7 @@ export function milestones(s) {
 }
 export function acceptJob(s, id, now = Date.now()) {
   const board = s.settings.jobs;
-  const job = board.offers.find(item => item.id === id && item.expires > now);
+  const job = availableJob(board, id, now);
   if (!job || s.session || s.journey.run || (s.reveal && s.reveal.phase !== 'results')) return false;
   spendBolt(s.journey, now);
   s.reveal = null;
@@ -124,9 +124,10 @@ export function acceptJob(s, id, now = Date.now()) {
     style: 'job', job, mode: job.mode, pack: job.pack, goal: job.goal,
     depth: Math.min(4, Math.max(0, job.grade - 1)), stage: null, pace: 0,
     started: now, seed: newSeed(), warmup: false, tried: [], feedback: '',
-    misses: 0, done: 0, first: 0,
+    misses: 0, jobMistakes: 0, done: 0, first: 0,
   };
-  refreshBoard(board, now, Math.random, id);
+  // Hot Jobs are once per player. Regular jobs remain available for another bolt.
+  if (job.hot) board.offers = board.offers.filter(offer => offer.id !== id);
   return true;
 }
 export function start(
@@ -181,6 +182,7 @@ export function answer(s, seed, choice) {
     r.chain = 0;
     (r.tried ??= []).push(choice);
     r.feedback = 'retry';
+    if (r.job && ++r.jobMistakes > mistakeLimit(r.job)) s.session = null;
     return false;
   }
   r.feedback = 'correct';
@@ -531,7 +533,7 @@ function drawPack(s, pack, xp, random, photos, product, prices) {
   const available = s.settings.photosOnly && scans.length ? scans : set.cards;
   const hadMissing = available.some(c => !s.owned[c.id]);
   const items = [];
-  for (const id of drawPrints(packPools(set, available), size, random, photos)) {
+  for (const id of drawWithLuck(s.settings, packPools(set, available), size, random, photos)) {
     if (!protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
       creditSale(s, 1, cardCents(prices, id));
       items.push({ id, isNew: false, tossed: true });
@@ -647,6 +649,7 @@ export function valid(s) {
     !Array.isArray(d.claimed) ||
     !d.claimed.every(id => ['solved','add','sub'].includes(id)) ||
     !record(t) || !validBoard(t.jobs) ||
+    (t.pullLuck !== undefined && !validPullLuck(t.pullLuck)) ||
     (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
     !validBinder(t.binderCards, s.owned) ||
     (t.trophyCard !== null && !has(s.owned, t.trophyCard)) ||
@@ -689,7 +692,8 @@ export function valid(s) {
       (r.style === 'job'
         ? !validJob(r.job) || r.job.goal !== r.goal || r.job.mode !== r.mode ||
           r.job.pack !== r.pack || r.job.expires <= r.started || r.job.id > t.jobs.serial ||
-          t.jobs.offers.some(j => j.id === r.job.id) || (r.done === r.goal && r.feedback !== 'correct')
+          !nat(r.jobMistakes, mistakeLimit(r.job)) ||
+          (r.job.hot && t.jobs.offers.some(j => j.id === r.job.id)) || (r.done === r.goal && r.feedback !== 'correct')
         : r.job !== undefined || ![5, 10].includes(r.goal)) ||
       !nat(r.done, r.goal) ||
       !nat(r.first, r.done) ||
@@ -821,6 +825,8 @@ export function migrate(data) {
         data.session = data.settings.jobSession;
       delete data.settings.jobSession;
     }
+    // Old active jobs had no cumulative counter. Start the allowance on upgrade.
+    if (data.session?.job && data.session.jobMistakes === undefined) data.session.jobMistakes = 0;
     if (data.settings.autoToss === undefined) data.settings.autoToss = false;
     if (data.settings.autoSellTiers === undefined) data.settings.autoSellTiers = [];
     if (data.settings.autoSellCents === undefined) data.settings.autoSellCents = 0;
