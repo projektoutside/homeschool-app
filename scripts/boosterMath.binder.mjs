@@ -89,10 +89,10 @@ for (const engine of [chromium, webkit]) {
       localStorage.setItem('hub-test', 'unchanged');
       localStorage.setItem('booster-math-guide-v1', JSON.stringify({dismissed:true}));
       localStorage.setItem('booster-math:fresh-start:guide', JSON.stringify({dismissed:true}));
-      localStorage.setItem('booster-math:fresh-start:layout', JSON.stringify({wall:'lagoon'}));
+      localStorage.setItem('booster-math:fresh-start-2:layout', JSON.stringify({wall:'lagoon'}));
       const { journey, ...save } = old;
       save.settings.journey = { ...journey, cashCents: 499, energy: { bolts: 0, since: Date.now() } };
-      for (const key of ['booster-math', 'booster-math:fresh-start:progress']) {
+      for (const key of ['booster-math', 'booster-math:fresh-start:progress', 'booster-math:fresh-start-2:progress']) {
         await new Promise((resolve, reject) => {
           const request = indexedDB.open(key, 1);
           request.onupgradeneeded = () => request.result.createObjectStore('progress');
@@ -315,12 +315,8 @@ for (const engine of [chromium, webkit]) {
     assert.equal(saved.owned['base1-43'].count, 1);
     await tap('results-home');
     await tap('play');
-    await tap('subject/math');
-    await tap('gym-map/0');
-    await page.locator('#shell[data-page=gym]').waitFor();
-    assert.equal((await progress()).reveal, null);
-    await tap('choose');
-    await page.locator('#shell[data-page=choose]').waitFor();
+    await page.locator('.job-offer').first().waitFor();
+    assert.equal(await page.locator('.campus, .gym').count(), 0);
     const resumed = await progress();
     assert.equal(resumed.reveal, null);
     assert.deepEqual(resumed.owned, saved.owned);
