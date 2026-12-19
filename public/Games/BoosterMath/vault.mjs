@@ -125,7 +125,6 @@ export function checkGoals(s) {
   for (const [id, ready] of [
     ['night', levelOf(j.lifetimePoints) >= 10],
     ['boreal', j.sets.length > 0],
-    ['champion', trophies.some((b) => j.owned.includes(b.id))],
   ]) {
     if (ready && !j.items.includes(id)) j.items.push(id);
   }
@@ -349,8 +348,10 @@ const amount = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 1e10;
 const list = (v, check) =>
   Array.isArray(v) && new Set(v).size === v.length && v.every(check);
 const award = (id) => badges.some(([key]) => id === key);
+// Old saves can still contain retired avatars in inventory, equipment and reward receipts.
+const retiredAvatars = new Set(['pilot', 'champion']);
 const cosmetic = (id) =>
-  typeof id === 'string' && Object.hasOwn(goods, id) && id !== 'pack';
+  typeof id === 'string' && id !== 'pack' && (retiredAvatars.has(id) || Object.hasOwn(goods, id));
 const setIndex = (i) => [0, 1, 2].includes(i);
 const ballId = (id) => typeof id === 'string' && Object.hasOwn(byId, id);
 const entry = (v) =>
@@ -433,7 +434,7 @@ export function validJourney(j) {
     Object.entries(j.equipped).every(([slot, id]) =>
       slot === 'ball'
         ? j.owned.includes(id)
-        : j.items.includes(id) && goods[id].slot === slot,
+        : j.items.includes(id) && (retiredAvatars.has(id) ? slot === 'avatar' : goods[id].slot === slot),
     ) &&
     (j.gymRecords === undefined || (obj(j.gymRecords) &&
       Object.entries(j.gymRecords).every(([level, points]) =>

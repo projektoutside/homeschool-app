@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '97';
+const cacheName = prefix + '98';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -95,7 +95,7 @@ const files = [
   homeSong,
   ...[
     'play', 'math', 'leo', 'path', 'sum', 'combo', 'ball',
-    'tear', 'flip', 'binder', 'star', 'dex', 'shop', 'place', 'luck', 'ready',
+    'tear', 'flip', 'binder', 'star', 'dex', 'shop', 'place', 'luck',
   ].map(id => 'audio/guide/' + id + '.mp3'),
   ...[
     'fly',

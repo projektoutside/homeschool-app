@@ -48,7 +48,7 @@ const steps = [
   ['luck', 'Props give you Luck!', 'Got it!',
     `Your Pikachu display adds +${display.luck}% Luck on your desk. Other props give different boosts. More Luck helps you find rarer packs!`],
   ['ready', 'You’re ready!', 'Let’s play',
-    'Tap your name for your profile. In Settings, change your sound or replay this guide. Ready to play for real?'],
+    'Use Settings to change the sound, see your progress or replay this guide. Ready to play?'],
 ];
 const chapters = [['Gym', 'play'], ['Jobs', 'jobs'], ['Cards', 'flip'], ['Desk', 'shop']]
   .map(([name, id]) => [name, steps.findIndex(step => step[0] === id)]);

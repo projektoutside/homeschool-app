@@ -412,8 +412,6 @@ collector-desk:not([editing]) .room-piece.prop:active .piece-art { filter: brigh
   .desk-controls button { font-size: 15px; gap: 4px; padding-inline: 8px; }
 }
 .desk-dock button[data-act='settings'] { width: 44px; padding: 0; flex: none; }
-.desk-dock button[data-act='profile'] { min-width: 0; max-width: min(36cqw, 180px); padding-inline: 10px; }
-.desk-dock [data-act='profile'] span { text-overflow: ellipsis; overflow: hidden; }
 .desk-dock .symbol { color: var(--room-gold); width: 21px; }
 .desk-dock [data-desk] {
   box-shadow: inset 0 1px #fff2, 0 0 9px #ff9e245c;

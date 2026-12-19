@@ -8,7 +8,7 @@ export const modes = {
   missing: ['Missing Numbers', '□', '#97d5ee'],
   fraction: ['Fractions', '½', '#c6afff'],
 };
-export const levels = ['Beginner', 'Explorer', 'Trainer', 'Expert', 'Master'];
+export const levels = ['Beginner', 'Learner', 'Trainer', 'Expert', 'Master'];
 export const series = [
   ['add', 'Addition Valley', 'add'],
   ['sub', 'Subtraction Forest', 'sub'],

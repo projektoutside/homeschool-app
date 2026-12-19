@@ -156,7 +156,6 @@ export const shop = [
   ['cove', 'Ocean lights', 'wall', 1600, 'Glowing waves on your wall'],
   ['frost', 'Ice crystal', 'sleeve', 1300, 'An icy card back'],
   ['halo', 'Star halo', 'trim', 2400, 'A gold ring for your ball'],
-  ['pilot', 'Moon pilot', 'avatar', 2100, 'Wear a space helmet'],
   ['aurora', 'Northern lights', 'display', 3250, 'A shimmering card display'],
   ['light', 'Firefly jar', 'decor', 3900, 'A glowing desk companion'],
   ['coral', 'Coral sunset', 'wall', 6000, 'A warm sunset in your room'],
@@ -171,7 +170,6 @@ export const shop = [
     'Starlight on each correct answer',
     100,
   ],
-  ['champion', 'Champion', 'avatar', 0, 'Earn a mastery trophy'],
   ['boreal', 'Polar star', 'effect', 0, 'Complete a ball set'],
   ['night', 'Night flight', 'sleeve', 0, 'Reach level 10'],
 ].map(([id, name, slot, cost, detail, rounds = 0]) => ({

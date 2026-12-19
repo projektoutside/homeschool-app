@@ -662,16 +662,6 @@ input[type='range'] {
   padding: 0;
   accent-color: #f6c36c;
 }
-.avatars {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-}
-.avatars button {
-  padding: 2px;
-  min-width: 0;
-}
-
 .trail {
   display: grid;
   gap: 12px;
@@ -967,27 +957,6 @@ dialog form,
 .album-card.unowned .sleeve strong {
   color: white;
 }
-.medallion {
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--foil);
-  background: radial-gradient(circle at top, var(--ink), #070827);
-  color: var(--foil);
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  margin-inline: auto;
-}
-.symbol-label {
-  font-size: 12px;
-}
-@media (max-width: 360px) {
-  .avatars .medallion {
-    width: 32px;
-    height: 32px;
-  }
-}
 .album-card {
   background: #0b1137b3;
   padding: 0;
@@ -1018,10 +987,6 @@ dialog form,
 .album-card.unowned > small {
   color: #bdcbea;
 }
-.avatars button {
-  border-radius: 10px;
-}
-
 .medal > .symbol {
   color: var(--muted);
   flex-shrink: 0;

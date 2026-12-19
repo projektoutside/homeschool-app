@@ -660,6 +660,24 @@ test('idle, corrupt, legacy, paused and practice saves never mint a second prize
   assert.deepEqual(s.journey.draws, {});
   assert.ok(valid(s));
 });
+test('older saves with avatars still load without offering profile items', () => {
+  const s = fresh();
+  s.name = 'Explorer';
+  s.journey.points = 2500;
+  assert.ok(!shop.some(item => item.slot === 'avatar'));
+  assert.equal(purchase(s, 'pilot'), false);
+  s.journey.items.push('pilot', 'champion');
+  s.journey.equipped.avatar = 'pilot';
+  assert.ok(valid(s));
+  const loaded = migrate(structuredClone(s));
+  assert.ok(valid(loaded));
+  assert.equal(loaded.journey.points, 2500);
+  assert.equal(loaded.journey.equipped.avatar, 'pilot');
+  assert.equal(wear(loaded.journey, 'champion'), false);
+  loaded.journey.equipped.trim = 'champion';
+  assert.equal(valid(loaded), false);
+});
+
 test('exact drop boundaries, secret variant, crafting, mastery and purchasing', () => {
   const bins = tiers.map(() => 0);
   for (let i = 0; i < 10000; i++) bins[tierAt(i)]++;
@@ -686,7 +704,7 @@ test('exact drop boundaries, secret variant, crafting, mastery and purchasing', 
     s.stats[op] = { first: 200, solved: 200, attempts: 200 };
   checkGoals(s);
   assert.equal(j.owned.length, allBalls.length);
-  assert.ok(j.items.includes('champion') && j.items.includes('boreal'));
+  assert.ok(!j.items.includes('champion') && j.items.includes('boreal'));
   j.points = shop.reduce((sum, item) => sum + item.cost, 0);
   assert.ok(!purchase(s, 'observatory'));
   j.rounds = 100;

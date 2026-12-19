@@ -109,12 +109,7 @@ async function mainJourney() {
     await pageIs(p, 'home');
     assert.equal(await text(p, '.desk-points b'), '0');
     await capture(p, '01-home');
-    await click(p, 'profile');
-    await capture(p, '02-profile');
-    await p.locator('#nickname').fill('River');
-    await click(p, 'name');
-    await click(p, 'avatar/2');
-    await click(p, 'home');
+    assert.equal(await p.locator('[data-act=profile], #nickname').count(), 0);
     await p.locator('[data-act="play"]').focus();
     await p.keyboard.press('Enter');
     await pageIs(p, 'campus');
@@ -252,7 +247,7 @@ async function mainJourney() {
     await click(p, 'achievements');
     await capture(p, '19-achievements');
     await click(p, 'home');
-    await click(p, 'profile');
+    await click(p, 'settings');
     await click(p, 'dashboard');
     await capture(p, '20-dashboard');
     await click(p, 'home');
@@ -280,14 +275,15 @@ async function mainJourney() {
     const exported = JSON.parse(
       await readFile(await (await download).path(), 'utf8'),
     );
-    assert.equal(exported.name, 'River');
+    assert.equal(exported.name, 'Player');
     assert.equal(exported.opened, 1);
     assert.equal(exported.solved, 10);
     assert.equal(exported.favorites.length, 1);
+    exported.name = 'River'; // A save from before the profile screen was retired.
     await click(p, 'reset');
     await click(p, 'confirm');
     await pageIs(p, 'home');
-    assert.match(await text(p, '.desk-dock [data-act=profile]'), /Explorer/);
+    assert.doesNotMatch(await text(p, '.desk-dock'), /Explorer|River/);
     assert.equal(await text(p, '.desk-points b'), '0');
     await click(p, 'settings');
     await p.locator('#import').setInputFiles({
@@ -298,7 +294,7 @@ async function mainJourney() {
     await click(p, 'confirm');
     await p.reload();
     await pageIs(p, 'home');
-    assert.match(await text(p, '.desk-dock [data-act=profile]'), /River/);
+    assert.doesNotMatch(await text(p, '.desk-dock'), /Explorer|River/);
     assert.equal(await text(p, '.desk-points b'), exported.journey.points.toLocaleString('en-US'));
     await click(p, 'settings');
     assert.equal(await p.locator('[data-field=difficulty]').inputValue(), '2');

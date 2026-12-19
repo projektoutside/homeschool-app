@@ -1,5 +1,4 @@
 import {
-  series,
   levels,
   modes,
   levelOf,
@@ -75,12 +74,6 @@ const options = (values, selected) =>
 const select = (title, id, entries, current) =>
   `<label>${title}<select data-field="${id}">${options(entries, current)}</select></label>`;
 const unique = (s) => Object.keys(s.owned).length;
-const avatar = (i) =>
-  '<i class="medallion" data-series="' +
-  series[i].id +
-  '">' +
-  icon(series[i].id) +
-  '</i>';
 const mastery = (s, k) => s.stats[k].solved;
 export function navigation(page) {
   if (page === 'prints' || page === 'my-binder') page = 'collection';
@@ -1220,7 +1213,7 @@ function dashboard(s) {
         : 0;
   return (
     heading('Learning dashboard', 'Player record') +
-    `<div class="panel">${row('Correct submissions', s.solved)}${row('Answer attempts', s.attempts)}${row('Accuracy', s.attempts ? Math.round((s.solved / s.attempts) * 100) + '%' : '—')}${row('Latest first-try rate', recent.length ? rate(recent) + '%' : '—')}${row('Previous ten', prior.length ? rate(prior) + '%' : '—')}</div><div class="panel">${Object.entries(
+    `<div class="panel">${row('Level ' + levelOf(s.journey.lifetimePoints), s.journey.lifetimePoints.toLocaleString('en-US') + ' points earned')}${row('Distinct cards', unique(s))}${row('Correct submissions', s.solved)}${row('Answer attempts', s.attempts)}${row('Accuracy', s.attempts ? Math.round((s.solved / s.attempts) * 100) + '%' : '—')}${row('Latest first-try rate', recent.length ? rate(recent) + '%' : '—')}${row('Previous ten', prior.length ? rate(prior) + '%' : '—')}</div><div class="panel">${Object.entries(
       modes,
     )
       .map(
@@ -1233,14 +1226,6 @@ function dashboard(s) {
       )
       .join('')}</div>` +
     btn('Practice my weakest skill', 'weak', 'gold wide') +
-    btn('Achievements', 'achievements', 'wide')
-  );
-}
-function profile(s) {
-  return (
-    heading('Player profile', 'Collector pass') +
-    `<div class="panel"><label>Display name<input id="nickname" maxlength="24" value="${escapeText(s.name)}" autocomplete="off"></label>${btn('Save name', 'name', 'wide')}<h2>Avatar</h2><div class="avatars">${series.map((set, i) => btn(avatar(i) + '<span class="symbol-label">' + (i + 1) + '</span>', 'avatar/' + i, i === s.avatar ? 'chosen' : '', 'aria-pressed="' + (i === s.avatar) + '"')).join('')}</div>${row('Level ' + levelOf(s.journey.lifetimePoints), s.journey.lifetimePoints.toLocaleString('en-US') + ' points earned')}${row('Distinct cards', unique(s))}${row('Questions solved', s.solved)}</div>` +
-    btn('Learning dashboard', 'dashboard', 'gold wide') +
     btn('Achievements', 'achievements', 'wide')
   );
 }
@@ -1280,7 +1265,7 @@ function settings(s) {
       const status = catalogStatus();
       return `<div class="tcgdex-panel"><small class="tcgdex-status" data-tcgdex-status>TCGdex catalog · ${status.detailsCount.toLocaleString('en-US')} cards synced · ${status.imageCount.toLocaleString('en-US')} official images${status.syncedAt ? ' · ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</small>${btn('Check TCGdex updates', 'tcgdex-sync', 'link')}</div>`;
     })() +
-    btn('Player profile', 'profile', 'wide') +
+    btn('Learning dashboard', 'dashboard', 'wide') +
     btn('Reset progress', 'reset', 'link') +
     (window.parent !== window ? btn('Exit to Games', 'exit', 'wide') : '')
   );
@@ -1332,8 +1317,6 @@ export function screen(s, u) {
       return achievementView(s);
     case 'dashboard':
       return dashboard(s);
-    case 'profile':
-      return profile(s);
     case 'settings':
       return settings(s);
     case 'challenges':

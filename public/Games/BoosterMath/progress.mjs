@@ -37,7 +37,7 @@ export function fresh() {
     version: 1,
     revision: 0,
     journey: newJourney(),
-    name: 'Explorer',
+    name: 'Player',
     avatar: 0,
     xp: 0,
     gems: 0,
@@ -100,7 +100,7 @@ export const badges = [
   ['answer', 'First light', (s) => s.solved > 0],
   ['pack', 'Seal breaker', (s) => s.opened > 0],
   ['rare', 'Ten discoveries', (s) => Object.keys(s.owned).length >= 10],
-  ['add', 'Valley explorer', (s) => s.stats.add.solved >= 10],
+  ['add', 'Addition star', (s) => s.stats.add.solved >= 10],
   ['mul', 'Mountain master', (s) => s.stats.mul.solved >= 20],
   ['hundred', 'Century scholar', (s) => s.solved >= 100],
   ['album', 'Set complete', (s) => !!s.reveal?.completed],
@@ -770,7 +770,7 @@ export function migrate(data) {
   if (data?.version === 0 && typeof data.name === 'string' && nat(data.xp)) {
     const s = fresh();
     s.journey = newJourney(data.xp, { legacy: true });
-    s.name = data.name.trim().slice(0, 24) || 'Explorer';
+    s.name = data.name.trim().slice(0, 24) || 'Player';
     s.xp = data.xp;
     return s;
   }

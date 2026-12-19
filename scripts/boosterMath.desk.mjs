@@ -66,8 +66,21 @@ for (const engine of [chromium, webkit]) {
     await p.reload();
     await home();
     assert.equal(await piece('rewards').count(), 0);
-    assert.equal(await p.getByRole('button', {name:/^(Stash|Quests|Packs)$/}).count(), 0);
+    assert.equal(await p.getByRole('button', {name:/^(Stash|Quests|Packs|Explorer)$/}).count(), 0);
     assert.equal(await p.locator('.room-piece.shortcut').count(), 5);
+    assert.equal(await p.locator('[data-act=profile]').count(), 0);
+    await p.locator('.desk-dock [data-act=settings]').tap();
+    await p.locator('#shell[data-page=settings]').waitFor();
+    assert.equal(await p.locator('[data-act=profile], #nickname').count(), 0);
+    assert.doesNotMatch(await p.locator('#main').textContent(), /Explorer|Player profile/i);
+    await p.locator('[data-act=dashboard]').tap();
+    await p.locator('#shell[data-page=dashboard]').waitFor();
+    assert.match(await p.locator('#main').innerText(), /Distinct cards/);
+    await p.locator('[data-act=achievements]').tap();
+    await p.locator('#shell[data-page=achievements]').waitFor();
+    assert.doesNotMatch(await p.locator('#main').innerText(), /Explorer/i);
+    await p.locator('#nav [data-act=home]').tap();
+    await home();
     for (const [width,height] of sizes) {
       await p.setViewportSize({width,height});
       await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));

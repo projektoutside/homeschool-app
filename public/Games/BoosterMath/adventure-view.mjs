@@ -65,10 +65,6 @@ const cm = (s, op) => s.stats[op].first;
 const progressLine = (title, text, n, max) =>
   `<div class="quest-meter"><b>${title}</b><strong>${Math.min(n, max)}/${max}</strong>${bar(title, n, max)}<small>${text}</small></div>`;
 const lootButton = () => button('My balls', 'vault', 'subtle');
-export const avatarArt = (id) =>
-  id === 'pilot'
-    ? '<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#9ddafa" stroke="white" stroke-width="3"/><rect x="6" y="13" width="36" height="23" rx="11" fill="#192044" stroke="#65f4ff" stroke-width="3"/><path d="M14 19Q17 15 23 17M17 24v4m13-4v4" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>'
-    : sphere(trophies[0], 'royal');
 const gymMaster = '<span class="campus-master" aria-hidden="true"></span>';
 const playerEmblem = j => j.equipped.ball
   ? sphere(byId[j.equipped.ball], j.equipped.trim)
@@ -379,7 +375,7 @@ function finish(s, u) {
     v.correct >= 5 && !v.prize && 'Booster pack',
     v.gift && !wonGymMaster(v) && bonusDesign(v.gift),
     ...v.awards.map(badgeName),
-    ...v.items.map((id) => goods[id].name),
+    ...v.items.map((id) => goods[id]?.name),
     ...v.trophies.map((id) => byId[id].name),
     ...v.sets.map((i) => sets[i] + ' +' + pace.setPoints),
     ...v.badges.map((k) => u.badgeLabels[k]),
@@ -519,12 +515,10 @@ function store(s) {
               : 'Locked';
         const art =
           slot === 'trim'
-              ? sphere(byId[j.equipped.ball] || balls[0], id)
-              : slot === 'avatar'
-                ? avatarArt(id)
-                : slot === 'decor'
-                  ? jar()
-                  : `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
+            ? sphere(byId[j.equipped.ball] || balls[0], id)
+            : slot === 'decor'
+              ? jar()
+              : `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
         return `<article><div class="goods-art">${art}</div><h2>${item.name}</h2><small>${detail}</small>
       ${button(label, (owned ? 'wear/' : 'buy/') + id, wearing ? 'gold' : '', `aria-label="${item.name} · ${label}" ${!owned && (locked || !cost || j.points < cost) ? 'disabled' : ''}`)}</article>`;
       })

@@ -475,7 +475,9 @@ for (const engine of [chromium, webkit, firefox]) {
       await tap('wear/b05');
       await tap('market');
       assert.equal(await visible('buy/pack').count(), 0);
-      for (const id of ['royal', 'light', 'cove', 'pilot', 'aurora', 'comet'])
+      assert.equal(await visible('buy/pilot').count(), 0);
+      assert.equal(await visible('wear/champion').count(), 0);
+      for (const id of ['royal', 'light', 'cove', 'aurora', 'comet'])
         await tap('buy/' + id);
       await tap('home');
       await p.waitForSelector('.desk-plane .firefly-jar');

@@ -5,7 +5,7 @@ import { escapeText } from './library.mjs';
 import { ballStyles } from './catalog.mjs';
 import { rasterFile } from './photo-library.mjs';
 import { ballArt, shopView, totalPoints, energyMeter } from './desk-shop.mjs';
-import {avatarArt,jar} from './adventure-view.mjs';
+import { jar } from './adventure-view.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { cardBalances } from './card-market.mjs';
 import { ballInventory } from './vault.mjs';
@@ -90,7 +90,6 @@ export function setUpRoom() {
 }
 
 const arrows = `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 3-3 3 3M5 9l-3 3 3 3m10 4-3 3-3-3m10-4 3-3-3-3M12 2v20M2 12h20"/></svg>`;
-const person = `<svg viewBox="0 0 24 24" class="symbol" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>`;
 
 // Animate only the moving layer. The prop's hit area and saved position stay put.
 function propEffect({ id, rect, path }) {
@@ -177,7 +176,6 @@ export function updateDeskInventory(s, storeProps) {
 function deskDock(s) {
   return `<div class="desk-dock">
     <div class="desk-controls">
-      <button type="button" data-act="profile" title="Player profile">${s.journey.equipped.avatar?avatarArt(s.journey.equipped.avatar):person}<span>${escapeText(s.name)}</span></button>
       <button type="button" data-desk="arrange">${arrows} Edit desk</button>
       <button type="button" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
     </div>

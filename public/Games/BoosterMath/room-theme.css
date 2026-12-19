@@ -114,7 +114,7 @@ body dialog :where(button:not(.viewer-art, .gold, [data-wall-choice], [data-move
   border-color: #ffbf699e;
   color: #fff4de;
 }
-#shell :is(input[type=search], input[type=text], select, #nickname, .size-switch) {
+#shell :is(input[type=search], input[type=text], select, .size-switch) {
   background-color: #0b0f1eed;
   border-color: #eab06e87;
   border-radius: 12px;

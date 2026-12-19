@@ -408,7 +408,7 @@ test('legacy settings do not widen sales and invalid binder and sale rules are r
 
 test('point shop keeps cosmetic prices and cannot sell packs for points alone', () => {
   assert.deepEqual(shop.map(item => item.cost),
-    [1150, 1600, 1300, 2400, 2100, 3250, 3900, 6000, 10500, 22500, 22500, 42500, 0, 0, 0]);
+    [1150, 1600, 1300, 2400, 3250, 3900, 6000, 10500, 22500, 22500, 42500, 0, 0]);
   const s = fresh();
   s.journey.points = 1149;
   assert.ok(!purchase(s, 'pack'));

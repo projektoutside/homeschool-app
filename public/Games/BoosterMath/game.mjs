@@ -250,7 +250,7 @@ async function sync() {
   draw();
   if (data.recovered)
     notify(
-      'Recovered a new profile. The unreadable save was kept on this device.',
+      'Started a new game. Your unreadable save was kept on this device.',
     );
 }
 let pendingSave = Promise.resolve();
@@ -479,7 +479,6 @@ const pages = [
   'collection',
   'map',
   'jobs',
-  'profile',
   'dashboard',
   'achievements',
   'settings',
@@ -1256,26 +1255,6 @@ async function act(action, button) {
       }, 'Sign up · ⚡ 1');
       break;
     }
-    case 'avatar':
-      await change((s) => {
-        delete s.journey.equipped.avatar;
-        s.avatar = n;
-      });
-      draw();
-      break;
-    case 'name': {
-      const value = $('nickname').value.trim().slice(0, 24);
-      if (!value) {
-        notify('Enter a display name.');
-        break;
-      }
-      await change((s) => {
-        s.name = value;
-      });
-      draw();
-      notify('Name saved');
-      break;
-    }
     case 'export': {
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(state, null, 2)], {
@@ -1385,7 +1364,7 @@ document.addEventListener('change', async (e) => {
       if (file.size > 8e6) throw Error('Save file is too large.');
       const imported = migrate(JSON.parse(await file.text()));
       modal(
-        '<h2>Import this player?</h2><p>This replaces the current local profile with the selected save.</p>',
+        '<h2>Import this save?</h2><p>This replaces your game progress on this device.</p>',
         async () => {
           await change((s) =>
             Object.assign(s, imported, { revision: s.revision }),
