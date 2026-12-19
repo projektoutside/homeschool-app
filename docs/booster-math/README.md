@@ -37,11 +37,11 @@ One in twenty Mythics is a secret design. Every 10th, 25th, 50th and 100th compl
 
 The four desk counters and **My balls** show what you can spend. New players start with one Poké Ball and one Great Ball. Each summon spends one ball and saves one ten-card English booster in Stash before the animation starts. Reloading never repeats the award.
 
-## First practice tour
+## Jobs
 
-Choose **How to play** on the desk, or use **Settings → How to play** to resume or replay. The four chapters use practice controls and a sample card. They do not spend balls, award prizes, change the desk or write to the player's game save. Finishing opens the real gym picker. Players with a fresh game see the path to Level 1 highlighted.
+Each board keeps seven to nine live listings, including every grade from K4 through Grade 5. A Hot Job awards two boosters of its listed set and doubles job points for one energy bolt. The bonus survives a reload or the signup deadline once a player has started. Opening the first pack leaves the other in Jobs.
 
-The tour remembers the step, selected practice ball, voice preference and dismissal on this device. Each step plays one local Kai recording in `audio/guide/` and falls back to device speech if the recording is unavailable. Choose **Listen** to repeat a line. Host mute and pause stop playback. Short viewports and large text can scroll inside the tour.
+A new Hot Job appears one minute after the previous one expires or is taken. Grades take turns in shuffled order. Active filters still apply to the highlighted note.
 
 ## Poke Shop and desk Luck
 

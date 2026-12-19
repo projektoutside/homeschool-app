@@ -13,7 +13,7 @@ import {
 import { counterBall } from './counter-balls.mjs';
 import { productArt, productKey, readyProducts } from './products.mjs';
 import { jobBoard, jobArt } from './job-view.mjs';
-import { grades, roles } from './jobs.mjs';
+import { grades, roles, jobMultiplier } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
@@ -477,8 +477,8 @@ function round(s, u) {
     set = setById[r.pack],
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
-  return `<div class="round-head"><small>${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? roles[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${r.job ? jobArt(r.job) : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
+  return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? roles[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
+    <div class="round-art scene-art" data-series="${set.id}">${r.job ? jobArt(r.job) : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
     ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
     ${
       ok
@@ -490,14 +490,15 @@ function round(s, u) {
 function unlocked(s, u) {
   const set = setById[u.reward?.pack ?? s.selected];
   if (u.reward?.style === 'job') {
+    const hot = u.reward.packs === 2;
     return `<section class="job-won">
-      <small>★ Job complete ★</small><h1>${escapeText(set.name)}</h1>
+      <small>${hot ? '🔥 HOT JOB complete · Double reward!' : '★ Job complete ★'}</small><h1>${escapeText(set.name)}</h1>
       <div class="job-preview">${productArt(productFor('booster'), set.id, true)}</div>
-      <h2>${u.reward.goal} solved · ${rules.collectorSize} cards</h2>
-      <p>+${u.reward.goal * rules.answerPoints + u.reward.bonus} points</p>
-      ${btn('Open pack', 'reward-open', 'gold wide')}
+      <h2>${u.reward.goal} solved · ${hot ? '2 packs · ' : ''}${rules.collectorSize * u.reward.packs} cards</h2>
+      <p>+${u.reward.goal * rules.answerPoints * u.reward.packs + u.reward.bonus} points</p>
+      ${btn(hot ? 'Open first pack' : 'Open pack', 'reward-open', 'gold wide')}
       ${btn('Back to Jobs', 'jobs', 'wide')}
-      <small>Your unopened reward stays in Jobs.</small></section>`;
+      <small>${hot ? 'Open both packs anytime in Jobs.' : 'Your unopened reward stays in Jobs.'}</small></section>`;
   }
   const unlocked = readyProducts(s).find(
     (p) => p.unlock > s.solved - u.reward.goal && !s.productOpens[p.id],

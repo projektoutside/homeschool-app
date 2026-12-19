@@ -168,8 +168,23 @@ function scheduleAdvance() {
 let jobTimer;
 function updateJobs() {
   clearTimeout(jobTimer);
-  if (u.page !== 'jobs' || hostPaused || document.hidden) return;
+  if (hostPaused || document.hidden) return;
   const now = Date.now();
+  if (u.page === 'home') {
+    const icon = main.querySelector('[data-piece=jobs]');
+    if (!icon) return;
+    const board = state.settings.jobs;
+    const hot = board.offers.find(job => job.hot);
+    const active = !!hot && hot.expires > now;
+    icon.toggleAttribute('data-hot', active);
+    if (active) icon.setAttribute('aria-description', 'Hot job! Double packs and points.');
+    else icon.removeAttribute('aria-description');
+    const remaining = (hot?.expires ?? board.nextHot ?? 0) - now;
+    if (remaining <= 0 && !busy && !dialog.open) run('job-refresh');
+    jobTimer = setTimeout(updateJobs, remaining > 0 ? Math.min(remaining, 1200000) : 1000);
+    return;
+  }
+  if (u.page !== 'jobs') return;
   tickClocks(main, now);
   if (dialog.open) tickClocks(dialog, now);
   if (!busy && needsJobRefresh(state.settings.jobs, now)) run('job-refresh');
@@ -1187,8 +1202,15 @@ async function act(action, button) {
       break;
     }
     case 'job-refresh': {
-      if (u.page !== 'jobs') break;
+      if (u.page !== 'jobs' && u.page !== 'home') break;
       await change(s => refreshBoard(s.settings.jobs));
+      if (u.page === 'home') {
+        updateJobs();
+        break;
+      }
+      const preview = dialog.querySelector('[data-signup]');
+      const promoted = state.settings.jobs.offers.find(job => job.hot && job.id === Number(preview?.dataset.signup));
+      if (promoted && !preview.querySelector('.job-bonus')) preview.outerHTML = jobDetails(promoted);
       const list = main.querySelector('.job-list');
       if (list) {
         const focused = list.contains(document.activeElement) && document.activeElement.dataset.act;

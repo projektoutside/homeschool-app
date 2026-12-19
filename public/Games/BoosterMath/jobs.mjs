@@ -23,6 +23,7 @@ export function problemLimit({ grade, difficulty, mode }) {
 const int = (x, min, max) => Number.isSafeInteger(x) && x >= min && x <= max;
 export function validJob(job) {
   return !!job && int(job.id, 1, Number.MAX_SAFE_INTEGER) &&
+    (job.hot === undefined || typeof job.hot === 'boolean') &&
     int(job.role, 0, roles.length - 1) && int(job.grade, 0, grades.length - 1) &&
     int(job.difficulty, 0, 2) && skills.includes(job.mode) &&
     (!groups(job.mode) || !!factors[job.grade]) &&
@@ -30,11 +31,20 @@ export function validJob(job) {
     boosterSets.includes(job.pack) && int(job.expires, 1, 9e15);
 }
 const maxOffers = 9;
+const gradeIds = grades.map((_, i) => i);
+const hotBreak = 60000;
+export const jobMultiplier = job => job?.hot ? 2 : 1;
+
 // Continue to load older boards with as few as two offers.
 export function validBoard(board) {
   return !!board && int(board.serial, 2, Number.MAX_SAFE_INTEGER) &&
     Array.isArray(board.offers) && int(board.offers.length, 2, maxOffers) &&
     board.offers.every(j => validJob(j) && j.id <= board.serial) &&
+    board.offers.filter(j => j.hot).length <= 1 &&
+    (board.nextHot === undefined || int(board.nextHot, 0, 9e15)) &&
+    (board.hotGrades === undefined || (Array.isArray(board.hotGrades) &&
+      board.hotGrades.every(g => gradeIds.includes(g)) &&
+      new Set(board.hotGrades).size === board.hotGrades.length)) &&
     new Set(board.offers.map(j => j.id)).size === board.offers.length;
 }
 
@@ -44,13 +54,31 @@ export function newBoard(now = Date.now(), random = Math.random) {
   return board;
 }
 
-export function needsJobRefresh({ offers }, now = Date.now()) {
+export function needsJobRefresh(board, now = Date.now()) {
+  const { offers } = board;
   return offers.some(job => job.expires <= now) ||
-    new Set(offers.map(job => job.grade)).size < grades.length;
+    new Set(offers.map(job => job.grade)).size < grades.length ||
+    (!offers.some(job => job.hot) && now >= (board.nextHot ?? 0));
+}
+
+// Give every grade a turn in random order, including across visits and reloads.
+function rotateHotJob(board, previous, now, pick) {
+  if (board.offers.some(job => job.hot)) return;
+  if (previous) board.nextHot = Math.min(now, previous.expires) + hotBreak;
+  if (now < (board.nextHot ?? 0)) return;
+  const played = board.hotGrades ?? [];
+  const freshCycle = played.length === grades.length;
+  const skip = freshCycle ? played.slice(-1) : played;
+  const grade = pick(gradeIds.filter(id => !skip.includes(id)));
+  const job = pick(board.offers.filter(offer => offer.grade === grade));
+  job.hot = true;
+  board.hotGrades = freshCycle ? [grade] : [...played, grade];
+  delete board.nextHot;
 }
 
 export function refreshBoard(board, now = Date.now(), random = Math.random, taken) {
   if (!taken && !needsJobRefresh(board, now)) return;
+  const previous = board.offers.find(job => job.hot);
   const covered = new Set();
   let extras = maxOffers - grades.length;
   const live = board.offers.filter(job => {
@@ -69,10 +97,11 @@ export function refreshBoard(board, now = Date.now(), random = Math.random, take
     const missing = pool.filter(value => !live.some(job => job[key] === value));
     return pick(missing.length ? missing : pool);
   };
-  const desired = taken ? board.offers.length : grades.length + roll(maxOffers - grades.length + 1);
+  const refill = taken || (live.length > 0 && live.length === board.offers.length);
+  const desired = refill ? board.offers.length : grades.length + roll(maxOffers - grades.length + 1);
   const target = Math.max(desired, live.length + grades.length - covered.size);
   while (live.length < target) {
-    const grade = varied('grade', grades.map((_, i) => i));
+    const grade = varied('grade', gradeIds);
     const mode = varied('mode', factors[grade] ? skills : skills.slice(0, 2));
     const difficulty = varied('difficulty', [0, 1, 2]);
     const goal = 5 + roll(16);
@@ -86,6 +115,7 @@ export function refreshBoard(board, now = Date.now(), random = Math.random, take
       pack, mystery, expires: now + minutes * 60000 + roll(60) * 1000 });
   }
   board.offers = live;
+  rotateHotJob(board, previous, now, pick);
 }
 
 export function matchingJobs(offers, filters, now = Date.now()) {

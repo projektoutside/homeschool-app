@@ -70,7 +70,9 @@ for (const engine of [chromium, webkit, firefox]) {
         s.settings.autoAdvance = false;
         s.settings.jobs.offers.length = 3; // An older board missing several grades.
         const [a, b, c] = s.settings.jobs.offers;
-        Object.assign(a, { role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
+        s.settings.jobs.hotGrades = [0];
+        for (const job of s.settings.jobs.offers) delete job.hot;
+        Object.assign(a, { hot: true, role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
         Object.assign(b, { role: 11, grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
         Object.assign(c, { grade: 6, mode: 'mul', difficulty: 1, goal: 20 });
         s.summons.push({pack:'sv03', product:'blister', left:3});
@@ -79,8 +81,12 @@ for (const engine of [chromium, webkit, firefox]) {
     });
     await p.reload();
     await page('home');
+    await p.locator('[data-piece=jobs][data-hot]').waitFor();
     await tap('jobs');
     await page('jobs');
+    assert.equal(await p.locator('.job-offer[data-hot]').count(), 1);
+    assert.equal(await p.locator('.job-offer').first().getAttribute('data-act'), 'job/1');
+    assert.equal(await button('job/1').locator('.job-double').innerText(), '×2');
     assert.equal(await p.locator('#nav [data-act=packs],#nav [data-act=quests]').count(), 0);
     await p.locator('.job-image img').first().waitFor();
     assert.equal(await button('job/1').locator('.job-title').innerText(), 'Police Officer');
@@ -112,6 +118,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('job-filters');
     await button('job/1').locator('.job-title').tap();
     await p.locator('.job-detail img').waitFor();
+    assert.match(await p.locator('.job-detail').innerText(), /2 packs.*2× points/);
+    assert.match(await p.locator('.job-detail').innerText(), /20 cards total/);
     assert.match(await p.locator('.job-detail').innerText(), /Obsidian Flames/);
     assert.equal(await p.locator('.job-detail h2').innerText(), 'Police Officer');
     await check('details');
@@ -146,19 +154,22 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.locator('.job-won img').waitFor();
     await check('reward');
     const reward = await read();
-    assert.deepEqual(reward.summons[0], {pack:'sv03', product:'booster', left:1});
+    assert.deepEqual(reward.summons[0], {pack:'sv03', product:'booster', left:2});
+    assert.match(await p.locator('.job-won').innerText(), /2 packs · 20 cards/);
+    assert.match(await p.locator('.job-won').innerText(), /104 points/);
     await tap('reward-open');
     await page('reveal');
     const opened = await read();
     assert.equal(opened.reveal.pack, 'sv03');
     assert.equal(opened.reveal.items.length, 10);
-    assert.deepEqual(opened.summons, [{pack:'sv03', product:'blister', left:3}]);
+    assert.deepEqual(opened.summons, [{pack:'sv03', product:'booster', left:1}, {pack:'sv03', product:'blister', left:3}]);
     await tap('all');
     await tap('results-home');
     await page('home');
     await p.evaluate(async () => {
       const {transaction} = await import('./store.mjs');
       await transaction(s => {
+        s.settings.jobs.nextHot = Date.now() + 120000;
         s.settings.jobs.offers[0].expires = Date.now() + 5000;
         Object.assign(s.settings.jobs.offers[1], {
           grade: 6, difficulty: 2, mode: 'div', goal: 5, mystery: true, pack: 'sv07',
@@ -168,6 +179,7 @@ for (const engine of [chromium, webkit, firefox]) {
     });
     await p.reload();
     await page('home');
+    assert.equal(await p.locator('[data-piece=jobs][data-hot]').count(), 0);
     await tap('jobs');
     await tap('job/2');
     await p.waitForSelector('#dialog [data-act=confirm]:disabled');
@@ -199,6 +211,17 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(saved.journey.energy.bolts, 8);
     assert.equal(saved.session, null);
     assert.deepEqual(saved.summons[0], {pack:'sv07', product:'booster', left:1});
+    assert.equal(saved.summons[1].left, 1);
+    await tap('open-summon/1');
+    await page('reveal');
+    const secondPack = await read();
+    assert.equal(secondPack.reveal.pack, 'sv03');
+    assert.equal(secondPack.reveal.items.length, 10);
+    assert.equal(secondPack.summons.some(p => p.pack === 'sv03' && p.product === 'booster'), false);
+    await tap('all');
+    await tap('results-home');
+    await page('home');
+    await tap('jobs');
     await tap('open-earned/base1');
     await page('reveal');
     assert.equal((await read()).reveal.items.length, 5);

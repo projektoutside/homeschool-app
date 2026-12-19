@@ -34,7 +34,7 @@ const jobsArt = `<img class="jobs-art" src="art/jobs.png" alt="" draggable="fals
 
 export function pieceArt(item, scope) {
   if (item.id === 'play') return playButton(scope);
-  if (item.id === 'jobs') return jobsArt;
+  if (item.id === 'jobs') return '<span class="job-fire" aria-hidden="true"></span>' + jobsArt;
   return sprite(item.rect, item.path) + (item.plate || '');
 }
 

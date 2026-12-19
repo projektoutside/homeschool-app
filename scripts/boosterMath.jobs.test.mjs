@@ -4,6 +4,7 @@ import {
   fresh, acceptJob, advance, answer, openSummon, valid, migrate, savedJourney,
 } from '../public/Games/BoosterMath/progress.mjs';
 import { newBoard, refreshBoard, validBoard, matchingJobs, problemLimit, skills, grades } from '../public/Games/BoosterMath/jobs.mjs';
+import { rules } from '../public/Games/BoosterMath/catalog.mjs';
 import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 import { cardById } from '../public/Games/BoosterMath/library.mjs';
 import { OutOfEnergy } from '../public/Games/BoosterMath/energy.mjs';
@@ -115,7 +116,7 @@ test('closed, unknown, busy and out-of-energy signups are free and cannot take a
 test('5 through 20 correct answers earn exactly one promised ten-card booster even after expiry and reload', () => {
   for (let goal = 5; goal <= 20; goal++) {
     let s = fresh();
-    const job = s.settings.jobs.offers[0];
+    const job = s.settings.jobs.offers.find(j => !j.hot);
     job.goal = goal;
     job.mystery = goal % 2 === 0;
     assert.ok(acceptJob(s, job.id));
@@ -147,6 +148,78 @@ test('5 through 20 correct answers earn exactly one promised ten-card booster ev
     assert.equal(s.summons.length, 0);
     assert.ok(valid(s));
   }
+});
+
+test('Hot Jobs take shuffled turns, pause for one minute and survive reloads', () => {
+  const rng = seeded(650);
+  let now = 1000, board = newBoard(now, rng);
+  const order = [];
+  for (let turn = 0; turn < 21; turn++) {
+    const [hot] = board.offers.filter(j => j.hot);
+    assert.ok(hot && validBoard(board));
+    assert.notEqual(hot.grade, order.at(-1));
+    order.push(hot.grade);
+    const taken = turn % 2 === 0;
+    now = taken ? now + 10 : hot.expires;
+    refreshBoard(board, now, rng, taken ? hot.id : undefined);
+    assert.ok(!board.offers.some(j => j.hot));
+    board = structuredClone(board);
+    refreshBoard(board, now + 59999, rng);
+    assert.ok(!board.offers.some(j => j.hot));
+    now += 60000;
+    refreshBoard(board, now, rng);
+    assert.equal(board.offers.filter(j => j.hot).length, 1);
+    const saved = structuredClone(board);
+    refreshBoard(board, now, rng);
+    assert.deepEqual(board, saved);
+  }
+  for (let i = 0; i < order.length; i += grades.length)
+    assert.equal(new Set(order.slice(i, i + grades.length)).size, grades.length);
+});
+
+test('Hot Jobs double points and both boosters once, even after expiry, reload and a wrong try', () => {
+  for (const mystery of [true, false]) {
+    let s = fresh();
+    const job = s.settings.jobs.offers.find(j => j.hot);
+    Object.assign(job, { mystery, goal: 5 });
+    assert.ok(acceptJob(s, job.id));
+    assert.equal(s.journey.energy.bolts, 9);
+    refreshBoard(s.settings.jobs, job.expires + 60001);
+    s = migrate(structuredClone(s));
+    assert.ok(s.session.job.hot);
+    const first = currentQuestion(s.session);
+    assert.equal(answer(s, first.seed, first.options.find(v => v !== first.answer)), false);
+    assert.equal(s.journey.points, 0);
+    advance(s);
+    for (let i = 0; i < job.goal; i++) {
+      const q = currentQuestion(s.session);
+      const before = s.journey.points;
+      assert.ok(answer(s, q.seed, q.answer));
+      if (i > 0) assert.equal(s.journey.points - before, 2 * rules.answerPoints);
+      const result = advance(s);
+      if (i === job.goal - 1) {
+        assert.equal(result.bonus, 2 * rules.roundBonus);
+        assert.equal(result.packs, 2);
+      }
+    }
+    assert.equal(advance(s), undefined);
+    assert.deepEqual(s.summons, [{ product: 'booster', left: 2, pack: job.pack }]);
+    openSummon(s, 0);
+    assert.equal(s.summons[0].left, 1);
+    assert.equal(s.reveal.items.length, 10);
+    assert.ok(valid(s));
+  }
+});
+
+test('hot flags and the grade rotation reject invalid save data', () => {
+  const b = newBoard();
+  for (const patch of [{nextHot: -1}, {hotGrades: [0, 0]}, {hotGrades: [7]}, {hotGrades: '4'}])
+    assert.equal(validBoard({ ...b, ...patch }), false);
+  const other = b.offers.find(j => !j.hot);
+  other.hot = true;
+  assert.equal(validBoard(b), false);
+  other.hot = 'yes';
+  assert.equal(validBoard(b), false);
 });
 
 test('old saves keep their collection and unopened rewards, malformed jobs are rejected', () => {

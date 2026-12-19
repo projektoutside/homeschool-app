@@ -1,5 +1,5 @@
 import { modes, boosterTier, productFor, rules } from './catalog.mjs';
-import { grades, difficulties, skills, roles, matchingJobs } from './jobs.mjs';
+import { grades, difficulties, skills, roles, matchingJobs, jobMultiplier } from './jobs.mjs';
 import { escapeText, setById } from './library.mjs';
 import { productArt, prizeArt } from './products.mjs';
 import { energyStatus, maxEnergy } from './energy.mjs';
@@ -49,12 +49,13 @@ function jobTask(job) {
   </span>`;
 }
 function jobButton(job) {
-  return `<button type="button" class="job-offer" data-act="job/${job.id}">
-    <span class="job-pin" aria-hidden="true"></span>
+  return `<button type="button" class="job-offer" data-act="job/${job.id}"${job.hot ? ' data-hot' : ''}>
+    ${job.hot ? '<span class="job-fire" aria-hidden="true"></span><span class="job-banner">HOT JOB<span class="sr-only"> · Double packs and points</span></span>'
+      : '<span class="job-pin" aria-hidden="true"></span>'}
     ${labels(job)}
     <strong class="job-title">${roles[job.role]}</strong>
     ${jobTask(job)}
-    <span class="job-image" aria-hidden="true">${jobArt(job)}</span>
+    <span class="job-image" aria-hidden="true">${jobArt(job)}${job.hot ? '<b class="job-double">×2</b>' : ''}</span>
     <span class="job-prize"><span class="sr-only">Reward: </span>${packName(job)}</span>
     <span class="job-end"><span class="sr-only">Sign up within </span>${timer(job)}
       <span class="job-view">View <span aria-hidden="true">›</span></span></span>
@@ -63,12 +64,12 @@ function jobButton(job) {
 export function jobDetails(job, signup = true) {
   const reward = job.mystery ? 'Surprise set' :
     boosterTier(job.pack).name + ' booster';
-  return `<section class="job-detail" ${signup ? 'data-signup' : ''}>
+  return `<section class="job-detail" ${signup ? `data-signup="${job.id}"` : ''}>
     <h2>${roles[job.role]}</h2>${labels(job)}
     ${jobTask(job)}
-    <p>Try again if you miss one!</p>
+    ${job.hot ? '<p class="job-bonus">HOT JOB · 2 packs + 2× points!</p>' : '<p>Try again if you miss one!</p>'}
     <div class="job-preview">${jobArt(job, true)}</div>
-    <h3>${packName(job)}</h3><p>${reward} · ${rules.collectorSize} cards</p>
+    <h3>${packName(job)}</h3><p>${reward} · ${rules.collectorSize * jobMultiplier(job)} cards${job.hot ? ' total' : ''}</p>
     <div class="job-deadline">Join within ${timer(job)}</div>
     <small>Once you start, take all the time you need.</small>
   </section>`;
@@ -81,6 +82,7 @@ function filterSelect(label, key, options, value) {
 const indexed = values => values.map((name, i) => [i, name]);
 export function jobListings(s, u) {
   const jobs = matchingJobs(s.settings.jobs.offers, u.jobFilters ?? {});
+  jobs.sort((a, b) => Number(!!b.hot) - Number(!!a.hot));
   return jobs.length ? jobs.map(jobButton).join('') : `<div class="job-empty">
     <h2>No matches yet</h2><p>New jobs arrive as the timers run out.</p>
     <button type="button" data-act="job-reset">Show all jobs</button></div>`;
@@ -110,7 +112,7 @@ export function jobBoard(s, u) {
     mode && modes[mode][0], difficulties[difficulty]].filter(Boolean).join(' · ');
   const active = s.session?.job;
   const unfinished = s.reveal && s.reveal.phase !== 'results';
-  const resume = unfinished ? 'Finish opening' : active ? roles[active.role] + ' · ' + s.session.done + '/' + active.goal
+  const resume = unfinished ? 'Finish opening' : active ? (active.hot ? 'HOT · ' : '') + roles[active.role] + ' · ' + s.session.done + '/' + active.goal
     : s.session || s.journey.run ? 'Finish your round' : '';
   return `<header class="jobs-head">
     ${navArt('jobs')}<div><h1>Job Board</h1><p>Pick a job. Earn a pack!</p></div>

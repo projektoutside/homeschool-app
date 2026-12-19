@@ -6,7 +6,7 @@ import {
   defaultSet,
   collected,
 } from './library.mjs';
-import { newBoard, refreshBoard, validBoard, validJob } from './jobs.mjs';
+import { newBoard, refreshBoard, validBoard, validJob, jobMultiplier } from './jobs.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
 import { spendBolt } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
@@ -186,7 +186,7 @@ export function answer(s, seed, choice) {
   r.high=Math.max(r.high||0,r.chain||0);
   r.done++;
   s.solved++;
-  creditPoints(s.journey, rules.answerPoints);
+  creditPoints(s.journey, rules.answerPoints * jobMultiplier(r.job));
   s.streak++;
   for (const stat of skills) {
     stat.solved++;
@@ -214,8 +214,8 @@ export function advance(s) {
   }
   let bonus = 0;
   if (r.style === 'job') {
-    addReward(s, r.pack, productFor('booster'));
-    bonus = rules.roundBonus;
+    addReward(s, r.pack, productFor('booster'), jobMultiplier(r.job));
+    bonus = rules.roundBonus * jobMultiplier(r.job);
   } else if (r.style === 'practice') bonus = rules.practicePoints;
   else {
     bonus = rules.roundBonus;
@@ -235,7 +235,8 @@ export function advance(s) {
   creditPoints(s.journey, bonus);
   s.session = null;
   const loot=lessonReward(s,r);
-  return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal, ...loot };
+  return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal, ...loot,
+    ...(r.job && { packs: jobMultiplier(r.job) }) };
 }
 export function openPack(s, pack, random = Math.random, photos = new Set(), prices) {
   const index = s.packs.findIndex((p) => p.id === pack);
