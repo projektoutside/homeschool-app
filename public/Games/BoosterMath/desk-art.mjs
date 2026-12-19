@@ -100,8 +100,12 @@ const counters = [
 // Lay out the fixed buttons first so props can stay clear of their tap targets.
 export const furniture = [...shortcuts, ...counters, ...ornaments];
 
-const navPieces = { home: 'lamp', collection: 'binder', map: 'figure', jobs: 'jobs' };
+const navPieces = { home: 'lamp', collection: 'binder', jobs: 'jobs' };
 export function navArt(page) {
+  if (page === 'packs') return `<span class="nav-art packs-emblem" aria-hidden="true">
+    ${['sv03', 'sv05', 'sv08'].map(id =>
+      `<img src="assets/library/packaging/pack/${id}.thumb.webp" alt="" draggable="false">`).join('')}
+  </span>`;
   const item = furniture.find(({id}) => id === navPieces[page]);
   // Crop the nameplate so the navigation can keep its own readable labels.
   const [x, y, w, h] = item.rect;

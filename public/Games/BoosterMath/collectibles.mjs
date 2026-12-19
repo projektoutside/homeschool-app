@@ -22,7 +22,6 @@ const paths = {
   packs: 'M5 2h14v20H5zM5 5h14M5 19h14M12 8l3 4-3 4-3-4z',
   collection:
     'M3 3h18v18H3zM7 3v18M14 7l1.6 3.4L19 12l-3.4 1.6L14 17l-1.6-3.4L9 12l3.4-1.6z',
-  map: 'm2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17',
   jobs:
     'M7 3h10v6a5 5 0 0 1-10 0zM7 6H3q0 7 6 7m8-7h4q0 7-6 7m-3 2v4m-5 2h10',
   settings:

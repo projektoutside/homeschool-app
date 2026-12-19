@@ -241,8 +241,9 @@ async function mainJourney() {
     assert.equal(await p.locator('.album-card').count(), 1);
     await p.locator('[data-field=search]').fill('unmatchable');
     assert.match(await text(p, '#grid'), /No matching/);
-    await click(p, 'map');
-    await capture(p, '17-map');
+    await click(p, 'my-binder/packs');
+    await p.locator('.pack-stream').waitFor();
+    await capture(p, '17-packs');
     await click(p, 'jobs');
     assert.ok(await p.locator('.job-offer').count() >= 2);
     await capture(p, '18-jobs');

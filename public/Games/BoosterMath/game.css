@@ -342,8 +342,7 @@ main:focus {
 .eyebrow,
 .heading > small,
 .equation > small,
-.round-head > small,
-.region > small {
+.round-head > small {
   font: 800 14px/1.25 var(--body);
   color: var(--cyan);
 }
@@ -586,8 +585,7 @@ main:focus {
   text-align: center;
 }
 .count-groups,
-.crystals,
-.stages {
+.crystals {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -661,27 +659,6 @@ summary {
 input[type='range'] {
   padding: 0;
   accent-color: #f6c36c;
-}
-.trail {
-  display: grid;
-  gap: 12px;
-}
-.region {
-  padding: 16px;
-  border: 1px solid #647c9e;
-  border-radius: 6px;
-  background:
-    linear-gradient(85deg, #071024ed 25%, #08122c6e),
-    repeating-linear-gradient(55deg, #fff1 0 2px, transparent 3px 16px),
-    radial-gradient(ellipse at right, var(--foil), var(--ink));
-}
-.region h2 {
-  margin: 2px 0 13px;
-}
-.stages button {
-  flex: 1;
-  white-space: nowrap;
-  padding: 6px;
 }
 .medal {
   display: flex;
@@ -995,24 +972,6 @@ dialog form,
   color: var(--gold);
   fill: #fb9b42;
 }
-.region {
-  position: relative;
-  overflow: hidden;
-  border-left: 4px solid var(--foil);
-}
-.region > small {
-  color: var(--foil);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.stages button {
-  background: #0b143ad6;
-}
-.stages button:disabled {
-  opacity: 0.85;
-  color: #a6b6d4;
-}
 .heading small {
   display: flex;
   align-items: center;
@@ -1223,7 +1182,6 @@ dialog form,
       [data-page='collection'],
       [data-page='products'],
       [data-page='product'],
-      [data-page='map'],
       [data-page='modes'],
       [data-page='reveal']
     )
@@ -1231,13 +1189,6 @@ dialog form,
     padding-inline: max(32px, (100% - 950px)/2);
   }
 
-  .trail {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .region {
-    min-height: 136px;
-  }
   .tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
@@ -1316,7 +1267,7 @@ dialog form,
   }
 }
 [data-contrast='true']
-  :is(.tile, .panel, .choice, .region, .equation, .medal, .answer) {
+  :is(.tile, .panel, .choice, .equation, .medal, .answer) {
   background: #07091f;
   color: white;
   border-color: white;
@@ -1331,15 +1282,6 @@ dialog form,
   }
   .showcase .card-face:nth-child(4) {
     width: min(42cqw, 57cqh);
-  }
-}
-@media (min-width: 740px) and (max-height: 760px) {
-  .trail {
-    gap: 8px;
-  }
-  .region {
-    min-height: 0;
-    padding: 12px;
   }
 }
 [data-quality='light'] .card-foil {

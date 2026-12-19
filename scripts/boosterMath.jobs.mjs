@@ -87,7 +87,10 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await p.locator('.job-offer[data-hot]').count(), 1);
     assert.equal(await p.locator('.job-offer').first().getAttribute('data-act'), 'job/1');
     assert.equal(await button('job/1').locator('.job-double').innerText(), '×2');
-    assert.equal(await p.locator('#nav [data-act=packs],#nav [data-act=quests]').count(), 0);
+    assert.deepEqual(await p.locator('#nav button').allInnerTexts(), ['Home', 'Jobs', 'Binder', 'Packs']);
+    const packsNav = p.locator('#nav').getByRole('button', { name: 'Packs', exact: true });
+    await packsNav.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
+    assert.equal(await packsNav.locator('img').count(), 3);
     await p.locator('.job-image img').first().waitFor();
     assert.equal(await button('job/1').locator('.job-title').innerText(), 'Lisa');
     const hotSeconds = await button('job/1').locator('time').innerText();
@@ -165,6 +168,16 @@ for (const engine of [chromium, webkit, firefox]) {
     await solve();
     const shorter = await chain();
     assert.equal(shorter, intact - 1);
+    await packsNav.tap();
+    await p.locator('.pack-stream').waitFor();
+    assert.equal(await packsNav.getAttribute('aria-current'), 'page');
+    assert.equal(await p.locator('#nav .active').count(), 1);
+    await tap('open-summon/0');
+    await p.locator('#dialog [value=close]').tap();
+    assert.equal((await read()).summons[0].left, 3);
+    await tap('my-binder');
+    assert.equal(await button('my-binder').getAttribute('aria-current'), 'page');
+    assert.equal(await p.locator('.pack-stream').count(), 0);
     await tap('jobs');
     await checkGrades();
     assert.match(await button('resume').innerText(), /Lisa/);

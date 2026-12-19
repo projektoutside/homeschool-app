@@ -42,6 +42,30 @@ body {
   filter: drop-shadow(0 0 2px #ff99005c);
 }
 #nav .active .nav-art { filter: drop-shadow(0 0 3px #ffbc47); }
+.packs-emblem {
+  width: 38px;
+  filter: drop-shadow(0 1px 1px #050414) drop-shadow(0 0 2px #ffb12d9c);
+}
+.packs-emblem img {
+  position: absolute;
+  left: 12px;
+  top: 2px;
+  width: 14px;
+  height: 23px;
+  object-fit: cover;
+  transform-origin: 50% 95%;
+  box-shadow: 0 0 0 1px #ffcf73, 0 1px 3px #090616;
+  border-radius: 1px;
+}
+.packs-emblem img:first-child { transform: translateX(-4px) rotate(-24deg); }
+.packs-emblem img:nth-child(2) { transform: translateX(4px) rotate(24deg); }
+/* The front wrapper has clear space above and below its foil seams. */
+.packs-emblem img:last-child {
+  height: 30px;
+  top: -3px;
+  clip-path: inset(7% 0 round 1px);
+  filter: brightness(1.2);
+}
 #shell:not([data-page='home']) .heading h1,
 #shell:not([data-page='home']) .print-title h1,
 #shell:not([data-page='home']) .shelf-header h1,
@@ -56,7 +80,7 @@ body {
 #shell .mini-page {
   color: var(--room-gold);
 }
-#shell :is(.panel,.tile,.choice,.equation,.set-summary,.region,.product-tile,.shelf-link,.next-unlock,.round-head,.tcgdex-panel) {
+#shell :is(.panel,.tile,.choice,.equation,.set-summary,.product-tile,.shelf-link,.next-unlock,.round-head,.tcgdex-panel) {
   border-color: #e3a1608a;
   background: linear-gradient(150deg, #292430f7, #0b0e1bf5 75%);
   box-shadow: 0 4px 10px #03021073, inset 0 1px #fff1;

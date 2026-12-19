@@ -1,7 +1,6 @@
 import {
   levels,
   modes,
-  series,
   levelOf,
   challenges,
   rules,
@@ -76,18 +75,19 @@ const select = (title, id, entries, current) =>
   `<label>${title}<select data-field="${id}">${options(entries, current)}</select></label>`;
 const unique = (s) => Object.keys(s.owned).length;
 const mastery = (s, k) => s.stats[k].solved;
-export function navigation(page) {
-  if (page === 'prints' || page === 'my-binder') page = 'collection';
+export function navigation(page, binderTab) {
+  if (page === 'my-binder') page = binderTab === 'packs' ? 'packs' : 'collection';
+  if (page === 'prints') page = 'collection';
   return [
     ['home', 'Home'],
     ['jobs', 'Jobs'],
-    ['collection', 'Binder'],
-    ['map', 'Map'],
+    ['collection', 'Binder', 'my-binder'],
+    ['packs', 'Packs', 'my-binder/packs'],
   ]
-    .map(([id, name]) =>
+    .map(([id, name, action = id]) =>
       btn(
         navArt(id) + name,
-        id === 'collection' ? 'my-binder' : id,
+        action,
         page === id ? 'active' : '',
         page === id ? 'aria-current="page"' : '',
       ),
@@ -1214,16 +1214,6 @@ export function fullInspect(s, u) {
     <div><p>${u.showBack ? 'Card back' : escapeText(cardSourceText(c, true))}</p>${details ? `<p class="lightbox-meta">${escapeText(details)}</p>` : ''}</div>
   </div>`;
 }
-function map(s) {
-  return (
-    heading(
-      'Adventure map',
-      'Learning regions',
-      s.stage + ' of 18 stages complete',
-    ) +
-    `<div class="trail">${series.map((set, i) => `<section class="region" data-series="${set.id}"><small>${icon(set.id)} Region ${i + 1}</small><h2>${set.region}</h2><div class="stages">${[0, 1, 2].map((n) => btn((i * 3 + n < s.stage ? '✓ ' : '') + 'Stage ' + (n + 1), 'stage/' + (i * 3 + n), '', i * 3 + n > s.stage ? 'disabled' : '')).join('')}</div></section>`).join('')}</div>`
-  );
-}
 function achievementView(s) {
   return (
     heading(
@@ -1344,8 +1334,6 @@ export function screen(s, u) {
       return myBinder(s, u);
     case 'detail':
       return detail(s, u);
-    case 'map':
-      return map(s);
     case 'jobs':
       return jobBoard(s, u);
     case 'achievements':

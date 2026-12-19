@@ -1,7 +1,6 @@
 import { showChain } from './job-chain.mjs';
 import { saveKey } from './save-slot.mjs';
 import {
-  series,
   modes,
   levelOf,
   rules,
@@ -243,7 +242,7 @@ function draw(releaseLink = false) {
   root.dataset.quality = state.settings.quality;
   root.dataset.holo = state.settings.holo;
   root.dataset.contrast = state.settings.contrast;
-  $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page);
+  $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
   if (u.page === 'round' && state.session.job) {
     const { goal, done } = state.session;
@@ -535,7 +534,6 @@ const pages = [
   'products',
   'prints',
   'collection',
-  'map',
   'jobs',
   'dashboard',
   'achievements',
@@ -1263,22 +1261,6 @@ async function act(action, button) {
             : [...s.favorites, id];
       });
       draw();
-      break;
-    }
-    case 'stage': {
-      if (state.session || state.reveal) {
-        resume();
-        break;
-      }
-      const i = Math.floor(n / 3);
-      Object.assign(u, {
-        style: 'adventure',
-        stage: n,
-        mode: series[i].mode,
-        depth: Math.min(4, Math.floor(n / 4)),
-      });
-      cleanHelp();
-      await launch();
       break;
     }
     case 'job-refresh': {

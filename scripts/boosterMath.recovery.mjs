@@ -133,8 +133,11 @@ try {
     .waitFor();
   await click(p, 'reset');
   await p.getByRole('button', { name: 'Close', exact: true }).click();
-  await click(p, 'map');
-  await click(p, 'stage/0');
+  await click(p, 'my-binder/packs');
+  await p.locator('.pack-stream').waitFor();
+  await click(p, 'jobs');
+  await p.locator('.job-offer').first().click();
+  await click(p, 'confirm');
   await p.locator('.answer').first().waitFor();
   await click(p, 'home');
   await click(p, 'jobs');
@@ -160,7 +163,7 @@ try {
   await p.locator('.answer').first().waitFor();
   const elapsed = Date.now() - began;
   console.log(
-    'Recovered concurrent pack, seam swipe, discovery flip and next swipe; invalid import, reset cancellation, map, timed goal passed. Warm slow-network 4x CPU reload to answers: ' +
+    'Recovered concurrent pack, seam swipe, discovery flip and next swipe; invalid import, reset cancellation, packs, timed goal passed. Warm slow-network 4x CPU reload to answers: ' +
       elapsed +
       ' ms.',
   );
