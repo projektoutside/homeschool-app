@@ -1,3 +1,5 @@
+// Retain the gym maps and saved records while the desk focuses on Jobs.
+export const gymsEnabled = false;
 export const modes = {
   add: ['Addition', '+', '#65d7a1'],
   sub: ['Subtraction', '−', '#ffac78'],

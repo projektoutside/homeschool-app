@@ -1,5 +1,6 @@
 import { saveKey } from './save-slot.mjs';
 import { furniture, ornaments, pieceArt, shortcuts, sprite, roomBackground, starterProps, walls } from './desk-art.mjs';
+import { trophyCase, caseBounds, makeRoom, lightCase } from './trophy-case.mjs';
 import { showcase } from './collectibles.mjs';
 import { escapeText } from './library.mjs';
 import { ballStyles } from './catalog.mjs';
@@ -120,10 +121,10 @@ function animateProp(button) {
   });
 }
 
-function piece(item, resume) {
+function piece(item) {
   const { id, name, action, ball } = item;
   const style = ball && ballStyles.find(b => b.counter === id);
-  const label = ball ? style.name : id === 'play' && resume ? 'Play · Resume' : name;
+  const label = ball ? style.name : name;
   const group = ball ? 'counter' : menus.has(id) ? 'shortcut' : 'prop';
   const command = group === 'prop' ? '' : `data-act="${ball ? 'summon/' + style.id : action}"`;
   const art = item.luck && !item.classic ? '<span class="prop-fx">' + propArt(item,'room') + '</span>' : ball
@@ -197,11 +198,12 @@ export function deskHome(s) {
     <div class="desk-plane">
       ${totalPoints(s.journey.points)}
       ${energyMeter}
+      ${trophyCase(s)}
       <button class="luck-readout" type="button" data-desk="luck"></button>
       <div class="luck-preview" role="status" hidden></div>
       ${s.journey.equipped.decor?jar():''}
       ${furniture.filter(item => !item.luck || ownsProp(s.journey, item))
-        .map((item) => piece(item, s.session || s.reveal || s.journey.run)).join('')}
+        .map(piece).join('')}
     </div>
     <div class="desk-edit-bar" hidden>
       <button type="button" data-desk="cancel">Cancel</button>
@@ -215,7 +217,8 @@ export function deskHome(s) {
     <dialog data-window="showcase" aria-label="Card display">
       <h2>Card display</h2>
       <div class="desk-display">${showcase(s)}</div>
-      <p>Star a card in your Binder to put it on display.</p>
+      <p>Star a card in your Binder to feature it in this preview.</p>
+      <button type="button" data-act="show-trophy">Choose desk card</button>
       <button type="button" data-act="my-binder">Binder</button>
       <button type="button" data-desk="close">Close</button>
     </dialog>
@@ -296,6 +299,8 @@ class CollectorDesk extends HTMLElement {
     this.layout = draft?.layout ?? clone(saved);
     this.items = new Map([...this.querySelectorAll('[data-piece]')].map((el) => [el.dataset.piece, el]));
     this.plane = this.querySelector('.desk-plane');
+    this.trophy = this.querySelector('.desk-trophy');
+    lightCase(this.trophy);
     this.points = this.querySelector('.desk-points');
     this.energy = this.querySelector('.desk-energy');
     this.luckLabel = this.querySelector('.luck-readout');
@@ -461,7 +466,22 @@ class CollectorDesk extends HTMLElement {
       if (id === 'shop') {
         box.y = Math.max(box.y, this.points.offsetTop + this.points.offsetHeight + 4 + box.h / 2);
       }
+      if (id === 'play') {
+        const mat = this.items.has('mat') && !this.hidden('mat');
+        this.caseBox = caseBounds(box, this.boxes.get('jobs'), w, h, mat);
+        const frame = this.caseBox;
+        this.trophy.style.width = frame.w + 'px';
+        this.trophy.style.top = frame.top + 'px';
+        this.trophy.inert = this.editing;
+      }
       if (prop) {
+        if (id !== 'mat') {
+          makeRoom(box, this.caseBox, w);
+          const last = this.boxes.get('badges');
+          const start = last.y + last.h / 2 + this.clockHeight + this.luckLabel.offsetHeight;
+          if (Math.abs(box.x - last.x) < (box.w + Math.max(last.w, this.luckLabel.offsetWidth)) / 2)
+            box.y = Math.max(box.y, start + box.h / 2 + 3 + (id === 'stack' && pos.y == null ? box.h * 1.55 : 0));
+        }
         for (const button of bottomRow) {
           const target = this.boxes.get(button);
           if (Math.abs(box.x - target.x) < (box.w + target.w) / 2)

@@ -75,7 +75,9 @@ const select = (title, id, entries, current) =>
   `<label>${title}<select data-field="${id}">${options(entries, current)}</select></label>`;
 const unique = (s) => Object.keys(s.owned).length;
 const mastery = (s, k) => s.stats[k].solved;
-export function navigation(page, binderTab) {
+export function navigation(page, binderTab, state) {
+  const packs = state.summons.reduce((total, item) => total + item.left, state.packs.length);
+  const badge = packs ? ` data-count="${packs}" aria-label="Packs" aria-description="${packs} unopened pack${packs === 1 ? '' : 's'}"` : '';
   if (page === 'my-binder') page = binderTab === 'packs' ? 'packs' : 'collection';
   if (page === 'prints') page = 'collection';
   return [
@@ -89,7 +91,7 @@ export function navigation(page, binderTab) {
         navArt(id) + name,
         action,
         page === id ? 'active' : '',
-        page === id ? 'aria-current="page"' : '',
+        (page === id ? 'aria-current="page"' : '') + (id === 'packs' ? badge : ''),
       ),
     )
     .join('');
@@ -568,19 +570,27 @@ function reveal(s) {
     set = setById[v.pack],
     item = v.items[v.index],
     c = cardById[item.id];
-  if (v.phase === 'opening')
-    return (
-      heading('Break the seal', packLabel(set.id)) + revealTrack(v) +
-      `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">
+  if (v.phase === 'opening') {
+    const tier = boosterTier(set.id);
+    const detail = v.summoned || !product
+      ? (tier?.name || 'Booster Pack') + ' · ' + v.items.length + ' cards'
+      : product.name + ' · ' + s.productOpens[v.product] + ' / ' + product.count;
+    return `<section class="seal-scene" style="--aura:${tier?.color || '#76caff'}">
+      <header>
+        <span class="seal-rank">${detail}</span>
+        <h1>Break the Seal</h1>
+        <strong>${packLabel(set.id)}</strong>
+      </header>
+      <div class="opening" data-series="${set.id}" data-swipe="tear">
+        <div class="seal-gate" aria-hidden="true"><i></i><b></b></div>
+        <div class="seal-orbit" aria-hidden="true"></div>
+        <div class="seal-flare" aria-hidden="true"></div>
         ${cardBack(set.id, 'rising-back')}${packImage(set, 'tearable', product)}
         <span class="seam-guide" aria-hidden="true"><i></i>Swipe to tear<i></i></span>
-      </div>` +
-      '<div class="pull waiting">' + (v.summoned || !product
-        ? 'Booster Pack · ' + v.items.length + ' cards'
-        : product.name + ' · ' + s.productOpens[v.product] + ' / ' + product.count) + '</div>' +
-      btn('Tear open', 'tear', 'gold wide') +
-      btn('Skip to results', 'all', 'link')
-    );
+      </div>
+      <footer>${btn('Tear open', 'tear', 'gold wide')}${btn('Skip to results', 'all', 'link')}</footer>
+    </section>`;
+  }
   if (v.phase === 'results') return packResults(v, set);
   const card = v.flipped ? cardFace(c, true) : cardBack(set.id);
   const last = v.index === v.items.length - 1;

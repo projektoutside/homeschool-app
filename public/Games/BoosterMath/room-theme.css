@@ -42,6 +42,43 @@ body {
   filter: drop-shadow(0 0 2px #ff99005c);
 }
 #nav .active .nav-art { filter: drop-shadow(0 0 3px #ffbc47); }
+#nav button[data-count]::after {
+  content: attr(data-count);
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 1;
+  top: 1px;
+  right: max(0px, 50% - 30px);
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid #fff2af;
+  border-radius: 20px;
+  background: linear-gradient(#fff192, #ffbc36);
+  color: #391603;
+  font: 800 12px/1 var(--body);
+  box-shadow: 0 1px 3px #1f070d, inset 0 -2px #e58611;
+  pointer-events: none;
+}
+@media (min-width: 740px) and (min-height: 501px) {
+  #nav button[data-count] { gap: 15px; }
+  #nav button[data-count]::after { right: calc(50% + 1px); }
+}
+/* The short layouts collapse the pictures and keep the labels. */
+@media (max-height: 700px) {
+  #shell:is([data-page=my-binder], [data-page=collection], [data-page=detail], [data-page=reveal]) #nav button[data-count] {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  #shell:is([data-page=my-binder], [data-page=collection], [data-page=detail], [data-page=reveal]) #nav button[data-count]::after { position: static; }
+}
+@media (max-height: 520px) {
+  #shell[data-page=jobs] #nav button[data-count] { display: flex; align-items: center; gap: 4px; }
+  #shell[data-page=jobs] #nav button[data-count]::after { position: static; }
+}
 .packs-emblem {
   width: 38px;
   filter: drop-shadow(0 1px 1px #050414) drop-shadow(0 0 2px #ffb12d9c);
@@ -106,7 +143,7 @@ body {
 }
 #shell .round-head { border-radius: 14px; padding: 8px 12px; }
 #shell .equation { border-top: 2px solid #ffb840; }
-#shell :is(.round-art, .carousel, .opening, .reward-art) {
+#shell :is(.round-art, .carousel, .reward-art) {
   border-color: var(--room-edge);
   background:
     radial-gradient(ellipse at 50% 90%, #386199a3, transparent 58%),

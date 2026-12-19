@@ -1,7 +1,9 @@
+import { trophyPicker } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
 import { saveKey } from './save-slot.mjs';
 import {
   modes,
+  gymsEnabled,
   levelOf,
   rules,
   productFor,
@@ -172,7 +174,7 @@ function refreshEnergy() {
   if (wait) refillTimer = setTimeout(refreshEnergy, wait % 1000 || 1000);
 }
 function route(page) {
-  u.page = page;
+  u.page = !gymsEnabled && ['campus', 'leaders', 'gym'].includes(page) ? 'jobs' : page;
   main.scrollTop = 0;
   draw();
   main.focus({ preventScroll: true });
@@ -242,7 +244,7 @@ function draw(releaseLink = false) {
   root.dataset.quality = state.settings.quality;
   root.dataset.holo = state.settings.holo;
   root.dataset.contrast = state.settings.contrast;
-  $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab);
+  $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
   if (u.page === 'round' && state.session.job) {
     const { goal, done } = state.session;
@@ -649,6 +651,31 @@ async function act(action, button) {
     return;
   }
   switch (key) {
+    case 'show-trophy': {
+      if (u.page !== 'home') break;
+      button.closest('dialog')?.close();
+      if (!Object.keys(state.owned).length) {
+        const hasPacks = state.packs.length || state.summons.length;
+        modal('<h2>Trophy case</h2><p>Open a pack to find your first card. Then pick one to show here!</p>',
+          () => act(hasPacks ? 'my-binder/packs' : 'jobs'), hasPacks ? 'My packs' : 'Find a job');
+        break;
+      }
+      modal('<section class="trophy-picker"></section>');
+      trophyPicker(dialog.querySelector('.trophy-picker'), state);
+      break;
+    }
+    case 'display-card': {
+      if (u.page !== 'home' || !dialog.open || !button.closest('.trophy-picker')) break;
+      const id = button.dataset.card || null;
+      if (id && !Object.hasOwn(state.owned, id)) break;
+      if (id !== state.settings.trophyCard) await change(s => {
+        if (!id || Object.hasOwn(s.owned, id)) s.settings.trophyCard = id;
+      });
+      dialog.close();
+      draw();
+      main.querySelector('.desk-trophy')?.focus({preventScroll:true});
+      break;
+    }
     case 'my-binder':
     case 'binder-tab':
       openBinder(arg);
@@ -995,7 +1022,7 @@ async function act(action, button) {
       u.gymMap = undefined;
       return route('leaders');
     case 'play':
-      if (u.page === 'home') return route('campus');
+      if (u.page === 'home') return act(gymsEnabled ? 'campus' : 'jobs');
       if (state.session || state.reveal || state.journey.run) resume();
       else {
         u.practice = false;
@@ -1432,6 +1459,8 @@ document.addEventListener('change', async (e) => {
       if (!file) return;
       if (file.size > 8e6) throw Error('Save file is too large.');
       const imported = migrate(JSON.parse(await file.text()));
+      // A paused round from an older save must not strand a player in a hidden gym.
+      if (!gymsEnabled && imported.journey.run?.gymLevel) imported.journey.run = null;
       modal(
         '<h2>Import this save?</h2><p>This replaces your game progress on this device.</p>',
         async () => {

@@ -230,15 +230,15 @@
   container-type: size;
 }
 @media (max-height: 540px) and (min-width: 500px) {
-  main:has(> .reveal-stage, > .opening) {
+  main:has(> .reveal-stage) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: repeat(5, auto);
     align-items: center;
     gap: 5px 14px;
   }
-  main:has(> .reveal-stage, > .opening) > * { grid-column: 2; }
-  main:has(> .reveal-stage, > .opening) > :is(.reveal-stage, .opening) {
+  main:has(> .reveal-stage) > * { grid-column: 2; }
+  main:has(> .reveal-stage) > .reveal-stage {
     grid-area: 1 / 1 / -1 / 2;
     height: auto;
     align-self: stretch;
@@ -249,7 +249,7 @@
   #shell:has(.reveal-stage, .opening) #nav button { min-height: 44px; }
 }
 @media (max-height: 380px) and (min-width: 500px) {
-  main:has(> .reveal-stage, > .opening) .heading small { margin-bottom: 2px; }
+  main:has(> .reveal-stage) .heading small { margin-bottom: 2px; }
   main:has(> .reveal-stage) .pull { font-size: 14px; }
 }
 #shell:has(.reveal-stage, .opening) ~ #notice:not(:empty) {

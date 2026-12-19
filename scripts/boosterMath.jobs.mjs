@@ -63,6 +63,12 @@ for (const engine of [chromium, webkit, firefox]) {
 
     await p.goto(url);
     await page('home');
+    await button('play').press('Enter');
+    await page('jobs');
+    await p.locator('.job-offer').first().waitFor();
+    assert.equal(await p.locator('.campus, .leader-face, .gym-node').count(), 0);
+    await tap('home');
+    await page('home');
     assert.equal(await p.locator('[data-piece=stash],[data-piece=quests],[data-window=stats]').count(), 0);
     await p.evaluate(async () => {
       const {transaction} = await import('./store.mjs');
@@ -89,6 +95,12 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await button('job/1').locator('.job-double').innerText(), '×2');
     assert.deepEqual(await p.locator('#nav button').allInnerTexts(), ['Home', 'Jobs', 'Binder', 'Packs']);
     const packsNav = p.locator('#nav').getByRole('button', { name: 'Packs', exact: true });
+    const packCount = async n => {
+      assert.equal(await packsNav.getAttribute('data-count'), n ? String(n) : null);
+      assert.equal(await packsNav.getAttribute('aria-description'), n ? n + ' unopened pack' + (n === 1 ? '' : 's') : null);
+    };
+    await packCount(4);
+    await p.locator('#nav [data-act=home] img').evaluate(img => img.decode());
     await packsNav.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
     assert.equal(await packsNav.locator('img').count(), 3);
     await p.locator('.job-image img').first().waitFor();
@@ -195,6 +207,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.locator('.job-won img').waitFor();
     assert.equal(await p.locator('.job-chain').count(), 0, 'Reduced motion skips the fall');
     await check('reward');
+    await packCount(6);
     const reward = await read();
     assert.deepEqual(reward.summons[0], {pack:'sv03', product:'booster', left:2});
     assert.match(await p.locator('.job-won').innerText(), /2 packs · 20 cards/);
@@ -204,6 +217,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack','Send to Binder']);
     await tap('confirm');
     await page('reveal');
+    await packCount(5);
     const opened = await read();
     assert.equal(opened.reveal.pack, 'sv03');
     assert.equal(opened.reveal.items.length, 10);

@@ -70,6 +70,25 @@ test('Binder stacks matching unopened packs by size and uses only one from the c
   assert.deepEqual(binderPacks(s).map(p => p.count), [1, 2, 1]);
 });
 
+test('the trophy case preserves a pick until the last copy is sold and rejects unowned cards', () => {
+  const s = fresh(), id = 'base1-1';
+  delete s.settings.trophyCard;
+  assert.equal(migrate(s).settings.trophyCard, null);
+  s.settings.trophyCard = id;
+  assert.equal(valid(s), false);
+  s.owned[id] = {count: 2, date:'2026-12-18'};
+  assert.equal(valid(s), true);
+  assert.ok(sellCard(s, id));
+  assert.equal(s.settings.trophyCard, id);
+  const other = structuredClone(s);
+  assert.ok(sellCard(s, id));
+  assert.equal(s.settings.trophyCard, null);
+  const prices = new Map();
+  assert.ok(confirmSale(other, reviewSale(other, 'all', prices), prices));
+  assert.equal(other.settings.trophyCard, null);
+  assert.ok(valid(other));
+});
+
 test('history tracks actual pack sets, not current selection or reveal replay', () => {
   const s = fresh();
   s.packs.push({ id: 'ja_S12a', xp: 50 });

@@ -23,7 +23,7 @@ for (const engine of [chromium, webkit]) {
     const shop = p.locator('[data-window=shop][open]');
     const category = name => shop.getByRole('button', {name, exact:true}).tap();
     const routes = {shop:'products', jobs:'jobs',
-      binder:'my-binder', play:'campus', dex:'prints'};
+      binder:'my-binder', play:'jobs', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
     const locked = [...Object.keys(routes), ...counters];
     const props = ['mat','plant','lamp','pencils','stack','figure'];
@@ -90,7 +90,7 @@ for (const engine of [chromium, webkit]) {
       await p.setViewportSize({width,height});
       await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
       const bad = await p.evaluate(() => {
-        const nodes = [...document.querySelectorAll('.room-piece,.desk-dock button')];
+        const nodes = [...document.querySelectorAll('.desk-trophy,.room-piece,.desk-dock button')];
         return nodes.filter(el => {
           const r = el.getBoundingClientRect();
           return r.left < 0 || r.top < 0 || r.bottom > innerHeight || r.right > innerWidth ||
@@ -246,20 +246,20 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await buttonBounds(), bounds, 'props leave Play in place');
     await piece('play').tap({trial:true});
     await desk('undo');
-    await drag('lamp', 185, 422, true);
-    assert.ok(Math.abs((await center('lamp')).x - 185) < 3, 'drag the lamp');
+    await drag('lamp', 54, 468, true);
+    assert.ok(Math.abs((await center('lamp')).x - 54) < 3, 'drag the lamp');
     await desk('undo');
     assert.deepEqual(await center('lamp'), initial);
-    await drag('lamp', 185, 422);
+    await drag('lamp', 54, 468);
     await piece('lamp').press('Shift+ArrowRight');
-    assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'nudge');
+    assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'nudge');
     for (const [id, page] of Object.entries(routes)) {
       await piece(id).tap();
       if (id === 'shop') await category('Card Packs');
       await p.locator('#shell[data-page="' + page + '"]').waitFor();
-      await p.locator(page === 'campus' ? '.campus-home' : '#nav [data-act=home]').tap();
+      await p.locator('#nav [data-act=home]').tap();
       await p.locator('collector-desk[editing]').waitFor();
-      assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'keep draft after ' + id);
+      assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'keep draft after ' + id);
     }
     assert.deepEqual(await buttonBounds(), bounds);
     await desk('style');
@@ -280,18 +280,18 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await buttonBounds(), bounds, 'fixed after reload');
     const savedIds = Object.keys(JSON.parse(await roomSave()).items);
     assert.deepEqual(savedIds.sort(), ['lamp','pencils']);
-    assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'remember placement');
+    assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'remember placement');
     assert.equal(await piece('pencils').isVisible(), false);
     if (process.env.BOOSTER_QA)
       await p.screenshot({path: process.env.BOOSTER_QA + '/custom-' + engine.name() + '.jpg'});
     await p.setViewportSize({width:844,height:390});
-    await p.waitForFunction(() => document.querySelector('[data-piece=lamp]').getBoundingClientRect().x > 350);
+    await p.waitForFunction(() => document.querySelector('[data-piece=lamp]').getBoundingClientRect().x > 100);
     for (const id of ['shop','jobs','binder','play','dex']) {
       await piece(id).tap({trial:true});
     }
     await p.setViewportSize({width:390,height:844});
     await p.waitForFunction(() => document.querySelector('[data-piece=lamp]').getBoundingClientRect().x < 250);
-    assert.ok(Math.abs((await center('lamp')).x - 201) < 3, 'rotation keeps saved layout');
+    assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'rotation keeps saved layout');
     await edit();
     await desk('reset');
     await wallpaper('studio');

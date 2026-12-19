@@ -1,0 +1,184 @@
+/* A fixed cabinet sits between Jobs and Play. Only the card changes. */
+#shell button.desk-trophy {
+  position: absolute;
+  z-index: 2001;
+  left: 50%;
+  translate: -50% 0;
+  aspect-ratio: 220 / 324;
+  container-type: inline-size;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  perspective: 680px;
+  box-shadow: none;
+
+  transition: filter .2s ease, scale .2s ease;
+}
+#shell .desk-trophy:focus-visible {
+  outline: 3px solid #82fcff;
+  outline-offset: 3px;
+}
+#shell .desk-trophy:active { scale: .98; }
+@media (hover:hover) {
+  #shell button.desk-trophy:hover { filter: drop-shadow(0 0 8px #ffcf6f9e); }
+}
+.desk-trophy::before {
+  content: '';
+  position: absolute;
+  inset: 97% -12% -6%;
+  background: radial-gradient(ellipse, #281024ec 10%, #41120866 43%, transparent 69%);
+  z-index: -1;
+}
+/* A reflected pool on the wood grounds the plinth as the glass pivots. */
+.case-pool, .case-glass, .case-glass::before, .case-glass::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.case-pool {
+  inset: 90% -30% -10%;
+  background: radial-gradient(ellipse, #492123 18%, #ffbf4985 38%, transparent 69%);
+  filter: blur(3px);
+}
+.case-glass {
+  transform-style: preserve-3d;
+  transform-origin: 50% 90%;
+  transform: rotateX(var(--pitch,-2deg)) rotateY(var(--yaw,0deg));
+  transition: transform .32s ease-out;
+}
+.case-glass::before {
+  content:'';
+  inset: 4% 3% 1%;
+  border-radius: 6%;
+  transform: translateZ(-5cqw);
+  background: linear-gradient(#ffe291, #3f689c 10%, #111644 31%, #adc3ff 70%, #191020 89%, #643711);
+  box-shadow: 0 5px 6px #180b17c9;
+}
+.case-glass::after {
+  content:'';
+  background: url(art/trophy-case.svg) center / contain no-repeat;
+}
+.case-slot, .case-plaque { transform: translateZ(1.5cqw); }
+.case-slot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at var(--light,25%) 5%, #fff4, transparent 46%),
+    linear-gradient(112deg,transparent 40%,#7bfaff0d 45%,#fff5 49%,#fff2 52%,#fbcbff22 54%,transparent 60%) 0 0 / 350% 100%;
+  mix-blend-mode: screen;
+  animation: case-reflection 8s ease-in-out infinite;
+}
+@keyframes case-reflection {
+  0%, 47% { background-position: center, 100% 0; }
+  82%, 100% { background-position: center, 0 0; }
+}
+/* The two glints follow the outside of the acrylic, leaving the art untouched. */
+.case-glow {
+  position: absolute;
+  inset: 3.5% 3.6% 10%;
+  border-radius: 6%;
+  pointer-events: none;
+  box-shadow: 0 0 2px 1px #c6ecff, 0 0 10px #5bfaffab, 0 0 25px #5895ff8a, 0 0 44px #8f4cff5e;
+}
+.desk-trophy:has(.card-face) .case-glow {
+  box-shadow: 0 0 3px #fff, 0 0 10px 3px #5efaffcc, 0 0 27px 5px #5895ff9c, 0 0 46px 9px #994cff68;
+}
+.case-glow i {
+  position: absolute;
+  width: 3%;
+  height: 8%;
+  border-radius: 100%;
+  background: #fff;
+  filter: blur(1px);
+  box-shadow: 0 0 6px 2px white, 0 0 12px 4px #27e8ff, 0 0 26px 7px #2982ff;
+  offset-path: inset(0 round 6%);
+  offset-rotate: auto 90deg;
+  animation: trophy-orbit 6s linear infinite;
+}
+.case-glow i + i {
+  animation-delay: -3s;
+  offset-distance: 50%;
+  box-shadow: 0 0 6px 2px white, 0 0 13px 4px #ffcb5b, 0 0 24px 6px #f60a6eb3;
+}
+@keyframes trophy-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .case-glow i, .case-slot::before { animation: none; }
+  .case-glass { transform: none; transition: none; }
+}
+#shell:is([data-motion=reduced],[data-quality=light]) .case-glass { transform:none; transition:none; }
+#shell:is([data-motion=reduced],[data-quality=light]) :is(.case-glow i, .case-slot::before) { animation:none; }
+.case-slot {
+  position: absolute;
+  inset: 10% 10% 14.4%;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 5%;
+  color: #ffe486;
+  background: radial-gradient(ellipse at 50% 56%, #725da075, transparent 72%);
+}
+.case-slot > svg {
+  width: 78%;
+  filter: drop-shadow(0 3px 1px #2e1019) drop-shadow(0 0 9px #ffbe497d);
+}
+.case-slot .card-face { width: 100%; height: 100%; aspect-ratio: auto; }
+.case-slot :is(.rarity-chip, .card-foil) { display: none; }
+.case-slot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 1px 2px 2px #fbffff97, inset -1px -2px 2px #b3eaff82;
+  background: linear-gradient(124deg, #fff3, transparent 12%, #fff2 12.5%, #fff1 19%, transparent 19.4% 68%, #cceeff11 68% 74%, transparent 74%);
+}
+.case-plaque {
+  position: absolute;
+  inset: 91% 14% 2.7%;
+  font: 900 clamp(8px, 7.4cqw, 18px)/1 var(--body);
+  color: #351806;
+  text-shadow: 0 1px 0 #fffc9e;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  align-content: center;
+}
+#dialog:has(.trophy-picker) { width: min(96vw, 520px); max-width: 96vw; padding: 13px; }
+.trophy-picker { display: grid; gap: 10px; min-width: 0; }
+.trophy-picker h2 { color: #ffdc82; text-align: center; }
+.trophy-picker input { width: 100%; font-size: 16px; }
+.case-choices {
+  display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 92px), 1fr));
+  gap: 8px;
+  padding: 4px;
+  max-height: clamp(130px, 100dvh - 258px, 560px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.case-choices :is(p, .case-more) { grid-column: 1/-1; }
+.case-choices button[data-card] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: max-content;
+  padding: 5px;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 14px/1.1 var(--body);
+  border-radius: 10px;
+}
+.case-choices button[aria-pressed=true] {
+  border-color: #fff2bd;
+  box-shadow: 0 0 5px #ffcd49, inset 0 0 0 2px #fcc14d;
+  color: #fff2bd;
+}
+.case-choices small { font-size: 11px; color: #acdcff; }

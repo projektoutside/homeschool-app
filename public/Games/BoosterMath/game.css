@@ -528,8 +528,7 @@ main:focus {
   border: 1px solid #bccaff66;
 }
 .carousel,
-.reward-art,
-.opening {
+.reward-art {
   height: clamp(182px, 35dvh, 330px);
 }
 .carousel {
@@ -670,9 +669,6 @@ input[type='range'] {
 }
 .medal small {
   margin-left: auto;
-}
-.opening {
-  touch-action: pan-y;
 }
 .rising-back {
   position: absolute;

@@ -72,7 +72,7 @@ for (const engine of [chromium,webkit]) {
       assert.equal(savedJourney.charms.items[id].hidden, false, id+' should stay on the desk');
     }
     await act('play');
-    await p.locator('[data-act="subject/math"]').waitFor();
+    await p.locator('#shell[data-page=jobs]').waitFor();
     await p.reload();
     await home();
     const j = (await state()).journey;

@@ -128,6 +128,7 @@ export function bindOpening(stage, settings, run, asleep) {
         stage.classList.add('pulling');
         paint = splitFoil(pack);
       }
+      stage.style.setProperty('--charge', p);
       paint(p,direction,release);
       pack.style.setProperty('--cut', (direction>0 ? p : 1-p)*100+'%');
     } catch {
@@ -141,6 +142,7 @@ export function bindOpening(stage, settings, run, asleep) {
     drag = null;
     if (playing) return;
     stage.classList.remove('pulling');
+    stage.style.removeProperty('--charge');
     pack.querySelector('.wrapper').style.removeProperty('clip-path');
     pack.querySelectorAll('.foil-strip,.foil-tab').forEach(e => e.remove());
     progress = 0;
@@ -196,6 +198,7 @@ export function bindOpening(stage, settings, run, asleep) {
       const p = rip ? progress+(1-progress)*ease(time,0,rip) : 1;
       const s = time-rip, release = ease(s,0,400);
       const drop = ease(s,75,766), pull = ease(s,70,850);
+      if (s >= 0) stage.classList.add('unsealed');
       render(p,release);
       pack.style.transform = `translate(${-direction*drop*12}%,${drop*134}%) rotate(${direction*(2*Math.sin(18*p)*(1-release)-drop*9)}deg)`;
       pack.style.opacity = 1-ease(drop,.68,1);

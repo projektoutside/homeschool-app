@@ -78,6 +78,7 @@ export function fresh() {
       autoSellCents: 0,
       completedSets: [],
       binderCards: [],
+      trophyCard: null,
       contrast: false,
     },
   };
@@ -433,6 +434,11 @@ function rememberCompleteSet(s, setId) {
     s.settings.completedSets.push(setId);
 }
 
+function removeOwnedCard(s, id) {
+  if (s.settings.trophyCard === id) s.settings.trophyCard = null;
+  delete s.owned[id];
+}
+
 // Only an explicit, confirmed sale can remove a saved card or its last copy.
 export function sellCard(s, id, cents = 0) {
   if (typeof id !== 'string' || !Object.hasOwn(s.owned, id)) return false;
@@ -443,7 +449,7 @@ export function sellCard(s, id, cents = 0) {
     const slot = s.settings.binderCards.indexOf(id);
     if (slot !== -1) s.settings.binderCards[slot] = null;
     s.favorites = s.favorites.filter(card => card !== id);
-    delete s.owned[id];
+    removeOwnedCard(s, id);
   } else {
     s.owned[id].count--;
   }
@@ -509,7 +515,7 @@ export function confirmSale(s, quote, prices) {
   for (const id of sets) rememberCompleteSet(s, id);
   for (const row of sale.rows) {
     s.owned[row.id].count -= row.count;
-    if (!s.owned[row.id].count) delete s.owned[row.id];
+    if (!s.owned[row.id].count) removeOwnedCard(s, row.id);
   }
   if (sale.mode === 'everything') {
     s.favorites = s.favorites.filter(id => s.owned[id]);
@@ -643,6 +649,7 @@ export function valid(s) {
     !record(t) || !validBoard(t.jobs) ||
     (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
     !validBinder(t.binderCards, s.owned) ||
+    (t.trophyCard !== null && !has(s.owned, t.trophyCard)) ||
     !Array.isArray(t.autoSellTiers) ||
     !nat(t.autoSellCents) ||
     !Array.isArray(t.completedSets) || t.completedSets.some(id => !has(setById, id)) ||
@@ -819,6 +826,7 @@ export function migrate(data) {
     if (data.settings.autoSellCents === undefined) data.settings.autoSellCents = 0;
     if (data.settings.completedSets === undefined) data.settings.completedSets = [];
     if (data.settings.binderCards === undefined) data.settings.binderCards = [];
+    if (data.settings.trophyCard === undefined) data.settings.trophyCard = null;
     if (data.settings.saleReveal !== undefined) {
       const { opened, reveal } = data.settings.saleReveal;
       if (data.reveal === null && opened === data.opened) data.reveal = reveal;

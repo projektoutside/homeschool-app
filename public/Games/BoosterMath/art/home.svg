@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 94" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="roof" x2=".24" y2="1">
+      <stop stop-color="#fff4ad"/><stop offset=".18" stop-color="#ff7543"/><stop offset=".48" stop-color="#ff2831"/><stop offset="1" stop-color="#ae0829"/>
+    </linearGradient>
+    <linearGradient id="wall" x2="0" y2="1">
+      <stop stop-color="#cc641c"/><stop offset=".47" stop-color="#fff5c5"/><stop offset=".73" stop-color="#ffd354"/><stop offset="1" stop-color="#eb7612"/>
+    </linearGradient>
+    <linearGradient id="door" x2=".25" y2="1">
+      <stop stop-color="#8ffcff"/><stop offset=".42" stop-color="#168bff"/><stop offset="1" stop-color="#153184"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#492021" stroke-width="4">
+    <path d="M69 35V12h15v36" fill="#d55b16"/>
+    <rect x="66" y="8" width="21" height="10" rx="3" fill="url(#wall)"/>
+    <path d="M15 42 52 11l37 31v39q0 7-7 7H22q-7 0-7-7Z" fill="url(#wall)"/>
+    <path d="M10 54Q1 51 5 42L45 7q7-6 14 0l40 35q4 9-5 12l-5 2-37-30-37 30Z" fill="#920b22"/>
+    <path d="M5 44 46 7q6-5 12 0l41 37-7 7-40-32-40 32Z" stroke="#ffce61" stroke-width="3" fill="url(#roof)"/>
+    <path d="M12 40 48 9q4-3 9 0l21 18" stroke="#fff6c7" stroke-width="3" fill="none"/>
+    <path d="M39 86V62a13 13 0 0 1 26 0v24Z" fill="url(#door)"/>
+    <path d="M43 76V62q0-9 9-9" stroke="#9bfaff" stroke-width="2" fill="none"/>
+    <circle cx="59" cy="70" r="3" fill="#fff898" stroke="#824214" stroke-width="1"/>
+    <path d="M23 56h9v14h-9Zm49 0h9v14h-9Z" fill="url(#door)" stroke-width="3"/>
+    <path d="M15 84h74" stroke="#ffea86" stroke-width="3"/>
+    <rect x="33" y="83" width="38" height="8" rx="3" fill="url(#wall)" stroke-width="3"/>
+  </g>
+</svg>
