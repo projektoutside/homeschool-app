@@ -1,12 +1,12 @@
 import { modes, boosterTier, productFor, rules } from './catalog.mjs';
-import { grades, difficulties, skills, roles, matchingJobs, jobMultiplier } from './jobs.mjs';
-import { escapeText, setById } from './library.mjs';
-import { productArt, prizeArt } from './products.mjs';
+import { grades, difficulties, skills, jobNames, matchingJobs, jobMultiplier } from './jobs.mjs';
+import { escapeText } from './library.mjs';
+import { packLabel, productArt, prizeArt } from './products.mjs';
 import { energyStatus, maxEnergy } from './energy.mjs';
 import { navArt } from './desk-art.mjs';
 
 const booster = productFor('booster');
-const packName = job => job.mystery ? 'Mystery pack' : escapeText(setById[job.pack].name);
+const packName = job => job.mystery ? 'Mystery pack' : packLabel(job.pack);
 const clock = '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>';
 const filterIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 6h5m5 0h10M2 17h10m5 0h5"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>';
 function timeLeft(seconds) {
@@ -53,7 +53,7 @@ function jobButton(job) {
     ${job.hot ? '<span class="job-fire" aria-hidden="true"></span><span class="job-banner">HOT JOB<span class="sr-only"> · Double packs and points</span></span>'
       : '<span class="job-pin" aria-hidden="true"></span>'}
     ${labels(job)}
-    <strong class="job-title">${roles[job.role]}</strong>
+    <strong class="job-title">${jobNames[job.role]}</strong>
     ${jobTask(job)}
     <span class="job-image" aria-hidden="true">${jobArt(job)}${job.hot ? '<b class="job-double">×2</b>' : ''}</span>
     <span class="job-prize"><span class="sr-only">Reward: </span>${packName(job)}</span>
@@ -65,9 +65,10 @@ export function jobDetails(job, signup = true) {
   const reward = job.mystery ? 'Surprise set' :
     boosterTier(job.pack).name + ' booster';
   return `<section class="job-detail" ${signup ? `data-signup="${job.id}"` : ''}>
-    <h2>${roles[job.role]}</h2>${labels(job)}
+    <h2 class="job-request"><strong>${jobNames[job.role]}</strong> needs help with ${modes[job.mode][0].toLowerCase()}.</h2>
+    ${labels(job)}
     ${jobTask(job)}
-    ${job.hot ? '<p class="job-bonus">HOT JOB · 2 packs + 2× points!</p>' : '<p>Try again if you miss one!</p>'}
+    ${job.hot ? '<p class="job-bonus">HOT JOB · 2 packs + 2× points!</p>' : ''}
     <div class="job-preview">${jobArt(job, true)}</div>
     <h3>${packName(job)}</h3><p>${reward} · ${rules.collectorSize * jobMultiplier(job)} cards${job.hot ? ' total' : ''}</p>
     <div class="job-deadline">Join within ${timer(job)}</div>
@@ -102,7 +103,7 @@ function rewards(s) {
       const item = productFor(product || 'booster');
       return `<button type="button" data-act="${escapeText(action)}">
         <span class="prize-art">${prizeArt(item, pack)}</span>
-        <span>${escapeText(setById[pack].name)}<small>${product ? item.name : 'Practice pack'}${left > 1 ? ' · ' + left + ' left' : ''}</small>
+        <span>${packLabel(pack)}<small>${product ? item.name : 'Practice pack'}${left > 1 ? ' · ' + left + ' left' : ''}</small>
         <b>Open ${product ? rules.collectorSize : rules.packSize} cards ›</b></span></button>`;
     }).join('')}</div></section>`;
 }
@@ -112,7 +113,7 @@ export function jobBoard(s, u) {
     mode && modes[mode][0], difficulties[difficulty]].filter(Boolean).join(' · ');
   const active = s.session?.job;
   const unfinished = s.reveal && s.reveal.phase !== 'results';
-  const resume = unfinished ? 'Finish opening' : active ? (active.hot ? 'HOT · ' : '') + roles[active.role] + ' · ' + s.session.done + '/' + active.goal
+  const resume = unfinished ? 'Finish opening' : active ? (active.hot ? 'HOT · ' : '') + jobNames[active.role] + ' · ' + s.session.done + '/' + active.goal
     : s.session || s.journey.run ? 'Finish your round' : '';
   return `<header class="jobs-head">
     ${navArt('jobs')}<div><h1>Job Board</h1><p>Pick a job. Earn a pack!</p></div>

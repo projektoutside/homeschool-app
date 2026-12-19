@@ -15,7 +15,7 @@ import {
   bundledChoice,
 } from './library.mjs';
 import { planPhotos, rasterFile } from './photo-library.mjs';
-import { frameBooster, productArt } from './products.mjs';
+import { frameBooster, packLabel, productArt } from './products.mjs';
 import { boosterTier, productFor } from './catalog.mjs';
 import {
   cardImageUrls,
@@ -391,7 +391,7 @@ class PrintBinder extends HTMLElement {
     const heading = this.dataset.dex ? `<div class="dex-heading">
       ${back}
       ${pack ? productArt(productFor('booster'), pack.id) : ''}
-      <h1>${pack ? escapeText(pack.name) : 'All cards'}</h1>
+      <h1>${pack ? packLabel(pack.id) : 'All cards'}</h1>
     </div>` : '';
     this.innerHTML = heading + `<div class="print-tools">
       <div class="print-title">

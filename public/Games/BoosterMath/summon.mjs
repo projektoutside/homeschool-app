@@ -1,6 +1,5 @@
 import { ballStyles, boosterTier, productFor } from './catalog.mjs';
-import { escapeText, setById } from './library.mjs';
-import { productArt } from './products.mjs';
+import { packLabel, productArt } from './products.mjs';
 import { cue, stopSummonAudio } from './audio.mjs';
 import { sequenceFor, drawScene, revealPrize } from './summon-effects.mjs';
 import { paintReveal } from './summon-reveals.mjs';
@@ -47,7 +46,7 @@ function scene(ball, item, resume, tier, show) {
     <canvas class="summon-action" aria-hidden="true"></canvas>
     <button class="summon-skip" type="button">Skip ›</button>
     <section class="summon-award" hidden>
-      <h2>${escapeText(setById[item.pack].name)}</h2>
+      <h2>${packLabel(item.pack)}</h2>
       <p><b>${tier.name}</b> · 1 booster pack</p>
       <div>
         <button type="button" value="keep">Save in Jobs</button>

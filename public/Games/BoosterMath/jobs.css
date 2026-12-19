@@ -189,8 +189,14 @@
 .job-image::after { margin: -24px 0 0 63%; transform: rotate(14deg) scale(.75); }
 .job-prize {
   display: grid; place-items: center;
-  min-height: 2.2em; font: 600 clamp(15px, 3.8vw, 18px)/1.1 var(--display);
+  min-height: calc(2.2em + 8px);
+  padding: 4px;
+  border-radius: 8px;
+  background: #19182e;
+  color: #fff;
+  font: 600 clamp(15px, 3.8vw, 18px)/1.1 var(--display);
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .job-end {
   display: flex; justify-content: space-between; align-items: center; gap: 4px;
@@ -237,6 +243,8 @@
 .job-detail .job-labels { justify-content: center; gap: 10px; margin-block: 8px; }
 .job-detail .job-symbol { width: 40px; }
 .job-detail :is(h2, h3) { font: 600 24px/1.15 var(--display); color: #ffdf93; }
+.job-detail h2.job-request { font-size: clamp(18px, 4.6vw, 22px); color: #fff; text-wrap: balance; }
+.job-request strong { color: #ffdf93; }
 .job-detail p { font-size: 16px; line-height: 1.3; margin: 5px auto; }
 .job-deadline { color: #bcecff; margin-top: 9px; }
 .job-detail small { display: block; margin-block: 5px; font-size: 14px; color: #d9deef; }

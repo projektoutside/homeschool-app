@@ -32,7 +32,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const overflow = await p.evaluate(() => {
           const doc = document.documentElement;
-          const measurable = ['main', 'nav', '.jobs-head', '.job-list', '.job-offer', '.job-title', '.job-labels', '.job-task', '.job-skill', '.job-prize', '.job-end', '.job-filters', '.job-preview', '.job-won', '#dialog[open]'];
+          const measurable = ['main', 'nav', '.jobs-head', '.job-list', '.job-offer', '.job-title', '.job-labels', '.job-task', '.job-skill', '.job-prize', '.job-end', '.job-filters', '.job-request', '.job-preview', '.job-won', '#dialog[open]'];
           return [doc.scrollWidth - doc.clientWidth, doc.scrollHeight - doc.clientHeight,
             ...[...document.querySelectorAll(measurable.join(','))].map(el => el.scrollWidth - el.clientWidth)];
         });
@@ -72,7 +72,7 @@ for (const engine of [chromium, webkit, firefox]) {
         const [a, b, c] = s.settings.jobs.offers;
         s.settings.jobs.hotGrades = [0];
         for (const job of s.settings.jobs.offers) delete job.hot;
-        Object.assign(a, { hot: true, role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
+        Object.assign(a, { hot: true, expires: Date.now() + 600000, role: 2, goal: 5, grade: 0, mode: 'add', difficulty: 0, pack: 'sv03', mystery: false });
         Object.assign(b, { role: 11, grade: 6, mode: 'div', difficulty: 2, pack: 'sv07', mystery: true });
         Object.assign(c, { grade: 6, mode: 'mul', difficulty: 1, goal: 20 });
         s.summons.push({pack:'sv03', product:'blister', left:3});
@@ -89,7 +89,14 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await button('job/1').locator('.job-double').innerText(), '×2');
     assert.equal(await p.locator('#nav [data-act=packs],#nav [data-act=quests]').count(), 0);
     await p.locator('.job-image img').first().waitFor();
-    assert.equal(await button('job/1').locator('.job-title').innerText(), 'Police Officer');
+    assert.equal(await button('job/1').locator('.job-title').innerText(), 'Lisa');
+    const hotSeconds = await button('job/1').locator('time').innerText();
+    assert.match(hotSeconds, /^(?:2:00|1:[0-5]\d)$/);
+    const color = locator => locator.evaluate(node => getComputedStyle(node).color);
+    const common = 'rgb(85, 229, 163)';
+    assert.equal(await color(button('job/1').locator('.pack-name')), common);
+    assert.equal(await button('job/2').locator('.pack-name').count(), 0);
+    assert.equal(await color(button('open-summon/0').locator('.pack-name')), common);
     const checkGrades = async () => {
       const { offers } = (await read()).settings.jobs;
       assert.equal(new Set(offers.map(job => job.grade)).size, 7);
@@ -111,17 +118,19 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('job/2');
     assert.equal(await p.locator('.job-preview .sealed-job').count(), 1);
     assert.doesNotMatch(await p.locator('.job-detail').innerText(), /Stellar Crown/);
-    assert.equal(await p.locator('.job-detail h2').innerText(), 'Babysitter');
+    assert.equal(await p.locator('.job-detail .pack-name').count(), 0);
+    assert.equal(await p.locator('.job-detail h2').innerText(), 'Ben needs help with division.');
     await check('mystery');
     await p.locator('#dialog [value=close]').tap();
     await tap('job-reset');
     await tap('job-filters');
-    await button('job/1').locator('.job-title').tap();
+    await button('job/1').locator('.job-view').tap();
     await p.locator('.job-detail img').waitFor();
     assert.match(await p.locator('.job-detail').innerText(), /2 packs.*2× points/);
     assert.match(await p.locator('.job-detail').innerText(), /20 cards total/);
     assert.match(await p.locator('.job-detail').innerText(), /Obsidian Flames/);
-    assert.equal(await p.locator('.job-detail h2').innerText(), 'Police Officer');
+    assert.equal(await p.locator('.job-detail h2').innerText(), 'Lisa needs help with addition.');
+    assert.equal(await color(p.locator('.job-detail .pack-name')), common);
     await check('details');
     await tap('confirm');
     await page('round');
@@ -142,10 +151,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await solve();
     await tap('jobs');
     await checkGrades();
+    assert.match(await button('resume').innerText(), /Lisa/);
     await tap('resume');
     await p.reload();
     await page('round');
     assert.equal((await read()).session.done,1);
+    assert.match(await p.locator('.round-head').innerText(), /Lisa/);
     assert.equal((await read()).journey.energy.bolts,9);
     await p.locator('.round-art img').waitFor();
     await check('math');
@@ -157,6 +168,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.deepEqual(reward.summons[0], {pack:'sv03', product:'booster', left:2});
     assert.match(await p.locator('.job-won').innerText(), /2 packs · 20 cards/);
     assert.match(await p.locator('.job-won').innerText(), /104 points/);
+    assert.equal(await color(p.locator('.job-won h1 .pack-name')), common);
     await tap('reward-open');
     await page('reveal');
     const opened = await read();
@@ -201,6 +213,7 @@ for (const engine of [chromium, webkit, firefox]) {
     }
     await page('unlocked');
     assert.match(await p.locator('.job-won h1').innerText(), /Stellar Crown/);
+    assert.equal(await color(p.locator('.job-won h1 .pack-name')), 'rgb(98, 188, 255)');
     await tap('jobs');
     await page('jobs');
     await p.reload();

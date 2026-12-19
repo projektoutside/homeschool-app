@@ -11,9 +11,9 @@ import {
   boosterTiers,
 } from './catalog.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { productArt, productKey, readyProducts } from './products.mjs';
+import { packLabel, productArt, productKey, readyProducts } from './products.mjs';
 import { jobBoard, jobArt } from './job-view.mjs';
-import { grades, roles, jobMultiplier } from './jobs.mjs';
+import { grades, jobNames, jobMultiplier } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
@@ -229,7 +229,7 @@ export function packCheckout(item, j, hasCards) {
 export function inspectBooster(id) {
   const tier = boosterTier(id);
   return `<div class="package-viewer pack-preview">
-    <h2>${escapeText(setById[id].name)}</h2>
+    <h2>${packLabel(id)}</h2>
     ${productArt(productFor('booster'), id, true)}
     <small>${tier.name} · US market · ${packPriceDate}</small>
   </div>`;
@@ -330,7 +330,7 @@ export function inspectProduct(s, id) {
   return `<div class="package-viewer" data-tilt>
     <h2>${product.name}</h2>
     ${productArt(product, s.selected, true)}
-    <small>${escapeText(setById[s.selected].name)} · ${photoIds.has(productKey(product, s.selected)) ? 'Your photo' : 'Desk preview'}</small>
+    <small>${packLabel(s.selected)} · ${photoIds.has(productKey(product, s.selected)) ? 'Your photo' : 'Desk preview'}</small>
   </div>`;
 }
 function productDetail(s, id) {
@@ -357,7 +357,7 @@ function productDetail(s, id) {
  </div>
  <section><h1>${p.name}</h1><p>${contents}</p>
  <div class="photo-actions">
-   <small class="art-source">${photoIds.has(productKey(p, s.selected)) ? 'Your supplied packaging image' : 'Desk preview · ' + escapeText(set.name)}</small>
+   <small class="art-source">${photoIds.has(productKey(p, s.selected)) ? 'Your supplied packaging image' : 'Desk preview · ' + packLabel(set.id)}</small>
    ${coverButton(productKey(p, s.selected), id === 'booster' ? 'pack art' : 'photo')}
    ${variantButton(productKey(p, s.selected), 'Packaging design')}
  </div>
@@ -367,7 +367,7 @@ function productDetail(s, id) {
      ? `<b>${s.solved} / ${p.unlock} questions solved</b>${progress(s.solved, p.unlock, 'Unlock progress')}`
      : empty
        ? '<b>Pack added to your collection!</b>'
-       : `<b>${escapeText(set.name)} · Pack ${opened + 1} of ${p.count}</b>${progress(opened, p.count, 'Opened packs')}`
+       : `<b>${packLabel(set.id)} · Pack ${opened + 1} of ${p.count}</b>${progress(opened, p.count, 'Opened packs')}`
  }
  ${s.reveal ? btn('Resume opening', 'resume', 'gold wide') : locked ? btn(s.session ? 'Resume round' : 'Play to unlock', 'play', 'gold wide') : empty ? btn('Binder', 'my-binder', 'gold wide') : btn(opened ? 'Open next pack' : p.count > 1 ? 'Open first pack' : 'Open pack', 'open-product/' + id, 'gold wide')}
  </section></div>`;
@@ -477,7 +477,7 @@ function round(s, u) {
     set = setById[r.pack],
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
-  return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? roles[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
+  return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
     <div class="round-art scene-art" data-series="${set.id}">${r.job ? jobArt(r.job) : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
     ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
     ${
@@ -492,7 +492,7 @@ function unlocked(s, u) {
   if (u.reward?.style === 'job') {
     const hot = u.reward.packs === 2;
     return `<section class="job-won">
-      <small>${hot ? '🔥 HOT JOB complete · Double reward!' : '★ Job complete ★'}</small><h1>${escapeText(set.name)}</h1>
+      <small>${hot ? '🔥 HOT JOB complete · Double reward!' : '★ Job complete ★'}</small><h1>${packLabel(set.id)}</h1>
       <div class="job-preview">${productArt(productFor('booster'), set.id, true)}</div>
       <h2>${u.reward.goal} solved · ${hot ? '2 packs · ' : ''}${rules.collectorSize * u.reward.packs} cards</h2>
       <p>+${u.reward.goal * rules.answerPoints * u.reward.packs + u.reward.bonus} points</p>
@@ -506,7 +506,7 @@ function unlocked(s, u) {
   return (
     heading(
       u.reward?.style === 'practice' ? 'Practice complete' : 'Booster unlocked',
-      escapeText(set.name),
+      packLabel(set.id),
     ) +
     `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round points', (u.reward?.goal || 5) * rules.answerPoints + (u.reward?.bonus || 0))}</div>` +
     (u.reward?.gift ? '<p>' + bonusDesign(u.reward.gift) + '</p>' : '') +
@@ -533,7 +533,7 @@ function packResults(v, set) {
   const summary = [sold ? `${count - sold} kept · ${sold} sold · +${sold} pts` : count + ' cards',
     v.completed && 'Set complete! +' + rules.completionPoints + ' points'].filter(Boolean);
   return `<section class="pack-board" data-count="${count}">
-    <header><div><small>Pack results</small><h1>${escapeText(set.name)}</h1></div>
+    <header><div><small>Pack results</small><h1>${packLabel(set.id)}</h1></div>
       <strong>${summary.join(' · ')}</strong></header>
     <div class="result-stage">
       <div class="results" data-series="${set.id}">${v.items.map(i => {
@@ -563,7 +563,7 @@ function reveal(s) {
     c = cardById[item.id];
   if (v.phase === 'opening')
     return (
-      heading('Break the seal', escapeText(set.name)) + revealTrack(v) +
+      heading('Break the seal', packLabel(set.id)) + revealTrack(v) +
       `<div class="opening scene-art" data-series="${set.id}" data-swipe="tear">
         ${cardBack(set.id, 'rising-back')}${packImage(set, 'tearable', product)}
         <span class="seam-guide" aria-hidden="true"><i></i>Swipe to tear<i></i></span>
@@ -580,7 +580,7 @@ function reveal(s) {
   return (
     heading(
       'Card ' + (v.index + 1) + ' of ' + v.items.length,
-      escapeText(set.name),
+      packLabel(set.id),
     ) +
     `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">
       ${btn('<span class="card-spin">' + card + '</span>', v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? last ? 'View results' : 'Next card' : 'Flip card') + '"')}

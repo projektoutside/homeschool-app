@@ -1,6 +1,12 @@
 import { escapeText, photoIds, setById } from './library.mjs';
 import { packagingPreview } from './packaging.mjs';
-import { productFor, products } from './catalog.mjs';
+import { boosterTier, productFor, products } from './catalog.mjs';
+
+export function packLabel(id) {
+  const name = escapeText(setById[id].name);
+  const tier = boosterTier(id);
+  return tier ? `<span class="pack-name" style="color:${tier.color}">${name}</span>` : name;
+}
 
 export const readyProducts = (s) =>
   products.filter(

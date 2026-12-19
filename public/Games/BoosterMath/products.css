@@ -93,6 +93,7 @@
   aspect-ratio: auto;
 }
 .pack-option b {
+  color: var(--accent);
   display: grid;
   align-items: center;
   min-height: 2.24em;

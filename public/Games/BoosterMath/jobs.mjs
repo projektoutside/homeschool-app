@@ -3,11 +3,11 @@ import { boosterSets, boosterTiers } from './catalog.mjs';
 export const grades = ['K4', 'K5', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'];
 export const skills = ['add', 'sub', 'mul', 'div'];
 export const difficulties = ['Easy', 'Medium', 'Hard'];
-// Saved jobs reference these 15 positions by number.
-export const roles = [
-  'Farmer', 'Teacher', 'Police Officer', 'Doctor', 'Pilot',
-  'Nurse', 'Artist', 'Baker', 'Firefighter', 'Musician',
-  'Chef', 'Babysitter', 'Lawyer', 'Dentist', 'Bus Driver',
+// Keep the numeric role field so saved and in-progress jobs keep their assigned person.
+export const jobNames = [
+  'Tom', 'Eddie', 'Lisa', 'Benny', 'Stacy',
+  'Mia', 'Sam', 'Ava', 'Jack', 'Maya',
+  'Noah', 'Ben', 'Emma', 'Leo', 'Zoe',
 ];
 
 // Maximum total for + and −, or largest factor for × and exact division.
@@ -24,7 +24,7 @@ const int = (x, min, max) => Number.isSafeInteger(x) && x >= min && x <= max;
 export function validJob(job) {
   return !!job && int(job.id, 1, Number.MAX_SAFE_INTEGER) &&
     (job.hot === undefined || typeof job.hot === 'boolean') &&
-    int(job.role, 0, roles.length - 1) && int(job.grade, 0, grades.length - 1) &&
+    int(job.role, 0, jobNames.length - 1) && int(job.grade, 0, grades.length - 1) &&
     int(job.difficulty, 0, 2) && skills.includes(job.mode) &&
     (!groups(job.mode) || !!factors[job.grade]) &&
     int(job.goal, 5, 20) && typeof job.mystery === 'boolean' &&
@@ -120,7 +120,7 @@ export function refreshBoard(board, now = Date.now(), random = Math.random, take
     const tier = Math.min(4, Math.floor((goal - 5) / 5) + difficulty + roll(2));
     const mystery = roll(5) === 0;
     const pack = varied('pack', mystery ? boosterSets : boosterTiers[tier].sets);
-    const role = varied('role', roles.map((_, i) => i));
+    const role = varied('role', jobNames.map((_, i) => i));
     const minutes = !board.serial ? 2 + roll(3) : 4 + roll(17);
     live.push({ id: ++board.serial, role, grade, mode, difficulty, goal,
       pack, mystery, expires: now + minutes * 60000 + roll(60) * 1000 });

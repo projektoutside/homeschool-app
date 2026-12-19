@@ -1,6 +1,5 @@
 import { modes, rules, levelOf, productFor, gymPrizes, boosterTiers } from './catalog.mjs';
-import { escapeText, setById } from './library.mjs';
-import { productArt, prizeArt } from './products.mjs';
+import { packLabel, productArt, prizeArt } from './products.mjs';
 import { icon } from './collectibles.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import {
@@ -345,7 +344,7 @@ export function summonView(s, loot, phase = 'ready') {
 function gymPrize(s, prize) {
   if (!prize) return '';
   const product = productFor(prize.product);
-  const name = escapeText(setById[prize.pack].name);
+  const name = packLabel(prize.pack);
   const stored = s.summons.findIndex(p => p.pack === prize.pack && p.product === prize.product);
   const label = `<span><b>${product.name}</b><small>${name} · ${product.count} packs</small></span>`;
   const content = `<span class="prize-art">${prizeArt(product, prize.pack)}</span>` + label;
