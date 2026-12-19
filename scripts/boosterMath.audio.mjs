@@ -45,7 +45,7 @@ for (const engine of [chromium, firefox]) {
     const send = (type,payload) => p.evaluate(data =>
       document.querySelector('iframe').contentWindow.postMessage(data,location.origin), {type,...payload});
     const mute = muted => send('APP_SOUND_SETTINGS_UPDATE',{payload:{muted}});
-    const play = () => f.locator('[data-piece=bank]').tap();
+    const play = id => f.locator('[data-act="summon/' + id + '"]').tap();
     const skip = () => f.locator('.summon-skip').tap();
     const keep = async () => {
       await f.locator('.summon [value=keep]').tap();
@@ -53,7 +53,7 @@ for (const engine of [chromium, firefox]) {
     };
     const sounds = () => f.evaluate(() => window.played);
     await mute(true);
-    await play();
+    await play('blue');
     await f.locator('.summon-action').waitFor();
     await p.waitForTimeout(1200);
     assert.deepEqual(await sounds(), [], 'silent when muted by the host');
@@ -76,7 +76,8 @@ for (const engine of [chromium, firefox]) {
     });
     const silent = () => f.waitForFunction(() => document.querySelector('#home-track').paused);
     await playing();
-    assert.ok(await track.evaluate(a => a.loop && a.duration > 186 && a.duration < 187));
+    assert.ok(await track.evaluate(a => a.loop && a.currentSrc.endsWith('/audio/tilt-it-to-the-light.mp3') &&
+      a.duration > 135 && a.duration < 136));
     await f.waitForFunction(() => {
       const audio = document.querySelector('#home-track');
       return audio.seekable.length && audio.seekable.end(0) >= audio.duration - .35;
@@ -105,11 +106,52 @@ for (const engine of [chromium, firefox]) {
       await ctx.setOffline(true);
       await f.goto(url.href);
       await f.locator('[data-piece=bank]').waitFor();
-      await f.locator('[data-piece=lamp]').tap();
+      await f.locator('.desk-energy').tap();
+      await f.locator('#dialog [value=close]').tap();
       await playing();
     }
+    // Run a five-question job with real MP3 decoding, including offline playback.
+    await f.evaluate(async () => {
+      const { transaction } = await import('./store.mjs');
+      const { acceptJob } = await import('./progress.mjs');
+      await transaction(s => {
+        const job = s.settings.jobs.offers.find(j => !j.hot);
+        job.goal = 5;
+        if (!acceptJob(s, job.id)) throw Error('Could not start audio test job');
+      });
+    });
+    await f.goto(url.href);
+    await f.locator('.job-chain').waitFor();
+    const solve = async (correct = true) => {
+      await f.locator('.answer:enabled').first().waitFor();
+      const index = await f.evaluate(async correct => {
+        const s = (await (await import('./store.mjs')).transaction()).state;
+        const q = (await import('./math.mjs')).currentQuestion(s.session);
+        return q.options.findIndex(n => (n === q.answer) === correct);
+      }, correct);
+      await f.locator('[data-act="answer/' + index + '"]').tap();
+      await f.locator('#shell[aria-busy=false]').waitFor();
+    };
+    const chainSounds = async () => (await sounds()).filter(key => key.startsWith('chain-'));
+    await solve(false);
+    assert.deepEqual(await chainSounds(), []);
+    await solve();
+    await f.waitForFunction(() => window.played.includes('chain-link.mp3'));
+    await mute(true);
+    await solve();
+    await f.locator('.answer:enabled').first().waitFor();
+    assert.deepEqual(await chainSounds(), ['chain-link.mp3']);
+    await mute(false);
+    await p.waitForTimeout(80);
+    for (let i = 0; i < 3; i++) await solve();
+    await f.waitForFunction(() => window.played.includes('chain-fall.mp3'));
+    assert.deepEqual(await chainSounds(), [
+      'chain-link.mp3', 'chain-link.mp3', 'chain-link.mp3', 'chain-unlock.mp3', 'chain-fall.mp3'
+    ]);
+    await f.locator('#nav [data-act=home]').tap();
+    await playing();
     await f.evaluate(() => { window.played.length = 0; });
-    await play();
+    await play('red');
     await f.locator('.summon.revealed').waitFor({timeout:23000});
     await silent();
     // On a cold start the tap and flight may finish decoding in either order.
@@ -126,6 +168,6 @@ for (const engine of [chromium, firefox]) {
     await f.waitForFunction(() => window.played.includes('card.mp3'));
     for (const id of ['foil','card']) assert.ok((await sounds()).includes(id+'.mp3'));
     assert.deepEqual(errors,[]);
-    console.log(engine.name(), 'summoning, host mute and pause, skip, foil and flip passed', await sounds());
+    console.log(engine.name(), 'menu loop, chain sounds, summoning, host mute and pause, skip, foil and flip passed', await sounds());
   } finally { await b.close(); }
 }

@@ -93,6 +93,7 @@ let state,
   busy = false,
   noticeTimer,
   tearPack,
+  clearJobChain,
   paceTimer,
   advanceTimer,
   hostPaused = false,
@@ -225,6 +226,8 @@ function updateJobs() {
   jobTimer = setTimeout(updateJobs, nextHotChange > 0 ? Math.min(tick, nextHotChange) : tick);
 }
 function draw(releaseLink = false) {
+  clearJobChain?.();
+  clearJobChain = null;
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';
   if (
     (u.page === 'round' && !state.session) ||
@@ -244,7 +247,7 @@ function draw(releaseLink = false) {
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
   if (u.page === 'round' && state.session.job) {
     const { goal, done } = state.session;
-    showChain(main.querySelector('.job-wrapper'), { goal, done, release: releaseLink }, state.settings, asleep);
+    clearJobChain = showChain(main.querySelector('.job-wrapper'), { goal, done, release: releaseLink }, state.settings, asleep, cue);
   }
   const stream = main.querySelector('.card-stream');
   if (stream) bindCollection(stream, state, u);
@@ -505,14 +508,15 @@ async function chooseSet(id) {
 function showReward(reward) {
   const pack = main.querySelector('.job-wrapper');
   const origin = pack?.getBoundingClientRect();
+  const bounds = pack?.parentElement.getBoundingClientRect();
   cleanHelp();
   u.reward = reward;
-  cue('badge');
+  if (reward.style !== 'job') cue('badge');
   route('unlocked');
   if (reward.style === 'job' && origin) {
-    showChain(main.querySelector('.job-wrapper'), {
-      goal: reward.goal, done: reward.goal, release: true, origin, cover: pack.querySelector('.sealed-job'),
-    }, state.settings, asleep);
+    clearJobChain = showChain(main.querySelector('.job-wrapper'), {
+      goal: reward.goal, done: reward.goal, release: true, origin, bounds, cover: pack.querySelector('.sealed-job'),
+    }, state.settings, asleep, cue);
   }
 }
 function cleanHelp() {
@@ -1121,7 +1125,7 @@ async function act(action, button) {
         return { correct, reward: finished ? advance(s) : undefined };
       });
       if (reward) return showReward(reward);
-      cue(correct ? 'correct' : 'retry');
+      if (!correct || !r.job) cue(correct ? 'correct' : 'retry');
       draw(correct);
       (
         main.querySelector(

@@ -183,7 +183,7 @@ Open **Poke Shop → Card Packs** and choose a product. Tap its picture to enlar
 
 When a matching photo is unavailable, `packaging.mjs` builds a desk preview from the room artwork. The shop, Binder and summons share the same product display. Long collections, expanded settings, short screens and zoomed layouts allow contained scrolling so every control stays reachable.
 
-**Breath and Wood** loops on Home and pauses when you leave the desk or summon an item. If playback needs a tap, tap the desk lamp. **Settings → Home music** starts at 28%. Set it to zero to silence the song. The game music and sound effects have separate controls. The service worker caches the local audio files for offline playback.
+**Tilt It to the Light** loops on Home and pauses when you leave the desk or summon an item. If playback needs a tap, tap a desk control. **Settings → Home music** starts at 28%. Set it to zero to silence the song. The game music and sound effects have separate controls. The service worker caches the local audio files for offline playback.
 
 Fredoka SemiBold is used for headings, math problems and key controls. Nunito Sans ExtraBold is used for instructions and smaller labels. Both fonts are cached for offline play. Their licenses are in `public/Games/BoosterMath/fonts/`.
 

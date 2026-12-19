@@ -1,9 +1,9 @@
-/* A single coordinate system keeps the lock centered on every wrapper. */
+/* The display holds the chain. Only the wrapper moves during the reveal. */
 .job-wrapper {
   position: relative;
   display: block;
   flex: none;
-  height: 82%;
+  height: clamp(74%, 91% - 32px, 82%);
   aspect-ratio: .58;
   isolation: isolate;
 }
@@ -15,12 +15,10 @@
 }
 .job-chain {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  height: 156.25%;
-  width: auto;
-  max-width: none;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
   pointer-events: none;
   filter: drop-shadow(0 1.5px 1px #070519da);
 }
@@ -30,12 +28,12 @@
     radial-gradient(ellipse at 50% 22%, #64458870, transparent 60%),
     #0a1025e8;
 }
-#shell .round-art:has(.job-wrapper)::after { bottom: 4%; height: 8%; inset-inline: 20%; }
+#shell .round-art:has(.job-wrapper)::after { bottom: clamp(6%, 16px, 10%); height: 7%; inset-inline: 20%; }
 @media (max-width: 739px) and (orientation: portrait) {
   /* Keep the wrapper still when the two rows of answers turn into feedback. */
   main:has(.job-wrapper) .success:not(:has(+ button)) { min-height: 117px; align-content: center; }
 }
-.job-wrapper .sealed-job b { transform: translateY(-35%); font-size: 65cqw; }
+.job-wrapper .sealed-job b { transform: translateY(-48%); font-size: 60cqw; }
 @media (max-height: 650px) and (orientation: portrait) {
   .round-art:has(.job-wrapper) { max-height: 34dvh; flex-basis: 26dvh; }
 }
@@ -135,14 +133,14 @@
 }
 .job-trophy:active .job-tap { transform: translateY(2px); }
 .job-stage .sealed-job { position: absolute; inset: 0; }
-.job-won .job-chain { z-index: 2; }
+.job-won .job-chain { position: fixed; inset: auto; z-index: 4; }
 .unlocking .job-wrapper {
   animation: pack-lift 1.48s cubic-bezier(.22,.67,.35,1) both,
     pack-hover 3.6s 1.48s ease-in-out infinite;
 }
 .unlocking .job-stage .sealed-job { animation: sleeve-fade 1s ease both; }
 .unlocking .job-rays::before { animation: prize-light 1.45s ease both; }
-.unlocking :is(h1, h2, p, .job-tap, .job-pair), .unlocking .job-stage::after {
+.unlocking > small, .unlocking :is(h1, h2, p, .job-tap, .job-pair), .unlocking .job-stage::after {
   animation: prize-caption .48s .88s ease both;
 }
 #shell.host-paused .unlocking *,
@@ -151,10 +149,10 @@
   animation-play-state: paused !important;
 }
 @keyframes pack-lift {
-  0%, 27% { transform: translate(var(--start-x), var(--start-y)) scale(var(--start-scale)); }
-  58% { transform: translateY(4%) rotate(1deg) scale(.97); }
-  83% { transform: translateY(-5%) rotate(-1.5deg) scale(1.025); }
-  100% { transform: translateY(0); }
+  0%, 27% { transform: perspective(750px) translate3d(var(--start-x), var(--start-y), 0) scale(var(--start-scale)) rotateY(0) rotate(0); }
+  48% { transform: perspective(750px) translate3d(0, 4%, -45px) scale(.97) rotateY(17deg) rotate(2deg); }
+  74% { transform: perspective(750px) translate3d(0, -5%, 58px) scale(1) rotateY(-9deg) rotate(-2deg); }
+  100% { transform: perspective(750px) translate3d(0, 0, 0) scale(1) rotateY(0) rotate(0); }
 }
 @keyframes pack-hover {
   0%, 100% { transform: translateY(0); }

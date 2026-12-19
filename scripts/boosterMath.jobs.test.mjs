@@ -23,6 +23,23 @@ test('job chains lose one loose link per solve and both strands on the last answ
   }
 });
 
+test('the four strands recede from the lock and keep their progress when resized', () => {
+  const saved = chainLinks(20, 7).map(({ arm, row }) => [arm, row]);
+  for (const [width, height] of [[346, 368], [256, 110], [288, 170]]) {
+    const links = chainLinks(20, 7, width, height);
+    assert.deepEqual(links.map(({ arm, row }) => [arm, row]), saved);
+    const corners = new Set();
+    for (let i = 0; i < 4; i++) {
+      const strand = links.filter(link => link.arm === i);
+      const end = strand.at(-1);
+      corners.add([Math.sign(end.x), Math.sign(end.y)].join(','));
+      assert.ok(Math.abs(end.x) > width * .4 && Math.abs(end.y) > height * .38);
+      assert.ok(strand.every((link, j) => !j || link.scale < strand[j - 1].scale));
+    }
+    assert.equal(corners.size, 4);
+  }
+});
+
 function seeded(n) {
   return () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296);
 }

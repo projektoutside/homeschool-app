@@ -1,10 +1,10 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '106';
+const cacheName = prefix + '107';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
-const homeSong = 'audio/breath-and-wood.mp3';
+const homeSong = 'audio/tilt-it-to-the-light.mp3';
 const files = [
   'index.html',
   'run-rules.mjs',
@@ -103,6 +103,9 @@ const files = [
     'land',
     'latch',
     'servo',
+    'chain-link',
+    'chain-unlock',
+    'chain-fall',
     'charge',
     'puff',
     'prize',

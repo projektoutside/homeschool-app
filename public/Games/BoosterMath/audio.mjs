@@ -7,7 +7,13 @@ const summonMix = {
   puff: 1,
   prize: 0.68,
 };
+const chainMix = {
+  'chain-link': 1.6,
+  'chain-unlock': 1.18,
+  'chain-fall': 2,
+};
 const studio = {
+  ...chainMix,
   ...summonMix,
   tap: 0.43,
   foil: 0.89,
@@ -24,6 +30,8 @@ const mix = {
 };
 const host = { muted: false, paused: false, music: 1, sound: 1 };
 const homeTrack = document.getElementById('home-track');
+const AudioEngine = window.AudioContext || window.webkitAudioContext;
+const chainPlayers = new Map();
 let screen = '';
 let settings = { music: 0, homeMusic: 0, sound: 45 };
 let context,
@@ -38,10 +46,13 @@ const buffers = new Map();
 const voices = new Map();
 const quiet = () => document.hidden || host.muted || host.paused;
 
+function soundUrl(id) {
+  const folder = Object.hasOwn(studio, id) ? 'audio/studio/' : 'audio/';
+  return new URL(folder + id + '.mp3', import.meta.url);
+}
 function load(id) {
   if (!buffers.has(id)) {
-    const folder = Object.hasOwn(studio, id) ? 'audio/studio/' : 'audio/';
-    const pending = fetch(new URL(folder + id + '.mp3', import.meta.url))
+    const pending = fetch(soundUrl(id))
       .then((response) => {
         if (!response.ok) throw Error('Missing audio cue');
         return response.arrayBuffer();
@@ -80,7 +91,7 @@ function play(buffer, bus, volume, { loop = false, rate = 1, onEnd }) {
   return { source, gain };
 }
 
-// Stream the full song without keeping three minutes of decoded audio in memory.
+// Stream the full song without keeping the decoded audio in memory.
 // A blocked autoplay request is retried on the next interaction with the desk.
 function updateHomeTrack() {
   if (screen !== 'home' || quiet() || !settings.homeMusic || !host.music) {
@@ -113,9 +124,19 @@ async function updateBed() {
     bed = play(buffer, musicBus, mix.arena, { loop: true });
 }
 
+// Some embedded browsers can play MP3s but have no Web Audio engine.
+function chainVolume(id) {
+  return Math.min(1, chainMix[id] * settings.sound / 100 * host.sound);
+}
 function applyMix() {
   updateHomeTrack();
-  if (!context) return;
+  if (!context) {
+    for (const [id, player] of chainPlayers) {
+      player.volume = chainVolume(id);
+      if (quiet() || !settings.sound || !host.sound) player.pause();
+    }
+    return;
+  }
   const now = context.currentTime;
   const volume = screen === 'home' ? settings.homeMusic : settings.music;
   musicBus.gain.setTargetAtTime(
@@ -131,7 +152,7 @@ function applyMix() {
   updateBed();
 }
 function lifecycle() {
-  if (!context) return updateHomeTrack();
+  if (!context) return applyMix();
   if (quiet()) {
     generation++;
     for (const v of voices.values()) stop(v);
@@ -147,10 +168,10 @@ function lifecycle() {
 
 export function unlock() {
   // A muted tap still provides the gesture needed if the host unmutes mid-summon.
-  if (document.hidden || host.paused || (host.muted && context)) return;
+  if (!AudioEngine || document.hidden || host.paused || (host.muted && context)) return;
   try {
     if (!context) {
-      context = new (window.AudioContext || window.webkitAudioContext)();
+      context = new AudioEngine();
       const limiter = context.createDynamicsCompressor();
       limiter.threshold.value = -7;
       limiter.ratio.value = 5;
@@ -180,6 +201,10 @@ export function configure(value, page) {
   const changed =
     page !== screen || settings.homeMusic !== value.homeMusic ||
     settings.music !== value.music || settings.sound !== value.sound;
+  if (screen !== page) {
+    for (const id of Object.keys(chainMix)) stop(voices.get(id));
+    for (const player of chainPlayers.values()) player.pause();
+  }
   screen = page;
   settings = { music: value.music, homeMusic: value.homeMusic, sound: value.sound };
   if (changed) applyMix();
@@ -195,13 +220,22 @@ export function stopSummonAudio() {
 
 export async function cue(id, { rate = 1, volume = 1 } = {}) {
   if (
-    !context ||
     quiet() ||
     !settings.sound ||
     !host.sound ||
     !Object.hasOwn(mix, id)
   )
     return;
+  if (!context) {
+    if (AudioEngine || !Object.hasOwn(chainMix, id)) return;
+    const player = chainPlayers.get(id) ?? new Audio(soundUrl(id).href);
+    chainPlayers.set(id, player);
+    player.volume = chainVolume(id);
+    player.playbackRate = rate;
+    player.currentTime = 0;
+    player.play().catch(() => {});
+    return;
+  }
   const stamp = generation,
     summonStamp = summonGeneration,
     requested = performance.now();
@@ -209,6 +243,7 @@ export async function cue(id, { rate = 1, volume = 1 } = {}) {
   if (
     !buffer ||
     stamp !== generation ||
+    (Object.hasOwn(chainMix, id) && screen !== (id === 'chain-link' ? 'round' : 'unlocked')) ||
     (summonStamp !== summonGeneration && Object.hasOwn(summonMix, id)) ||
     quiet() ||
     !settings.sound ||

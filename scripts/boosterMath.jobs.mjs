@@ -147,14 +147,24 @@ for (const engine of [chromium, webkit, firefox]) {
       }
     };
     await p.locator('.job-chain').waitFor();
-    const chain = () => p.locator('.job-chain').evaluate(c => c.toDataURL());
+    const chain = () => p.locator('.job-chain').evaluate(c => {
+      const ctx = c.getContext('2d');
+      const frame = c.parentElement;
+      if (!frame.matches('.round-art') || c.clientWidth !== frame.clientWidth ||
+          c.clientHeight !== frame.clientHeight) throw Error('Chain must fill the display');
+      for (const x of [.14, .86]) for (const y of [.14, .86]) {
+        const pixels = ctx.getImageData(c.width*x - 22, c.height*y - 22, 44, 44).data;
+        if (!pixels.some((v,i) => i % 4 === 3 && v > 128)) throw Error('Missing diagonal');
+      }
+      return Number(c.dataset.links);
+    });
     const intact = await chain();
     await solve(false);
     assert.equal(await chain(), intact, 'A miss leaves the chain intact');
     assert.equal((await read()).session.done,0);
     await solve();
     const shorter = await chain();
-    assert.notEqual(shorter, intact);
+    assert.equal(shorter, intact - 1);
     await tap('jobs');
     await checkGrades();
     assert.match(await button('resume').innerText(), /Lisa/);
