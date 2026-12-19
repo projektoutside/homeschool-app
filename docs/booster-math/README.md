@@ -41,7 +41,7 @@ The four desk counters and **My balls** show what you can spend. New players sta
 
 Each board keeps seven to nine live listings, including every grade from K4 through Grade 5. A Hot Job awards two boosters of its listed set and doubles job points for one energy bolt. The bonus survives a reload or the signup deadline once a player has started. Opening the first pack leaves the other in Jobs.
 
-A new Hot Job appears one minute after the previous one expires or is taken. Grades take turns in shuffled order. Active filters still apply to the highlighted note.
+Players have two minutes to sign up for a Hot Job. A new one appears one minute after the previous one expires or is taken. Grades take turns in shuffled order. Active filters still apply to the highlighted note.
 
 ## Poke Shop and desk Luck
 

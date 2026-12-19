@@ -50,7 +50,7 @@ import {
   fresh,
   migrate,
 } from './progress.mjs';
-import { needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
+import { hotJobDelay, needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
 import { jobDetails, jobListings, tickClocks } from './job-view.mjs';
 import { transaction } from './store.mjs';
 import {
@@ -179,7 +179,7 @@ function updateJobs() {
     icon.toggleAttribute('data-hot', active);
     if (active) icon.setAttribute('aria-description', 'Hot job! Double packs and points.');
     else icon.removeAttribute('aria-description');
-    const remaining = (hot?.expires ?? board.nextHot ?? 0) - now;
+    const remaining = hotJobDelay(board, now);
     if (remaining <= 0 && !busy && !dialog.open) run('job-refresh');
     jobTimer = setTimeout(updateJobs, remaining > 0 ? Math.min(remaining, 1200000) : 1000);
     return;
@@ -188,7 +188,9 @@ function updateJobs() {
   tickClocks(main, now);
   if (dialog.open) tickClocks(dialog, now);
   if (!busy && needsJobRefresh(state.settings.jobs, now)) run('job-refresh');
-  jobTimer = setTimeout(updateJobs, 1000 - now % 1000);
+  const nextHotChange = hotJobDelay(state.settings.jobs, now);
+  const tick = 1000 - now % 1000;
+  jobTimer = setTimeout(updateJobs, nextHotChange > 0 ? Math.min(tick, nextHotChange) : tick);
 }
 function draw() {
   if (u.page==='board' && !state.journey.run) u.page=state.journey.last?'finish':'home';

@@ -33,6 +33,7 @@ export function validJob(job) {
 const maxOffers = 9;
 const gradeIds = grades.map((_, i) => i);
 const hotBreak = 60000;
+const hotWindow = 2 * 60000;
 export const jobMultiplier = job => job?.hot ? 2 : 1;
 
 // Continue to load older boards with as few as two offers.
@@ -54,11 +55,19 @@ export function newBoard(now = Date.now(), random = Math.random) {
   return board;
 }
 
+// A saved Hot Job may still have a longer regular listing deadline.
+export function hotJobDelay(board, now) {
+  const hot = board.offers.find(job => job.hot);
+  if (!hot) return (board.nextHot ?? 0) - now;
+  const left = hot.expires - now;
+  return left > hotWindow ? 0 : left;
+}
+
 export function needsJobRefresh(board, now = Date.now()) {
   const { offers } = board;
   return offers.some(job => job.expires <= now) ||
     new Set(offers.map(job => job.grade)).size < grades.length ||
-    (!offers.some(job => job.hot) && now >= (board.nextHot ?? 0));
+    hotJobDelay(board, now) <= 0;
 }
 
 // Give every grade a turn in random order, including across visits and reloads.
@@ -72,6 +81,7 @@ function rotateHotJob(board, previous, now, pick) {
   const grade = pick(gradeIds.filter(id => !skip.includes(id)));
   const job = pick(board.offers.filter(offer => offer.grade === grade));
   job.hot = true;
+  job.expires = now + hotWindow;
   board.hotGrades = freshCycle ? [grade] : [...played, grade];
   delete board.nextHot;
 }
@@ -79,6 +89,7 @@ function rotateHotJob(board, previous, now, pick) {
 export function refreshBoard(board, now = Date.now(), random = Math.random, taken) {
   if (!taken && !needsJobRefresh(board, now)) return;
   const previous = board.offers.find(job => job.hot);
+  if (previous && previous.expires > now + hotWindow) previous.expires = now + hotWindow;
   const covered = new Set();
   let extras = maxOffers - grades.length;
   const live = board.offers.filter(job => {

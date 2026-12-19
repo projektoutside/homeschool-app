@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   fresh, acceptJob, advance, answer, openSummon, valid, migrate, savedJourney,
 } from '../public/Games/BoosterMath/progress.mjs';
-import { newBoard, refreshBoard, validBoard, matchingJobs, problemLimit, skills, grades } from '../public/Games/BoosterMath/jobs.mjs';
+import { newBoard, refreshBoard, validBoard, hotJobDelay, matchingJobs, problemLimit, skills, grades } from '../public/Games/BoosterMath/jobs.mjs';
 import { rules } from '../public/Games/BoosterMath/catalog.mjs';
 import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 import { cardById } from '../public/Games/BoosterMath/library.mjs';
@@ -150,6 +150,28 @@ test('5 through 20 correct answers earn exactly one promised ten-card booster ev
   }
 });
 
+test('the two-minute Hot Job signup window survives reloads and caps older listings', () => {
+  const now = 80000, rng = seeded(637);
+  const board = newBoard(now, rng);
+  const hot = board.offers.find(job => job.hot);
+  assert.equal(hot.expires, now + 120000);
+  const regular = board.offers.filter(job => !job.hot).map(job => job.expires);
+  hot.expires = now + 900000;
+  assert.equal(hotJobDelay(board, now), 0);
+  refreshBoard(board, now, rng);
+  assert.equal(hot.expires, now + 120000);
+  assert.deepEqual(board.offers.filter(job => !job.hot).map(job => job.expires), regular);
+  const restored = structuredClone(board);
+  refreshBoard(restored, now + 119999, rng);
+  assert.equal(hotJobDelay(restored, now + 119999), 1);
+  assert.ok(matchingJobs(restored.offers, {}, now + 119999).some(job => job.hot));
+  assert.ok(!matchingJobs(restored.offers, {}, now + 120000).some(job => job.hot));
+  refreshBoard(restored, now + 120000, rng);
+  assert.ok(!restored.offers.some(job => job.id === hot.id));
+  assert.equal(hotJobDelay(restored, now + 120000), 60000);
+  assert.equal(new Set(restored.offers.map(job => job.grade)).size, grades.length);
+});
+
 test('Hot Jobs take shuffled turns, pause for one minute and survive reloads', () => {
   const rng = seeded(650);
   let now = 1000, board = newBoard(now, rng);
@@ -157,6 +179,7 @@ test('Hot Jobs take shuffled turns, pause for one minute and survive reloads', (
   for (let turn = 0; turn < 21; turn++) {
     const [hot] = board.offers.filter(j => j.hot);
     assert.ok(hot && validBoard(board));
+    assert.equal(hot.expires, now + 120000);
     assert.notEqual(hot.grade, order.at(-1));
     order.push(hot.grade);
     const taken = turn % 2 === 0;
