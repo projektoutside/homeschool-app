@@ -73,7 +73,7 @@ export function fresh() {
       photosOnly: false,
       hints: true,
       haptics: true,
-      autoAdvance: true,
+      autoAdvance: true, // Retained for older save readers. All rounds now advance automatically.
       autoToss: false,
       autoSellTiers: [],
       autoSellCents: 0,

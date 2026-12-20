@@ -177,8 +177,11 @@ for (const engine of [chromium, webkit, firefox]) {
         return q.options.findIndex(value => (value === q.answer) === correct);
       }, correct);
       await tap('answer/' + index);
-      if (correct && (await p.locator('#shell[data-page=round]').count())) {
-        await p.locator('[data-act^="advance/"]').tap();
+      if (correct) {
+        await p.locator('.success').waitFor();
+        assert.match(await p.locator('.success').textContent(),/Correct! The answer is /);
+        assert.equal(await p.locator('[data-act^="advance/"]').count(),0);
+        await p.locator('.success').waitFor({state:'detached'});
         await ready();
       }
     };
@@ -225,7 +228,11 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal((await read()).journey.energy.bolts,9);
     await p.locator('.round-art img').waitFor();
     await check('math');
-    for(let i=1;i<5;i++) await solve();
+    for(let i=1;i<5;i++) {
+      assert.equal(await p.locator('.last-question').count(),Number(i === 4));
+      assert.equal(await p.locator('.last-lock').count(),0,'reduced motion keeps the lock still');
+      await solve();
+    }
     await page('unlocked');
     await p.locator('.job-won img').waitFor();
     assert.equal(await p.locator('.job-chain').count(), 0, 'Reduced motion skips the fall');
@@ -273,8 +280,17 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('confirm');
     await page('round');
     await p.locator('.round-art .sealed-job').waitFor();
+    await p.emulateMedia({reducedMotion:'no-preference'});
     for (let i = 0; i < 5; i++) {
       await p.locator('.answer:enabled').first().waitFor();
+      const lock = p.locator('.last-lock');
+      assert.equal(await lock.count(), Number(i===4));
+      if (i===4) {
+        assert.equal(await lock.evaluate(el=>getComputedStyle(el).animationName),'lock-rattle');
+        const rect=await p.locator('.round-art').boundingBox(), clasp=await lock.boundingBox();
+        assert.ok(Math.abs(rect.x + rect.width/2 - clasp.x - clasp.width/2) < 9);
+        assert.ok(Math.abs(rect.y + rect.height/2 - clasp.y - clasp.height/2) < 9);
+      }
       const s = await read();
       assert.equal(s.session.done, i);
       const q = await p.evaluate(async session => (await import('./math.mjs')).currentQuestion(session), s.session);
@@ -282,6 +298,8 @@ for (const engine of [chromium, webkit, firefox]) {
     }
     await page('unlocked');
     assert.match(await p.locator('.job-won h1').innerText(), /Stellar Crown/);
+    await p.locator('.job-won .job-chain').waitFor({state:'detached'});
+    await p.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await color(p.locator('.job-won h1 .pack-name')), 'rgb(98, 188, 255)');
     await tap('job-pack');
     await p.locator('#dialog [value=close]').tap();

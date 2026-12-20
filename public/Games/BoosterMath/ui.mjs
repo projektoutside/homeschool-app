@@ -416,7 +416,10 @@ function roundSetup(s) {
     '</div>'
   );
 }
-function round(s) {
+export function correctMessage(answer) {
+  return `<div class="panel success" role="status"><b>Correct!</b> <span>The answer is <strong>${answer}</strong></span></div>`;
+}
+function round(s, u) {
   const r = s.session,
     q = currentQuestion(r),
     left = r.job && mistakeLimit(r.job) - r.jobMistakes,
@@ -424,20 +427,23 @@ function round(s) {
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
   const help = s.settings.hints || retry ? btn('Hint', 'hint', 'link', 'aria-haspopup="dialog"') : '';
-  const tools = ok
-    ? s.settings.autoAdvance ? '' : btn(r.done === r.goal ? (r.job ? 'Finish job' : 'Finish round') : 'Next question', 'advance/' + q.seed, 'gold wide')
-    : help + guideButton(q.kind, guideNumbers(q), q.id);
+  const tools = ok ? (u.roundMilestone || '') : help + guideButton(q.kind, guideNumbers(q), q.id);
+  const last = r.job && !ok && r.goal - r.done === 1;
+  const equation = q.expression.includes('?') || q.kind === 'missing' ? q.expression : q.expression + ' = ?';
+  const prompt = ok && !(q.kind === 'fraction' && r.depth === 0)
+    ? equation.replace(/[?□]/, q.answer) : equation;
   // A shaded fraction needs a visible prompt even with the optional guide off.
   const shaded = q.kind === 'fraction' && r.depth === 0
     ? '<div class="fraction-prompt" role="img" aria-label="' + q.model[0] + ' of ' + q.model[1] + ' equal parts shaded">' +
       Array.from({length:q.model[1]}, (_, i) => '<i class="' + (i < q.model[0] ? 'lit' : '') + '"></i>').join('') + '</div>'
     : '';
   return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? gradeBadge(r.job.grade) : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${shaded || (r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set))}</div>
-    <section class="equation"><small role="status">${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
+    <div class="round-art scene-art" data-series="${set.id}">${shaded || (r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set))}
+      ${last ? '<span class="last-question" role="status">Last question!</span>' : ''}</div>
+    <section class="equation"><small role="status">${ok ? '+' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${prompt}</h1></section>
     ${
       ok
-        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>`
+        ? correctMessage(q.answer)
         : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>`
     }
     <div class="duo round-tools">${tools}</div>`;
@@ -1247,7 +1253,7 @@ function settings(s) {
         ['light', 'Light'],
       ],
       t.quality,
-    )}${check('Holographic lighting', 'holo', t.holo)}${check('Vibration', 'haptics', t.haptics)}${check('Show hint button', 'hints', t.hints) + check('Automatically move to the next question', 'autoAdvance', t.autoAdvance)}${check('High contrast', 'contrast', t.contrast)}</div><div class="duo">${btn('Export save', 'export')}${btn('Import save', 'import')}</div>` +
+    )}${check('Holographic lighting', 'holo', t.holo)}${check('Vibration', 'haptics', t.haptics)}${check('Show hint button', 'hints', t.hints)}${check('High contrast', 'contrast', t.contrast)}</div><div class="duo">${btn('Export save', 'export')}${btn('Import save', 'import')}</div>` +
     (() => {
       const status = catalogStatus();
       return `<div class="tcgdex-panel"><small class="tcgdex-status" data-tcgdex-status>TCGdex catalog · ${status.detailsCount.toLocaleString('en-US')} cards synced · ${status.imageCount.toLocaleString('en-US')} official images${status.syncedAt ? ' · ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</small>${btn('Check TCGdex updates', 'tcgdex-sync', 'link')}</div>`;
@@ -1274,7 +1280,7 @@ export function screen(s, u) {
     case 'product':
       return productDetail(s, u.product);
     case 'round':
-      return round(s);
+      return round(s, u);
     case 'unlocked':
       return unlocked(s, u);
     case 'reveal':

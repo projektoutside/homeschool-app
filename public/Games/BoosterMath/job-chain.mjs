@@ -235,6 +235,21 @@ function sparks(ctx, t, count) {
   ctx.restore();
 }
 
+function paintLock(ctx, size, opening) {
+  ctx.save();
+  ctx.scale(size, size);
+  ctx.save();
+  ctx.fillStyle = 'rgba(3, 4, 18, .43)';
+  ctx.shadowColor = '#050519';
+  ctx.shadowBlur = 8 * size;
+  ctx.beginPath();
+  ctx.roundRect(-23, 12, 62, 54, 9);
+  ctx.fill();
+  ctx.restore();
+  lock(ctx, opening);
+  ctx.restore();
+}
+
 function paint(ctx, frame, links, ms, final) {
   const {width, height, x, y, unit} = frame;
   const {gutter, canvasHeight} = frame;
@@ -315,17 +330,7 @@ function paint(ctx, frame, links, ms, final) {
   const travel = canvasHeight - height / 2 + 120 * unit;
   ctx.translate(-30 * unit * falling, travel * falling ** 2 - 53 * unit * falling);
   ctx.rotate(.07 * shake - 2.8 * falling);
-  const size = unit * (.53 + .26 * forward);
-  ctx.scale(size, size);
-  ctx.save();
-  ctx.fillStyle = 'rgba(3, 4, 18, .43)';
-  ctx.shadowColor = '#050519';
-  ctx.shadowBlur = 8 * size;
-  ctx.beginPath();
-  ctx.roundRect(-23, 12, 62, 54, 9);
-  ctx.fill();
-  ctx.restore();
-  lock(ctx, final ? pop : 0);
+  if (!frame.separateLock) paintLock(ctx, unit * (.53 + .26 * forward), final ? pop : 0);
   ctx.restore();
   if (ms) {
     ctx.save();
@@ -341,9 +346,9 @@ function paint(ctx, frame, links, ms, final) {
 // Draw from saved progress. Only a newly accepted answer starts sound and motion.
 export function showChain(wrapper, {goal, done, release, origin, bounds, cover}, settings, paused, cue) {
   const final = done === goal;
-  const motion = settings.quality !== 'light' && settings.motion !== 'reduced' &&
+  const motion = settings.motion !== 'reduced' &&
     (settings.motion !== 'system' || !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const animate = release && motion;
+  const animate = release && motion && settings.quality !== 'light';
   if (release) cue(final ? 'chain-unlock' : 'chain-link');
   if (final && !animate) {
     const timer = setTimeout(() => {
@@ -376,6 +381,21 @@ export function showChain(wrapper, {goal, done, release, origin, bounds, cover},
     trophy.append(canvas);
   } else wrapper.parentElement.append(canvas);
 
+  // Animate just the clasp. The pack, steel links and answer targets stay still.
+  let clasp;
+  if (!final && motion && wrapper.parentElement.querySelector('.last-question')) {
+    const layer = document.createElement('canvas');
+    layer.width = layer.height = 160;
+    const pen = layer.getContext('2d');
+    if (pen) {
+      clasp = layer;
+      clasp.className = 'last-lock';
+      clasp.setAttribute('aria-hidden', 'true');
+      pen.translate(80,80);
+      paintLock(pen,1,0);
+      wrapper.parentElement.append(clasp);
+    }
+  }
   let frame, links, observer, request, last;
   let active = animate, elapsed = 0;
   function resize() {
@@ -389,7 +409,8 @@ export function showChain(wrapper, {goal, done, release, origin, bounds, cover},
     canvas.height = clientHeight * resolution;
     ctx.scale(resolution, resolution);
     ctx.translate(clientWidth / 2, height / 2);
-    frame = {width, height, gutter, canvasHeight: clientHeight, ...frameSize(width, height)};
+    frame = {width, height, gutter, canvasHeight: clientHeight, separateLock: !!clasp, ...frameSize(width, height)};
+    if (clasp) clasp.style.width = 92 * frame.unit + 'px';
     links = chainLinks(goal, active ? done - 1 : done, width, height);
     canvas.dataset.links = links.length;
     paint(ctx, frame, links, elapsed, final);
@@ -406,7 +427,8 @@ export function showChain(wrapper, {goal, done, release, origin, bounds, cover},
       last = undefined;
     } else {
       const before = elapsed;
-      if (last !== undefined) elapsed += Math.min(80, now - last);
+      // Finish the single link drop before the next question. Preserve the longer prize reveal.
+      if (last !== undefined) elapsed += Math.min(80, now - last) * (final ? 1 : 1.45);
       last = now;
       if (final && before < 260 && elapsed >= 260) cue('chain-fall');
       if (elapsed >= (final ? 1140 : 900)) {

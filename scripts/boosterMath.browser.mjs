@@ -158,8 +158,7 @@ async function mainJourney() {
     await p.locator('#dialog [value=close]').click();
     await click(p, 'home');
     await click(p, 'settings');
-    assert.equal(await p.locator('[data-field=autoAdvance]').isChecked(), true);
-    await p.locator('[data-field=autoAdvance]').uncheck();
+    assert.equal(await p.locator('[data-field=autoAdvance]').count(), 0);
     await click(p, 'home');
     await click(p, 'play');
     await click(p, 'subject/math');
@@ -172,11 +171,8 @@ async function mainJourney() {
     await capture(p, '09-success');
     await p.reload();
     await pageIs(p, 'round');
-    assert.ok((await text(p, '.success')).includes('correct'));
-    await p.locator('[data-act^="advance/"]').click();
-    await click(p, 'home');
-    await click(p, 'settings');
-    await p.locator('[data-field=autoAdvance]').check();
+    await p.locator('.answers').waitFor();
+    assert.equal(await p.locator('[data-act^="advance/"]').count(), 0);
     await click(p, 'home');
     assert.ok(Number(await text(p, '.desk-points b')) > 0, 'correct answer adds points');
     await click(p, 'play');

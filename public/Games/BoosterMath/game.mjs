@@ -78,6 +78,7 @@ import {
   bulkSummary,
   autoSellOptions,
   fullInspect,
+  correctMessage,
 } from './ui.mjs';
 import { bindPageGestures, turnPage, animatePlacement } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
@@ -183,12 +184,12 @@ function route(page) {
 function resume() {
   route(state.reveal ? 'reveal' : state.session ? 'round' : state.journey.run ? 'board' : 'home');
 }
+const feedbackMs = 720;
 function scheduleAdvance() {
   clearTimeout(advanceTimer);
   const r = state?.session;
   if (
     u.page !== 'round' ||
-    !state.settings.autoAdvance ||
     r?.feedback !== 'correct' ||
     hostPaused ||
     document.hidden ||
@@ -198,7 +199,7 @@ function scheduleAdvance() {
   advanceTimer = setTimeout(() => {
     if (busy) scheduleAdvance();
     else run('advance/' + r.seed);
-  }, 1250);
+  }, feedbackMs);
 }
 let jobTimer;
 function updateJobs() {
@@ -333,13 +334,17 @@ async function persist(edit) {
   if (u.page === 'board') return r.result;
   // The round already plays answer or chain feedback. Keep milestones visual here.
   const announce = u.page !== 'round';
+  let milestone;
   if (levelOf(state.journey.lifetimePoints) > oldLevel) {
     if (announce) cue('level');
-    notify('Level ' + levelOf(state.journey.lifetimePoints) + ' reached!');
+    milestone = 'Level ' + levelOf(state.journey.lifetimePoints) + ' reached!';
   } else if (state.badges.length > oldBadge) {
     if (announce) cue('badge');
-    notify('Achievement earned · +' + (state.badges.length - oldBadge) * rules.badgePoints + ' points');
+    milestone = 'Achievement earned · +' + (state.badges.length - oldBadge) * rules.badgePoints + ' points';
   }
+  // Use the empty tool row during feedback so the grade and progress stay visible.
+  if (u.page === 'round' && state.session?.feedback === 'correct') u.roundMilestone = milestone;
+  else if (milestone) notify(milestone);
   return r.result;
 }
 channel?.addEventListener('message', () => {
@@ -528,7 +533,7 @@ async function chooseSet(id) {
   resetAlbum();
   draw();
 }
-function showReward(reward) {
+function showReward(reward, finalAnswer) {
   const pack = main.querySelector('.job-wrapper');
   const origin = pack?.getBoundingClientRect();
   const bounds = pack?.parentElement.getBoundingClientRect();
@@ -536,6 +541,13 @@ function showReward(reward) {
   u.reward = reward;
   if (reward.style !== 'job') cue('badge');
   route('unlocked');
+  if (finalAnswer !== undefined) {
+    // The prize is already saved. Confirm the answer while the chains fall.
+    const win = main.querySelector('.job-won');
+    win.insertAdjacentHTML('beforeend', correctMessage(finalAnswer));
+    const message = win.querySelector('.success');
+    setTimeout(() => message.remove(), feedbackMs);
+  }
   if (reward.style === 'job' && origin) {
     clearJobChain = showChain(main.querySelector('.job-wrapper'), {
       goal: reward.goal, done: reward.goal, release: true, origin, bounds, cover: pack.querySelector('.sealed-job'),
@@ -1202,7 +1214,7 @@ async function act(action, button) {
         const finished = correct && s.session.job && s.session.done === s.session.goal;
         return { correct, reward: finished ? advance(s) : undefined };
       });
-      if (reward) return showReward(reward);
+      if (reward) return showReward(reward, q.answer);
       if (failed) {
         cleanHelp();
         await act('jobs');
@@ -1213,11 +1225,7 @@ async function act(action, button) {
       if (correct) cleanHelp();
       if (!correct || !r.job) cue(correct ? 'correct' : 'retry');
       draw(correct);
-      (
-        main.querySelector(
-          correct ? '[data-act^="advance/"]' : '.answer:enabled',
-        ) || main
-      ).focus({ preventScroll: true });
+      (main.querySelector('.answer:enabled') || main).focus({ preventScroll: true });
       break;
     }
     case 'advance': {

@@ -114,7 +114,8 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await placement(),startBox,'keep the reward still during feedback');
     assert.equal(await p.locator('.visual-guide').count(),0);
     assert.equal((await read()).session.done,1);
-    await p.locator('[data-act^="advance/"]').tap();
+    assert.match(await p.locator('.success').textContent(), /Correct! The answer is 4/);
+    assert.equal(await p.locator('[data-act^="advance/"]').count(),0);
     await p.locator('.answers').waitFor();
     assert.equal(await p.locator('.visual-guide').count(),0);
     assert.deepEqual(await placement(),startBox,'keep the same slots on the next question');
@@ -180,7 +181,6 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await chain.isVisible(),true);
       assert.equal(await guide.count(),0);
       assert.equal((await read()).session.done,1);
-      await p.locator('[data-act^="advance/"]').tap();
       await guide.waitFor();
       assert.equal(await p.locator('.visual-guide').count(),0);
     }
