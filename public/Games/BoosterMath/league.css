@@ -18,12 +18,14 @@
   background:radial-gradient(ellipse at center 18%,#8a5ef386,transparent 39%),linear-gradient(155deg,transparent 20%,#131736ad)}
 #league .league-mark {width:128px;filter:drop-shadow(0 0 14px #ffb7177a) drop-shadow(0 6px 3px #080733);transform:rotate(-6deg)}
 #league .league-form p {font-size:15px;line-height:1.35;color:#f0edff}
-#league .league-preview {width:100%;padding:8px 10px;display:flex;align-items:center;border-radius:17px;background:linear-gradient(170deg,#141729,#242144);border:1px solid #ffd478;box-shadow:inset 0 4px 14px #05021896,0 0 17px #fdd65814}
-#league .league-preview strong {flex:1;font:650 clamp(21px,6vw,30px)/1.1 var(--display);color:var(--gold)}
-#league .league-preview button {border-radius:50%;width:42px;font-size:24px;background:linear-gradient(#4169cb,#21367c);border-color:#93cbff}
-#league .league-words {width:100%;display:grid;grid-template-columns:1fr 1fr .73fr;gap:7px}
-#league .league-words label {min-width:0;text-align:left;color:var(--frost);font-size:12px}
-#league .league-words select {width:100%;color:white;font-size:16px;background:#131633;border:1px solid var(--stroke);padding:8px 4px;border-radius:10px;margin-top:5px;min-height:42px}
+#league .league-nickname {display:grid;gap:6px;width:100%;min-width:0;color:var(--gold)}
+#league .league-nickname span {display:flex;justify-content:space-between;align-items:center}
+#league .league-nickname input {width:100%;min-width:0;padding:12px 8px;border-radius:14px;background:#141731;border:1px solid #ffd478;box-shadow:inset 0 4px 14px #05021896;color:#fff;font:650 21px/1.2 var(--display);text-align:center}
+#league .league-nickname input::placeholder {color:#b1bad6}
+#league .league-nickname input:focus {outline:3px solid #77d7ff;outline-offset:1px}
+#league .ls-profile button {flex-shrink:0;color:var(--gold);min-width:36px;width:36px;height:36px;min-height:36px;border-radius:10px}
+#league .ls-profile strong, #league header h1 {overflow-wrap:anywhere;white-space:normal}
+@media(max-height:540px){#league .league-mark {width:64px} #league .league-form {gap:8px;padding:12px}}
 #league .league-form .league-hint {font-size:13px;line-height:1.45;color:#cfdcf7}
 #league .league-form [role=status] {color:var(--gold);font-size:14px}
 #league .league-form [role=status]:empty {display:none}

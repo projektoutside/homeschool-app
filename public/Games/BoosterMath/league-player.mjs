@@ -1,5 +1,5 @@
 import { accountScope, request, signedIn } from './league-connection.mjs';
-import { validName, firstWords, lastWords, nickname, propKeys, wallKeys, publicPlayer } from './league-rules.mjs';
+import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer } from './league-rules.mjs';
 import { cardById } from './library.mjs';
 import { loadMarket, availablePrices, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate } from './progress.mjs';
@@ -11,8 +11,6 @@ const profile=()=>{
   try {return JSON.parse(localStorage.getItem(key)||'null')} catch {return null}
 };
 const accountSave=state=>signedIn?{...state,name:'Player'}:undefined;
-const random=n=>Math.floor(Math.random()*n);
-const roll=()=>({first:random(firstWords.length),last:random(lastWords.length),tag:0});
 export const isCard=id=>typeof id==='string' && Object.hasOwn(cardById,id);
 function wall(){
   let id;
@@ -38,46 +36,49 @@ function lockScreen(dialog) {
   dialog.className='league-gate';
   dialog.oncancel=event=>event.preventDefault();
 }
-function pickName(dialog, onPick, taken=false, previous=null) {
-  const options=words=>words.map((text,i)=>'<option value="'+i+'">'+text+'</option>').join('');
+function pickName(dialog, onPick, taken=false, previous=null, edit=null) {
   lockScreen(dialog);
   dialog.innerHTML=`<form class="league-form">
     <img class="league-mark" src="art/cup.svg" alt="">
-    <h1 id="league-title">Pick your name</h1>
-    <p>Mix two words for your leaderboard name.</p>
-    <div class="league-preview"><strong></strong><button type="button" aria-label="Shuffle nickname">⤨</button></div>
-    <div class="league-words">
-      <label>First word<select name="first">${options(firstWords)}</select></label>
-      <label>Second word<select name="last">${options(lastWords)}</select></label>
-      <label>Number<select name="tag">${options(['–',...Array.from({length:99},(_,i)=>i+1)])}</select></label>
-    </div>
+    <h1 id="league-title">${edit?'Edit your name':'Pick your name'}</h1>
+    <p>Choose a fun nickname. Keep your full name and contact details private.</p>
+    <label class="league-nickname"><span>Leaderboard name <small></small></span>
+      <input name="alias" type="text" placeholder="Type a nickname" autocomplete="off" autocorrect="off"
+        spellcheck="false" maxlength="20" required dir="auto" enterkeyhint="done" aria-describedby="name-error">
+    </label>
     ${previous?'<label class="league-copy"><input type="checkbox"> Copy my game from this device<br><small>'+Object.keys(previous.owned).length+' cards · '+previous.journey.points+' points · Keeps the original here</small></label>':''}
     <p class="league-hint">Other players can see your name, scores, trophy, desk and saved Binder cards. Personal photos stay private.</p>
-    <div role="status">${taken?'Name taken. Try another one!':''}</div>
-    <button class="league-go" type="submit">Let’s play <span>›</span></button>
+    <div id="name-error" role="status">${taken?'Name taken. Try another one!':''}</div>
+    <button class="league-go" type="submit">${edit?'Save name':'Let’s play ›'}</button>
+    ${edit?'<button type="button">Cancel</button>':''}
     <small>${signedIn?'Saves to your XiO account':'Guest · Saves on this device'}</small>
   </form>`;
   const form=dialog.querySelector('form'), status=form.querySelector('[role=status]');
-  const choose=()=>Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,Number(v)]));
-  const preview=()=>form.querySelector('strong').textContent=nickname(choose());
-  function shuffle(){
-    const name=roll();
-    for(const k in name)form.elements[k].value=String(name[k]);
-    preview();
+  const input=form.elements.alias;
+  if(edit){
+    input.value=edit.name;
+    form.querySelector('[type=button]').onclick=edit.back;
+    dialog.oncancel=e=>{e.preventDefault();if(form.ariaBusy!=='true')edit.back()};
   }
-  shuffle();
-  form.onchange=preview;
-  form.querySelector('[type=button]').onclick=shuffle;
+  const counter=form.querySelector('.league-nickname small');
+  counter.textContent=input.value.length+'/20';
+  input.oninput=()=>{counter.textContent=input.value.length+'/20';status.textContent=''};
   form.onsubmit=async event=>{
     event.preventDefault();
     if(form.ariaBusy==='true')return;
+    const name={alias:cleanAlias(input.value)};
+    if(!validAlias(name.alias)){
+      status.textContent='Use a short nickname without links or contact details.';
+      input.focus();
+      return;
+    }
     form.ariaBusy='true';
-    const name=choose();
     for(const field of form.elements)field.disabled=true;
     status.textContent='Saving…';
     try { await onPick(name,form.querySelector('[type=checkbox]')?.checked); }
     catch(e) {
-      status.textContent=e.message==='taken'?'That name is taken. Try a number!':'Couldn’t save. Check your connection and try again.';
+      status.textContent=e.message==='taken'?'That name is taken. Try a different one!'
+        :e.message==='conflict'?'Your game changed. Reopen it and try again.':'Could not save. Check your connection and try again.';
     }finally{
       form.ariaBusy='false';
       for(const field of form.elements)field.disabled=false;
@@ -103,7 +104,7 @@ export async function connectPlayer(dialog,getState,notify) {
   if(signedIn){
     const remote=await request('/me');
     if(remote.version){
-      const {first,last,tag,wall}=remote.player;
+      const {first,last,tag,alias,wall}=remote.player;
       latest=JSON.stringify(remote.player);
       lastVersion=me?.revision??-1;
       const local=await transaction();
@@ -113,7 +114,7 @@ export async function connectPlayer(dialog,getState,notify) {
         const data=await transaction(s=>Object.assign(s,restored,{revision:s.revision}),local.state.revision);
         if(data.conflict)throw Error('Conflict');
         localStorage.setItem(saveKey('layout'),JSON.stringify({wall}));
-        me={first,last,tag,id:remote.id,version:remote.version,revision:data.state.revision};
+        me={...(alias?{alias}:{first,last,tag}),id:remote.id,version:remote.version,revision:data.state.revision};
         lastVersion=me.revision;
         save();
       }
@@ -197,5 +198,21 @@ export async function connectPlayer(dialog,getState,notify) {
   marketUpdates.addEventListener('change',()=>schedule(600));
   addEventListener('pagehide',()=>{if(dirty)void flush()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden && dirty)void flush()});
-  return {schedule, get id(){return me.id},get name(){return nickname(me)}};
+  function rename(back){
+    if(blocked)return;
+    pickName(dialog,async name=>{
+      if(running)throw Error('busy');
+      running=true;
+      try{
+        const state=getState();
+        const player=snapshot(state,name);
+        const body=JSON.stringify({version:me.version,player,rename:true,progress:accountSave(state)});
+        const result=await request('/me',{method:'POST',body,guest:me.guest});
+        me={...name,...result,guest:me.guest,revision:state.revision};
+        save();latest=JSON.stringify(player);lastVersion=state.revision;
+        back();
+      }finally{running=false;if(dirty && !timer)schedule()}
+    },false,null,{name:nickname(me),back});
+  }
+  return {schedule, rename, get id(){return me.id},get name(){return nickname(me)}};
 }

@@ -108,15 +108,15 @@ export class League extends DurableObject {
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))
       return json({error:'invalid'},400);
     if((row?.version??0)!==payload.version)return json({error:'conflict'},409);
-    const name=nickname(player);
-    if(row && name!==row.name)return json({error:'locked'},400);
-    if(!row && this.sql.exec('SELECT 1 FROM players WHERE name=?',name).toArray().length)
+    const name=nickname(player).toLowerCase();
+    if(row && name!==row.name.toLowerCase() && payload.rename!==true)return json({error:'locked'},400);
+    if(this.sql.exec('SELECT 1 FROM players WHERE name=? COLLATE NOCASE AND id<>?',name,row?.id??'').toArray().length)
       return json({error:'taken'},409);
     const publicId=row?.id??crypto.randomUUID().replaceAll('-','');
     const details=JSON.stringify(player);
     const progress=account?JSON.stringify(payload.progress):null;
     const version=payload.version+1;
-    this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
+    this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
       publicId,owner,name,JSON.stringify(summaryOf(player)),details,progress,version);
     if(row?.details!==details) {
       for(const socket of this.ctx.getWebSockets()) {

@@ -33,8 +33,8 @@ async function award(p,n){
 async function join(p){
   const dialog=p.locator('.league-form');
   await dialog.waitFor();
-  await dialog.locator('[name=tag]').selectOption(String(1+Math.floor(Math.random()*99)));
-  const name=await dialog.locator('strong').innerText();
+  const name='Test-'+Math.random().toString(36).slice(2,7);
+  await dialog.locator('[name=alias]').fill(name);
   await dialog.locator('[type=submit]').click();
   await p.waitForSelector('collector-desk');
   return name;
@@ -78,11 +78,16 @@ for(const engine of [chromium,webkit]){
    await a.goto(url); await a.waitForSelector('.league-form');await a.keyboard.press('Escape');
    assert.equal(await a.locator('#league[open]').count(),1);
    const name=await join(a);
+   await a.click('[data-act=league]');
+   await a.click('[data-l=rename]');
+   await a.locator('.league-nickname input').fill('Sky '+name);
+   await a.click('#league [type=submit]');
+   await a.locator('.ls-me').filter({hasText:'Sky '+name}).waitFor();
    await a.reload();await a.waitForSelector('collector-desk');
    await p.goto(url);await join(p);
    const original=await stats(p);
    await p.click('[data-act=league]');await p.waitForSelector('.ls-live.online');
-   const row=p.locator('.league-row').filter({hasText:name});
+   const row=p.locator('.league-row').filter({hasText:'Sky '+name});
    await row.waitFor();
    await award(a,391);
    await row.locator('.ls-points').filter({hasText:'391'}).waitFor();

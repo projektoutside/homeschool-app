@@ -9,7 +9,7 @@ import { portrait } from './companion.mjs';
 import { trophyCase } from './trophy-case.mjs';
 
 const columns=[['cash','Cash'],['value','Cards'],['points','Points']];
-const icons={back:'M15 5l-7 7 7 7',find:'M18 10A8 8 0 1 1 2 10a8 8 0 1 1 16 0M16 16l6 6',clear:'M5 5l14 14M5 19L19 5'};
+const icons={rename:'M4 16L16 4l4 4L8 20l-5 1zM13 7l4 4',back:'M15 5l-7 7 7 7',find:'M18 10A8 8 0 1 1 2 10a8 8 0 1 1 16 0M16 16l6 6',clear:'M5 5l14 14M5 19L19 5'};
 const tool=(action,label)=>`<button class="league-square" data-l="${action}" aria-label="${label}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[action]}"/></svg></button>`;
 const header=(title,note)=>`<header>${tool('back','Back')}<div><small>${note}</small><h1 id="league-title">${title}</h1></div></header>`;
 const count=n=>n.toLocaleString('en-US');
@@ -69,7 +69,7 @@ function board(){
       ${tool('find','Find a player')}
     </header>
     <div class="ls-search" hidden><input type="search" maxlength="24" aria-label="Find a nickname" placeholder="Find a nickname">${tool('clear','Close search')}</div>
-    <div class="ls-profile"><span>You</span><strong class="ls-me"></strong><small>Tap a card to visit</small></div>
+    <div class="ls-profile"><span>You</span><strong class="ls-me"></strong>${tool('rename','Edit nickname')}<small>Tap a card to visit</small></div>
     <div class="league-columns"><span>#</span><span>Player</span>
       ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
     </div>
@@ -205,6 +205,7 @@ export function openLeague(dialog,me) {
     const b=e.target.closest('[data-l]');if(!b||b.disabled)return;
     switch(b.dataset.l){
       case 'back':leave();break;
+      case 'rename':me.rename(()=>openLeague(dialog,me));break;
       case 'find':el('.ls-search').hidden=false;el('input').focus();break;
       case 'clear':query='';el('input').value='';el('.ls-search').hidden=true;rows();el('[data-l=find]').focus();break;
       case 'sort':direction=b.dataset.sort===sort?-direction:-1;sort=b.dataset.sort;el('.league-list').scrollTop=0;rows();break;
@@ -216,7 +217,7 @@ export function openLeague(dialog,me) {
       case 'inspect':card=person.slots[Number(b.dataset.i)];view='card';render();break;
     }
   };
-  render();dialog.showModal();refresh();connect();
+  render();if(!dialog.open)dialog.showModal();refresh();connect();
   document.addEventListener('visibilitychange',resume);
   poll=setInterval(()=>{if(!closed && !document.hidden && !connected){refresh();if(view!=='board')loadDesk(person.id,true)}},15000);
 }

@@ -8,7 +8,7 @@ On first registration, a player can choose to copy existing progress from this d
 
 ## Public data
 
-Nicknames are fixed words and an optional number. The board lists everyone registered, including offline players. Opening a desk reveals only its catalog trophy, preset wall, visible props, totals and saved Binder slots. The game sends no private progress for guests. Never put account credentials into a game export or a URL.
+Players can type or edit a public nickname of up to 20 characters. The service still reads older preset names. Basic checks block obvious links and long numbers, but cannot identify every real name or inappropriate nickname. The board lists everyone registered, including offline players. Opening a desk reveals only its catalog trophy, preset wall, visible props, totals and saved Binder slots. The game sends no private progress for guests. Never put account credentials into a game export or a URL.
 
 The board receives change notices over a WebSocket and refreshes by polling during reconnection. The Worker limits writes and checks ownership, versions and public fields. Points, prices and collections originate in local gameplay, so these rankings are for fun. Do not award real prizes from them.
 

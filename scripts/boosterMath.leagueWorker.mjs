@@ -46,6 +46,14 @@ else try {
   assert.equal((await api('/player/'+saved.id,b,entry)).code,404);
   assert.equal((await api('/player/'+saved.id)).player,undefined);
   assert.deepEqual((await api('/player/'+saved.id)).slots,player.slots);
+  for (const alias of ['','   ','123456789','<b>name</b>','a@b.com','hi\u202eabc','two  spaces','A'.repeat(21)]) {
+    assert.equal((await api('/me',b,{version:0,player:{...player,alias}})).code,400);
+  }
+  const updated=await api('/me',a,{version:1,rename:true,player:{...player,alias:'Sky Dragon'}});
+  assert.equal(updated.id,saved.id);
+  assert.equal((await api('/player/'+saved.id)).alias,'Sky Dragon');
+  assert.equal((await api('/me',b,{version:0,player:{...player,alias:'sky drAGON'}})).error,'taken');
+  assert.equal((await api('/me',b,{version:0,player:{...player,alias:'Nia_星'}})).code,200);
   const session=user=>api('/session','Bearer '+user,{}, {apikey:'sb_publishable_test'});
   assert.equal((await session('nope')).code,401);
   const login=await session('tester1');
