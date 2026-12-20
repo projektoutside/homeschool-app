@@ -268,7 +268,7 @@ function board(s, u) {
   const status = old
     ? q.ok
       ? `${q.label || 'Great work!'} +${q.points}${q.extra ? ' · +' + q.extra + 's' : ''}`
-      : `Good try! ${q.expression} = ${q.answer}`
+      : "Good try! Keep going."
     : stage && !score.count && r.gymScoring === 2 ? 'Pick the answer · ' + stage.base + ' points'
     : comboPrompt(score, combo);
   return page(

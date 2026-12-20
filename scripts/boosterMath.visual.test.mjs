@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { question } from '../public/Games/BoosterMath/math.mjs';
-import { guideNumbers, makeGuide, lessonFrame } from '../public/Games/BoosterMath/visual-guide.mjs';
+import { question, fraction } from '../public/Games/BoosterMath/math.mjs';
+import { guideNumbers, makeGuide, lessonFrame as renderFrame } from '../public/Games/BoosterMath/visual-guide.mjs';
+
+function lessonFrame(plan) {
+  const frame = renderFrame(plan);
+  assert.equal(frame.art.replace(/<[^>]*>/g, '').trim(), '');
+  assert.doesNotMatch(frame.art, /(?:aria-label|title)="[^"]*[0-9]/);
+  assert.doesNotMatch(frame.action, /[0-9=]/);
+  for (const key of ['caption','instruction','count']) assert.equal(frame[key], undefined);
+  return frame;
+}
 
 test('every multiplication table and its inverse show the same equal groups', () => {
   for (let groups=1; groups<=20; groups++) {
@@ -11,13 +20,13 @@ test('every multiplication table and its inverse show the same equal groups', ()
       const div = makeGuide('div',guideNumbers({kind:'div',model}));
       assert.equal(mul.groups,groups);
       assert.equal(div.each,each);
-      assert.equal(lessonFrame(mul).count,'0 total');
+      assert.equal(lessonFrame(mul).amount,0);
       for (let i=0; i<groups; i++) mul.selected.add(i);
-      assert.equal(lessonFrame(mul).count,groups*each+' total');
+      assert.equal(lessonFrame(mul).amount,groups*each);
       for (let step=0; step<=each; step++) {
         div.step = step;
         const frame = lessonFrame(div);
-        assert.equal(frame.count, groups*(each-step)+' left');
+        assert.equal(frame.amount, step);
         assert.equal(frame.done, step === each);
       }
     }
@@ -35,7 +44,7 @@ test('number jumps count by place value and stop on the exact result', () => {
       frame = lessonFrame(plan);
     }
     assert.ok(frame.done);
-    assert.equal(parseInt(frame.count),expected);
+    assert.equal(frame.amount,expected);
   }
   assert.equal(makeGuide('missing',[3,8]).type,'hands');
 });
@@ -60,9 +69,8 @@ test('mixed, pattern, missing-number and fraction guides match generated answers
           frame = lessonFrame(plan);
         }
         assert.ok(frame.done);
-        if (q.kind === 'fraction') assert.equal(frame.caption.split(' = ').at(-1),q.answer);
-        else if (q.kind === 'div') assert.equal(frame.instruction,q.answer+' in each basket!');
-        else assert.equal(frame.count.split(' ')[0],q.answer);
+        if (q.kind === 'fraction') assert.equal(fraction(frame.amount,plan.total),q.answer);
+        else assert.equal(String(frame.amount),q.answer);
       }
     }
   }

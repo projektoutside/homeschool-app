@@ -39,14 +39,10 @@ export function mountFingers(panel, plan) {
     const count = plan.up.filter(Boolean).length;
     const left = Math.abs(plan.target - count);
     const adding = plan.target > plan.start;
-    const noun = left === 1 ? 'finger' : 'fingers';
-    const instruction = plan.missing
-      ? left ? 'Count up to ' + plan.target : 'You added ' + (count - plan.start) + '!'
-      : !left ? 'Pick your answer!' : 'Tap ' + left + ' ' + noun + (adding ? ' up' : ' down');
+    const distance=Math.abs(plan.target-plan.start);
+    panel.style.setProperty('--travel',(distance?100*(1-left/distance):100)+'%');
     panel.classList.toggle('counted', !left);
     steps.forEach((step,i) => step.classList.toggle('filled', i < steps.length - left));
-    panel.querySelector('b').textContent = count + ' up';
-    panel.querySelector('strong').textContent = instruction;
     const moves = fingers.map((el, i) => {
       const move = fingerMove(plan, i);
       const side = i < 5 ? 'Left' : 'Right';

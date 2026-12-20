@@ -158,7 +158,8 @@ async function mainJourney() {
     assert.equal(await wrong.isDisabled(), true);
     await capture(p, '08-retry');
     await click(p, 'hint');
-    await p.locator('#dialog summary').click();
+    await p.locator('#dialog h2').filter({hasText:'Hint'}).waitFor();
+    assert.equal(await p.locator('#dialog summary').count(), 0);
     await p.locator('#dialog [value=close]').click();
     await click(p, 'home');
     await click(p, 'settings');

@@ -1252,9 +1252,7 @@ async function act(action, button) {
     case 'hint': {
       if (u.page !== 'round' || !state.session) break;
       const q = currentQuestion(state.session);
-      modal('<h2>' + q.expression + '</h2><p>' + q.hint + '</p>' +
-        (state.session.feedback === 'retry'
-          ? '<details><summary>Show solution</summary><p>' + q.explanation + '</p></details>' : ''));
+      modal('<h2>Hint</h2><p>' + q.hint + '</p>');
       break;
     }
     case 'job-pack': {

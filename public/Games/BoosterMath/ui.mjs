@@ -300,7 +300,7 @@ function round(s, u) {
     ? equation.replace(/[?□]/, q.answer) : equation;
   // A shaded fraction needs a visible prompt even with the optional guide off.
   const shaded = q.kind === 'fraction' && r.depth === 0
-    ? '<div class="fraction-prompt" role="img" aria-label="' + q.model[0] + ' of ' + q.model[1] + ' equal parts shaded">' +
+    ? '<div class="fraction-prompt" role="img" aria-label="Count the shaded pieces">' +
       Array.from({length:q.model[1]}, (_, i) => '<i class="' + (i < q.model[0] ? 'lit' : '') + '"></i>').join('') + '</div>'
     : '';
   return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? gradeBadge(r.job.grade) : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>

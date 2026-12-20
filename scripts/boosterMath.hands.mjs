@@ -94,6 +94,8 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await raised(),4);
     assert.equal(await p.locator('.digit:enabled').count(),3);
     assert.equal(await p.locator('.finger-progress .filled').count(),3);
+    assert.equal((await p.locator('.visual-guide').innerText()).trim(),'');
+    assert.doesNotMatch(await p.locator('.visual-guide').ariaSnapshot(),/[0-9=]/);
     await tap(6);
     assert.equal(await raised(),5);
     await p.locator('.guide-reset').tap();
@@ -138,7 +140,8 @@ for (const engine of [chromium, webkit]) {
     await guide.tap();
     assert.equal(await p.locator('.digit').count(),0);
     for (let i=0; i<4; i++) await p.locator('.lesson-step').tap();
-    assert.equal(await p.locator('.counted .guide-instruction b').innerText(),'11 now');
+    assert.equal(await p.locator('.counted .place-blocks .lit').count(),2);
+    assert.equal((await p.locator('.visual-guide').innerText()).trim(),'');
     assert.deepEqual(errors,[]);
     for (const [kind, a, groups, each] of [['mul',3,3,4], ['div',12,3,4], ['mul',20,20,20], ['div',400,20,20]]) {
       const multiply = kind === 'mul';
@@ -170,13 +173,13 @@ for (const engine of [chromium, webkit]) {
       for (let n=1; n <= (multiply ? groups : each); n++) {
         if (multiply) {
           await group(n-1).tap();
-          assert.equal(await p.locator('.guide-instruction b').innerText(),n*each+' total');
+          assert.equal(await p.locator('[data-group][aria-pressed=true]').count(),n);
         } else {
           await step.tap();
           assert.equal(await p.locator('.fruit .apple').count(),n*groups);
-          assert.equal(await p.locator('.guide-instruction b').innerText(),a-n*groups+' left');
           if (a<=24) assert.equal(await p.locator('.apple-pile .apple').count(),a-n*groups);
         }
+        assert.equal((await p.locator('.visual-guide').innerText()).trim(),'');
       }
       assert.equal(await p.locator('.counted').count(),1);
       assert.deepEqual((await read()).session,unchanged.session);
