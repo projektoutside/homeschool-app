@@ -424,6 +424,19 @@ for (const engine of [chromium, webkit]) {
     await tap('card/base1-4');
     await tap('keep/base1-4');
     assert.deepEqual((await progress()).owned, first.owned);
+    await page.reload();
+    await tap('prints');
+    await tap('browse-pack/all');
+    await page.locator('[data-entry]').first().waitFor();
+    await page.locator('[data-options]').tap();
+    await page.locator('print-binder select').selectOption('base1');
+    await page.locator('[data-filter=owned]').tap();
+    const sold = page.locator('[data-entry="base1-45"]');
+    assert.equal(await sold.getAttribute('data-collected'),'true');
+    assert.equal(await brightness('base1-45'),'none');
+    await sold.tap();
+    assert.match(await page.locator('.viewer-stats').innerText(),/Unlocked · Sold/);
+    assert.equal((await progress()).owned['base1-45'],undefined);
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'earned rewards, card backs, binder, first-copy sales, reload and Pokédex passed');
   } finally {

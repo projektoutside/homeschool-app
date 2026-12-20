@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { products, productFor } from '../public/Games/BoosterMath/catalog.mjs';
-import { sets, setById, photoIds } from '../public/Games/BoosterMath/library.mjs';
+import { sets, setById, photoIds, unlocked, unlockedCount } from '../public/Games/BoosterMath/library.mjs';
 import { binderPacks, productKey, productArt, packageLayers } from '../public/Games/BoosterMath/products.mjs';
 import { packImage } from '../public/Games/BoosterMath/collectibles.mjs';
 import { purchase } from '../public/Games/BoosterMath/vault.mjs';
@@ -324,6 +324,7 @@ test('Sell all can include stars but never binder cards, rejects stale quotes an
   assert.deepEqual(s,before);
   assert.equal(confirmSale(s,quote,prices),true);
   assert.ok(s.settings.completedSets.includes('base1'));
+  assert.equal(unlockedCount(migrate(structuredClone(s)), setById.base1),setById.base1.cards.length);
   assert.deepEqual(s.owned,{[a]:copies(2),[b]:copies(2)});
   assert.equal(reviewSale(s,'all',prices).count,0);
   assert.equal(confirmSale(s,reviewSale(s,'everything',prices),prices),true);
@@ -421,6 +422,7 @@ test('Auto Sell only sells selected new pulls, including the first, exactly once
       assert.equal(s.journey.points, 15 + sales, id + ' ' + rule);
       assert.equal(s.owned[id]?.count ?? 0, before + 10 - sales);
       assert.equal(s.reveal.items.filter(i => i.tossed).length, sales);
+      assert.ok(unlocked(migrate(structuredClone(s)),id));
       assert.equal(migrate(structuredClone(s)).journey.points, 15 + sales);
       assert.ok(valid(s));
     }
@@ -460,4 +462,41 @@ test('point shop keeps cosmetic prices and cannot sell packs for points alone', 
   assert.equal(s.packs.length, 0);
   assert.ok(purchase(s, 'comet'));
   assert.equal(s.journey.points, 0);
+});
+
+test('last-copy sales keep a discovery, without granting another copy, value or sale', () => {
+  const s = fresh();
+  const id = 'base1-43';
+  s.owned[id] = copies(1);
+  assert.ok(sellCard(s,id,45));
+  const loaded = migrate(JSON.parse(JSON.stringify(s)));
+  assert.equal(unlockedCount(loaded,setById.base1),1);
+  assert.equal(unlocked(loaded,'base1-44'),false);
+  assert.equal(collectionValue(loaded.owned,new Map([[id,{low:5}]])).cents,0);
+  assert.equal(sellCard(loaded,id),false);
+  assert.equal(loaded.journey.cashCents,45);
+  assert.equal(unlocked(fresh(),id),false);
+  loaded.settings.photosOnly=true;
+  loaded.packs.push({id:'base1',xp:0});
+  openPack(loaded,'base1',()=>0,new Set([id]));
+  assert.ok(loaded.reveal.items.every(i=>i.id===id && !i.isNew));
+  assert.equal(unlockedCount(loaded,setById.base1),1);
+  assert.equal(loaded.settings.dexHistory[id],undefined);
+  loaded.settings.dexHistory.unknown=true;
+  assert.equal(valid(loaded),false);
+});
+
+test('old saves restore only provable discoveries from finishes and pending sales', () => {
+  const s = fresh();
+  s.settings.completedSets=['sv03'];
+  s.settings.photosOnly=true;
+  s.settings.autoSellTiers=['common'];
+  s.packs.push({id:'base1',xp:0});
+  openPack(s,'base1',()=>0,new Set(['base1-43']));
+  delete s.settings.dexHistory;
+  const restored=migrate(s);
+  assert.equal(unlockedCount(restored,setById.sv03),setById.sv03.cards.length);
+  assert.equal(unlockedCount(restored,setById.base1),1);
+  assert.deepEqual(restored.owned,{});
+  assert.equal(unlocked(restored,'base1-43'),true);
 });

@@ -4,7 +4,7 @@ import {
   setById,
   oldPacks,
   defaultSet,
-  collected,
+  unlocked, unlockedCount,
 } from './library.mjs';
 import { newBoard, availableJob, validBoard, validJob, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
@@ -78,6 +78,7 @@ export function fresh() {
       autoSellTiers: [],
       autoSellCents: 0,
       completedSets: [],
+      dexHistory: {},
       binderCards: [],
       trophyCard: null,
       contrast: false,
@@ -426,12 +427,13 @@ export function tossCopies(s, id, count, cents = 0) {
 
 function rememberCompleteSet(s, setId) {
   const set = setById[setId];
-  if (!s.settings.completedSets.includes(setId) && collected(s, set) === set.cards.length)
+  if (!s.settings.completedSets.includes(setId) && unlockedCount(s, set) === set.cards.length)
     s.settings.completedSets.push(setId);
 }
 
 function removeOwnedCard(s, id) {
   if (s.settings.trophyCard === id) s.settings.trophyCard = null;
+  s.settings.dexHistory[id] = true;
   delete s.owned[id];
 }
 
@@ -525,20 +527,22 @@ function drawPack(s, pack, xp, random, photos, product, prices) {
   const set = setById[pack];
   const scans = set.cards.filter((c) => photos.has(c.id));
   const available = s.settings.photosOnly && scans.length ? scans : set.cards;
-  const hadMissing = available.some(c => !s.owned[c.id]);
+  const hadMissing = available.some(c => !unlocked(s, c.id));
   const items = [];
   for (const id of drawWithLuck(s.settings, packPools(set, available), size, random, photos)) {
     if (!protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
+      if (!s.owned[id]) s.settings.dexHistory[id] = true;
       creditSale(s, 1, cardCents(prices, id));
       items.push({ id, isNew: false, tossed: true });
     } else {
-      items.push({ id, isNew: !s.owned[id] });
+      items.push({ id, isNew: !unlocked(s, id) });
+      delete s.settings.dexHistory[id];
       s.owned[id] ??= { count: 0, date: localDay() };
       s.owned[id].count++;
     }
   }
   const completed = hadMissing && !s.settings.completedSets.includes(pack) &&
-    collected(s, set) === set.cards.length;
+    unlockedCount(s, set) === set.cards.length;
   if (completed) {
     s.settings.completedSets.push(pack);
     creditPoints(s.journey, rules.completionPoints);
@@ -649,6 +653,8 @@ export function valid(s) {
     (t.trophyCard !== null && !has(s.owned, t.trophyCard)) ||
     !Array.isArray(t.autoSellTiers) ||
     !nat(t.autoSellCents) ||
+    !record(t.dexHistory) ||
+    !Object.entries(t.dexHistory).every(([id, seen]) => has(cardById, id) && seen === true) ||
     !Array.isArray(t.completedSets) || t.completedSets.some(id => !has(setById, id)) ||
     t.completedSets.length !== new Set(t.completedSets).size ||
     (t.autoToss && (t.autoSellTiers.length > 0 || t.autoSellCents > 0)) ||
@@ -890,7 +896,18 @@ export function migrate(data) {
       delete j[field];
     }
   }
+  const oldDex = record(data?.settings) && data.settings.dexHistory === undefined;
+  if (oldDex) data.settings.dexHistory = {};
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
+  // Pre-history saves can still prove completed sets and pending sales.
+  if (oldDex) {
+    for (const setId of data.settings.completedSets) {
+      for (const {id} of setById[setId].cards)
+        if (!data.owned[id]) data.settings.dexHistory[id] = true;
+    }
+    for (const {id} of data.reveal?.items ?? [])
+      if (!data.owned[id]) data.settings.dexHistory[id] = true;
+  }
   // Consume each old gem once. Saving a zero prevents repeat credits after reload.
   if (data.gems > 0) {
     creditPoints(data.journey, data.gems);

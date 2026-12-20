@@ -284,7 +284,7 @@ export async function removePhoto(id) {
 const count = (n) => n.toLocaleString('en-US');
 const filters = [
   ['all', 'All cards'],
-  ['owned', 'Owned'],
+  ['owned', 'Unlocked'],
   ['missing', 'Missing'],
   ['home', 'At home'],
   ['photos', 'My photos'],
@@ -308,7 +308,7 @@ const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true"
 </svg>`;
 
 function tile(c, owned, sorted) {
-  const label = [c.name, '#' + c.num, c.set.name, owned ? 'Owned' : 'Missing']
+  const label = [c.name, '#' + c.num, c.set.name, owned ? 'Unlocked' : 'Missing']
     .filter(Boolean)
     .join(', ');
   return `<button type="button" data-entry="${escapeText(c.id)}" data-collected="${owned}" aria-label="${escapeText(label)}" aria-haspopup="dialog">
@@ -808,7 +808,7 @@ class PrintBinder extends HTMLElement {
           <div class="viewer-overview">
             <p class="viewer-set"><span>#${escapeText(c.num)}</span> ${escapeText(c.set.name)}</p>
             <div class="viewer-stats">
-              <span>${collected ? 'Owned ×' + collected.count : 'Not collected yet'}</span>
+              <span>${collected === true ? 'Unlocked · Sold' : collected ? 'Owned ×' + collected.count : 'Not collected yet'}</span>
               ${type ? '<span>' + escapeText(type) + '</span>' : ''}
               ${hp != null ? '<span>' + escapeText(hp) + ' HP</span>' : ''}
             </div>

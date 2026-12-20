@@ -40,7 +40,7 @@ import {
   escapeText,
   languages,
   normalize,
-  collected,
+  collected, unlockedCount,
   bundledAssets,
   bundledChoice,
 } from './library.mjs';
@@ -166,7 +166,7 @@ function difficulty(s, u) {
 }
 function packGallery(s, dex = false) {
   const title = dex
-    ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Pick a pack to see its cards.</p></div>
+    ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Sold cards stay unlocked.</p></div>
         ${btn('All cards ›', 'browse-pack/all')}</div>`
     : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
        <div class="pack-guide">${btn('Ball odds', 'pack-odds')}</div>`;
@@ -180,7 +180,7 @@ function packGallery(s, dex = false) {
       const name = escapeText(set.name);
       const art = productArt(productFor('booster'), id) + '<b>' + name + '</b>';
       if (dex) {
-        const have = collected(s, set);
+        const have = unlockedCount(s, set);
         const total = set.cards.length;
         return btn(art + `<small>${have === total ? '✓ ' : ''}${have} / ${total}</small>`,
           'browse-pack/' + id, 'pack-option', `aria-label="${name} · ${have} of ${total} collected"`);

@@ -95,3 +95,8 @@ setById.archive = {
 for (const card of archive) cardById[card.id] = card;
 export const collected = (s, set) =>
   set.cards.reduce((n, c) => n + Number(!!s.owned[c.id]), 0);
+
+// Only discoveries without a current copy need extra space in the save.
+export const unlocked = (s, id) => !!s.owned[id] || s.settings.dexHistory?.[id] === true;
+export const unlockedCount = (s, set) =>
+  set.cards.reduce((n, c) => n + Number(unlocked(s, c.id)), 0);

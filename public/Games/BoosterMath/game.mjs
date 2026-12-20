@@ -270,7 +270,7 @@ function draw(releaseLink = false) {
   if (u.page === 'reveal' && state.reveal.phase !== 'results')
     readyCard(main.querySelector('.reveal-stage'), state.reveal);
   if (u.page === 'prints' && u.dex !== 'packs')
-    main.querySelector('print-binder').collection = state.owned;
+    main.querySelector('print-binder').collection = {...state.settings.dexHistory, ...state.owned};
   if (u.page === 'home') updateDeskInventory(state, async items => {
     await change(s => { s.journey.charms.items = items; });
     refreshEnergy();
