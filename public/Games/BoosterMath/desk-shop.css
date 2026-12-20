@@ -59,6 +59,8 @@
 .desk-energy .energy-bolt { max-height: 8cqw; }
 .desk-energy [data-refill]:empty { display: none; }
 .desk-energy [data-refill] {
+  width: 3.5em;
+  text-align: center;
   border-left: 1px solid #ffc87080;
   padding-left: .4em;
   color: #ffdb72;
