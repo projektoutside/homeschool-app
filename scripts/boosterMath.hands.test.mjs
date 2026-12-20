@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fingerPlan, fingerMove, handButton } from '../public/Games/BoosterMath/counting-hands.mjs';
+import { fingerPlan, fingerMove } from '../public/Games/BoosterMath/counting-hands.mjs';
 
 test('7 minus 3 starts with five and two, allows any three folds and lets a child undo', () => {
   const p = fingerPlan('sub', 7, 3);
@@ -44,6 +44,6 @@ test('all simple facts through ten have exactly enough legal steps, including ze
 test('larger or different problems keep their own visual models', () => {
   for (const args of [['add',8,3], ['sub',11,9], ['sub',1,2], ['add',2,.5],
     ['mul',2,3], ['div',10,2], ['missing',2,5], ['fraction',1,3]]) {
-    assert.equal(handButton(...args, 1), '');
+    assert.equal(fingerPlan(...args), null);
   }
 });

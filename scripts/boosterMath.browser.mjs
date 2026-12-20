@@ -136,12 +136,12 @@ async function mainJourney() {
     await capture(p, '06-round');
     await click(p, 'model');
     await capture(p, '07-visual-model');
-    assert.equal(await p.locator('.hand-guide .digit').count(), 10);
+    assert.equal(await p.locator('.visual-guide .digit').count(), 10);
     const raised = p.locator('.digit[aria-pressed=true]');
     const initial = await raised.count();
     await p.locator('.digit:enabled').first().click();
     assert.equal(await raised.count(), initial + 1);
-    await p.locator('.hand-reset').click();
+    await p.locator('.guide-reset').click();
     assert.equal(await raised.count(), initial);
     await click(p, 'model');
     const right = await correct(p),

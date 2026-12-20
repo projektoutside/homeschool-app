@@ -1,0 +1,391 @@
+/* The pack stays in its original position under the guide for the chain release. */
+#shell .round-tools:has(.guide-toggle) { grid-template-columns: 1fr 1.5fr; }
+#shell .round-tools button:only-child { grid-column: 1 / -1; }
+#shell .round-tools:empty { display: none; }
+#shell .round-tools .guide-toggle, #shell .run-board button.guide-toggle {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #83d6ff;
+  background: linear-gradient(#22608e,#123361);
+  box-shadow: inset 0 2px #ffffff26, inset 0 -3px #0b214c;
+  color: #f1fcff;
+  font: 600 clamp(15px, 3.8vw, 19px)/1.15 var(--display);
+  padding: 6px;
+  touch-action: manipulation;
+}
+#shell button.guide-toggle[aria-expanded=true] { border-color: #ffce79; background: linear-gradient(#574237,#251820); }
+.guide-toggle svg { flex: none; width: 23px; }
+#shell .round-art:has(.visual-guide) {
+  min-height: 212px;
+  max-height: 440px;
+  border-radius: 19px;
+  border: 1px solid #79d8ff99;
+}
+.round-art:has(.visual-guide) > :not(.visual-guide) { visibility: hidden; }
+.visual-guide {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr) 44px;
+  align-items: center;
+  padding: 8px 9px 11px;
+  gap: 6px;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 30% 70%, #1564b783, transparent 55%),
+    radial-gradient(ellipse at 79% 72%, #158da569, transparent 51%),
+    linear-gradient(165deg,#1d2b56,#0a1029 75%);
+  box-shadow: inset 0 2px #c4efff29, inset 0 -6px 22px #04073169;
+}
+.round-art > .visual-guide { position: absolute; inset: 0; z-index: 3; }
+.guide-instruction {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  color: white;
+  text-align: center;
+  font: 600 clamp(17px, 5vw, 24px)/1.12 var(--display);
+  text-shadow: 0 2px #071739;
+}
+.guide-instruction b {
+  background: #092042;
+  color: #a1f4ff;
+  border: 1px solid #51c1ed;
+  border-radius: 13px;
+  padding: 7px 9px;
+  font-weight: 600;
+}
+.guide-instruction strong { font-weight: 600; text-wrap: balance; padding-inline: 3px; }
+.counted .guide-instruction b { background: #084f49; color: #b1ffcf; border-color: #69ffbf; }
+.counted .guide-instruction strong { color: #a0ffcd; }
+#shell .guide-reset {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  background: #2e4979;
+  border-radius: 50%;
+  border: 1px solid #96c6ff;
+  color: white;
+  touch-action: manipulation;
+}
+.guide-reset svg { width: 24px; height: 24px; }
+
+@media (max-width: 739px) and (min-height: 501px), (max-width: 549px) {
+  #shell[data-page=round] main:has(.visual-guide) {
+    padding: clamp(6px, 1.7dvh, 18px) clamp(7px, 2.4vw, 12px);
+    gap: clamp(6px, 1.25dvh, 12px);
+  }
+  #shell main:has(.visual-guide) .equation { margin: 0; padding: clamp(3px, 1dvh, 12px); }
+  #shell main:has(.visual-guide) .round-art { flex: 1 1 auto; min-height: clamp(202px, 35dvh, 295px); }
+  /* Longer hints may scroll below the controls. Keep all four choices in view. */
+  #shell main:has(.visual-guide) > .panel { order: 1; }
+}
+@media (max-height: 680px) {
+  #shell main:has(.visual-guide) .round-head { padding-block: 3px; }
+  #shell main:has(.visual-guide) .equation h1 { margin: 0; font-size: 29px; }
+  #shell main:has(.visual-guide) .answers { gap: 6px; }
+  #shell main:has(.visual-guide) .answer { min-height: 44px; padding-block: 3px; }
+  .visual-guide { padding: 4px 5px 7px; gap: 3px; }
+  .guide-instruction { font-size: 17px; }
+}
+@media (max-height: 500px) and (min-width: 550px) {
+  #shell[data-page=round] main:has(.visual-guide) {
+    grid-template-columns: 54% minmax(0,1fr);
+    padding: 6px;
+    gap: 6px;
+    align-content: safe center;
+  }
+  #shell main:has(.visual-guide) > .round-art { grid-area: 2 / 1 / span 3; height: clamp(198px,65dvh,320px); min-height: 0; }
+  #shell main:has(.visual-guide) .equation { grid-area: 2 / 2; padding: 2px; }
+  #shell main:has(.visual-guide) .answers { grid-area: 3 / 2; }
+  #shell[data-page=round] main:has(.visual-guide) .round-tools { grid-area: 4 / 2; grid-template-columns: 1fr 2fr; }
+  #shell .guide-toggle { font-size: 15px; }
+  .guide-toggle svg { width: 19px; }
+}
+@media (min-width:740px) and (min-height:501px) {
+  .guide-instruction { font-size: clamp(17px, 2.1vw, 22px); }
+}
+
+/* Keep the timer and answer grid visible on a resumed challenge. */
+#shell .run-board .guide-toggle { padding: 6px 14px; margin-top: 6px; }
+#shell .run-board:has(.visual-guide) { gap: 7px; }
+.run-board .visual-guide { border-radius: 18px; height: clamp(208px,36dvh,340px); }
+.run-board:has(.visual-guide) .run-totals > :not(.combo-clock) { display: none; }
+#shell .run-board:has(.visual-guide) .problem {
+  min-height: 0;
+  padding: 6px;
+  grid-template-columns: 1fr auto;
+  gap: 2px;
+}
+#shell .run-board:has(.visual-guide) .guide-toggle { grid-area: 1 / 2 / span 2; margin: 0; padding-inline: 7px; }
+#shell .run-board:has(.visual-guide) .problem h1 { font-size: clamp(28px,6dvh,48px); }
+#shell .run-board:has(.visual-guide) .pick { min-height: clamp(48px,9dvh,90px); padding-block: 2px; }
+@media (max-height:700px) {
+  #shell .run-board:has(.visual-guide) .pick { font-size: 30px; }
+  #shell .run-board:has(.visual-guide) :is(.run-line,.run-totals:not(:has(.combo-clock))) { display: none; }
+  #shell .run-board:has(.visual-guide) .combo-clock { margin-top: 0; padding-block: 2px; }
+  #shell .run-board:has(.visual-guide) .run-answers { gap: 7px; }
+}
+@media (max-height:540px) and (min-width:560px) {
+  .run-board:has(.visual-guide) .visual-guide { grid-area: 1 / 1 / span 4; height: clamp(205px,72dvh,340px); }
+  .run-board:has(.visual-guide) :is(.run-header,.run-totals,.run-answers,.problem) { grid-area: auto / 2; }
+}
+
+.lesson-space {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  gap: clamp(4px,1dvh,12px);
+  justify-items: center;
+  container-type: size;
+  font: 600 clamp(17px,4vw,23px)/1.1 var(--display);
+  color: #fff;
+}
+.visual-guide:not([data-lesson=hands]) .guide-instruction {
+  font-size: clamp(16px,4.6vw,21px);
+}
+#shell .lesson-step, .lesson-result {
+  width: min(100%, 330px);
+  border-radius: 14px;
+  text-align: center;
+  padding: 6px 8px;
+  min-height: 44px;
+  font: 600 clamp(16px,5.4cqw,22px)/1.05 var(--display);
+  display: grid;
+  place-items: center;
+}
+#shell .lesson-step {
+  border: 1px solid #ffeb99;
+  background: linear-gradient(#ffe981, #ffb63e);
+  color: #442004;
+  box-shadow: inset 0 -4px 1px #dc741e, inset 0 2px #fffdc4, 0 3px 9px #05092f82;
+  touch-action: manipulation;
+}
+.lesson-result {
+  background: #091433bd;
+  color: #ffe598;
+  border: 1px solid #738fc780;
+}
+.counted .lesson-result { color: #adffdf; border-color: #6de9c679; }
+.lesson-space:has(.apple-pile) { grid-template-rows: auto minmax(0,1fr) auto; }
+.apple-pile {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  width: 100%;
+  height: clamp(30px,20cqh,65px);
+  background: #090f24a3;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1px #77c9f854;
+  color: #a0ffcd;
+  font-size: clamp(16px,5cqw,21px);
+}
+.apple-pile i {
+  flex: none;
+  width: min(10cqw, 100% / var(--pile) - .1px);
+  height: calc(92% / var(--lines));
+}
+.orchard {
+  --cols: var(--normal-cols);
+  --rows: var(--normal-rows);
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  --gap: clamp(4px,1.5cqmin,9px);
+  gap: var(--gap);
+}
+#shell .orchard .basket {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  width: calc((100% - (var(--cols) - 1)*var(--gap)) / var(--cols) - .1px);
+  height: calc((100% - (var(--rows) - 1)*var(--gap)) / var(--rows) - .1px);
+  max-height: min(52cqw,225px);
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  align-items: center;
+  justify-items: center;
+  overflow: hidden;
+  border: 1.5px solid #6ca8ec;
+  border-radius: clamp(8px,4cqmin,18px);
+  background: radial-gradient(ellipse at 50% 85%, #26598c, #14254b 84%);
+  box-shadow: inset 0 2px 0 #c3ebff30, inset 0 -4px 14px #030e3c61, 0 2px 2px #04071c6e;
+  padding: 0;
+  touch-action: manipulation;
+}
+#shell .orchard .basket[aria-pressed=true] {
+  border-color: #7fffe1;
+  background: radial-gradient(ellipse at 50% 85%,#219187,#0e494e 85%);
+  box-shadow: inset 0 0 10px #51f5cf47, 0 0 5px #4dfccd62;
+}
+.basket .fruit {
+  width: 94%;
+  height: 95%;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+  align-content: flex-start;
+}
+.fruit > .apple, .apple-pile > .apple {
+  display: block;
+  background: url(counting-apple.svg) center / contain no-repeat;
+}
+.fruit > .apple {
+  flex: none;
+  width: calc(100% / var(--across) - .1px);
+  height: calc(100% / var(--down) - .1px);
+}
+.fruit:empty {
+  align-self: center;
+  height: 72%;
+  width: 78%;
+  border-radius: 10px;
+  border: 2px dashed #83bdef69;
+}
+.basket-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: clamp(16px,26cqh,35px);
+  color: #fff;
+  border-top: 2px solid #ffd691;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 15px,#6e340a73 15px 17px,#ffe99154 17px 18px),
+    linear-gradient(#d98b3c,#974414 80%,#683413);
+  text-shadow: 0 1px 2px #361500, 0 0 4px #361500;
+  font: 600 clamp(13px,21cqh,22px)/1 var(--display);
+  box-shadow: inset 0 3px #fcaa50, 0 -2px 2px #0313364d;
+}
+.basket[aria-pressed=true] .basket-band {
+  background: linear-gradient(#09856d,#004f51);
+  box-shadow: inset 0 2px #35c6a9;
+  border-color: #9cffe9;
+}
+.basket[aria-pressed=true] .basket-band::before { content: '✓'; margin-right: 4px; }
+@container (max-height: 178px) {
+  .lesson-result { min-height: 26px; padding: 3px 6px; }
+  .orchard { --gap: 3px; }
+}
+@container (max-height: 202px) {
+  .basket-band { height: clamp(13px,22cqh,26px); font-size: clamp(12px,17cqh,18px); }
+  .orchard:not(:has(.basket:nth-child(5))) { --cols: var(--groups); --rows: 1; }
+}
+/* Use one apple and a number together if a tray gets too short for rows. */
+@container (max-height: 48px) {
+  .basket:has(.fruit) > .fruit { display: none; }
+  .basket:has(.fruit) > .basket-band {
+    height: 100cqh;
+    font-size: clamp(12px,43cqh,18px);
+    background: none;
+    box-shadow: none;
+    border: 0;
+  }
+  .basket .basket-band::after {
+    content: '';
+    width: min(38cqw,72cqh);
+    aspect-ratio: 1;
+    background: url(counting-apple.svg) center / contain no-repeat;
+    margin-left: 2px;
+  }
+  .basket:has(.fruit:empty) .basket-band::after { display: none; }
+}
+.jump-board, .parts-board, .pattern-board {
+  place-self: center;
+  width: 94%;
+  text-align: center;
+  font: 600 clamp(19px,7cqw,36px)/1.2 var(--display);
+}
+.jump-board em {
+  display: inline-block;
+  font-style: normal;
+  padding: 4px 8px;
+  background: #11455e;
+  color: #85ffea;
+  border: 1px solid #79deff;
+  border-radius: 11px;
+}
+.jump-line {
+  position: relative;
+  height: 14px;
+  margin: clamp(13px,10cqh,30px) 12px 7px;
+  border-radius: 9px;
+  background:
+    repeating-linear-gradient(90deg,#17285a 0 2px, transparent 2px var(--tick)),
+    linear-gradient(to right,#ffcb4e var(--travel),#6593c4 var(--travel));
+}
+.jump-line.backwards { transform: scaleX(-1); }
+.jump-line i {
+  position: absolute;
+  top: 50%;
+  left: var(--travel);
+  transform: translate(-50%,-50%);
+  width: 24px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #fffed7, #ffcc3d 45%, #d06102);
+  border: 2px solid #fff5c5;
+  box-shadow: 0 0 10px #ffcd49;
+}
+.parts-board, .fraction-prompt, .pattern-board {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(var(--pieces,5),minmax(0,1fr));
+  font-size: clamp(14px,5.2cqw,24px);
+}
+.fraction-prompt { display: flex; justify-content: center; margin: 6px auto; }
+.fraction-prompt i { width: 36px; height: 22px; }
+/* The guide already shows the whole shaded bar. Keep the question and toggle
+   within reach instead of repeating the picture on short screens. */
+main:has(.visual-guide) .fraction-prompt { display: none; }
+@media (max-height:680px) {
+  #shell main:has(.visual-guide) .equation:has(.fraction-prompt) h1 { font-size: 19px; }
+}
+@media (min-width:550px) and (max-height:370px) {
+  #shell main:has(.visual-guide) .equation:has(.fraction-prompt) small { display: none; }
+}
+.parts-board i, .fraction-prompt i, .pattern-board i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  background: #243367;
+  border: 1px solid #8daedb;
+  border-radius: 6px;
+}
+.parts-board i { height: clamp(25px,22cqh,72px); color: #092845; }
+.parts-board .first, .fraction-prompt .lit { background: #6ae7ff; }
+.parts-board .second, .pattern-board .here { background: #ffcb60; color: #231706; }
+.pattern-board i { aspect-ratio: 1; }
+@media (min-width: 550px) and (max-height: 370px) {
+  .visual-guide { padding-block: 3px; }
+  #shell[data-page=round] main:has(.visual-guide) { gap: 4px; padding-block: 3px; }
+  #shell main:has(.visual-guide) .equation { gap: 3px; }
+  #shell main:has(.visual-guide) .equation h1 { font-size: 25px; }
+  .visual-guide:not([data-lesson=hands]) .guide-instruction { font-size: 16px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #shell:not([data-motion=reduced],[data-quality=light]) .basket:active .apple,
+  #shell:not([data-motion=reduced],[data-quality=light]) [data-lesson=share] .fruit .apple:last-child {
+    animation: apple-arrive .26s ease-out;
+  }
+}
+@keyframes apple-arrive {
+  from { transform: translateY(-16%) scale(.72); }
+  66% { transform: translateY(3%) scale(1.06); }
+}

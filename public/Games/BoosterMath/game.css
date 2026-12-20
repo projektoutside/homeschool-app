@@ -583,40 +583,6 @@ main:focus {
 .center {
   text-align: center;
 }
-.count-groups,
-.crystals {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.count-groups {
-  gap: 9px;
-}
-.crystals {
-  padding: 4px;
-  border: 1px solid #71849c;
-  border-radius: 6px;
-}
-.crystal {
-  width: 36px;
-  min-height: 40px;
-  padding: 0;
-  color: #74e5fa;
-  background: #193752;
-  font-size: 22px;
-}
-.crystal.empty {
-  color: #46556b;
-}
-.crystal.removed {
-  color: #8795a7;
-  text-decoration: line-through;
-}
-.crystal[aria-pressed='true'] {
-  border-color: gold;
-  background: #3c463e;
-}
 .filters {
   margin-top: 8px;
 }
@@ -779,15 +745,11 @@ dialog form,
   :where(#shell[data-page='round']) main > * {
     grid-column: 1 / -1;
   }
-  main > .round-art,
-  main > .crystals {
+  main > .round-art {
     grid-area: 2 / 1;
     height: auto;
     min-height: 0;
     border-radius: 9px;
-  }
-  main:has(> .crystals) .round-art {
-    display: none;
   }
   main > .equation {
     grid-area: 2 / 2;
@@ -840,12 +802,6 @@ dialog form,
 }
 .host-paused * {
   animation-play-state: paused !important;
-}
-.count-groups .model-block {
-  padding: 7px 10px;
-  background: #193752;
-  border: 1px solid #7699b3;
-  border-radius: 5px;
 }
 .success {
   position: relative;

@@ -24,7 +24,7 @@ import {bonusDesign} from './adventure-view.mjs';
 import { cardBalances, cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
 import { currentQuestion } from './math.mjs';
-import { handButton } from './counting-hands.mjs';
+import { guideButton, guideNumbers } from './visual-guide.mjs';
 import {
   icon,
   cardFace,
@@ -416,65 +416,6 @@ function roundSetup(s) {
     '</div>'
   );
 }
-function crystals(q, combined = false) {
-  if (q.kind === 'fraction') {
-    const total = q.model.at(-1),
-      lit = q.model.slice(0, -1).reduce((a, b) => a + b, 0);
-    return `<div class="crystals" aria-label="${lit} of ${total} equal parts shaded">${Array.from({ length: total }, (_, i) => btn('◆', 'count', 'crystal ' + (i < lit ? '' : 'empty'), 'aria-label="Piece ' + (i + 1) + ' ' + (i < lit ? 'shaded' : 'unshaded') + '" aria-pressed="false"')).join('')}</div>`;
-  }
-  const canGroup = ['add', 'sub', 'mul', 'div'].includes(q.kind);
-  const groups =
-    combined && canGroup
-      ? [q.kind === 'div' ? q.model.length * q.model[0] : Number(q.answer)]
-      : q.kind === 'sub'
-        ? [q.model[0]]
-        : q.model;
-  const regroup = canGroup
-    ? btn(
-        combined
-          ? 'Show original groups'
-          : q.kind === 'sub'
-            ? 'Take away crossed pieces'
-            : 'Combine groups',
-        'combine',
-        'wide',
-      )
-    : '';
-  if (
-    ['multi', 'pattern', 'missing'].includes(q.kind) ||
-    groups.reduce((a, b) => a + b, 0) > 30
-  ) {
-    let blocks = groups.map((n) => String(n));
-    if (q.kind === 'missing') blocks = [q.model[0], '+', '□', '=', q.model[1]];
-    if (q.kind === 'sub') blocks = [q.model[0], '−', -q.model[1]];
-    if (q.kind === 'add') blocks = [q.model[0], '+', q.model[1]];
-    if (q.kind === 'multi')
-      blocks = ['(' + q.model[0] + ' × ' + q.model[1] + ')', '+', q.model[2]];
-    if (q.kind === 'pattern') blocks = [...groups, '?'];
-    if (combined && canGroup) blocks = groups;
-    return (
-      '<div class="count-groups">' +
-      blocks
-        .map((n) => '<strong class="model-block">' + n + '</strong>')
-        .join('') +
-      '</div><p>' +
-      q.hint +
-      '</p>' +
-      regroup
-    );
-  }
-  return (
-    '<div class="count-groups">' +
-    groups
-      .map(
-        (n, j) =>
-          `<div class="crystals" aria-label="Group ${j + 1}">${n === 0 ? '0' : Array.from({ length: n }, (_, i) => btn('◆', 'count', 'crystal ' + (!combined && q.kind === 'sub' && i >= n + q.model[1] ? 'removed' : ''), 'aria-label="Count piece ' + (i + 1) + '" aria-pressed="false"')).join('')}</div>`,
-      )
-      .join('') +
-    '</div>' +
-    regroup
-  );
-}
 function round(s, u) {
   const r = s.session,
     q = currentQuestion(r),
@@ -482,17 +423,20 @@ function round(s, u) {
     set = setById[r.pack],
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
-  const hands = handButton(q.kind, q.model[0], Math.abs(q.model[1]), q.seed);
-  const model = hands ? (ok ? '' : hands) : btn('Visual model', 'model', 'link');
+  const model = ok ? '' : guideButton(q.kind, guideNumbers(q), q.id);
+  // A shaded fraction needs a visible prompt even with the optional guide off.
+  const shaded = q.kind === 'fraction' && r.depth === 0
+    ? '<div class="fraction-prompt" role="img" aria-label="' + q.model[0] + ' of ' + q.model[1] + ' equal parts shaded">' +
+      Array.from({length:q.model[1]}, (_, i) => '<i class="' + (i < q.model[0] ? 'lit' : '') + '"></i>').join('') + '</div>'
+    : '';
   return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
-    ${q.kind === 'fraction' && r.depth === 0 ? crystals(q) : ''}
+    <div class="round-art scene-art" data-series="${set.id}">${r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1>${shaded}</section>
     ${
       ok
         ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>${s.settings.autoAdvance ? '' : btn(r.done === r.goal ? (r.job ? 'Finish job' : 'Finish round') : 'Next question', 'advance/' + q.seed, 'gold wide')}`
         : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>${retry ? '<div class="panel" role="status"><b>Try another answer</b><p>' + q.hint + '</p>' + (u.solution ? '<p>' + q.explanation + '</p>' : btn('Show solution', 'solution', 'link')) + '</div>' : ''}`
     }
-    <div class="duo round-tools">${s.settings.hints ? btn('Hint', 'hint', 'link') : ''}${model}</div>${u.hint ? '<p class="panel">' + q.hint + '</p>' : ''}${!hands && u.model ? '<div class="panel">' + crystals(q, u.combine) + '</div>' : ''}`;
+    <div class="duo round-tools">${s.settings.hints ? btn('Hint', 'hint', 'link') : ''}${model}</div>${u.hint ? '<p class="panel">' + q.hint + '</p>' : ''}`;
 }
 function unlocked(s, u) {
   const set = setById[u.reward?.pack ?? s.selected];

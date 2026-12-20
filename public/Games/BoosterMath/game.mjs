@@ -1,6 +1,6 @@
 import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
-import { mountHands, toggleHands } from './counting-hands.mjs';
+import { mountGuide, toggleGuide } from './visual-guide.mjs';
 import { saveKey } from './save-slot.mjs';
 import {
   modes,
@@ -227,7 +227,7 @@ function updateJobs() {
   const tick = 1000 - now % 1000;
   jobTimer = setTimeout(updateJobs, nextHotChange > 0 ? Math.min(tick, nextHotChange) : tick);
 }
-let handPlan;
+let guidePlan;
 function draw(releaseLink = false) {
   clearJobChain?.();
   clearJobChain = null;
@@ -248,10 +248,10 @@ function draw(releaseLink = false) {
   root.dataset.contrast = state.settings.contrast;
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
-  if (handPlan) {
-    const toggle = main.querySelector('[data-hands]');
-    if (toggle?.dataset.hands === handPlan.token) mountHands(toggle, handPlan);
-    else handPlan = null;
+  if (guidePlan) {
+    const toggle = main.querySelector('[data-guide]');
+    if (toggle?.dataset.guide === guidePlan.token) mountGuide(toggle, guidePlan);
+    else guidePlan = null;
   }
   if (u.page === 'round' && state.session.job) {
     const { goal, done } = state.session;
@@ -543,12 +543,10 @@ function showReward(reward) {
   }
 }
 function cleanHelp() {
-  handPlan = null;
+  guidePlan = null;
   Object.assign(u, {
     hint: false,
-    model: false,
     solution: false,
-    combine: false,
   });
 }
 const pages = [
@@ -566,11 +564,11 @@ const pages = [
   'challenges',
 ];
 async function act(action, button) {
-  if (action === 'model' && button?.hasAttribute('data-hands')) {
-    handPlan = toggleHands(button, handPlan);
+  if (action === 'model' && button?.hasAttribute('data-guide')) {
+    guidePlan = toggleGuide(button, guidePlan);
     main.scrollTop = 0;
-    if (handPlan && button.matches(':focus-visible'))
-      (main.querySelector('.digit:enabled') || main.querySelector('.hand-reset')).focus({preventScroll:true});
+    if (guidePlan && button.matches(':focus-visible'))
+      (main.querySelector('.digit:enabled, [data-group], .lesson-step') || main.querySelector('.guide-reset')).focus({preventScroll:true});
     return;
   }
   if (action === 'unlock-pikachu') return act('shop-offer/lightning', button);
@@ -583,13 +581,6 @@ async function act(action, button) {
       state.reveal?.phase === 'results')
     await change(s => { if (s.reveal?.phase === 'results') s.reveal = null; });
   if(await adventure.act(key,arg,button)) return;
-  if (key === 'count') {
-    button.setAttribute(
-      'aria-pressed',
-      button.getAttribute('aria-pressed') !== 'true',
-    );
-    return;
-  }
   if (key === 'confirm') {
     if (!dialog.open) return;
     const fn = confirmAction;
@@ -1224,6 +1215,7 @@ async function act(action, button) {
         modal('<h2>Job ended</h2><p>That was one mistake too many. You kept your points, but didn’t earn the pack. Pick a job to try again!</p>');
         break;
       }
+      if (correct) cleanHelp();
       if (!correct || !r.job) cue(correct ? 'correct' : 'retry');
       draw(correct);
       (
@@ -1249,8 +1241,6 @@ async function act(action, button) {
       break;
     }
     case 'hint':
-    case 'model':
-    case 'combine':
     case 'solution':
       u[key] = !u[key];
       draw();
@@ -1692,8 +1682,8 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
-  if (handPlan && !dialog.open && e.key === 'Escape' && !e.repeat) {
-    const button = main.querySelector('[data-hands]');
+  if (guidePlan && !dialog.open && e.key === 'Escape' && !e.repeat) {
+    const button = main.querySelector('[data-guide]');
     button?.click();
     button?.focus();
     return;

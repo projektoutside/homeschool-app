@@ -47,7 +47,7 @@ import {
 } from './sprint.mjs';
 import { sphere } from './sphere.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { handButton } from './counting-hands.mjs';
+import { guideButton } from './visual-guide.mjs';
 
 const button = (name, action, style = '', attrs = '') =>
   `<button type="button" class="${style}" data-act="${action}" ${attrs}>${name}</button>`;
@@ -283,7 +283,7 @@ function board(s, u) {
     <div class="problem ${old ? (q.ok ? 'good' : 'again') : ''} ${q.double ? 'double' : ''}">
     <h1>${start || r.paused ? 'Ready?' : q.expression}</h1>
     <p role="status">${status}</p>
-    ${old || start || r.paused ? '' : handButton(operationFor(r, score.count), q.a, q.b, r.seed + '-' + score.count)}</div>
+    ${old || start || r.paused ? '' : guideButton(operationFor(r, score.count), [q.a, q.b], r.seed + '-' + score.count)}</div>
     <div class="run-answers">${q.choices
       .map((value, i) =>
         button(
