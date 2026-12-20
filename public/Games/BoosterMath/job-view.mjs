@@ -30,7 +30,21 @@ export function jobArt(job, full = false) {
     ? '<span class="sealed-job" aria-hidden="true"><b>?</b></span>'
     : productArt(booster, job.pack, full);
 }
-const labels = j => `<span class="job-labels"><span>${grades[j.grade]}</span><span data-diff="${j.difficulty}">${difficulties[j.difficulty]}</span></span>`;
+export const gradeBadge = grade => `<span class="grade-tag" data-grade="${grade}">${grades[grade]}</span>`;
+const labels = j => `<span class="job-labels">${gradeBadge(j.grade)}<span data-diff="${j.difficulty}">${difficulties[j.difficulty]}</span></span>`;
+
+export function jobHelp() {
+  const colors = ['Blue', 'Green', 'Yellow', 'Orange', 'Pink', 'Purple', 'Silver'];
+  return `<section class="job-help" aria-labelledby="job-help-title">
+    <div><h2 id="job-help-title">Find your grade</h2>
+    <p>Look for your color on the board.</p>
+    <ul>${grades.map((name,i) => `<li data-grade="${i}"><strong>${name}</strong> ${colors[i]}</li>`).join('')}</ul>
+    </div><div><p><b>View</b> shows the prize and mistake limit. Joining costs 1 ⚡.</p>
+    <p><b>Join before time runs out.</b> Then solve at your own pace.</p>
+    <p>Tap <b>Visual guide</b> to count or share. It never costs a try.</p>
+    <p><b>Hot Jobs</b> give 2 packs and double points!</p></div>
+  </section>`;
+}
 const symbols = {
   add: 'M7 16h18M16 7v18',
   sub: 'M7 16h18',
@@ -50,7 +64,7 @@ function jobTask(job) {
   </span>`;
 }
 function jobButton(job) {
-  return `<button type="button" class="job-offer" data-act="job/${job.id}"${job.hot ? ' data-hot' : ''}>
+  return `<button type="button" class="job-offer" data-grade="${job.grade}" data-act="job/${job.id}"${job.hot ? ' data-hot' : ''}>
     ${job.hot ? '<span class="job-fire" aria-hidden="true"></span><span class="job-banner">HOT JOB<span class="sr-only"> · Double packs and points</span></span>'
       : '<span class="job-pin" aria-hidden="true"></span>'}
     ${labels(job)}
@@ -78,8 +92,9 @@ export function jobDetails(job, signup = true) {
 }
 
 function filterSelect(label, key, options, value) {
-  return `<label>${label}<select data-job-filter="${key}">${options.map(([id, name]) =>
-    `<option value="${id}" ${String(id) === String(value) ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
+  const tint = id => key === 'from' || key === 'to' ? ` data-grade="${id}"` : '';
+  return `<label>${label}<select data-job-filter="${key}"${tint(value)}>${options.map(([id, name]) =>
+    `<option value="${id}"${tint(id)} ${String(id) === String(value) ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
 }
 const indexed = values => values.map((name, i) => [i, name]);
 export function jobListings(s, u) {
@@ -92,14 +107,16 @@ export function jobListings(s, u) {
 
 export function jobBoard(s, u) {
   const { from = 0, to = grades.length - 1, mode = '', difficulty = '' } = u.jobFilters ?? {};
-  const summary = [from || to !== grades.length - 1 ? from === to ? grades[from] : grades[from] + ' – ' + grades[to] : '',
+  const summary = [from || to !== grades.length - 1 ? from === to ? gradeBadge(from) : gradeBadge(from) + ' – ' + gradeBadge(to) : '',
     mode && modes[mode][0], difficulties[difficulty]].filter(Boolean).join(' · ');
   const active = s.session?.job;
   const unfinished = s.reveal && s.reveal.phase !== 'results';
   const resume = unfinished ? 'Finish opening' : active ? (active.hot ? 'HOT · ' : '') + jobNames[active.role] + ' · ' + s.session.done + '/' + active.goal
     : s.session || s.journey.run ? 'Finish your round' : '';
   return `<header class="jobs-head">
-    ${navArt('jobs')}<div><h1>Job Board</h1><p>Pick a job. Earn a pack!</p></div>
+    ${navArt('jobs')}<div><div class="job-heading"><h1>Job Board</h1>
+      <button type="button" class="job-help-toggle" data-act="job-help" aria-label="Grade colors and job tips" aria-haspopup="dialog"><span>?</span></button>
+    </div><p>Pick a job. Earn a pack!</p></div>
     <button type="button" data-act="energy" aria-label="Energy">⚡ <span data-bolt-count>${energyStatus(s.journey).bolts}/${energyRules(s.journey).capacity}</span></button>
     <button type="button" class="job-filter-toggle" data-act="job-filters" aria-label="Filters" aria-expanded="${!!u.jobFiltersOpen}">${filterIcon}<span>Filters</span></button>
   </header>
@@ -110,9 +127,9 @@ export function jobBoard(s, u) {
       ${filterSelect('Math skill', 'mode', [['','All skills'], ...skills.map(k => [k, modes[k][0]])], mode)}
       ${filterSelect('Difficulty', 'difficulty', [['','All levels'], ...indexed(difficulties)], difficulty)}
     </div>` : ''}
-    ${summary ? `<div class="job-summary">${summary}<button type="button" data-act="job-reset">Clear ×</button></div>` : ''}
+    ${summary ? `<div class="job-summary"><span>${summary}</span><button type="button" data-act="job-reset">Clear ×</button></div>` : ''}
   </section>` : ''}
-  ${resume ? `<div class="job-resume"><button type="button" data-act="resume">${resume} <b>Resume ›</b></button>
+  ${resume ? `<div class="job-resume"><button type="button" data-act="resume">${active && !unfinished ? gradeBadge(active.grade) + ' ' : ''}${resume} <b>Resume ›</b></button>
     ${active && !unfinished ? '<button type="button" data-act="job-leave">Leave</button>' : ''}</div>` : ''}
   <section class="job-list" aria-label="Open jobs">${jobListings(s, u)}</section>
   <div class="duo job-extras"><button type="button" data-act="challenges">Challenges</button><button type="button" data-act="achievements">Achievements</button></div>`;

@@ -21,6 +21,45 @@
   display: inline-flex; align-items: center; gap: 4px; justify-content: center;
   font: 600 16px/1 var(--display); white-space: nowrap; padding-inline: 10px;
 }
+.job-heading { display: flex; align-items: center; }
+.jobs-head .job-help-toggle {
+  flex: none; width: 40px; min-height: 40px; padding: 0;
+  border: none; background: none; box-shadow: none;
+}
+.job-help-toggle span {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  color: #fff; font: 600 18px/1 var(--display);
+  background: linear-gradient(#43629d,#1c3264); border: 1px solid #9edfff;
+  box-shadow: inset 0 1px #ffffff54, 0 2px 4px #040a1a70;
+}
+.job-help { display: grid; gap: 9px; }
+.job-help > div { display: grid; align-content: center; gap: inherit; }
+.job-help h2 { text-align: center; color: #ffe093; }
+.job-help h2 + p { text-align: center; }
+.job-help p { font-size: 16px; line-height: 1.3; color: #e0ebff; }
+.job-help b { color: #ffdf89; }
+.job-help ul {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 6px; padding: 0; margin: 3px 0;
+}
+.job-help li {
+  display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  color: #19203a; background: var(--paper); border-left: 7px solid var(--pin);
+  border-radius: 7px; font-size: 14px; padding: 7px; flex-wrap: wrap;
+}
+.job-help li strong { font: 600 17px/1.1 var(--display); }
+.job-help li:last-child { grid-column: 1 / -1; width: 50%; justify-self: center; }
+#dialog:has(.job-help) { width: min(94vw,400px); max-width: 94vw; max-height: 94dvh; overflow: auto; }
+@media (max-width:359px), (max-height:610px) {
+  #dialog:has(.job-help) { padding: 10px; }
+  .job-help { gap: 6px; }
+  .job-help li { font-size: 13px; padding: 6px; }
+  .job-help li strong, .job-help p { font-size: 15px; }
+}
+@media (orientation:landscape) and (max-height:480px) and (min-width:550px) {
+  #dialog:has(.job-help) { width: min(94vw,680px); padding: 8px; }
+  .job-help { grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+}
 .jobs-head [data-act=energy] {
   margin-left: auto; color: #ffe598; border: 1px solid #eda643;
   border-radius: 24px; background: linear-gradient(#422624, #150e1e);
@@ -37,6 +76,27 @@
 .job-filters select { display: block; width: 100%; margin-top: 4px; font-size: 16px; padding-inline: 7px; }
 .job-summary { justify-content: space-between; color: #a0f3ff; font-size: 14px; padding-inline: 6px; }
 .job-summary button { background: transparent; border: 0; box-shadow: none; color: #ffe4a6; white-space: nowrap; }
+
+/* Paper, labels and filters always follow the grade, even on a Hot Job. */
+[data-grade="0"] { --paper: #afe1ff; --shade: #6bc2ff; --pin: #166acc; }
+[data-grade="1"] { --paper: #bbf7bb; --shade: #75df86; --pin: #087942; }
+[data-grade="2"] { --paper: #fff2a3; --shade: #ffdc50; --pin: #ca9100; }
+[data-grade="3"] { --paper: #ffd1a0; --shade: #ff9f53; --pin: #d64c0a; }
+[data-grade="4"] { --paper: #ffcbe5; --shade: #ff90c6; --pin: #c02771; }
+[data-grade="5"] { --paper: #e3d4ff; --shade: #bf9aff; --pin: #7940bc; }
+[data-grade="6"] { --paper: #e3e5ea; --shade: #9ba2af; --pin: #343946; }
+#shell .job-filters select[data-grade], .job-filters option[data-grade] {
+  background-color: var(--paper); color: #151c33; border-color: var(--pin); color-scheme: light;
+}
+.grade-tag, .job-labels .grade-tag {
+  display: inline-block; white-space: nowrap; color: #10182e;
+  background: var(--shade); border-radius: 6px; padding: 2px 6px;
+  text-shadow: none; box-shadow: inset 0 0 0 1px var(--pin), inset 0 -2px #0002;
+}
+.grade-tag[data-grade="6"] { color: white; background: var(--pin); }
+.job-labels .grade-tag { padding-block: 4px; }
+.round-head .grade-tag { line-height: 1.1; padding: 1px 5px; }
+.job-summary .grade-tag { margin-block: 2px; }
 
 /* A small repeating grain tile keeps the cork texture independent of board height. */
 .job-list {
@@ -57,9 +117,6 @@
     0 2px 0 #ffdc96 inset, 0 4px 0 #572516, 0 7px 12px #08051088;
 }
 .job-offer {
-  --paper: #fff2a3;
-  --shade: #f6d963;
-  --pin: #ec4541;
   --tilt: -1.1deg;
   /* Reserve room inside the tap target for the tilted corners. */
   --note-edge: 3px;
@@ -81,11 +138,7 @@
   text-shadow: none;
   line-height: 1.2;
 }
-.job-offer:nth-child(6n+2) { --paper: #b6ebff; --shade: #7ec5ef; --pin: #1874d9; --tilt: 1deg; }
-.job-offer:nth-child(6n+3) { --paper: #cbf9d2; --shade: #84dbb4; --pin: #0aa689; --tilt: .8deg; }
-.job-offer:nth-child(6n+4) { --paper: #ffcedf; --shade: #fe98b2; --pin: #e83f78; --tilt: -.9deg; }
-.job-offer:nth-child(6n+5) { --paper: #e3d5ff; --shade: #bca0ff; --pin: #8246d5; --tilt: -.8deg; }
-.job-offer:nth-child(6n+6) { --paper: #ffdfa3; --shade: #ffa55f; --pin: #f35823; --tilt: 1.1deg; }
+.job-offer:nth-child(even) { --tilt: 1deg; }
 /* Tilt the paper, keeping the text level and the entire note tappable. */
 .job-offer::before {
   content: ''; position: absolute; inset: 0 var(--note-edge); z-index: -1;
@@ -292,8 +345,13 @@
 @media (max-width: 540px) {
   .jobs-head .nav-art { display: none; }
 }
-@media (max-width: 359px) {
+@media (max-width: 404px) {
   .job-filter-toggle span { display: none; }
+}
+@media (max-width: 359px) {
+  .jobs-head h1 { font-size: 22px; }
+  .jobs-head [data-act=energy] { padding-inline: 6px; }
+  .jobs-head p { display: none; }
   .job-offer { padding-inline: calc(6px + var(--note-edge)); }
   .job-title { font-size: 15px; }
   .job-view { font-size: 13px; gap: 3px; padding-inline: 6px; }
@@ -333,8 +391,6 @@
 
 /* The animated edges sit outside the text and never receive taps. */
 .job-offer[data-hot] {
-  --paper: #fff5bb;
-  --shade: #ffb133;
   --tilt: 0deg;
 }
 .job-offer[data-hot]::before {

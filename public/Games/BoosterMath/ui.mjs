@@ -12,8 +12,8 @@ import {
 } from './catalog.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { binderPacks, packLabel, productArt, productKey, readyProducts } from './products.mjs';
-import { jobBoard, jobArt } from './job-view.mjs';
-import { grades, jobNames, jobMultiplier, mistakeLimit } from './jobs.mjs';
+import { gradeBadge, jobBoard, jobArt } from './job-view.mjs';
+import { jobNames, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
@@ -429,7 +429,7 @@ function round(s, u) {
     ? '<div class="fraction-prompt" role="img" aria-label="' + q.model[0] + ' of ' + q.model[1] + ' equal parts shaded">' +
       Array.from({length:q.model[1]}, (_, i) => '<i class="' + (i < q.model[0] ? 'lit' : '') + '"></i>').join('') + '</div>'
     : '';
-  return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? grades[r.job.grade] : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
+  return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? gradeBadge(r.job.grade) : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
     <div class="round-art scene-art" data-series="${set.id}">${r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1>${shaded}</section>
     ${
       ok

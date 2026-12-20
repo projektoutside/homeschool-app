@@ -119,6 +119,19 @@ for (const engine of [chromium, webkit, firefox]) {
       assert.equal(await p.locator('.job-offer').count(), offers.length);
     };
     await checkGrades();
+    const palette = ['#afe1ff','#bbf7bb','#fff2a3','#ffd1a0','#ffcbe5','#e3d4ff','#e3e5ea'];
+    const paper = locator => locator.evaluate(node => getComputedStyle(node).getPropertyValue('--paper').trim());
+    for (let i=0; i<palette.length; i++) {
+      const offer = p.locator('.job-offer[data-grade="' + i + '"]').first();
+      assert.equal(await paper(offer),palette[i]);
+      assert.equal(await paper(offer.locator('.grade-tag')),palette[i]);
+    }
+    await tap('job-help');
+    const key = p.locator('.job-help li');
+    assert.equal(await key.count(),7);
+    for (let i=0; i<palette.length; i++) assert.equal(await paper(key.nth(i)),palette[i]);
+    await check('grade-help');
+    await p.locator('#dialog [value=close]').tap();
     assert.equal(await p.locator('.job-offer .job-limit').count(), await p.locator('.job-offer').count());
     assert.equal(await button('job/18').locator('.job-limit').innerText(), '1 mistake allowed');
     await check('board');
@@ -129,11 +142,14 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await p.locator('.job-offer').count(), 0);
     await p.locator('.job-empty button').tap();
     await filter('from','6');
+    assert.equal(await paper(p.locator('[data-job-filter=from]')),palette[6]);
+    assert.equal(await paper(p.locator('.job-summary .grade-tag')),palette[6]);
     await filter('mode','div');
     await filter('difficulty','2');
     assert.ok(await button('job/2').count());
     await check('filters');
     await tap('job/2');
+    assert.equal(await paper(p.locator('.job-detail .grade-tag')),palette[6]);
     assert.equal(await p.locator('.job-preview .sealed-job').count(), 1);
     assert.doesNotMatch(await p.locator('.job-detail').innerText(), /Stellar Crown/);
     assert.equal(await p.locator('.job-detail .pack-name').count(), 0);
@@ -153,6 +169,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await check('details');
     await tap('confirm');
     await page('round');
+    assert.equal(await paper(p.locator('.round-head .grade-tag')),palette[0]);
     const solve = async (correct = true) => {
       const index = await p.evaluate(async correct => {
         const s = (await (await import('./store.mjs')).transaction()).state;

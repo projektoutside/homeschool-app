@@ -54,7 +54,7 @@ import {
   migrate,
 } from './progress.mjs';
 import { hotJobDelay, availableJob, needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
-import { jobDetails, jobListings, tickClocks } from './job-view.mjs';
+import { jobDetails, jobHelp, jobListings, tickClocks } from './job-view.mjs';
 import { transaction } from './store.mjs';
 import {
   navigation,
@@ -1370,6 +1370,9 @@ async function act(action, button) {
       }
       break;
     }
+    case 'job-help':
+      if (u.page === 'jobs') modal(jobHelp(), null, undefined, 'Got it!');
+      break;
     case 'job-filters':
     case 'job-reset':
       if (u.page !== 'jobs') break;
