@@ -10,6 +10,7 @@ const key=saveKey('player-profile');
 const profile=()=>{
   try {return JSON.parse(localStorage.getItem(key)||'null')} catch {return null}
 };
+const validGuest=p=>validName(p) && /^[a-f0-9-]{72}$/.test(p?.guest);
 const accountSave=state=>signedIn?{...state,name:'Player'}:undefined;
 export const isCard=id=>typeof id==='string' && Object.hasOwn(cardById,id);
 function wall(){
@@ -120,9 +121,13 @@ export async function connectPlayer(dialog,getState,notify) {
       }
     }else me=null;
   }
-  if(!validName(me)||(!signedIn&&!/^[a-f0-9-]{72}$/.test(me?.guest))){
+  if(!(signedIn ? validName(me) : validGuest(me))){
     const previous=signedIn?await deviceGame():null;
-    await new Promise(resolve=>pickName(dialog,async (name,copy)=>{
+    async function register(name,copy){
+      if(!signedIn){
+        const existing=profile();
+        if(validGuest(existing)){me=existing;return}
+      }
       const local=(await transaction()).state;
       const state=copy && previous?{...previous,name:'Player',settings:{...previous.settings,photosOnly:false}}:local;
       if(Object.keys(state.owned).length)await loadMarket().catch(()=>{});
@@ -137,12 +142,17 @@ export async function connectPlayer(dialog,getState,notify) {
       });
       if(state!==local){
         const data=await transaction(s=>Object.assign(s,state,{revision:s.revision}),local.revision);
-        if(data.conflict){location.reload();return}
+        if(data.conflict){location.reload();throw Error('conflict')}
         state.revision=data.state.revision;
       }
       me={...name,guest,...result,revision:state.revision};
       save();
       if(result.id){latest=JSON.stringify(player);lastVersion=state.revision}
+    }
+    await new Promise(resolve=>pickName(dialog,async (name,copy)=>{
+      // Two windows can both prompt before either has saved the first nickname.
+      if(!signedIn && navigator.locks)await navigator.locks.request(key,()=>register(name,copy));
+      else await register(name,copy);
       dialog.close();
       resolve();
     },false,previous));
@@ -158,7 +168,8 @@ export async function connectPlayer(dialog,getState,notify) {
     if(running || blocked || !dirty || !getState())return;
     running=true;dirty=false;
     try{
-      if(Object.keys(getState().owned).length)await loadMarket().catch(()=>{});
+      // Retry instead of replacing an existing collection value with a partial price list.
+      if(Object.keys(getState().owned).length)await loadMarket();
       const state=getState(), player=snapshot(state,me);
       if(!player)throw Error('invalid');
       const current=JSON.stringify(player);
@@ -204,6 +215,7 @@ export async function connectPlayer(dialog,getState,notify) {
       if(running)throw Error('busy');
       running=true;
       try{
+        if(Object.keys(getState().owned).length)await loadMarket();
         const state=getState();
         const player=snapshot(state,name);
         const body=JSON.stringify({version:me.version,player,rename:true,progress:accountSave(state)});

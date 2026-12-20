@@ -74,19 +74,19 @@ function board(){
       ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
     </div>
     <div class="league-list"></div>
-    <p class="ls-note">Cards = current card value · Tap a heading to sort</p>
+    <p class="ls-note"></p>
   </section>`;
 }
 export function openLeague(dialog,me) {
   let entries=[],sort='value',direction=-1,query='',shown=40,view='board',person,page=0,card;
   let socket,reconnect,heartbeat,poll,debounce,connected=false,closed=false,received=false;
-  let refreshId=0,visitId=0,scroll=0;
+  let refreshing=false,queued=false,offline=false,visitId=0,scroll=0;
   const el=selector=>dialog.querySelector(selector);
   function status(){
     const live=el('.ls-live');
     if(!live)return;
-    live.classList.toggle('online',connected && received);
-    live.textContent=!received?'Connecting':connected?'Live':'Reconnecting';
+    live.classList.toggle('online',connected && received && !offline);
+    live.textContent=offline?'Offline':!received?'Connecting':connected?'Live':'Reconnecting';
   }
   function rows(){
     if(view!=='board')return;
@@ -94,6 +94,9 @@ export function openLeague(dialog,me) {
     const rank=ranked.findIndex(p=>p.id===me.id)+1;
     const matched=ranked.map((p,i)=>({p,rank:i+1})).filter(({p})=>nickname(p).toLowerCase().includes(query.toLowerCase().trim()));
     el('.ls-me').textContent=(rank?'#'+rank+'  ·  ':'')+me.name;
+    el('.ls-note').textContent=received && !rank && !offline
+      ? 'Earn points or collect a card to join!'
+      : 'Cards = current card value · Tap a heading to sort';
     el('.ls-count').textContent=received?count(entries.length)+(entries.length===1?' player':' players'):'';
     for(const b of dialog.querySelectorAll('[data-sort]')){
       const active=b.dataset.sort===sort;
@@ -106,7 +109,8 @@ export function openLeague(dialog,me) {
     const focus=document.activeElement?.dataset.id;
     const pos=list.scrollTop;
     const html=matched.slice(0,shown).map(({p,rank})=>playerRow(p,rank,p.id===me.id)).join('');
-    list.innerHTML=(html || `<div class="ls-empty">${!received?'Finding players…':query?'No matching nicknames.':'Waiting for the first score…'}</div>`)+
+    const retry=offline?'<div class="ls-empty">Can’t refresh the leaderboard.<button data-l="retry">Try again</button></div>':'';
+    list.innerHTML=retry+(html || (offline?'':`<div class="ls-empty">${!received?'Finding players…':query?'No matching nicknames.':'Waiting for the first score…'}</div>`))+
       (matched.length>shown?'<button class="ls-more" data-l="more">Show more</button>':'');
     list.scrollTop=pos;
     if(focus && playerId(focus))el('[data-id="'+focus+'"]')?.focus({preventScroll:true});
@@ -127,20 +131,22 @@ export function openLeague(dialog,me) {
     el('[data-l=back]').focus({preventScroll:true});
   }
   async function refresh(){
-    const seq=++refreshId;
+    if(closed)return;
+    if(refreshing){queued=true;return}
+    refreshing=true;
     try{
       const data=await request('/board');
-      if(closed||seq!==refreshId)return;
+      if(closed)return;
       entries=data.flatMap(row=>{
         const s=summaryOf(row);
         return s && playerId(row.id) && (s.trophy===null||isCard(s.trophy))?[{...s,id:row.id}]:[];
       });
-      received=true;rows();
+      received=true;offline=false;rows();
     }catch{
-      if(!closed && seq===refreshId && view==='board'){
-        if(!received)el('.league-list').innerHTML='<div class="ls-empty">Can’t reach the leaderboard.<button data-l="retry">Try again</button></div>';
-        el('.ls-live').textContent='Offline';el('.ls-live').classList.remove('online');
-      }
+      if(!closed){offline=true;rows()}
+    }finally{
+      refreshing=false;
+      if(queued&&!closed){queued=false;void refresh()}
     }
   }
   async function loadDesk(id,live=false) {
@@ -219,5 +225,5 @@ export function openLeague(dialog,me) {
   };
   render();if(!dialog.open)dialog.showModal();refresh();connect();
   document.addEventListener('visibilitychange',resume);
-  poll=setInterval(()=>{if(!closed && !document.hidden && !connected){refresh();if(view!=='board')loadDesk(person.id,true)}},15000);
+  poll=setInterval(()=>{if(!closed && !document.hidden && (!connected || offline)){refresh();if(view!=='board')loadDesk(person.id,true)}},15000);
 }

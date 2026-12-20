@@ -82,6 +82,7 @@
 .league-identity small,.league-identity em {font:750 clamp(10px,2.9cqw,13px)/1.12 var(--body);color:#ccd5fd}
 .league-identity em {color:#ffdf95}
 #league .ls-note {color:var(--frost);font-size:clamp(11px,3.15cqw,14px)}
+.ls-empty button {padding:10px 18px;background:#244880;color:white;border:1px solid #80c5ff;border-radius:12px;font:inherit;cursor:pointer}
 .ls-empty {color:#c6d6f7;padding:20px;display:grid;justify-items:center;gap:10px}
 #league .league-room {isolation:isolate;position:relative;container-type:size}
 #league :is(.league-room,.guest-album,.guest-inspect) header {position:relative;z-index:2003;border:1px solid #b58152;border-radius:18px;background:#13152ee8;padding:6px 50px 6px 6px}

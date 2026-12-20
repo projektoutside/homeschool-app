@@ -56,6 +56,11 @@ export default {
   }
 };
 
+// Older saves only have totals. After the first activity, keep the rank even at a zero balance.
+function hasPlayed(summary) {
+  return summary.ranked===true || summary.points>0 || summary.cash>0 || summary.value>0 || !!summary.trophy;
+}
+
 export class League extends DurableObject {
   constructor(ctx,env) {
     super(ctx,env);
@@ -84,13 +89,16 @@ export class League extends DurableObject {
     }
     if(get && path==='/board'){
       const players=[];
-      for (const row of this.sql.exec('SELECT id,summary FROM players')) players.push({id:row.id,...JSON.parse(row.summary)});
+      for (const row of this.sql.exec('SELECT id,summary FROM players')) {
+        const summary=JSON.parse(row.summary);
+        if(hasPlayed(summary))players.push({id:row.id,...summaryOf(summary)});
+      }
       return json(players);
     }
     const id=path.slice(8);
     if(get && path.startsWith('/player/') && playerId(id)){
-      const row=this.sql.exec('SELECT details FROM players WHERE id=?',id).toArray()[0];
-      return row ? json({id,...JSON.parse(row.details)}) : json({},404);
+      const row=this.sql.exec('SELECT summary,details FROM players WHERE id=?',id).toArray()[0];
+      return row && hasPlayed(JSON.parse(row.summary)) ? json({id,...JSON.parse(row.details)}) : json({},404);
     }
     if(path!=='/me'||(!get && request.method!=='POST'))return json({},404);
     const key=/^(Guest|XiO) ([0-9a-f-]{72})$/.exec(request.headers.get('Authorization')||'');
@@ -114,11 +122,14 @@ export class League extends DurableObject {
       return json({error:'taken'},409);
     const publicId=row?.id??crypto.randomUUID().replaceAll('-','');
     const details=JSON.stringify(player);
+    const summary=summaryOf(player);
+    const wasRanked=!!row && hasPlayed(JSON.parse(row.summary));
+    summary.ranked=wasRanked || hasPlayed(summary) || player.slots.some(Boolean);
     const progress=account?JSON.stringify(payload.progress):null;
     const version=payload.version+1;
     this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
-      publicId,owner,name,JSON.stringify(summaryOf(player)),details,progress,version);
-    if(row?.details!==details) {
+      publicId,owner,name,JSON.stringify(summary),details,progress,version);
+    if(summary.ranked && (!wasRanked || row.details!==details)) {
       for(const socket of this.ctx.getWebSockets()) {
         try {socket.send(publicId)}catch {socket.close(1011,'Reconnect')}
       }
