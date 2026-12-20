@@ -64,9 +64,7 @@ export function mountGuide(button, plan) {
     <button type="button" class="guide-reset" aria-label="Reset guide" title="Start over">
       <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
         <path d="M4 4v6h6M4 10a8.4 8.4 0 1 1 1 7"/></svg></button>`;
-  const board = button.closest('.run-board');
-  if (board) board.querySelector('.problem').before(panel);
-  else button.closest('main').querySelector('.round-art').append(panel);
+  button.closest('main').querySelector('.run-stage, .round-art').append(panel);
   if (plan.type === 'hands') return mountFingers(panel, plan);
 
   const shell = panel.closest('#shell');

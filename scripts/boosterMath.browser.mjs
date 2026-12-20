@@ -153,7 +153,9 @@ async function mainJourney() {
     await click(p, await wrong.getAttribute('data-act'));
     assert.equal(await wrong.isDisabled(), true);
     await capture(p, '08-retry');
-    await click(p, 'solution');
+    await click(p, 'hint');
+    await p.locator('#dialog summary').click();
+    await p.locator('#dialog [value=close]').click();
     await click(p, 'home');
     await click(p, 'settings');
     assert.equal(await p.locator('[data-field=autoAdvance]').isChecked(), true);

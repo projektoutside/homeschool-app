@@ -15,6 +15,8 @@ for (const engine of [chromium, webkit]) {
     p.setDefaultTimeout(8000);
     const tap = i => p.locator('[data-digit="'+i+'"]').tap();
     const guide = p.locator('[data-guide]');
+    const positions = () => p.locator('.round-head,.round-art,.equation,.answer,.round-tools,.guide-toggle')
+      .evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
     const raised = () => p.locator('.digit[aria-pressed=true]').count();
     const read = () => p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
     await p.goto(url.href);
@@ -61,12 +63,23 @@ for (const engine of [chromium, webkit]) {
           }).map(el => el.outerHTML.slice(0,120));
         });
         assert.deepEqual(issues, [], engine.name()+' '+width+'x'+height);
+        const open = await positions();
+        const box = await guide.boundingBox();
+        const sameSpot = () => p.touchscreen.tap(box.x + box.width/2, box.y + 6);
+        await sameSpot();
+        assert.deepEqual(await positions(),open,'closing the guide must not move the answers');
+        await sameSpot();
+        assert.deepEqual(await positions(),open,'a second tap must reopen the guide');
+        assert.equal(await guide.getAttribute('aria-expanded'),'true');
       }
       await p.setViewportSize({width:390,height:844});
     }
     await sample('sub',7,3);
     const before = await read();
+    await p.evaluate(() => document.fonts.ready);
+    const initial = await positions();
     await guide.tap();
+    assert.deepEqual(await positions(),initial);
     assert.equal(await raised(),7);
     assert.equal(await p.locator('.digit:disabled').count(),3);
     await checkLayout();
@@ -90,13 +103,21 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(after.session,before.session);
     assert.deepEqual(after.journey.energy,before.journey.energy);
     await guide.tap();
+    const placement = () => p.locator('.round-art,.equation,.round-tools').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()));
+    const startBox = await placement();
+    await p.locator('[data-act=hint]').tap();
+    await p.locator('dialog [value=close]').tap();
+    assert.deepEqual(await placement(),startBox);
     await p.locator('.answer').getByText('4',{exact:true}).tap();
     await p.locator('.success').waitFor();
+    assert.deepEqual(await placement(),startBox,'keep the reward still during feedback');
     assert.equal(await p.locator('.visual-guide').count(),0);
     assert.equal((await read()).session.done,1);
     await p.locator('[data-act^="advance/"]').tap();
     await p.locator('.answers').waitFor();
     assert.equal(await p.locator('.visual-guide').count(),0);
+    assert.deepEqual(await placement(),startBox,'keep the same slots on the next question');
 
     await sample('add',3,7);
     await guide.tap();

@@ -416,27 +416,31 @@ function roundSetup(s) {
     '</div>'
   );
 }
-function round(s, u) {
+function round(s) {
   const r = s.session,
     q = currentQuestion(r),
     left = r.job && mistakeLimit(r.job) - r.jobMistakes,
     set = setById[r.pack],
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
-  const model = ok ? '' : guideButton(q.kind, guideNumbers(q), q.id);
+  const help = s.settings.hints || retry ? btn('Hint', 'hint', 'link', 'aria-haspopup="dialog"') : '';
+  const tools = ok
+    ? s.settings.autoAdvance ? '' : btn(r.done === r.goal ? (r.job ? 'Finish job' : 'Finish round') : 'Next question', 'advance/' + q.seed, 'gold wide')
+    : help + guideButton(q.kind, guideNumbers(q), q.id);
   // A shaded fraction needs a visible prompt even with the optional guide off.
   const shaded = q.kind === 'fraction' && r.depth === 0
     ? '<div class="fraction-prompt" role="img" aria-label="' + q.model[0] + ' of ' + q.model[1] + ' equal parts shaded">' +
       Array.from({length:q.model[1]}, (_, i) => '<i class="' + (i < q.model[0] ? 'lit' : '') + '"></i>').join('') + '</div>'
     : '';
   return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? gradeBadge(r.job.grade) : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><section class="equation"><small>${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1>${shaded}</section>
+    <div class="round-art scene-art" data-series="${set.id}">${shaded || (r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set))}</div>
+    <section class="equation"><small role="status">${ok ? 'Correct · +' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${q.expression}${q.expression.includes('?') || q.kind === 'missing' ? '' : ' = ?'}</h1></section>
     ${
       ok
-        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>${s.settings.autoAdvance ? '' : btn(r.done === r.goal ? (r.job ? 'Finish job' : 'Finish round') : 'Next question', 'advance/' + q.seed, 'gold wide')}`
-        : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>${retry ? '<div class="panel" role="status"><b>Try another answer</b><p>' + q.hint + '</p>' + (u.solution ? '<p>' + q.explanation + '</p>' : btn('Show solution', 'solution', 'link')) + '</div>' : ''}`
+        ? `<div class="panel success" role="status"><b>${q.answer} is correct</b><p>${q.explanation}</p></div>`
+        : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>`
     }
-    <div class="duo round-tools">${s.settings.hints ? btn('Hint', 'hint', 'link') : ''}${model}</div>${u.hint ? '<p class="panel">' + q.hint + '</p>' : ''}`;
+    <div class="duo round-tools">${tools}</div>`;
 }
 function unlocked(s, u) {
   const set = setById[u.reward?.pack ?? s.selected];
@@ -1270,7 +1274,7 @@ export function screen(s, u) {
     case 'product':
       return productDetail(s, u.product);
     case 'round':
-      return round(s, u);
+      return round(s);
     case 'unlocked':
       return unlocked(s, u);
     case 'reveal':

@@ -29,18 +29,7 @@
     #0a1025e8;
 }
 #shell .round-art:has(.job-wrapper)::after { bottom: clamp(6%, 16px, 10%); height: 7%; inset-inline: 20%; }
-@media (max-width: 739px) and (orientation: portrait) {
-  /* Keep the wrapper still when the two rows of answers turn into feedback. */
-  main:has(.job-wrapper) .success:not(:has(+ button)) { min-height: 117px; align-content: center; }
-}
 .job-wrapper .sealed-job b { transform: translateY(-48%); font-size: 60cqw; }
-@media (max-height: 650px) and (orientation: portrait) {
-  .round-art:has(.job-wrapper) { max-height: 34dvh; flex-basis: 26dvh; }
-}
-@media (min-width: 550px) and (max-height: 500px) {
-  main > .round-art:has(.job-wrapper) { height: clamp(78px, 29dvh, 144px); }
-}
-
 #shell[data-page=unlocked] main:has(.job-won) {
   overflow-x: hidden;
   background: radial-gradient(ellipse at 50% 43%, #41236e6e, #080820bd 78%);

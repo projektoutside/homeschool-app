@@ -1,7 +1,27 @@
 /* The pack stays in its original position under the guide for the chain release. */
-#shell .round-tools:has(.guide-toggle) { grid-template-columns: 1fr 1.5fr; }
+#shell[data-page=round] main {
+  --response-height: 117px;
+  overflow-anchor: none;
+}
+#shell[data-page=round] .round-tools {
+  grid-template-columns: 1fr 1.5fr;
+  height: 44px;
+}
+#shell[data-page=round] .round-tools button { min-height: 0; padding-block: 3px; }
+#shell[data-page=round] :is(.answer, .guide-toggle):active { transform: none; }
+#shell[data-page=round] :is(.answers, .panel.success) {
+  height: var(--response-height);
+  min-height: 0;
+}
+#shell[data-page=round] .panel.success {
+  display: grid; gap: 3px; align-content: safe center;
+  overflow: auto; padding: 6px 12px;
+}
+#shell[data-page=round] .panel.success p { margin: 0; }
+#shell[data-page=round] .answers { grid-template-rows: repeat(2, minmax(0,1fr)); }
+#shell[data-page=round] .answer { min-height: 0; padding-block: 3px; touch-action: manipulation; }
 #shell .round-tools button:only-child { grid-column: 1 / -1; }
-#shell .round-tools:empty { display: none; }
+
 #shell .round-tools .guide-toggle, #shell .run-board button.guide-toggle {
   display: inline-flex;
   justify-content: center;
@@ -17,13 +37,13 @@
 }
 #shell button.guide-toggle[aria-expanded=true] { border-color: #ffce79; background: linear-gradient(#574237,#251820); }
 .guide-toggle svg { flex: none; width: 23px; }
-#shell .round-art:has(.visual-guide) {
+#shell[data-page=round] .round-art {
   min-height: 212px;
   max-height: 440px;
   border-radius: 19px;
   border: 1px solid #79d8ff99;
 }
-.round-art:has(.visual-guide) > :not(.visual-guide) { visibility: hidden; }
+.round-art:has(.visual-guide) > :not(.visual-guide), .run-stage:has(.visual-guide) .run-totals { visibility: hidden; }
 .visual-guide {
   position: relative;
   isolation: isolate;
@@ -41,7 +61,7 @@
     linear-gradient(165deg,#1d2b56,#0a1029 75%);
   box-shadow: inset 0 2px #c4efff29, inset 0 -6px 22px #04073169;
 }
-.round-art > .visual-guide { position: absolute; inset: 0; z-index: 3; }
+.round-art > .visual-guide, .run-stage > .visual-guide { position: absolute; inset: 0; z-index: 3; }
 .guide-instruction {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -77,64 +97,70 @@
 .guide-reset svg { width: 24px; height: 24px; }
 
 @media (max-width: 739px) and (min-height: 501px), (max-width: 549px) {
-  #shell[data-page=round] main:has(.visual-guide) {
+  #shell[data-page=round] main {
     padding: clamp(6px, 1.7dvh, 18px) clamp(7px, 2.4vw, 12px);
     gap: clamp(6px, 1.25dvh, 12px);
   }
-  #shell main:has(.visual-guide) .equation { margin: 0; padding: clamp(3px, 1dvh, 12px); }
-  #shell main:has(.visual-guide) .round-art { flex: 1 1 auto; min-height: clamp(202px, 35dvh, 295px); }
-  /* Longer hints may scroll below the controls. Keep all four choices in view. */
-  #shell main:has(.visual-guide) > .panel { order: 1; }
+  #shell[data-page=round] main .equation { margin: 0; padding: clamp(3px, 1dvh, 12px); }
+  #shell[data-page=round] main .round-art { flex: 1 1 auto; min-height: clamp(202px, 35dvh, 295px); }
+
 }
 @media (max-height: 680px) {
-  #shell main:has(.visual-guide) .round-head { padding-block: 3px; }
-  #shell main:has(.visual-guide) .equation h1 { margin: 0; font-size: 29px; }
-  #shell main:has(.visual-guide) .answers { gap: 6px; }
-  #shell main:has(.visual-guide) .answer { min-height: 44px; padding-block: 3px; }
+  #shell[data-page=round] main { --response-height: 94px; }
+  #shell[data-page=round] main .round-head { padding-block: 3px; }
+  #shell[data-page=round] .panel.success { font-size: 14px; line-height: 1.15; }
+  #shell[data-page=round] main .equation h1 { margin: 0; font-size: 29px; }
+  #shell[data-page=round] main .answers { gap: 6px; }
+  #shell[data-page=round] main .answer { min-height: 44px; padding-block: 3px; }
   .visual-guide { padding: 4px 5px 7px; gap: 3px; }
   .guide-instruction { font-size: 17px; }
 }
 @media (max-height: 500px) and (min-width: 550px) {
-  #shell[data-page=round] main:has(.visual-guide) {
+  #shell[data-page=round] main {
     grid-template-columns: 54% minmax(0,1fr);
     padding: 6px;
     gap: 6px;
     align-content: safe center;
   }
-  #shell main:has(.visual-guide) > .round-art { grid-area: 2 / 1 / span 3; height: clamp(198px,65dvh,320px); min-height: 0; }
-  #shell main:has(.visual-guide) .equation { grid-area: 2 / 2; padding: 2px; }
-  #shell main:has(.visual-guide) .answers { grid-area: 3 / 2; }
-  #shell[data-page=round] main:has(.visual-guide) .round-tools { grid-area: 4 / 2; grid-template-columns: 1fr 2fr; }
+  #shell[data-page=round] main > .round-art { grid-area: 2 / 1 / span 3; height: clamp(198px,65dvh,320px); min-height: 0; }
+  #shell[data-page=round] main .equation { grid-area: 2 / 2; padding: 2px; }
+  #shell[data-page=round] main :is(.answers, .success) { grid-area: 3 / 2; }
+  #shell[data-page=round] main .round-tools { grid-area: 4 / 2; grid-template-columns: 1fr 2fr; }
   #shell .guide-toggle { font-size: 15px; }
   .guide-toggle svg { width: 19px; }
 }
 @media (min-width:740px) and (min-height:501px) {
+  #shell[data-page=round] main { --response-height: clamp(121px, calc(18dvh + 9px), 177px); }
   .guide-instruction { font-size: clamp(17px, 2.1vw, 22px); }
 }
 
-/* Keep the timer and answer grid visible on a resumed challenge. */
-#shell .run-board .guide-toggle { padding: 6px 14px; margin-top: 6px; }
-#shell .run-board:has(.visual-guide) { gap: 7px; }
-.run-board .visual-guide { border-radius: 18px; height: clamp(208px,36dvh,340px); }
-.run-board:has(.visual-guide) .run-totals > :not(.combo-clock) { display: none; }
-#shell .run-board:has(.visual-guide) .problem {
+/* The score and the helper share the same slot in a resumed challenge. */
+#shell .run-board { gap: 7px; }
+.run-stage {
+  position: relative;
+  display: grid;
+  place-items: center stretch;
+  height: clamp(208px,36dvh,340px);
+  border-radius: 18px;
+}
+#shell .run-board .problem {
   min-height: 0;
   padding: 6px;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0,1fr) 44%;
   gap: 2px;
 }
-#shell .run-board:has(.visual-guide) .guide-toggle { grid-area: 1 / 2 / span 2; margin: 0; padding-inline: 7px; }
-#shell .run-board:has(.visual-guide) .problem h1 { font-size: clamp(28px,6dvh,48px); }
-#shell .run-board:has(.visual-guide) .pick { min-height: clamp(48px,9dvh,90px); padding-block: 2px; }
+#shell .run-board .problem .guide-toggle { grid-area: 1 / 2 / span 2; margin: 0; padding-inline: 4px; }
+#shell .run-board .problem h1 { font-size: clamp(28px,6dvh,48px); }
+#shell .run-board .pick { min-height: clamp(48px,9dvh,90px); padding-block: 2px; }
 @media (max-height:700px) {
-  #shell .run-board:has(.visual-guide) .pick { font-size: 30px; }
-  #shell .run-board:has(.visual-guide) :is(.run-line,.run-totals:not(:has(.combo-clock))) { display: none; }
-  #shell .run-board:has(.visual-guide) .combo-clock { margin-top: 0; padding-block: 2px; }
-  #shell .run-board:has(.visual-guide) .run-answers { gap: 7px; }
+  #shell .run-board .pick { font-size: 30px; }
+  #shell .run-board .run-line { display: none; }
+  #shell .run-board .combo-clock { margin-top: 0; padding-block: 2px; }
+  #shell .run-board .run-answers { gap: 7px; }
 }
 @media (max-height:540px) and (min-width:560px) {
-  .run-board:has(.visual-guide) .visual-guide { grid-area: 1 / 1 / span 4; height: clamp(205px,72dvh,340px); }
-  .run-board:has(.visual-guide) :is(.run-header,.run-totals,.run-answers,.problem) { grid-area: auto / 2; }
+  #shell .run-board .run-stage { grid-area: 1 / 1 / span 5; height: clamp(205px,72dvh,340px); }
+  #shell .run-board :is(.run-header,.combo-clock,.run-answers,.problem) { grid-area: auto / 2; }
 }
 
 .lesson-space {
@@ -349,16 +375,10 @@
   grid-template-columns: repeat(var(--pieces,5),minmax(0,1fr));
   font-size: clamp(14px,5.2cqw,24px);
 }
-.fraction-prompt { display: flex; justify-content: center; margin: 6px auto; }
-.fraction-prompt i { width: 36px; height: 22px; }
-/* The guide already shows the whole shaded bar. Keep the question and toggle
-   within reach instead of repeating the picture on short screens. */
-main:has(.visual-guide) .fraction-prompt { display: none; }
+.fraction-prompt { display: flex; justify-content: center; width: 85%; }
+.fraction-prompt i { flex: 1; height: 60px; }
 @media (max-height:680px) {
-  #shell main:has(.visual-guide) .equation:has(.fraction-prompt) h1 { font-size: 19px; }
-}
-@media (min-width:550px) and (max-height:370px) {
-  #shell main:has(.visual-guide) .equation:has(.fraction-prompt) small { display: none; }
+  #shell[data-page=round] main:has(.fraction-prompt) .equation h1 { font-size: 19px; }
 }
 .parts-board i, .fraction-prompt i, .pattern-board i {
   font-style: normal;
@@ -374,9 +394,10 @@ main:has(.visual-guide) .fraction-prompt { display: none; }
 .pattern-board i { aspect-ratio: 1; }
 @media (min-width: 550px) and (max-height: 370px) {
   .visual-guide { padding-block: 3px; }
-  #shell[data-page=round] main:has(.visual-guide) { gap: 4px; padding-block: 3px; }
-  #shell main:has(.visual-guide) .equation { gap: 3px; }
-  #shell main:has(.visual-guide) .equation h1 { font-size: 25px; }
+  #shell[data-page=round] main { gap: 4px; padding-block: 3px; }
+  #shell[data-page=round] main .equation { gap: 3px; flex-wrap: nowrap; }
+  #shell[data-page=round] main .equation h1 { font-size: 23px; }
+  #shell[data-page=round] main .equation small { font-size: 12px; }
   .visual-guide:not([data-lesson=hands]) .guide-instruction { font-size: 16px; }
 }
 @media (prefers-reduced-motion:no-preference) {

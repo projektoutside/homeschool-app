@@ -275,11 +275,12 @@ function board(s, u) {
     `<div class="run-header">${button(icon('home'), 'hold', 'hold', 'aria-label="Home menu" title="Pause and open the home menu"')}${penalty ? `<b class="time-lost" role="status">−${penalty} ${penalty === 1 ? 'second' : 'seconds'}</b>` : `<b>${title}${stage && timed ? '<small class="gym-question">Question ' + Math.min(stage.count, score.count + (old ? 0 : 1)) + ' of ' + stage.count + '</small>' : ''}</b>`}
     <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
     <div class="run-line"><i></i></div>
-    <div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
+    <div class="run-stage"><div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
     ${stage ? gymMaster : playerEmblem(s.journey)}
     ${stage ? `<span><small>${score.correct >= stage.goal ? 'Goal met!' : 'Goal'}</small><b>${Math.min(score.correct, stage.goal)}/${stage.goal}</b></span>` :
       `<span class="run-combo"><small>Combo · ${multiplier(combo)}×</small><b>${combo}</b></span>`}
-    ${clock ? `<div class="combo-clock"><span>${stage && combo ? 'Combo · ' + multiplier(combo) + '×' : 'Combo timer'}</span><div><i></i></div><strong role="timer" aria-label="Combo time left">Ready</strong></div>` : ''}</div>
+    </div></div>
+    ${clock ? `<div class="combo-clock"><span>${stage && combo ? 'Combo · ' + multiplier(combo) + '×' : 'Combo timer'}</span><div><i></i></div><strong role="timer" aria-label="Combo time left">Ready</strong></div>` : ''}
     <div class="problem ${old ? (q.ok ? 'good' : 'again') : ''} ${q.double ? 'double' : ''}">
     <h1>${start || r.paused ? 'Ready?' : q.expression}</h1>
     <p role="status">${status}</p>

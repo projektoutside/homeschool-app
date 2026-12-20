@@ -544,10 +544,6 @@ function showReward(reward) {
 }
 function cleanHelp() {
   guidePlan = null;
-  Object.assign(u, {
-    hint: false,
-    solution: false,
-  });
 }
 const pages = [
   'home',
@@ -566,7 +562,6 @@ const pages = [
 async function act(action, button) {
   if (action === 'model' && button?.hasAttribute('data-guide')) {
     guidePlan = toggleGuide(button, guidePlan);
-    main.scrollTop = 0;
     if (guidePlan && button.matches(':focus-visible'))
       (main.querySelector('.digit:enabled, [data-group], .lesson-step') || main.querySelector('.guide-reset')).focus({preventScroll:true});
     return;
@@ -1240,12 +1235,14 @@ async function act(action, button) {
       route('round');
       break;
     }
-    case 'hint':
-    case 'solution':
-      u[key] = !u[key];
-      draw();
-      if (u[key]) main.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    case 'hint': {
+      if (u.page !== 'round' || !state.session) break;
+      const q = currentQuestion(state.session);
+      modal('<h2>' + q.expression + '</h2><p>' + q.hint + '</p>' +
+        (state.session.feedback === 'retry'
+          ? '<details><summary>Show solution</summary><p>' + q.explanation + '</p></details>' : ''));
       break;
+    }
     case 'job-pack': {
       if (u.page !== 'unlocked' || u.reward?.style !== 'job') break;
       modal(confirmPack(u.reward.pack, rules.collectorSize, u.reward.packs === 2),
