@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 // Isolated browser checks for the pocket layout, page transitions and reader.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -20,6 +21,7 @@ for (const engine of [chromium, webkit, firefox]) {
       viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference',
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     p.setDefaultTimeout(8000);
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));

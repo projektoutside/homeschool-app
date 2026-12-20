@@ -8,6 +8,7 @@ import { useStamina } from '../context/StaminaContext';
 import { useSoundSettings } from '../context/SoundSettingsContext';
 import { useZoomLock } from '../hooks/useZoomLock';
 import { useManagerConfig } from '../hooks/useManagerConfig';
+import { issueBoosterTicket } from '../utils/boosterLogin';
 import { supabase } from '../lib/supabase';
 import { getGameHostPolicy } from '../utils/gameHostPolicy';
 import { loadWordShopPrices, WORD_SHOP_REQUEST, WORD_SHOP_RESULT, WORD_SHOP_SESSION } from '../utils/wordShop';
@@ -119,6 +120,7 @@ const GamePlayer: React.FC = () => {
         [item],
     );
     const currentGameId = item?.id ?? null;
+    const boosterAccount = currentGameId === 'booster-math' && !isGuest && user?.id;
     const gameHostPolicy = getGameHostPolicy(currentGameId ?? id);
     useZoomLock({ enabled: gameHostPolicy.lockZoom, iframeRefs: zoomLockIframes });
     const isGameItem = item?.type === 'game';
@@ -356,6 +358,11 @@ const GamePlayer: React.FC = () => {
                 return;
             }
 
+            if (event.data?.type === 'BOOSTER_LOGIN') {
+                if (currentGameId === 'booster-math' && !isGuest && user?.id && typeof event.data.nonce === 'string')
+                    void issueBoosterTicket(iframeRef.current, user.id, event.data.nonce);
+                return;
+            }
             const message = event.data as {
                 type?: unknown;
                 preference?: unknown;
@@ -749,7 +756,8 @@ const GamePlayer: React.FC = () => {
             {isIframeReady && isGameLaunchAllowed && (
                 <iframe
                     ref={iframeRef}
-                    src={launchPath}
+                    key={boosterAccount || currentGameId}
+                    src={boosterAccount ? launchPath + '#xio' : launchPath}
                     title={item.title}
                     className={`game-player-frame ${isFrameLoading ? 'is-loading' : ''}`}
                     allow={gameHostPolicy.iframeAllow}

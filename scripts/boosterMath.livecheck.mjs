@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 // Independent verification of the running game with the live TCGdex CDN.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -34,6 +35,7 @@ try {
     reducedMotion: 'reduce',
   });
   const p = await ctx.newPage();
+  await usePlayer(p);
   p.setDefaultTimeout(20000);
   const errors = [];
   const external = [];

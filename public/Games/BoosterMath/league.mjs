@@ -1,0 +1,222 @@
+import { endpoint, request } from './league-connection.mjs';
+import { nickname, playerId, summaryOf, publicPlayer } from './league-rules.mjs';
+import { isCard } from './league-player.mjs';
+import { cardById, setById, escapeText as esc } from './library.mjs';
+import { cashText } from './card-market.mjs';
+import { cardFace } from './collectibles.mjs';
+import { roomBackground, walls, ornaments, shortcuts, pieceArt } from './desk-art.mjs';
+import { portrait } from './companion.mjs';
+import { trophyCase } from './trophy-case.mjs';
+
+const columns=[['cash','Cash'],['value','Cards'],['points','Points']];
+const icons={back:'M15 5l-7 7 7 7',find:'M18 10A8 8 0 1 1 2 10a8 8 0 1 1 16 0M16 16l6 6',clear:'M5 5l14 14M5 19L19 5'};
+const tool=(action,label)=>`<button class="league-square" data-l="${action}" aria-label="${label}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[action]}"/></svg></button>`;
+const header=(title,note)=>`<header>${tool('back','Back')}<div><small>${note}</small><h1 id="league-title">${title}</h1></div></header>`;
+const count=n=>n.toLocaleString('en-US');
+const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
+const full=(k,n)=>k==='points'?count(n):cashText(n);
+const short=(k,n)=>full(k,n).length<=8?full(k,n):k==='points'?compact.format(n):'$'+compact.format(n/100);
+const price=p=>p.price?cashText(p.price):'No price';
+const image=(id,big=false)=>cardFace(cardById[id],big,false,true);
+function playerRow(p,rank,you){
+  const title=p.trophy?esc(cardById[p.trophy].name):'No trophy yet';
+  const name=esc(nickname(p));
+  return `<div class="league-row" data-place="${rank}" ${you?'data-self':''}>
+    <div class="league-place"><span>${rank}</span></div>
+    <button class="league-visit" data-l="visit" data-id="${p.id}" aria-label="Visit ${name}, ${title}${p.trophy?', '+price(p):''}">
+      <span class="league-avatar">${p.trophy?image(p.trophy):'<img src="art/cup.svg" alt="">'}</span>
+      <span class="league-identity"><b>${name}</b><small>${title}</small><em>${p.trophy?price(p):'—'}</em></span>
+    </button>
+    ${columns.map(([k])=>`<span class="ls-${k}" title="${full(k,p[k])}">${short(k,p[k])}</span>`).join('')}
+  </div>`;
+}
+function visit(p) {
+  const name=esc(nickname(p)), binder=shortcuts.find(s=>s.id==='binder');
+  return `<section class="league-room">
+    ${roomBackground()}${header(name,'VISITING')}
+    <div class="league-totals">${columns.map(([k,label])=>`<div class="ls-${k}"><small>${label}</small>${full(k,p[k])}</div>`).join('')}</div>
+    ${trophyCase({settings:{trophyCard:p.trophy}},price(p))}
+    ${ornaments.map(item=>{
+      const pos=p.items[item.id];if(!pos)return '';
+      const x=pos.x??({figure:.16,squirtle:.84,bulbasaur:.84,zapdos:.5}[item.id]);
+      const y=item.flying?.26:Math.max(.48,Math.min(.68,pos.y??(item.id==='bulbasaur'?.65:.49)));
+      const side=item.flying?x:x<.5?Math.min(.23,x):Math.max(.77,x);
+      return `<div class="guest-prop" style="left:${Math.max(.13,Math.min(side,.87))*100}%;top:${y*100}%;--scale:${pos.size};z-index:${pos.order+1}">${portrait(item)}</div>`;
+    }).join('')}
+    <button class="guest-book" data-l="binder" data-piece="binder" aria-label="View ${name}’s Binder">${pieceArt(binder,'visit')}</button>
+  </section>`;
+}
+const pageCount=p=>Math.max(1,Math.ceil(p.slots.length/9));
+function pages(p,page) {
+  const total=pageCount(p), size=p.slots.filter(Boolean).length;
+  return `<section class="guest-album">
+    ${header(esc(nickname(p))+'’s Binder',count(size)+' SAVED '+(size===1?'CARD':'CARDS'))}
+    ${size?`<div class="guest-pockets">${Array.from({length:9},(_,i)=>{
+      const id=p.slots[page*9+i];
+      return id?`<button data-l="inspect" data-i="${page*9+i}" aria-label="View ${esc(cardById[id].name)}">${image(id)}</button>`:'<span></span>';
+    }).join('')}</div>`:'<div class="empty-book">No cards saved yet</div>'}
+    <footer><button data-l="prev" ${page?'':'disabled'}>‹ Back</button><b>${page+1} / ${total}</b><button data-l="next" ${page+1<total?'':'disabled'}>Next ›</button></footer>
+  </section>`;
+}
+function inspect(id) {
+  const c=cardById[id];
+  return `<section class="guest-inspect">${header(esc(c.name),esc(setById[c.series].name)+' · #'+esc(c.num))}${image(id,true)}</section>`;
+}
+function board(){
+  return `<section class="league-board">
+    <header>${tool('back','Back to desk')}<img src="art/cup.svg" alt="">
+      <div><h1 id="league-title">Leaderboard</h1><small class="ls-count"></small> <span class="ls-live"></span></div>
+      ${tool('find','Find a player')}
+    </header>
+    <div class="ls-search" hidden><input type="search" maxlength="24" aria-label="Find a nickname" placeholder="Find a nickname">${tool('clear','Close search')}</div>
+    <div class="ls-profile"><span>You</span><strong class="ls-me"></strong><small>Tap a card to visit</small></div>
+    <div class="league-columns"><span>#</span><span>Player</span>
+      ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
+    </div>
+    <div class="league-list"></div>
+    <p class="ls-note">Cards = total card value · Tap a heading to sort</p>
+  </section>`;
+}
+export function openLeague(dialog,me) {
+  let entries=[],sort='points',direction=-1,query='',shown=40,view='board',person,page=0,card;
+  let socket,reconnect,heartbeat,poll,debounce,connected=false,closed=false,received=false;
+  let refreshId=0,visitId=0,scroll=0;
+  const el=selector=>dialog.querySelector(selector);
+  function status(){
+    const live=el('.ls-live');
+    if(!live)return;
+    live.classList.toggle('online',connected && received);
+    live.textContent=!received?'Connecting':connected?'Live':'Reconnecting';
+  }
+  function rows(){
+    if(view!=='board')return;
+    const ranked=[...entries].sort((a,b)=>direction*(a[sort]-b[sort])||nickname(a).localeCompare(nickname(b)));
+    const rank=ranked.findIndex(p=>p.id===me.id)+1;
+    const matched=ranked.map((p,i)=>({p,rank:i+1})).filter(({p})=>nickname(p).toLowerCase().includes(query.toLowerCase().trim()));
+    el('.ls-me').textContent=(rank?'#'+rank+'  ·  ':'')+me.name;
+    el('.ls-count').textContent=received?count(entries.length)+(entries.length===1?' player':' players'):'';
+    for(const b of dialog.querySelectorAll('[data-sort]')){
+      const active=b.dataset.sort===sort;
+      b.setAttribute('aria-pressed',active);
+      b.querySelector('i').textContent=active?direction===-1?'↓':'↑':'↕';
+      b.setAttribute('aria-label',(b.dataset.sort==='value'?'Card value':b.dataset.sort==='points'?'Points':'Cash')+
+        (active?direction===-1?', highest first':', lowest first':'')+'. Sort '+(active && direction===-1?'lowest':'highest')+' first');
+    }
+    const list=el('.league-list');
+    const focus=document.activeElement?.dataset.id;
+    const pos=list.scrollTop;
+    const html=matched.slice(0,shown).map(({p,rank})=>playerRow(p,rank,p.id===me.id)).join('');
+    list.innerHTML=(html || `<div class="ls-empty">${!received?'Finding players…':query?'No matching nicknames.':'Waiting for the first score…'}</div>`)+
+      (matched.length>shown?'<button class="ls-more" data-l="more">Show more</button>':'');
+    list.scrollTop=pos;
+    if(focus && playerId(focus))el('[data-id="'+focus+'"]')?.focus({preventScroll:true});
+    status();
+  }
+  function render(){
+    if(closed)return;
+    if(view==='board'){
+      dialog.innerHTML=board();
+      if(query){el('.ls-search').hidden=false;el('input').value=query}
+      rows();el('.league-list').scrollTop=scroll;
+    }else if(view==='room'){
+      dialog.innerHTML=visit(person);
+      const backdrop=el('.room-backdrop');
+      backdrop.dataset.wall=person.wall;
+      backdrop.style.setProperty('--paint',walls.find(w=>w.id===person.wall).paint);
+    }else dialog.innerHTML=view==='binder'?pages(person,page):inspect(card);
+    el('[data-l=back]').focus({preventScroll:true});
+  }
+  async function refresh(){
+    const seq=++refreshId;
+    try{
+      const data=await request('/board');
+      if(closed||seq!==refreshId)return;
+      entries=data.flatMap(row=>{
+        const s=summaryOf(row);
+        return s && playerId(row.id) && (s.trophy===null||isCard(s.trophy))?[{...s,id:row.id}]:[];
+      });
+      received=true;rows();
+    }catch{
+      if(!closed && seq===refreshId && view==='board'){
+        if(!received)el('.league-list').innerHTML='<div class="ls-empty">Can’t reach the leaderboard.<button data-l="retry">Try again</button></div>';
+        el('.ls-live').textContent='Offline';el('.ls-live').classList.remove('online');
+      }
+    }
+  }
+  async function loadDesk(id,live=false) {
+    const seq=++visitId;
+    if(!live)scroll=el('.league-list').scrollTop;
+    try{
+      const result=publicPlayer(await request('/player/'+id),isCard);
+      if(!result)throw Error('Invalid desk');
+      if(closed||seq!==visitId)return;
+      if(live && JSON.stringify({...result,id})===JSON.stringify(person))return;
+      person={...result,id};
+      if(!live){page=0;view='room'}
+      page=Math.min(page,pageCount(person)-1);
+      if(view!=='card')render();
+    }catch{
+      if(!closed && seq===visitId && !live)el('.ls-note').textContent='Couldn’t open this desk. Tap again to retry.';
+    }
+  }
+  function connect(){
+    if(closed||document.hidden)return;
+    clearTimeout(reconnect);
+    try{socket=new WebSocket(endpoint.replace(/^http/,'ws')+'/live')}catch{reconnect=setTimeout(connect,5000);return}
+    let alive=true;
+    socket.onopen=()=>{
+      connected=true;status();refresh();
+      if(view!=='board')loadDesk(person.id,true);
+      heartbeat=setInterval(()=>{
+        if(!alive){socket.close();return}
+        if(socket.readyState===1){alive=false;socket.send('ping')}
+      },25000);
+    };
+    socket.onmessage=({data})=>{
+      alive=true;
+      if(!playerId(data))return;
+      if(view!=='board' && data===person.id)loadDesk(data,true);
+      debounce??=setTimeout(()=>{debounce=null;refresh()},200);
+    };
+    socket.onclose=()=>{
+      clearInterval(heartbeat);connected=false;status();
+      if(!closed)reconnect=setTimeout(connect,4000);
+    };
+  }
+  function resume(){
+    if(document.hidden)socket?.close();
+    else if(!closed){refresh();if(!socket || socket.readyState===3)connect()}
+  }
+  function leave(){
+    visitId++;
+    if(view==='board'){dialog.close();return}
+    view=({room:'board',binder:'room',card:'binder'})[view];render();
+  }
+  dialog.className='league-screen';
+  dialog.oncancel=e=>{e.preventDefault();leave()};
+  function disconnect(){
+    closed=true;clearTimeout(debounce);clearInterval(poll);clearInterval(heartbeat);clearTimeout(reconnect);
+    socket?.close();document.removeEventListener('visibilitychange',resume);
+    dialog.onclick=dialog.oninput=dialog.oncancel=dialog.onclose=null;dialog.replaceChildren();
+  }
+  dialog.onclose=disconnect;
+  dialog.oninput=e=>{query=e.target.value;shown=40;el('.league-list').scrollTop=0;rows()};
+  dialog.onclick=e=>{
+    const b=e.target.closest('[data-l]');if(!b||b.disabled)return;
+    switch(b.dataset.l){
+      case 'back':leave();break;
+      case 'find':el('.ls-search').hidden=false;el('input').focus();break;
+      case 'clear':query='';el('input').value='';el('.ls-search').hidden=true;rows();el('[data-l=find]').focus();break;
+      case 'sort':direction=b.dataset.sort===sort?-direction:-1;sort=b.dataset.sort;el('.league-list').scrollTop=0;rows();break;
+      case 'more':shown+=40;rows();break;
+      case 'retry':refresh();break;
+      case 'visit':loadDesk(b.dataset.id);break;
+      case 'binder':view='binder';render();break;
+      case 'prev':case 'next':page+=b.dataset.l==='prev'?-1:1;render();break;
+      case 'inspect':card=person.slots[Number(b.dataset.i)];view='card';render();break;
+    }
+  };
+  render();dialog.showModal();refresh();connect();
+  document.addEventListener('visibilitychange',resume);
+  poll=setInterval(()=>{if(!closed && !document.hidden && !connected){refresh();if(view!=='board')loadDesk(person.id,true)}},15000);
+}

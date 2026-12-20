@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,6 +34,7 @@ for (const engine of [chromium, webkit]) {
       viewport: { width: 390, height: 844 },
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     if (engine === webkit) await p.route('https://assets.tcgdex.net/**', route =>
       route.fulfill({ contentType: sample.mimeType, body: sample.buffer, headers: { 'Access-Control-Allow-Origin': '*' } }));
     p.setDefaultTimeout(8500);

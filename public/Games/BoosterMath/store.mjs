@@ -1,5 +1,27 @@
-import { saveKey } from './save-slot.mjs';
+import { guestKey, saveKey } from './save-slot.mjs';
 import { fresh, migrate, valid, updateDay, savedJourney } from './progress.mjs';
+// Read the old on-device game without creating, modifying or linking its identity.
+export function deviceGame() {
+  return new Promise(resolve=>{
+    const open=indexedDB.open(guestKey('progress'),1);
+    open.onupgradeneeded=()=>open.transaction.abort();
+    open.onerror=open.onblocked=()=>resolve(null);
+    open.onsuccess=()=>{
+      const db=open.result;
+      try {
+        const read=db.transaction('progress','readonly').objectStore('progress').get('player');
+        read.onerror=()=>resolve(null);
+        read.onsuccess=()=>{
+          try {
+            const s=migrate(read.result);
+            resolve(s.revision || s.opened || Object.keys(s.owned).length ? s : null);
+          } catch {resolve(null)}
+        };
+      } catch {resolve(null)}
+      finally {db.close()}
+    };
+  });
+}
 let connection;
 function db() {
   return (connection ??= new Promise((resolve, reject) => {

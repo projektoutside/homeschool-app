@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/');
@@ -7,6 +8,7 @@ for (const engine of [chromium, webkit]) {
     const page = await browser.newPage({
       viewport:{width:390, height:844}, hasTouch:true, isMobile:true, serviceWorkers:'block',
     });
+    await usePlayer(page);
     page.setDefaultTimeout(13000);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));

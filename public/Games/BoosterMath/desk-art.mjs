@@ -33,6 +33,7 @@ const jobsShape = shape([0, 0, 1536, 1024],
 const jobsArt = `<img class="jobs-art" src="art/jobs.png" alt="" draggable="false" style="clip-path:${jobsShape}">`;
 
 export function pieceArt(item, scope) {
+  if (item.id === 'league') return '<img src="art/cup.svg" alt="" draggable="false"><img src="art/league.svg" alt="" draggable="false">';
   if (item.id === 'play') return playButton(scope);
   if (item.id === 'jobs') return '<span class="job-fire" aria-hidden="true"></span>' + jobsArt;
   return sprite(item.rect, item.path) + (item.plate || '');
@@ -42,6 +43,7 @@ export function pieceArt(item, scope) {
 export const shortcuts = [
   { id: 'shop', name: 'Poke Shop', action: 'shop', rect: [58,56,204,177],
     path: '58,206 76,182 88,180 80,140 68,144 68,127 86,86 134,84 138,72 145,63 158,57 170,57 184,62 194,72 199,83 217,83 242,119 241,134 228,136 227,180 244,183 261,205 245,231 78,232' },
+  { id:'league', name:'Leaderboard', action:'league', rect:[44,255,232,169] },
   { id: 'jobs', name: 'Jobs', action: 'jobs', rect: [417,89,251,195] },
   { id: 'binder', name: 'Binder', action: 'my-binder', rect: [73,951,230,223],
     plate: '<span class="binder-plate" aria-hidden="true">Binder</span>',

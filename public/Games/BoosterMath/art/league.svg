@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 169">
+<defs><linearGradient id="border" x2="0" y2="1"><stop stop-color="#fffce5"/><stop offset=".34" stop-color="#ff9d00"/><stop offset=".65" stop-color="#fff675"/><stop offset=".9" stop-color="#ff5a00"/><stop offset="1" stop-color="#ffd466"/></linearGradient>
+<linearGradient id="plate" x2="0" y2="1"><stop stop-color="#401a06"/><stop offset=".36" stop-color="#0e0b0d"/><stop offset=".68" stop-color="#02030a"/><stop offset="1" stop-color="#4f1d08"/></linearGradient></defs>
+<path d="M12 138L30 114H202L220 138L201 161H31Z" stroke="#ff5d00" stroke-width="10" stroke-linejoin="round"/>
+<path d="M12 137L30 113H202L220 137L201 160H31Z" stroke="url(#border)" stroke-width="5" fill="url(#plate)" stroke-linejoin="round"/>
+<text x="116" y="148" text-anchor="middle" font-style="italic" fill="white" stroke="white" stroke-width=".9" font-family="Arial,sans-serif" font-size="28" font-weight="bold" textLength="172" lengthAdjust="spacingAndGlyphs">Leaderboard</text>
+</svg>

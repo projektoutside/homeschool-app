@@ -1,0 +1,201 @@
+import { accountScope, request, signedIn } from './league-connection.mjs';
+import { validName, firstWords, lastWords, nickname, propKeys, wallKeys, publicPlayer } from './league-rules.mjs';
+import { cardById } from './library.mjs';
+import { loadMarket, availablePrices, marketUpdates } from './card-market.mjs';
+import { cardCents, collectionValue, migrate } from './progress.mjs';
+import { saveKey } from './save-slot.mjs';
+import { deviceGame, transaction } from './store.mjs';
+
+const key=saveKey('player-profile');
+const profile=()=>{
+  try {return JSON.parse(localStorage.getItem(key)||'null')} catch {return null}
+};
+const accountSave=state=>signedIn?{...state,name:'Player'}:undefined;
+const random=n=>Math.floor(Math.random()*n);
+const roll=()=>({first:random(firstWords.length),last:random(lastWords.length),tag:0});
+export const isCard=id=>typeof id==='string' && Object.hasOwn(cardById,id);
+function wall(){
+  let id;
+  try{id=JSON.parse(localStorage.getItem(saveKey('layout'))||'null')?.wall}catch{return 'studio'}
+  return wallKeys.includes(id)?id:'studio';
+}
+export function snapshot(state,name) {
+  const prices=availablePrices();
+  const trophy=state.settings.trophyCard;
+  const items={};
+  for(const id of propKeys){
+    const pos=state.journey.charms?.items[id];
+    if(pos && !pos.hidden)items[id]={x:pos.x,y:pos.y,size:pos.size??1,order:Math.round(pos.order??0)};
+  }
+  return publicPlayer({...name, points:state.journey.points, cash:state.journey.cashCents,
+    value:collectionValue(state.owned,prices).cents,trophy, price:trophy?cardCents(prices,trophy):0,
+    slots:state.settings.binderCards,items,wall:wall()},isCard);
+}
+
+function lockScreen(dialog) {
+  // A delayed save conflict can arrive while a player is visiting another desk.
+  if(dialog.classList.contains('league-screen'))dialog.onclose?.();
+  dialog.className='league-gate';
+  dialog.oncancel=event=>event.preventDefault();
+}
+function pickName(dialog, onPick, taken=false, previous=null) {
+  const options=words=>words.map((text,i)=>'<option value="'+i+'">'+text+'</option>').join('');
+  lockScreen(dialog);
+  dialog.innerHTML=`<form class="league-form">
+    <img class="league-mark" src="art/cup.svg" alt="">
+    <h1 id="league-title">Pick your name</h1>
+    <p>Mix two words for your leaderboard name.</p>
+    <div class="league-preview"><strong></strong><button type="button" aria-label="Shuffle nickname">⤨</button></div>
+    <div class="league-words">
+      <label>First word<select name="first">${options(firstWords)}</select></label>
+      <label>Second word<select name="last">${options(lastWords)}</select></label>
+      <label>Number<select name="tag">${options(['–',...Array.from({length:99},(_,i)=>i+1)])}</select></label>
+    </div>
+    ${previous?'<label class="league-copy"><input type="checkbox"> Copy my game from this device<br><small>'+Object.keys(previous.owned).length+' cards · '+previous.journey.points+' points · Keeps the original here</small></label>':''}
+    <p class="league-hint">Other players can see your name, scores, trophy, desk and saved Binder cards. Personal photos stay private.</p>
+    <div role="status">${taken?'Name taken. Try another one!':''}</div>
+    <button class="league-go" type="submit">Let’s play <span>›</span></button>
+    <small>${signedIn?'Saves to your XiO account':'Guest · Saves on this device'}</small>
+  </form>`;
+  const form=dialog.querySelector('form'), status=form.querySelector('[role=status]');
+  const choose=()=>Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,Number(v)]));
+  const preview=()=>form.querySelector('strong').textContent=nickname(choose());
+  function shuffle(){
+    const name=roll();
+    for(const k in name)form.elements[k].value=String(name[k]);
+    preview();
+  }
+  shuffle();
+  form.onchange=preview;
+  form.querySelector('[type=button]').onclick=shuffle;
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(form.ariaBusy==='true')return;
+    form.ariaBusy='true';
+    const name=choose();
+    for(const field of form.elements)field.disabled=true;
+    status.textContent='Saving…';
+    try { await onPick(name,form.querySelector('[type=checkbox]')?.checked); }
+    catch(e) {
+      status.textContent=e.message==='taken'?'That name is taken. Try a number!':'Couldn’t save. Check your connection and try again.';
+    }finally{
+      form.ariaBusy='false';
+      for(const field of form.elements)field.disabled=false;
+    }
+  };
+  if(!dialog.open)dialog.showModal();
+}
+export function accountError(dialog, conflict=false) {
+  lockScreen(dialog);
+  dialog.innerHTML=`<div class="league-form"><h1 id="league-title">${conflict?'Newer XiO save':'XiO save unavailable'}</h1>
+    <p>${conflict?'Another device has saved a newer game. Reload to use that save.':'Reconnect to XiO to load your game. Your guest game is separate.'}</p>
+    <button class="league-go">Try again</button>
+    <a href="./index.html">Play as guest instead</a></div>`;
+  dialog.querySelector('button').onclick=()=>location.reload();
+  if(!dialog.open)dialog.showModal();
+}
+
+// One writer per save. Revisions protect a cloud game from a stale second device.
+export async function connectPlayer(dialog,getState,notify) {
+  if(signedIn && !accountScope)throw Error('Account not available');
+  let me=profile(), latest='', lastVersion=-1, running=false, timer, dirty=false, blocked=false;
+  const save=()=>localStorage.setItem(key,JSON.stringify(me));
+  if(signedIn){
+    const remote=await request('/me');
+    if(remote.version){
+      const {first,last,tag,wall}=remote.player;
+      latest=JSON.stringify(remote.player);
+      lastVersion=me?.revision??-1;
+      const local=await transaction();
+      if(!validName(me) || me.id!==remote.id || remote.version!==me.version ||
+          local.recovered || local.state.revision<me.revision){
+        const restored=migrate(remote.progress);
+        const data=await transaction(s=>Object.assign(s,restored,{revision:s.revision}),local.state.revision);
+        if(data.conflict)throw Error('Conflict');
+        localStorage.setItem(saveKey('layout'),JSON.stringify({wall}));
+        me={first,last,tag,id:remote.id,version:remote.version,revision:data.state.revision};
+        lastVersion=me.revision;
+        save();
+      }
+    }else me=null;
+  }
+  if(!validName(me)||(!signedIn&&!/^[a-f0-9-]{72}$/.test(me?.guest))){
+    const previous=signedIn?await deviceGame():null;
+    await new Promise(resolve=>pickName(dialog,async (name,copy)=>{
+      const local=(await transaction()).state;
+      const state=copy && previous?{...previous,name:'Player',settings:{...previous.settings,photosOnly:false}}:local;
+      if(Object.keys(state.owned).length)await loadMarket().catch(()=>{});
+      const guest=signedIn?undefined:crypto.randomUUID()+crypto.randomUUID();
+      const player=snapshot(state,name);
+      if(!player)throw Error('invalid');
+      const body=JSON.stringify({version:0,player,progress:accountSave(state)});
+      const result=await request('/me',{method:'POST',body,guest}).catch(e=>{
+        if(signedIn && e.message==='conflict'){location.reload();throw e}
+        if(signedIn || e.message==='taken' || e.message==='invalid')throw e;
+        return {version:0};
+      });
+      if(state!==local){
+        const data=await transaction(s=>Object.assign(s,state,{revision:s.revision}),local.revision);
+        if(data.conflict){location.reload();return}
+        state.revision=data.state.revision;
+      }
+      me={...name,guest,...result,revision:state.revision};
+      save();
+      if(result.id){latest=JSON.stringify(player);lastVersion=state.revision}
+      dialog.close();
+      resolve();
+    },false,previous));
+  }
+  function schedule(delay=160) {
+    if(blocked)return;
+    dirty=true;
+    clearTimeout(timer);
+    timer=setTimeout(flush,delay);
+  }
+  async function flush(){
+    timer=null;
+    if(running || blocked || !dirty || !getState())return;
+    running=true;dirty=false;
+    try{
+      if(Object.keys(getState().owned).length)await loadMarket().catch(()=>{});
+      const state=getState(), player=snapshot(state,me);
+      if(!player)throw Error('invalid');
+      const current=JSON.stringify(player);
+      if(latest===current && (!signedIn || lastVersion===state.revision))return;
+      const body=JSON.stringify({version:me.version,player,progress:accountSave(state)});
+      const result=await request('/me',{method:'POST',body,guest:me.guest,keepalive:body.length<32000});
+      Object.assign(me,result,{revision:state.revision});
+      save();latest=current;lastVersion=state.revision;
+    }catch(error){
+      if(error.message==='taken'){
+        blocked=true;
+        pickName(dialog,async name=>{
+          Object.assign(me,name);
+          await request('/me',{method:'POST',guest:me.guest,body:JSON.stringify({version:0,player:snapshot(getState(),me)})})
+            .then(result=>Object.assign(me,result));
+          save();blocked=false;dialog.close();schedule();
+        },true);
+      }else if(error.message==='conflict'){
+        const current=await request('/me',{guest:me.guest}).catch(()=>null);
+        if(signedIn && current && current.version!==profile()?.version){
+          blocked=true;accountError(dialog,true);
+        }else if(current){
+          me.version=current.version;me.id=current.id;save();schedule();
+        }else schedule(12000);
+      }else{
+        if(signedIn)notify('Saved here. XiO will retry when connected.');
+        schedule(15000);
+      }
+    }finally{
+      running=false;
+      if(dirty && !timer)schedule();
+    }
+  }
+  addEventListener('storage',event=>{if(event.key===key && validName(profile()))me=profile()});
+  addEventListener('online',()=>schedule(0));
+  addEventListener('booster-wall-changed',()=>schedule());
+  marketUpdates.addEventListener('change',()=>schedule(600));
+  addEventListener('pagehide',()=>{if(dirty)void flush()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && dirty)void flush()});
+  return {schedule, get id(){return me.id},get name(){return nickname(me)}};
+}

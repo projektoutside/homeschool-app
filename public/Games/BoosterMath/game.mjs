@@ -1,3 +1,6 @@
+import { connectPlayer, accountError } from './league-player.mjs';
+import { openLeague } from './league.mjs';
+import { signedIn } from './league-connection.mjs';
 import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
 import { mountGuide, toggleGuide } from './visual-guide.mjs';
@@ -89,7 +92,7 @@ import {badges} from './progress.mjs';
 const $ = (id) => document.getElementById(id),
   main = $('main'),
   dialog = $('dialog');
-let state,
+let player, state,
   busy = false,
   noticeTimer,
   tearPack,
@@ -299,6 +302,7 @@ function draw(releaseLink = false) {
 async function sync() {
   const data = await transaction();
   state = data.state;
+  player?.schedule();
   if (u.moving && !Object.hasOwn(state.owned, u.moving)) {
     u.moving = null;
     u.moveFrom = null;
@@ -327,6 +331,7 @@ async function persist(edit) {
     notify('Progress changed in another tab. Your latest save is ready.');
     throw Error('conflict');
   }
+  player?.schedule();
   channel?.postMessage('updated');
   if (u.page === 'board') return r.result;
   // The round already plays answer or chain feedback. Keep milestones visual here.
@@ -345,7 +350,7 @@ async function persist(edit) {
   return r.result;
 }
 channel?.addEventListener('message', () => {
-  if (!busy) sync().catch(() => notify('Could not refresh progress.'));
+  if (player && !busy) sync().catch(() => notify('Could not refresh progress.'));
 });
 function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
   dialog.querySelector('form > [value=close]').textContent = dismiss;
@@ -576,6 +581,7 @@ async function act(action, button) {
     return;
   }
   if (action === 'unlock-pikachu') return act('shop-offer/lightning', button);
+  if (action === 'league' && u.page==='home') return openLeague($('league'),player);
   if (action === 'energy') return showEnergy();
   if (action === 'retry-images') return retryCardImages();
   const [key, arg] = action.split('/');
@@ -1414,7 +1420,8 @@ async function act(action, button) {
       break;
     case 'reset':
       modal(
-        '<h2>Reset this player?</h2><p>This clears cards, packs and learning progress on this device.</p>',
+        '<h2>Reset this player?</h2><p>This clears cards, packs and learning progress ' +
+        (signedIn ? 'for your XiO account on every device.' : 'on this device.') + '</p>',
         async () => {
           await change((s) =>
             Object.assign(s, fresh(), { revision: s.revision }),
@@ -1439,7 +1446,7 @@ async function act(action, button) {
   }
 }
 async function run(action, button) {
-  if (busy) return;
+  if (busy || $('league').open) return;
   busy = true;
   $('shell').setAttribute('aria-busy', 'true');
   try {
@@ -1507,7 +1514,8 @@ document.addEventListener('change', async (e) => {
       // A paused round from an older save must not strand a player in a hidden gym.
       if (!gymsEnabled && imported.journey.run?.gymLevel) imported.journey.run = null;
       modal(
-        '<h2>Import this save?</h2><p>This replaces your game progress on this device.</p>',
+        '<h2>Import this save?</h2><p>This replaces your game progress ' +
+          (signedIn ? 'for your XiO account on every device.' : 'on this device.') + '</p>',
         async () => {
           await change((s) =>
             Object.assign(s, imported, { revision: s.revision }),
@@ -1666,6 +1674,7 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
+  if($('league').open)return;
   if (guidePlan && !dialog.open && e.key === 'Escape' && !e.repeat) {
     const button = main.querySelector('[data-guide]');
     button?.click();
@@ -1724,17 +1733,26 @@ function useOfflineLibrary() {
   }
 }
 try {
+  const gate=$('league');
+  gate.oncancel=e=>e.preventDefault();
+  gate.className='league-gate';
+  gate.innerHTML='<p class="league-loading">Getting your desk ready…</p>';
+  gate.showModal();
+  if (useOfflineLibrary())
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});
+  player=await connectPlayer(gate,()=>state,notify);
+  if(gate.open)gate.close();
   setUpRoom();
   await refreshPhotos().catch(() =>
     notify('Photos unavailable. Showing numbered sleeves.'),
   );
   await sync();
   if (state.reveal || state.session || state.journey.run) resume();
-  if (useOfflineLibrary())
-    navigator.serviceWorker
-      .register('./sw.js', { scope: './', updateViaCache: 'none' })
-      .catch(() => {});
 } catch {
-  main.textContent =
-    'Your browser could not open local storage. Allow site storage and reload to play.';
+  if(signedIn && !player) accountError($('league'));
+  else {
+    $('league').close();
+    main.textContent =
+      'Your browser could not open local storage. Allow site storage and reload to play.';
+  }
 }

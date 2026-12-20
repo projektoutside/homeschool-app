@@ -57,9 +57,9 @@ function theme(set, offset = 0) {
   const [foil, hot, ink] = schemes[(hash + offset) % schemes.length];
   return '--foil:' + foil + ';--hot:' + hot + ';--ink:' + ink;
 }
-export function cardFace(c, big = false, back = false) {
+export function cardFace(c, big = false, back = false, catalogOnly = false) {
   const set = setById[c.series];
-  const photo = photoIds.has(c.id);
+  const photo = !catalogOnly && photoIds.has(c.id);
   const remote = photo ? null : cardImageUrls(c);
   const rarity = rarityInfo(c);
   const lang =

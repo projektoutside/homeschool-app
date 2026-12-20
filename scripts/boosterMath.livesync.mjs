@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 // Mocked-API browser test for the in-game incremental TCGdex update path:
 // retries, new cards/sets, overlay persistence, duplicate prevention and
 // offline fallback.
@@ -144,6 +145,7 @@ try {
     serviceWorkers: 'block',
   });
   const p = await ctx.newPage();
+  await usePlayer(p);
   p.setDefaultTimeout(15000);
   const errors = [];
   p.on('pageerror', (error) => errors.push(error.message));

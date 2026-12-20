@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '124';
+const cacheName = prefix + '125';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -119,6 +119,13 @@ const files = [
   'progress.mjs',
   'pack-odds.mjs',
   'save-slot.mjs',
+  'league-connection.mjs',
+  'league-rules.mjs',
+  'league-player.mjs',
+  'league.mjs',
+  'league.css',
+  'art/cup.svg',
+  'art/league.svg',
   'store.mjs',
   'ui.mjs',
   'audio.mjs',

@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { cashText } from '../public/Games/BoosterMath/card-market.mjs';
 import { ornaments } from '../public/Games/BoosterMath/desk-art.mjs';
@@ -9,6 +10,7 @@ for (const engine of [chromium,webkit]) {
   const browser = await engine.launch(engine === chromium ? {chromiumSandbox:true} : {});
   try {
     const p = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+    await usePlayer(p);
     const issues = [];
     p.on('pageerror',e => issues.push(e.message));
     p.setDefaultTimeout(14000);

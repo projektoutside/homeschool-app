@@ -1,0 +1,128 @@
+import { DurableObject } from 'cloudflare:workers';
+import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
+import en from '../../public/Games/BoosterMath/tcg-en.json';
+import ja from '../../public/Games/BoosterMath/tcg-ja.json';
+
+const ids = new Set();
+for (const [catalog,prefix] of [[en,''],[ja,'ja_']])
+  for (const set of catalog.sets) for (const [num] of set.cards) ids.add(prefix + set.id + '-' + num);
+const json = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+const denied = () => json({error:'unauthorized'},401);
+const digest = async value => {
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+};
+const limit = 1_850_000;
+const allowed = new Set(['https://las-homeschool-hub.pages.dev','https://localhost','capacitor://localhost']);
+export default {
+  async fetch(request,env) {
+    const origin=request.headers.get('Origin');
+    const local=env.LOCAL_TEST === '1' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    if (!allowed.has(origin) && !local) return new Response('Forbidden',{status:403});
+    const headers={'Access-Control-Allow-Origin':origin,'Vary':'Origin',
+      'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers':'authorization, content-type, apikey',
+      'Access-Control-Max-Age':'3600'};
+    if(request.method==='OPTIONS')return new Response(null,{headers,status:204});
+    const path=new URL(request.url).pathname;
+    if (request.method==='POST' && (!request.headers.get('Content-Type')?.startsWith('application/json') ||
+        (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length'))>limit))) return new Response(null,{status:413,headers});
+    if (request.method==='POST' && !local) {
+      const {success}=await env.WRITES.limit({key:request.headers.get('CF-Connecting-IP')||'unknown'});
+      if (!success) return new Response(null,{status:429,headers});
+    }
+    const board=env.LEAGUE.getByName('global-v1');
+    let response;
+    try {
+      if(path==='/session' && request.method==='POST') {
+        // Never forward the Hub token to the game or store it in the board database.
+        const auth=request.headers.get('Authorization')||'';
+        const apikey=request.headers.get('apikey')||'';
+        if(!auth.startsWith('Bearer ') || !apikey.startsWith('sb_publishable_')) response=denied();
+        else {
+          const verify=await fetch('https://ypjdkukyarigolncctef.supabase.co/auth/v1/user',{
+            headers:{Authorization:auth,apikey},redirect:'manual',signal:AbortSignal.timeout(8000)
+          });
+          const user=verify.ok && await verify.json();
+          if(!user?.id || user.is_anonymous || user.aud!=='authenticated')response=denied();
+          else response=json(await board.ticket(await digest('xio:'+user.id)));
+        }
+      } else response=await board.fetch(request);
+    } catch { response=json({error:'unavailable'},503)}
+    if(response.status===101)return response;
+    const out=new Response(response.body,response);
+    for(const [k,v] of Object.entries(headers))out.headers.set(k,v);
+    return out;
+  }
+};
+
+export class League extends DurableObject {
+  constructor(ctx,env) {
+    super(ctx,env);
+    this.sql=ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
+  }
+  async ticket(owner) {
+    const token=crypto.randomUUID()+crypto.randomUUID();
+    const fingerprint=await digest(token);
+    const expires=Date.now()+30*60*1000;
+    this.sql.exec('DELETE FROM sessions WHERE expires<=?',Date.now());
+    this.sql.exec('INSERT INTO sessions VALUES(?,?,?)',fingerprint,owner,expires);
+    return {token,expires,scope:owner.slice(0,32)};
+  }
+  webSocketMessage(socket) { socket.close(1008,'Read only'); }
+  webSocketError(socket) { socket.close(1011,'Reconnect'); }
+  async fetch(request) {
+    const path=new URL(request.url).pathname;
+    const get=request.method==='GET';
+    if(get && path==='/live' && request.headers.get('Upgrade')?.toLowerCase()==='websocket'){
+      const [client,server]=Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server);
+      return new Response(null,{status:101,webSocket:client});
+    }
+    if(get && path==='/board'){
+      const players=[];
+      for (const row of this.sql.exec('SELECT id,summary FROM players')) players.push({id:row.id,...JSON.parse(row.summary)});
+      return json(players);
+    }
+    const id=path.slice(8);
+    if(get && path.startsWith('/player/') && playerId(id)){
+      const row=this.sql.exec('SELECT details FROM players WHERE id=?',id).toArray()[0];
+      return row ? json({id,...JSON.parse(row.details)}) : json({},404);
+    }
+    if(path!=='/me'||(!get && request.method!=='POST'))return json({},404);
+    const key=/^(Guest|XiO) ([0-9a-f-]{72})$/.exec(request.headers.get('Authorization')||'');
+    if(!key)return denied();
+    const account=key[1]==='XiO';
+    const token=await digest(key[2]);
+    const payload=!get && await request.json().catch(()=>null);
+    const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);
+    if(!owner)return denied();
+    // No awaits between checking the current revision and committing the new save.
+    const row=this.sql.exec('SELECT * FROM players WHERE owner=?',owner).toArray()[0];
+    if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
+      progress:account?JSON.parse(row.progress):null}:{version:0});
+    const player=publicPlayer(payload?.player,id=>ids.has(id));
+    if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))
+      return json({error:'invalid'},400);
+    if((row?.version??0)!==payload.version)return json({error:'conflict'},409);
+    const name=nickname(player);
+    if(row && name!==row.name)return json({error:'locked'},400);
+    if(!row && this.sql.exec('SELECT 1 FROM players WHERE name=?',name).toArray().length)
+      return json({error:'taken'},409);
+    const publicId=row?.id??crypto.randomUUID().replaceAll('-','');
+    const details=JSON.stringify(player);
+    const progress=account?JSON.stringify(payload.progress):null;
+    const version=payload.version+1;
+    this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
+      publicId,owner,name,JSON.stringify(summaryOf(player)),details,progress,version);
+    if(row?.details!==details) {
+      for(const socket of this.ctx.getWebSockets()) {
+        try {socket.send(publicId)}catch {socket.close(1011,'Reconnect')}
+      }
+    }
+    return json({id:publicId,version});
+  }
+}

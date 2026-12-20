@@ -37,15 +37,16 @@ export function lightCase(button) {
   button.onpointerleave = button.onpointercancel = () => glass.removeAttribute('style');
 }
 
-export function trophyCase(s) {
+export function trophyCase(s, visit = null) {
   const card = cardById[s.settings.trophyCard];
   const label = card ? 'Enlarge display card · ' + card.name : 'Choose a display card';
-  return `<button type="button" class="desk-trophy" data-act="${card ? 'enlarge-trophy' : 'show-trophy'}" aria-haspopup="dialog"
-    aria-label="${escapeText(label)}" title="${escapeText(label)}">
+  const trigger = `<button type="button" class="desk-trophy" data-act="${card ? 'enlarge-trophy' : 'show-trophy'}" aria-haspopup="dialog"
+    aria-label="${escapeText(label)}" title="${escapeText(label)}">`;
+  return `${visit ? '<div class="desk-trophy">' : trigger}
     <span class="case-pool" aria-hidden="true"></span>
     <span class="case-glass" aria-hidden="true">
     <span class="case-glow"><i></i><i></i></span>
-    <span class="case-slot" aria-hidden="true">${card ? cardFace(card, true) :
+    <span class="case-slot" aria-hidden="true">${card ? cardFace(card, true, false, !!visit) :
       `<svg viewBox="0 0 120 140" stroke-linejoin="round">
         <defs>
           <linearGradient id="cup" x2="1" y2=".2">
@@ -70,9 +71,9 @@ export function trophyCase(s) {
         <path d="M60 47v15M53 54h14" stroke="white" stroke-width="5" stroke-linecap="round"/>
         <path fill="white" d="m30 6 2 13 10 2-10 2-2 12-2-12-11-2 11-2zm60 76 2 10 8 2-8 2-2 10-2-10-8-2 8-2z"/>
       </svg>`}</span>
-    <span class="case-plaque">${card ? escapeText(card.name) : 'Add card'}</span></span>
-    ${card ? '<span class="case-value" data-trophy-value>…</span>' : ''}
-  </button>`;
+    <span class="case-plaque">${card ? escapeText(card.name) : visit ? 'Trophy case' : 'Add card'}</span></span>
+    ${card ? visit ? '<span class="case-value">' + escapeText(visit) + '</span>' : '<span class="case-value" data-trophy-value>…</span>' : ''}
+  ${visit ? '</div>' : '</button>'}`;
 }
 
 export function trophyView(card) {

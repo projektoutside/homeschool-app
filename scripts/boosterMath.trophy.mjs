@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
@@ -8,6 +9,7 @@ for (const engine of [chromium, webkit, firefox]) {
   const browser = await engine.launch(engine === chromium ? { chromiumSandbox: true, executablePath: process.env.QA_CHROME } : {});
   try {
     const page = await browser.newPage({ hasTouch: true, viewport: {width:384, height:824} });
+    await usePlayer(page);
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

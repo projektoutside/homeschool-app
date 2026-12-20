@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 
 const { chromium, firefox } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -8,6 +9,7 @@ for (const engine of [chromium, firefox]) {
   try {
     const ctx = await b.newContext({viewport:{width:393,height:852},hasTouch:true,reducedMotion:'no-preference'});
     const p = await ctx.newPage();
+    await usePlayer(p);
     const errors = [];
     p.setDefaultTimeout(12000);
     p.on('pageerror', e => errors.push(e.message));

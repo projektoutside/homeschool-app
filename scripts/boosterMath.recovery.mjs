@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -41,6 +42,7 @@ try {
     }),
     p = await ctx.newPage(),
     peer = await ctx.newPage();
+  await Promise.all([usePlayer(p),usePlayer(peer)]);
   const fixture = fresh();
   // Keep the final earned pack sealed for a concurrent open.
   for (let i = 0; i < 6; i++) {

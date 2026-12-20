@@ -1,0 +1,63 @@
+// Run the real Worker in an isolated SQLite instance with a synthetic identity provider.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { WebSocket } from 'ws';
+const { Miniflare, convertV4MiniflareOptions = options => options } = await import(process.env.MINIFLARE || 'miniflare');
+const local = new Miniflare(convertV4MiniflareOptions({
+  modules:true, script:readFileSync(process.env.LEAGUE_JS,'utf8'), compatibilityDate:'2026-06-01',
+  durableObjects:{LEAGUE:{className:'League',useSQLite:true}},
+  bindings:{LOCAL_TEST:'1'},host:'127.0.0.1',port:process.argv.includes('--ui')?8796:0,
+  outboundService: async req => {
+    assert.equal(req.url,'https://ypjdkukyarigolncctef.supabase.co/auth/v1/user');
+    const account = /^Bearer (tester[12])$/.exec(req.headers.get('Authorization'));
+    return account ? Response.json({id:account[1],aud:'authenticated'}) : new Response('',{status:401});
+  }
+}));
+const origin='http://127.0.0.1:5196';
+const address=(await local.ready).origin;
+const api=async (path,key,data,extra={})=> {
+  const response=await fetch(address+path,{method:data?'POST':'GET',
+    headers:{origin,'content-type':'application/json',authorization:key||'',...extra},body:data?JSON.stringify(data):undefined});
+  return {code:response.status,...(response.status===403?{}:await response.json())};
+};
+if(process.argv.includes('--ui')){
+  try {await import('./boosterMath.league.mjs')} finally {await local.dispose()}
+}
+else try {
+  const guest=()=> 'Guest '+crypto.randomUUID()+crypto.randomUUID();
+  const a=guest(), b=guest();
+  const player={first:1,last:2,tag:1,price:345,cash:10234,value:1000,points:309,slots:['base1-4',null],trophy:'base1-4',items:{figure:{size:1,order:1}},wall:'studio'};
+  const entry={player,version:0};
+  assert.equal((await api('/board',null,null,{origin:'https://example.org'})).code,403);
+  assert.equal((await api('/me')).code,401);
+  assert.equal((await api('/me',a,{...entry,player:{...player,first:'Free text'}})).code,400);
+  assert.equal((await api('/me',a,{...entry,player:{...player,slots:['__proto__']}})).code,400);
+  const ws=new WebSocket(address.replace('http','ws')+'/live',{origin});
+  await once(ws,'open');
+  const update=once(ws,'message');
+  const saved=await api('/me',a,entry);
+  assert.equal(saved.code,200);
+  assert.equal((await update)[0].toString(),saved.id);
+  ws.close();
+  assert.equal((await api('/me',b,entry)).error,'taken');
+  assert.equal((await api('/me',a,entry)).error,'conflict');
+  assert.equal((await api('/me',b)).version,0);
+  assert.equal((await api('/player/'+saved.id,b,entry)).code,404);
+  assert.equal((await api('/player/'+saved.id)).player,undefined);
+  assert.deepEqual((await api('/player/'+saved.id)).slots,player.slots);
+  const session=user=>api('/session','Bearer '+user,{}, {apikey:'sb_publishable_test'});
+  assert.equal((await session('nope')).code,401);
+  const login=await session('tester1');
+  const progress={version:1,revision:7,private:'never-public'};
+  const signed=await api('/me','XiO '+login.token,{progress,player:{...player,tag:2},version:0});
+  assert.equal(signed.code,200);
+  const restored=await api('/me','XiO '+(await session('tester1')).token);
+  assert.deepEqual(restored.progress,progress);
+  assert.equal((await api('/me','XiO '+(await session('tester2')).token)).version,0);
+  assert.equal((await api('/me','Guest '+login.token)).version,0);
+  assert.equal((await api('/me','XiO '+a.slice(6))).code,401);
+  assert.doesNotMatch(JSON.stringify(await api('/board')),/never-public|owner|progress|slots|token/);
+  assert.doesNotMatch(JSON.stringify(await api('/player/'+signed.id)),/never-public|owner|progress|token/);
+  console.log('PASS anonymous, verified accounts, isolation, invalid profiles, read-only visits, conflicts, socket updates');
+} finally {await local.dispose()}

@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 // Verifies genuine TCGdex catalog images/metadata, neutral placeholders for
 // cards without images, supplied bundled assets, variants, thumbnails,
 // recovery, full-screen inspection, offline SW caching and responsive layouts.
@@ -91,6 +92,7 @@ async function catalogJourney() {
       serviceWorkers: 'block',
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     p.setDefaultTimeout(15000);
     const errors = [];
     const cdn = [];
@@ -359,6 +361,7 @@ async function bundledJourney() {
       serviceWorkers: 'block',
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     p.setDefaultTimeout(12000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -653,6 +656,7 @@ async function thumbnailJourney() {
       serviceWorkers: 'block',
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     p.setDefaultTimeout(15000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -768,6 +772,7 @@ async function serviceWorkerJourney() {
       { oldKey, obsolete },
     );
     const p = await ctx.newPage();
+    await usePlayer(p);
     p.setDefaultTimeout(30000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -847,6 +852,7 @@ async function interruptedAlbum() {
   const browser = await chromium.launch({ chromiumSandbox: true });
   try {
     const p = await browser.newPage({ viewport: {width: 360, height: 800}, serviceWorkers: 'block' });
+    await usePlayer(p);
     p.setDefaultTimeout(10000);
     let offline = true;
     await p.route('https://assets.tcgdex.net/**', route => {

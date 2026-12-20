@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
 import { ballStyles, boosterTier } from '../public/Games/BoosterMath/catalog.mjs';
@@ -13,6 +14,7 @@ for (const engine of [chromium, webkit]) {
       viewport:{width:390, height:844}, hasTouch:true, reducedMotion:'no-preference',
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     const errors = [];
     p.setDefaultTimeout(16000);
     p.on('pageerror', error => errors.push(error.message));

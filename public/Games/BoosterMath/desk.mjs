@@ -65,6 +65,7 @@ function paint(layout, photo = savedUrl) {
 }
 
 export function setUpRoom() {
+  saved = readLayout();
   installPackaging();
   document.querySelector('#shell').insertAdjacentHTML('afterbegin', roomBackground());
   background = document.querySelector('.room-backdrop');
@@ -216,6 +217,9 @@ function flightBox(boxes, trophy, pos, w, h) {
     top = Math.max(49, h * .065);
     bottom = h * .435;
   }
+  const league = boxes.get('league');
+  if (league && top < league.y + league.h/2 && right > league.x + league.w/2 + 65)
+    left = Math.max(left,league.x + league.w/2 + 4);
   const size = Math.max(44, Math.min(Math.min(w * .37, 180) * (pos.size ?? 1),
     (right - left) * .59, bottom - top));
   const pad = size / 2 + Math.min(size * .2, (right-left-size) * .25);
@@ -249,7 +253,7 @@ function placement(item, pos, w, h, dockSpace) {
     y = h * .78;
   } else if (short) {
     const positions = {
-      shop: [.105,.17], jobs: [.49,.17],
+      shop: [.105,.17], league:[.105,.39], jobs: [.49,.17],
       bank: [.895,.055], cards: [.895,.14], gems: [.895,.225], badges: [.895,.31],
     };
     x = positions[id][0] * w;
@@ -453,6 +457,11 @@ class CollectorDesk extends HTMLElement {
       if (id === 'shop') {
         box.y = Math.max(box.y, this.points.offsetTop + this.points.offsetHeight + 4 + box.h / 2);
       }
+      if (id === 'league') {
+        const shop = this.boxes.get('shop');
+        box.y = shop.y + shop.h / 2 + Math.min(12,h*.012) + box.h / 2;
+        box.x = Math.max(box.w/2+3,shop.x);
+      }
       if (id === 'play') {
         this.caseBox = caseBounds(box, this.boxes.get('jobs'), w, h, false, this.trophy.querySelector('.case-plaque').textContent.length);
         const frame = this.caseBox;
@@ -461,6 +470,13 @@ class CollectorDesk extends HTMLElement {
         this.trophy.inert = this.editing;
       }
       if (prop && !item.flying) {
+        const cup = this.boxes.get('league');
+        const right = cup.x + cup.w / 2 + 3;
+        const bottom = cup.y + cup.h / 2 + 3;
+        if (box.x - box.w/2 < right && box.y - box.h/2 < bottom) {
+          if (right + box.w < (w - this.caseBox.w)/2) box.x = right + box.w/2;
+          else box.y = bottom + box.h/2;
+        }
         makeRoom(box, this.caseBox, w);
         const last = this.boxes.get('badges');
         const start = last.y + last.h / 2 + this.clockHeight + this.luckLabel.offsetHeight;

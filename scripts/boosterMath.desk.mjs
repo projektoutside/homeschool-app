@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 import { makePng } from './boosterMath.fixtures.mjs';
@@ -12,6 +13,7 @@ for (const engine of [chromium, webkit]) {
   const browser = await engine.launch(engine === chromium ? {chromiumSandbox:true} : {});
   try {
     const p = await browser.newPage({hasTouch:true, reducedMotion:'reduce'});
+    await usePlayer(p);
     p.setDefaultTimeout(8000);
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -85,7 +87,7 @@ for (const engine of [chromium, webkit]) {
     await home();
     assert.equal(await piece('rewards').count(), 0);
     assert.equal(await p.getByRole('button', {name:/^(Stash|Quests|Packs|Explorer)$/}).count(), 0);
-    assert.equal(await p.locator('.room-piece.shortcut').count(), 5);
+    assert.equal(await p.locator('.room-piece.shortcut').count(), 6);
     assert.equal(await p.locator('[data-act=profile]').count(), 0);
     await p.locator('.desk-dock [data-act=settings]').tap();
     await p.locator('#shell[data-page=settings]').waitFor();
@@ -319,7 +321,7 @@ for (const engine of [chromium, webkit]) {
       await p.screenshot({path: process.env.BOOSTER_QA + '/custom-' + engine.name() + '.jpg'});
     await p.setViewportSize({width:844,height:390});
     await p.waitForFunction(() => document.querySelector('[data-piece=figure]').getBoundingClientRect().x > 55);
-    for (const id of ['shop','jobs','binder','play','dex']) {
+    for (const id of ['shop','jobs','league','binder','play','dex']) {
       await piece(id).tap({trial:true});
     }
     await p.setViewportSize({width:390,height:844});

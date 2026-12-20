@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { question } from '../public/Games/BoosterMath/math.mjs';
 import { guideNumbers } from '../public/Games/BoosterMath/visual-guide.mjs';
@@ -10,6 +11,7 @@ for (const engine of [chromium, webkit]) {
   try {
     const p = await browser.newPage({hasTouch:true, isMobile:true, serviceWorkers:'block',
       viewport:{width:384, height:824}, reducedMotion:engine===webkit ? 'reduce' : 'no-preference'});
+    await usePlayer(p);
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));
     p.setDefaultTimeout(8000);

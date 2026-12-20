@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -99,6 +100,7 @@ async function mainJourney() {
       acceptDownloads: true,
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     await enableTestGyms(p);
     p.setDefaultTimeout(12000);
     const errors = [];
@@ -375,6 +377,7 @@ async function mobileAndHost() {
         hasTouch: true,
       });
       const p = await ctx.newPage();
+      await usePlayer(p);
       await enableTestGyms(p);
       p.setDefaultTimeout(20000);
       await p.goto(url);
@@ -402,6 +405,7 @@ async function mobileAndHost() {
       console.log(engine.name() + ' touch, rotation and resume passed.');
       if (engine === chromium) {
         const native = await browser.newPage();
+        await usePlayer(native);
         try {
           await native.addInitScript(() => {
             window.Capacitor = { isNativePlatform: () => true };

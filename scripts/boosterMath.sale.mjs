@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 // Use an isolated save and a fixed price list. Never sell a player's actual cards.
 import assert from 'node:assert/strict';
 import { makePng } from './boosterMath.fixtures.mjs';
@@ -11,6 +12,7 @@ for (const engine of [chromium, webkit]) {
       hasTouch:true, isMobile:true, viewport:{width:390,height:844},
       reducedMotion:'reduce', serviceWorkers:'block',
     });
+    await usePlayer(p);
     p.setDefaultTimeout(11000);
     const errors = [];
     p.on('pageerror', e => errors.push(e.message));

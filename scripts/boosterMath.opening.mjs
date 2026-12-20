@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -13,6 +14,7 @@ for (const engine of [chromium, webkit]) {
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
       reducedMotion:'no-preference', serviceWorkers:'block',
     });
+    await usePlayer(page);
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

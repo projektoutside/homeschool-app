@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -37,6 +38,7 @@ for (const engine of [chromium, webkit, firefox]) {
       reducedMotion: engine === webkit ? 'reduce' : 'no-preference',
     });
     const p = await ctx.newPage();
+    await usePlayer(p);
     await enableTestGyms(p);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));

@@ -1,3 +1,4 @@
+import { usePlayer } from './boosterMath.testProfile.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -37,6 +38,7 @@ for (const engine of [chromium, webkit]) {
       viewport: { width: 390, height: 844 }, serviceWorkers: 'block',
     });
     const page = await ctx.newPage();
+    await usePlayer(page);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     page.setDefaultTimeout(8500);
@@ -231,6 +233,7 @@ for (const engine of [chromium, webkit]) {
     if (engine === chromium) {
       // Another tab trades the only extra while this confirmation is still open.
       const other = await ctx.newPage();
+      await usePlayer(other);
       await other.goto(url);
       for (const action of ['my-binder', 'collection', 'card/base1-1', 'toss-one', 'confirm']) {
         await other.locator('[data-act="' + action + '"]:visible').first().click();

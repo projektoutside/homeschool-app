@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 155">
+<defs>
+ <linearGradient id="gold"><stop stop-color="#8b3505"/><stop offset=".09" stop-color="#ffbb15"/><stop offset=".24" stop-color="#ffef7a"/><stop offset=".29" stop-color="#fffede"/><stop offset=".42" stop-color="#ffcd20"/><stop offset=".66" stop-color="#f29502"/><stop offset=".87" stop-color="#ffe779"/><stop offset=".96" stop-color="#e78900"/><stop offset="1" stop-color="#963000"/></linearGradient>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#fffef7"/><stop offset=".4" stop-color="#ffeb6e"/><stop offset=".72" stop-color="#f59200"/><stop offset="1" stop-color="#852001"/></linearGradient>
+ <linearGradient id="shade" x2="0" y2="1"><stop stop-color="#680800"/><stop offset=".18" stop-color="#ffb500" stop-opacity="0"/><stop offset=".57" stop-color="#fff1a9" stop-opacity=".12"/><stop offset="1" stop-color="#a83400"/></linearGradient>
+ <linearGradient id="navy"><stop stop-color="#0b1030"/><stop offset=".27" stop-color="#5366b1"/><stop offset=".47" stop-color="#191945"/><stop offset=".84" stop-color="#100c29"/><stop offset="1" stop-color="#343a70"/></linearGradient>
+ <radialGradient id="gem" cx=".3" cy=".1" r=".85"><stop stop-color="#fcffff"/><stop offset=".3" stop-color="#35eaff"/><stop offset=".67" stop-color="#1875fd"/><stop offset="1" stop-color="#2f0b84"/></radialGradient>
+ <g id="handle">
+  <path d="M58 35Q19 16 25 48Q32 82 74 86" fill="none" stroke="#893001" stroke-width="14"/>
+  <path d="M58 33Q19 14 25 46Q32 80 74 84" fill="none" stroke="url(#edge)" stroke-width="12"/>
+  <path d="M58 30Q20 13 23 43Q26 68 55 77" fill="none" stroke="#fffccd" stroke-width="2"/>
+  <path d="M49 99Q36 99 30 82Q45 85 49 99M43 103Q28 108 19 97Q31 94 43 103M59 110Q43 118 33 110Q42 104 59 110M60 104Q48 99 48 89Q57 91 60 104" fill="url(#edge)" stroke="#ffdf61"/>
+ </g>
+ <path id="bowl" d="M50 24H150Q146 96 100 103Q54 96 50 24Z"/>
+ <path id="star" d="M100 42L106 54L119 56L109 65L112 78L100 72L88 78L91 65L81 56L94 54Z"/>
+ <path id="glint" d="M0 -14Q1 0 12 0Q1 1 0 14Q-1 1 -12 0Q-1 -1 0 -14" fill="#fff"/>
+</defs>
+<use href="#handle"/><use href="#handle" transform="translate(200) scale(-1 1)"/>
+<g stroke="#833403" stroke-width="2">
+<path fill="url(#gold)" d="M88 93Q99 111 73 115V123H127V115Q101 111 112 93Z"/>
+<rect x="85" y="99" width="30" height="8" rx="4" fill="url(#edge)"/>
+<path d="M64 116H136L145 140H55Z" fill="url(#navy)"/>
+<rect x="59" y="114" width="82" height="6" rx="3" fill="url(#edge)"/>
+<rect x="50" y="138" width="100" height="8" rx="4" fill="url(#gold)"/>
+<use href="#bowl" fill="url(#gold)"/><use href="#bowl" fill="url(#shade)"/>
+<rect x="43" y="14" width="114" height="15" rx="7" fill="url(#edge)"/>
+<ellipse cx="100" cy="16" rx="54" ry="6" fill="#9b4604" stroke="#ffe45e" stroke-width="4"/>
+<circle cx="100" cy="61" r="27" fill="url(#edge)"/>
+<circle cx="100" cy="61" r="22" fill="url(#gem)"/>
+<use href="#star" fill="url(#edge)" stroke-linejoin="round"/>
+</g>
+<path d="M61 33Q63 64 76 73" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".77" fill="none"/>
+<path d="M83 124H117V134H83Z" fill="url(#gold)"/>
+<use href="#glint" transform="translate(60 19)"/><use href="#glint" transform="translate(143 46) scale(.65)"/><use href="#glint" transform="translate(170 92) scale(.75)"/><use href="#glint" transform="translate(32 13) scale(.5)"/>
+</svg>
