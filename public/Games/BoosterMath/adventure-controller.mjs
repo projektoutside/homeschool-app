@@ -287,13 +287,9 @@ export function adventureController({
         feedbackUntil = q.ok
           ? now + pace.correctFeedbackMs
           : Date.now() + (isTimed(r) ? 920 : 1500);
-        cue(q.ok ? 'correct' : 'retry', {
-          rate: Math.min(1.38, 0.97 + score.combo * 0.025),
-        });
-        if (q.label) {
-          cue('badge', { volume: 0.5 });
-          vibrate(24);
-        } else if (q.ok) vibrate(9);
+        cue(q.ok ? 'correct' : 'retry');
+        if (q.label) vibrate(24);
+        else if (q.ok) vibrate(9);
         draw();
         if (q.ok && !reduce()) {
           const value = main.querySelector('#score-now');

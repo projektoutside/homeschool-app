@@ -17,7 +17,7 @@ for (const engine of [chromium, firefox]) {
       const { arrayBuffer } = Response.prototype;
       Response.prototype.arrayBuffer = async function() {
         const bytes = await arrayBuffer.call(this);
-        if (this.url.includes('/audio/studio/')) input.set(bytes, this.url.split('/').pop());
+        if (this.url.includes('/audio/')) input.set(bytes, this.url.split('/').pop());
         return bytes;
       };
       const { decodeAudioData } = AudioContext.prototype;
@@ -28,8 +28,10 @@ for (const engine of [chromium, firefox]) {
       };
       const { start, stop } = AudioBufferSourceNode.prototype;
       window.played = [];
+      window.linkRates = [];
       window.stopped = [];
       AudioBufferSourceNode.prototype.start = function(...args) {
+        if (output.get(this.buffer) === 'chain-link.mp3') window.linkRates.push(this.playbackRate.value);
         window.played.push(output.get(this.buffer) || 'other');
         return start.apply(this, args);
       };
@@ -114,9 +116,12 @@ for (const engine of [chromium, firefox]) {
     await f.evaluate(async () => {
       const { transaction } = await import('./store.mjs');
       const { acceptJob } = await import('./progress.mjs');
+      const { mistakeLimit } = await import('./jobs.mjs');
       await transaction(s => {
-        const job = s.settings.jobs.offers.find(j => !j.hot);
+        const job = s.settings.jobs.offers.find(j => !j.hot && mistakeLimit(j) > 0);
         job.goal = 5;
+        // First solve earns a badge. The third solve crosses the 100-point level.
+        s.journey.points = s.journey.lifetimePoints = 55;
         if (!acceptJob(s, job.id)) throw Error('Could not start audio test job');
       });
     });
@@ -132,22 +137,28 @@ for (const engine of [chromium, firefox]) {
       await f.locator('[data-act="answer/' + index + '"]').tap();
       await f.locator('#shell[aria-busy=false]').waitFor();
     };
-    const chainSounds = async () => (await sounds()).filter(key => key.startsWith('chain-'));
     await solve(false);
-    assert.deepEqual(await chainSounds(), []);
+    await f.waitForFunction(() => window.played.includes('retry.mp3'));
+    assert.deepEqual(await sounds(), ['retry.mp3']);
     await solve();
     await f.waitForFunction(() => window.played.includes('chain-link.mp3'));
     await mute(true);
     await solve();
     await f.locator('.answer:enabled').first().waitFor();
-    assert.deepEqual(await chainSounds(), ['chain-link.mp3']);
+    assert.deepEqual(await sounds(), ['retry.mp3', 'chain-link.mp3']);
     await mute(false);
     await p.waitForTimeout(80);
     for (let i = 0; i < 3; i++) await solve();
     await f.waitForFunction(() => window.played.includes('chain-fall.mp3'));
-    assert.deepEqual(await chainSounds(), [
-      'chain-link.mp3', 'chain-link.mp3', 'chain-link.mp3', 'chain-unlock.mp3', 'chain-fall.mp3'
-    ]);
+    assert.deepEqual(await sounds(), [
+      'retry.mp3', 'chain-link.mp3', 'chain-link.mp3', 'chain-link.mp3', 'chain-unlock.mp3', 'chain-fall.mp3'
+    ], 'Badges and level-ups must not interrupt feedback for a job');
+    assert.deepEqual(await f.evaluate(() => window.linkRates), [1, 1, 1]);
+    const earned = await f.evaluate(async () => {
+      const { state } = await (await import('./store.mjs')).transaction();
+      return state.badges.includes('answer') && state.journey.lifetimePoints >= 100;
+    });
+    assert.ok(earned, 'Silent milestones still award points and badges');
     await f.locator('#nav [data-act=home]').tap();
     await playing();
     await f.evaluate(() => { window.played.length = 0; });

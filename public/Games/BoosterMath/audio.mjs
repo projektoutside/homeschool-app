@@ -31,7 +31,8 @@ const mix = {
 const host = { muted: false, paused: false, music: 1, sound: 1 };
 const homeTrack = document.getElementById('home-track');
 const AudioEngine = window.AudioContext || window.webkitAudioContext;
-const chainPlayers = new Map();
+const answerCues = new Set(['correct', 'retry', 'chain-link']);
+const fallbackPlayers = new Map();
 let screen = '';
 let settings = { music: 0, homeMusic: 0, sound: 45 };
 let context,
@@ -42,6 +43,7 @@ let context,
   startingBed = false;
 let generation = 0;
 let summonGeneration = 0;
+let answerGeneration = 0;
 const buffers = new Map();
 const voices = new Map();
 const quiet = () => document.hidden || host.muted || host.paused;
@@ -125,14 +127,14 @@ async function updateBed() {
 }
 
 // Some embedded browsers can play MP3s but have no Web Audio engine.
-function chainVolume(id) {
-  return Math.min(1, chainMix[id] * settings.sound / 100 * host.sound);
+function fallbackVolume(id) {
+  return Math.min(1, mix[id] * settings.sound / 100 * host.sound);
 }
 function applyMix() {
   updateHomeTrack();
   if (!context) {
-    for (const [id, player] of chainPlayers) {
-      player.volume = chainVolume(id);
+    for (const [id, player] of fallbackPlayers) {
+      player.volume = fallbackVolume(id);
       if (quiet() || !settings.sound || !host.sound) player.pause();
     }
     return;
@@ -202,8 +204,9 @@ export function configure(value, page) {
     page !== screen || settings.homeMusic !== value.homeMusic ||
     settings.music !== value.music || settings.sound !== value.sound;
   if (screen !== page) {
-    for (const id of Object.keys(chainMix)) stop(voices.get(id));
-    for (const player of chainPlayers.values()) player.pause();
+    answerGeneration++;
+    for (const key of ['answer', 'chain-unlock', 'chain-fall']) stop(voices.get(key));
+    for (const player of fallbackPlayers.values()) player.pause();
   }
   screen = page;
   settings = { music: value.music, homeMusic: value.homeMusic, sound: value.sound };
@@ -226,16 +229,20 @@ export async function cue(id, { rate = 1, volume = 1 } = {}) {
     !Object.hasOwn(mix, id)
   )
     return;
+  const answer = answerCues.has(id);
   if (!context) {
-    if (AudioEngine || !Object.hasOwn(chainMix, id)) return;
-    const player = chainPlayers.get(id) ?? new Audio(soundUrl(id).href);
-    chainPlayers.set(id, player);
-    player.volume = chainVolume(id);
+    if (AudioEngine || (!answer && !Object.hasOwn(chainMix, id))) return;
+    if (answer) for (const key of answerCues) fallbackPlayers.get(key)?.pause();
+    const player = fallbackPlayers.get(id) ?? new Audio(soundUrl(id).href);
+    fallbackPlayers.set(id, player);
+    player.volume = fallbackVolume(id);
     player.playbackRate = rate;
     player.currentTime = 0;
     player.play().catch(() => {});
     return;
   }
+  // A slow first decode must not play a previous mistake over a newer answer.
+  const answerStamp = answer ? ++answerGeneration : 0;
   const stamp = generation,
     summonStamp = summonGeneration,
     requested = performance.now();
@@ -243,6 +250,7 @@ export async function cue(id, { rate = 1, volume = 1 } = {}) {
   if (
     !buffer ||
     stamp !== generation ||
+    (answer && answerStamp !== answerGeneration) ||
     (Object.hasOwn(chainMix, id) && screen !== (id === 'chain-link' ? 'round' : 'unlocked')) ||
     (summonStamp !== summonGeneration && Object.hasOwn(summonMix, id)) ||
     quiet() ||
@@ -253,10 +261,10 @@ export async function cue(id, { rate = 1, volume = 1 } = {}) {
     return;
   const group = ['level', 'badge', 'rare'].includes(id)
     ? 'reward'
-    : ['correct', 'retry'].includes(id)
+    : answer
       ? 'answer'
       : id;
-  if (group === 'answer' && voices.has('reward')) return;
+  if (answer && voices.has('reward') && screen !== 'round' && screen !== 'board') return;
   if (group === 'reward') stop(voices.get('answer'));
   stop(voices.get(group));
   const voice = play(buffer, effectsBus, mix[id] * volume, {

@@ -344,10 +344,7 @@ export function showChain(wrapper, {goal, done, release, origin, bounds, cover},
   const motion = settings.quality !== 'light' && settings.motion !== 'reduced' &&
     (settings.motion !== 'system' || !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const animate = release && motion;
-  if (release) {
-    if (final) cue('chain-unlock');
-    else cue('chain-link', {rate: [1, .95, 1.06, .99][done % 4]});
-  }
+  if (release) cue(final ? 'chain-unlock' : 'chain-link');
   if (final && !animate) {
     const timer = setTimeout(() => {
       if (wrapper.isConnected) cue('chain-fall');

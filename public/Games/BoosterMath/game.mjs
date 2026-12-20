@@ -322,12 +322,14 @@ async function persist(edit) {
     throw Error('conflict');
   }
   channel?.postMessage('updated');
-  if(u.page==='board')return r.result;
+  if (u.page === 'board') return r.result;
+  // The round already plays answer or chain feedback. Keep milestones visual here.
+  const announce = u.page !== 'round';
   if (levelOf(state.journey.lifetimePoints) > oldLevel) {
-    cue('level');
+    if (announce) cue('level');
     notify('Level ' + levelOf(state.journey.lifetimePoints) + ' reached!');
   } else if (state.badges.length > oldBadge) {
-    cue('badge');
+    if (announce) cue('badge');
     notify('Achievement earned · +' + (state.badges.length - oldBadge) * rules.badgePoints + ' points');
   }
   return r.result;
@@ -1172,9 +1174,9 @@ async function act(action, button) {
       });
       if (reward) return showReward(reward);
       if (failed) {
-        cue('retry');
         cleanHelp();
         await act('jobs');
+        cue('retry');
         modal('<h2>Job ended</h2><p>That was one mistake too many. You kept your points, but didn’t earn the pack. Pick a job to try again!</p>');
         break;
       }
