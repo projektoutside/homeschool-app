@@ -665,6 +665,9 @@ async function act(action, button) {
           purchase: true,
           onComplete: fromShop ? () => room.openShop('props') : undefined,
         });
+      } else if (item.kind === 'prop') {
+        refreshBalls();
+        notify(item.name + ' joined your desk! Tap for ' + item.move + '!');
       } else if (item.kind === 'ball') {
         refreshBalls();
         notify('+1 ' + item.name + ' on your desk!');

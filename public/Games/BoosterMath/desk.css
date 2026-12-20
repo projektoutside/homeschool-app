@@ -222,7 +222,7 @@ desk-companion, desk-companion canvas {
   pointer-events: none;
 }
 desk-companion[casting] { visibility: hidden; }
-desk-companion[live]::before {
+desk-companion[live]:not([data-actor=zapdos])::before {
   content: '';
   position: absolute;
   inset: 81% 5% -1% 12%;
@@ -230,6 +230,9 @@ desk-companion[live]::before {
   background:
     radial-gradient(ellipse 31% 20% at 54% 47%, #28100be0, transparent),
     radial-gradient(ellipse, #381806ab 11%, #521c0c63 38%, transparent 71%);
+}
+.room-piece.prop[data-piece=zapdos] .piece-art {
+  filter: drop-shadow(0 0 3px #fdd75b80) drop-shadow(0 5px 5px #09091cb0);
 }
 button.companion-upgrade {
   position: absolute;

@@ -178,8 +178,33 @@ dialog[data-window="shop"] {
   box-shadow: none;
 }
 .bolt-item desk-companion {
-  height: clamp(90px, 18dvh, 152px);
+  height: auto;
+  aspect-ratio: 1;
+  max-width: 135px;
+  justify-self: center;
   filter: drop-shadow(0 3px 9px #ffad2355);
+}
+.sky-shelf {
+  border-color: #8ccaff;
+  background: radial-gradient(ellipse 55% 120% at 20% 45%, #426cba, transparent),
+    linear-gradient(125deg, #1b3564, #161733 58%, #30275c);
+}
+.sky-shelf[data-companion=squirtle] {
+  border-color: #57e9ff;
+  background: radial-gradient(ellipse 52% 120% at 20% 45%, #159ab7, transparent),
+    linear-gradient(125deg, #15416b, #101d40 65%);
+}
+.sky-shelf[data-companion=bulbasaur] {
+  border-color: #89f794;
+  background: radial-gradient(ellipse 52% 120% at 20% 45%, #589c49, transparent),
+    linear-gradient(125deg, #155b44, #101c2e 65%);
+}
+.sky-shelf .bolt-item[data-act] small {
+  background: linear-gradient(#fff1a1, #ffb73b);
+  color: #351c03;
+  text-shadow: none;
+  padding: 7px 12px;
+  box-shadow: inset 0 1px #fff, 0 2px 0 #a7580b;
 }
 desk-companion:not([live]) canvas { object-fit: contain; }
 .shop-art > desk-companion { position: absolute; inset: 0; }

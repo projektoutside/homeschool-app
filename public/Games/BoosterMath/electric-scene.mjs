@@ -13,7 +13,7 @@ const noise = x => {
   return n - Math.floor(n);
 };
 
-function glow(c,x,y,r,inner,outer) {
+export function glow(c,x,y,r,inner,outer) {
   const g = c.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,inner);
   g.addColorStop(.37,outer);
@@ -23,7 +23,7 @@ function glow(c,x,y,r,inner,outer) {
 }
 
 // Build small forks off a stable large-scale channel, with independently wandering tips.
-function channel(path,x,y,u,v,seed,t,branches) {
+export function channel(path,x,y,u,v,seed,t,branches) {
   const dx=u-x, dy=v-y;
   const steps=branches ? 33 : 16;
   let px=x, py=y;
@@ -44,7 +44,7 @@ function channel(path,x,y,u,v,seed,t,branches) {
     }
   }
 }
-function current(c,path,forks,w,blue) {
+export function current(c,path,forks,w,blue) {
   c.lineCap='round';
   c.lineJoin='round';
   for(const [scale,color] of [[11,blue?'#007dff16':'#ff830014'],[6,blue?'#0876fd38':'#ffa0002f'],[3,blue?'#409dff80':'#ffba1790'],
@@ -83,19 +83,38 @@ function storm(c,x,y,size,t,age,power,burst,span,light) {
   }
 }
 
+// Follow the feet through takeoff and landing. Growth toward the camera must
+// not pull them off the ground before takeoff or slide them after landing.
+export function jumpMotion(t, size, height) {
+  const flight=unit((t-.2)/.53);
+  const arc=4*flight*(1-flight);
+  const bend=smooth(0,.135,t)*(1-smooth(.135,.215,t));
+  const land=smooth(.72,.795,t)*(1-smooth(.795,.935,t));
+  const spring=smooth(.12,.22,t)*(1-smooth(.22,.34,t));
+  const settle=smooth(.8,.924,t)*(1-smooth(.924,1.05,t));
+  const follow=smooth(.18,.31,t)*(1-smooth(.31,.56,t))
+    - .72*smooth(.48,.68,t)*(1-smooth(.68,.83,t)) + .31*land;
+  return {flight,arc, bend,land,spring,settle,follow,
+    rise:arc*Math.min(height*.165,size*.69)};
+}
+
 export function electricScene(c, w, h, origin, t, draw, rest, light) {
   const age=t-impact;
-  const appear=smooth(.14,.97,t)*(1-smooth(3.62,duration,t));
+  const target=Math.min(w*.69,h*.57,488);
+  const jump=jumpMotion(t,target,h);
+  const arrive=smooth(0,1,jump.flight);
+  const leave=smooth(3.62,duration,t);
+  const appear=arrive*(1-leave);
   const charge=smooth(.32,2.28,t)*(1-smooth(3.12,3.92,t));
   const focus=smooth(.49,1.39,t)*(1-smooth(2.22,2.47,t));
   const release=smooth(-.07,.08,age)*(1-smooth(.77,1.36,age));
   const burst=smooth(-.04,.045,age)*(1-smooth(.045,.49,age));
   const span=Math.hypot(w,h);
-  const size=lerp(origin.size,Math.min(w*.69,h*.57,488),appear)*(1-.09*focus+.105*burst);
+  const size=lerp(origin.size,target,appear)*(1-.09*focus+.105*burst);
   const jolt=light ? 0 : burst*size*.029;
-  const x=lerp(origin.x,w/2,appear)+Math.sin(age*88)*jolt;
-  const y=lerp(origin.y,h*.49,appear)-Math.sin(appear*Math.PI)*h*.09+size*(.05*focus-.065*release)
-    +Math.cos(age*72)*jolt;
+  const x=lerp(origin.x,w/2,jump.flight*(1-leave))+Math.sin(age*88)*jolt;
+  const ground=lerp(origin.y+origin.size*.416,h*.49+target*.416,appear);
+  const y=ground-size*.416-jump.rise + size*(.018*focus-.065*release) + Math.cos(age*72)*jolt;
   const pulse=.94+.06*Math.sin(t*18);
   c.clearRect(0,0,w,h);
   c.save();
@@ -139,12 +158,21 @@ export function electricScene(c, w, h, origin, t, draw, rest, light) {
   }
   c.restore();
 
-  const pose={...rest, tilt:rest.tilt*(1-appear)-.11*focus+.055*release-.06*Math.sin(t*4)*appear*(1-charge),
+  c.save();
+  c.translate(x,ground);
+  c.scale(1,.17);
+  c.globalAlpha=(1-.79*jump.arc)*(1-.75*release);
+  glow(c,0,0,size*(.42+.11*jump.arc),'#200c0cdc','#10071d87');
+  c.restore();
+  const {bend,land,spring,settle,follow,arc}=jump;
+  const pose={...rest, tilt:rest.tilt*(1-appear)-.11*focus+.055*release-.06*Math.sin(t*4)*appear*(1-charge)
+      +.085*bend-.07*follow+.075*land,
     yaw:rest.yaw*(1-appear), blink:rest.blink*(1-appear),
-    left:rest.left*(1-appear)+.25*focus-.17*release,
-    right:rest.right*(1-appear)-.28*focus+.16*release,
-    reach:rest.reach*(1-appear)+.18*focus+(1.12+.09*Math.sin(8*age))*release,
-    wave:rest.wave*(1-appear), tail:rest.tail*(1-appear)-.18*focus+.15*release,
+    left:rest.left*(1-appear)+.25*focus-.17*release-.24*follow-.15*land+.07*settle,
+    right:rest.right*(1-appear)-.28*focus+.16*release+.18*follow+.21*land-.09*settle,
+    reach:rest.reach*(1-appear)+.18*focus+(1.12+.09*Math.sin(8*age))*release+.61*arc,
+    wave:rest.wave*(1-appear), tail:rest.tail*(1-appear)-.18*focus+.15*release-.19*follow+.1*settle,
+    crouch:.14*bend-.043*spring+.115*land-.021*settle, tuck:arc,
     lift:rest.lift*(1-appear), charge:charge*pulse, focus, shout:release};
   const cheeks=draw(c,x,y,size,pose);
   if(charge<=0) return;

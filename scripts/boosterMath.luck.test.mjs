@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fresh, migrate, valid, summon, openSummon } from '../public/Games/BoosterMath/progress.mjs';
+import { fresh, migrate, valid, summon, openSummon, savedJourney } from '../public/Games/BoosterMath/progress.mjs';
 import { buyReward, ballInventory } from '../public/Games/BoosterMath/vault.mjs';
 import { deskLuck, packChances, offer } from '../public/Games/BoosterMath/luck.mjs';
 import { ballStyles, boosterTier, boosterSets } from '../public/Games/BoosterMath/catalog.mjs';
 
-test('only Pikachu grants Luck and retired items stay readable without remaining on sale', () => {
+test('Pikachu is the only starter and retired items stay readable without remaining on sale', () => {
   const s = fresh(), j = s.journey;
   assert.deepEqual(Object.keys(j.charms.items), ['figure']);
   assert.equal(deskLuck(j.charms).total,3);
@@ -32,6 +32,68 @@ test('only Pikachu grants Luck and retired items stay readable without remaining
     j.charms=bad;
     assert.equal(valid(s),false);
   }
+});
+
+test('Zapdos costs 1,500 once and adds 5% Luck only when displayed', () => {
+  const s = fresh(), j = s.journey;
+  j.points = 1499;
+  assert.equal(buyReward(s,'zapdos'),false);
+  assert.equal(j.points,1499);
+  j.points = 1500;
+  assert.ok(buyReward(s,'zapdos'));
+  assert.equal(j.points,0);
+  assert.equal(deskLuck(j.charms).total,8);
+  j.points = 3000;
+  assert.equal(buyReward(s,'zapdos'),false);
+  j.charms.items.zapdos.hidden = true;
+  assert.equal(deskLuck(j.charms).total,3);
+  assert.equal(buyReward(s,'zapdos'),false);
+  assert.equal(j.points,3000);
+  assert.ok(valid(s));
+  assert.deepEqual(migrate(structuredClone(s)).journey.charms,j.charms);
+});
+
+test('both starters cost 800 once, and four displayed companions give 14% Luck', () => {
+  const s=fresh(), j=s.journey;
+  j.points=1500;
+  assert.ok(buyReward(s,'zapdos'));
+  for(const id of ['squirtle','bulbasaur']) {
+    const before=deskLuck(j.charms).total;
+    j.points=799;
+    assert.equal(buyReward(s,id),false);
+    j.points=800;
+    assert.ok(buyReward(s,id));
+    assert.equal(j.points,0);
+    assert.equal(deskLuck(j.charms).total,before+3);
+    j.charms.items[id].hidden=true;
+    assert.equal(deskLuck(j.charms).total,before);
+    j.points=800;
+    assert.equal(buyReward(s,id),false);
+    assert.equal(j.points,800);
+    j.charms.items[id].hidden=false;
+  }
+  assert.ok(valid(s));
+  assert.equal(deskLuck(migrate(structuredClone(s)).journey.charms).total,14);
+});
+
+test('legacy desk saves preserve companions, positions and both extra energy slots', () => {
+  const s=fresh(), j=s.journey;
+  j.points=4100;
+  for (const id of ['lightning','squirtle','bulbasaur','zapdos']) assert.ok(buyReward(s,id));
+  j.charms.items.squirtle={x:.76,y:.53,hidden:true};
+  for (const bolts of [0,9,10,11]) {
+    j.energy={bolts,since:Date.now()};
+    const stored=structuredClone(savedJourney(j));
+    assert.deepEqual(Object.keys(stored.charms.items),['figure']);
+    assert.ok(stored.energy.bolts<10);
+    const restored=migrate({...structuredClone(s),journey:stored});
+    assert.deepEqual(restored.journey.charms,j.charms);
+    assert.deepEqual(restored.journey.energy,j.energy);
+    assert.ok(valid(restored));
+  }
+  const stored=savedJourney(j);
+  stored.companions.unknown={};
+  assert.throws(()=>migrate({...s,journey:stored}));
 });
 
 test('all Luck ratings shift only eligible pack odds and never lower the top prize', () => {

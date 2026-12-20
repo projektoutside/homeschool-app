@@ -33,9 +33,9 @@ function rig(photo) {
       L443 309 416 336 C332 289 257 213 240 143 Z`),
     rightEar:layer(photo, [607,130,158,210], `M622 285 C644 218 710 145 750 135 Q759 132 758 145
       C755 208 714 275 666 322 L648 338 610 309 Z`),
-    feet:layer(photo, [350,845,375,74], `M398 859 Q361 873 357 907 Q356 914 366 911
-      Q371 914 382 912 Q414 907 430 895 Q435 886 432 859 Z
-      M600 850 Q588 887 600 890 Q629 897 706 902 L706 898 Q719 904 717 898
+    leftFoot:layer(photo, [350,845,90,74], `M398 859 Q361 873 357 907 Q356 914 366 911
+      Q371 914 382 912 Q414 907 430 895 Q435 886 432 859 Z`),
+    rightFoot:layer(photo, [585,845,140,74], `M600 850 Q588 887 600 890 Q629 897 706 902 L706 898 Q719 904 717 898
       Q703 872 645 859 Z`),
     torso:layer(photo, [330,480,390,400], body),
     bodyMask:new Path2D(body),
@@ -160,10 +160,12 @@ export function drawPikachu(c,p) {
   c.translate(166,275);
   c.scale(.325,.325);
   c.translate(-526,-913);
-  parts.feet(c);
+  const tuck=p.tuck || 0, crouch=p.crouch || 0;
+  parts.leftFoot(c,411,864,-.48*tuck);
+  parts.rightFoot(c,619,864,.29*tuck);
   c.translate(526,859);
   c.rotate(p.tilt*.12);
-  c.scale(1+.025*p.focus,1+.013*p.breath+.019*p.lift-.055*p.focus+.035*p.shout);
+  c.scale(1+.025*p.focus+.28*crouch,1+.013*p.breath+.019*p.lift-.055*p.focus+.035*p.shout-crouch);
   c.translate(-526,-859);
   parts.tail(c,350,690,p.tail);
   parts.torso(c);

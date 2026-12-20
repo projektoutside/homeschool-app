@@ -8,11 +8,11 @@ import {
 } from './library.mjs';
 import { newBoard, availableJob, validBoard, validJob, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
-import { spendBolt, restoreLightning } from './energy.mjs';
+import { spendBolt, restoreLightning, maxEnergy, extraBolts } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
 import { drawWithLuck, packPools, validPullLuck } from './pack-odds.mjs';
-import { starterProps } from './desk-art.mjs';
+import { starterProps, ornaments } from './desk-art.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import { ballWait } from './ball-cooldowns.mjs';
 import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, restoreBallSlots, addReward, validGymPrize} from './vault.mjs';
@@ -752,10 +752,21 @@ const gymExtensions = gymMaps.slice(1).map((_, i) => ({
 }));
 export function savedJourney(j) {
   const saved = { ...j };
-  // Older offline tabs expect a separate bolt entry whenever an upgrade exists.
-  if (j.lightning) saved.charms = {...j.charms, items:{
-    ...j.charms.items, lightning:{hidden:false},
-  }};
+  // Build 43 rejects unknown desk items and partial balances of 10 or 11.
+  // It preserves extra journey fields, so keep the new data there on disk.
+  for (const {id,cost} of ornaments) {
+    if (!cost || !j.charms?.items[id]) continue;
+    if (!saved.companions) {
+      saved.companions = {};
+      saved.charms = {...j.charms, items:{...j.charms.items}};
+    }
+    saved.companions[id] = j.charms.items[id];
+    delete saved.charms.items[id];
+  }
+  if (j.lightning && j.energy?.bolts >= maxEnergy) {
+    saved.energy = {...j.energy, bolts:j.energy.bolts-extraBolts};
+    saved.reserveSince = j.energy.since;
+  }
   for (let i = gymExtensions.length - 1; i >= 0; i--) {
     const { field, offset } = gymExtensions[i];
     if (!saved.gymWins || saved.gymWins.length < offset) continue;
@@ -854,6 +865,18 @@ export function migrate(data) {
       delete data.journey.lastScore;
     }
     const j = data.journey;
+    if (record(j) && Object.hasOwn(j,'companions')) {
+      if (!record(j.companions) || !record(j.charms?.items) ||
+          Object.keys(j.companions).some(id=>!ornaments.some(p=>p.id===id && p.cost)))
+        throw Error('Invalid companion list.');
+      j.charms.items = {...j.charms.items,...j.companions};
+      delete j.companions;
+    }
+    if (record(j) && Object.hasOwn(j,'reserveSince')) {
+      if (j.lightning && j.energy && j.energy.since===j.reserveSince)
+        j.energy.bolts+=extraBolts;
+      delete j.reserveSince;
+    }
     if (record(j) && j.cashCents === undefined) j.cashCents = 0;
     // Old XP overlaps scores already awarded. Preserve levels without paying those scores twice.
     if (record(j) && j.lifetimePoints === undefined) j.lifetimePoints = Math.max(j.points, data.xp);

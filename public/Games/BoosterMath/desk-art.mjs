@@ -53,7 +53,12 @@ export const shortcuts = [
 
 // The position key is also used by earlier saves of the glass display.
 export const display = {id:'figure', name:'Pikachu', luck:3, rect:[67,509,282,282]};
-export const ornaments = [display];
+export const ornaments = [
+  display,
+  {id:'zapdos', name:'Zapdos', luck:5, cost:1500, flying:true, move:'Lightning strike'},
+  {id:'squirtle', name:'Squirtle', luck:3, cost:800, rect:[785,545,250,250], move:'Water Gun'},
+  {id:'bulbasaur', name:'Bulbasaur', luck:3, cost:800, rect:[785,704,250,250], move:'Razor Leaf'},
+];
 export const starterProps = () => ({figure:{x:.158}});
 
 const counters = [

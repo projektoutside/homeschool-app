@@ -1,8 +1,15 @@
 import { drawPikachu, loadPikachu } from './prop-art.mjs';
 import { electricScene, duration, impact, smooth } from './electric-scene.mjs';
 import { unlock, electricSound } from './audio.mjs';
+import { zapdosActor } from './zapdos.mjs';
+import { starterActor } from './starter-moves.mjs';
 
-const actors = {figure:{load:loadPikachu, draw:drawPikachu, scene:electricScene, duration, impact, sound:electricSound}};
+const actors = {
+  figure:{load:loadPikachu, draw:drawPikachu, scene:electricScene, duration, impact, sound:electricSound},
+  zapdos:zapdosActor,
+  squirtle:starterActor('squirtle'),
+  bulbasaur:starterActor('bulbasaur'),
+};
 const still = {yaw:0,tilt:0,left:0,right:0,blink:0,breath:0,reach:0,wave:0,tail:0,
   lift:0,focus:0,shout:0,charge:0};
 
@@ -43,7 +50,7 @@ class DeskCompanion extends HTMLElement {
     this.replaceChildren(this.canvas);
     this.ctx=this.canvas.getContext('2d');
     const canvas=this.canvas;
-    this.loaded=this.actor.load().then(()=>{
+    this.loaded=this.actor.load(this.hasAttribute('live')).then(()=>{
       if (!this.isConnected || this.canvas!==canvas) return;
       this.drawStill(still);
       this.setAttribute('ready','');
@@ -53,7 +60,7 @@ class DeskCompanion extends HTMLElement {
     this.desk=this.closest('collector-desk');
     this.shell=this.closest('#shell');
     this.button=this.closest('button');
-    this.idle=idleMotion();
+    this.idle=this.actor.idle || idleMotion();
     this.start=performance.now();
     this.media=matchMedia('(prefers-reduced-motion: reduce)');
     this.observer=new MutationObserver(this.sync);
@@ -101,15 +108,25 @@ class DeskCompanion extends HTMLElement {
   sync=()=>{
     if (!this.hasAttribute('ready')) return;
     if (this.paused || this.reduced || (!this.onDesk && !this.previewOnly)) {
-      this.stop();
-      this.drawStill(still);
-    } else if (!this.frame) this.frame=requestAnimationFrame(this.tick);
+      const freeze = this.paused && !this.reduced && this.onDesk && !!this.offset;
+      this.stop(freeze);
+      this.drawStill(freeze ? this.offset : still);
+    } else if (!this.frame) {
+      if (this.stoppedAt) this.start+=performance.now()-this.stoppedAt;
+      this.stoppedAt=0;
+      this.frame=requestAnimationFrame(this.tick);
+    }
   };
-  stop() {
+  stop(freeze=false) {
+    this.stoppedAt ||= performance.now();
     cancelAnimationFrame(this.frame);
     this.frame=0;
     this.endScene();
     this.feedback?.cancel();
+    if (this.actor.motion && !freeze) {
+      this.offset=null;
+      this.button.style.removeProperty('translate');
+    }
   }
   endScene(completed=false) {
     const onComplete=this.onComplete;
@@ -127,7 +144,7 @@ class DeskCompanion extends HTMLElement {
   }
   async activate({purchase=false, onComplete}={}) {
     if (!this.hasAttribute('ready')) await this.loaded;
-    if (this.paused || this.stage || (!this.onDesk && !purchase)) return;
+    if (this.paused || this.desk.querySelector('.companion-scene') || (!this.onDesk && !purchase)) return;
     if (this.reduced) {
       this.feedback?.cancel();
       this.feedback=this.canvas.animate({filter:['none','brightness(1.22) drop-shadow(0 0 7px gold)','none']},820);
@@ -153,16 +170,26 @@ class DeskCompanion extends HTMLElement {
     // A purchase can happen with Pikachu put away. Keep the player's layout intact.
     this.origin=this.previewOnly ? {x:w/2,y:h/2,size:1} :
       {x:home.x-area.x+home.width/2,y:home.y-area.y+home.height/2,size:Math.min(home.width,home.height)};
+    if (this.offset) {
+      this.origin.x-=this.offset.x;
+      this.origin.y-=this.offset.y;
+    }
     this.w=w; this.h=h;
     this.cast=performance.now();
     this.setAttribute('casting','');
-    this.stopSound=this.actor.sound(this.actor.impact);
+    this.stopSound=this.actor.sound?.(this.actor.impact);
     this.sync();
   }
   tick=now=>{
     this.frame=0;
     // Changes to visibility, dialogs, motion and editing already go through sync().
-    const time=(now-this.start)/1000;
+    const time=Math.max(0,(now-this.start)/1000);
+    // Move the actual button with the bird, including during its attack.
+    const flight=this.actor.motion?.(time,this.flightRange);
+    if (flight) {
+      this.offset=flight;
+      this.button.style.translate=flight.x+'px '+flight.y+'px';
+    }
     if (this.stage) {
       const t=Math.max(0,(now-this.cast)/1000);
       if (t>=this.actor.duration || Math.abs(this.w-this.desk.clientWidth)>1 || Math.abs(this.h-this.desk.clientHeight)>1) {
@@ -176,11 +203,12 @@ class DeskCompanion extends HTMLElement {
         if (t>=this.actor.impact && !this.light && !this.shake)
           this.shake=this.desk.plane.animate({transform:['none','translate(5px,-3px)','translate(-4px,3px)',
             'translate(2px,-1px)','none']},{duration:320,easing:'ease-out'});
-        this.actor.scene(this.fx,this.w,this.h,this.origin,t,this.render,this.idle(time),this.light);
+        const origin=flight ? {x:this.origin.x+flight.x,y:this.origin.y+flight.y,size:this.origin.size} : this.origin;
+        this.actor.scene(this.fx,this.w,this.h,origin,t,this.render,flight || this.idle(time),this.light);
       }
     }
     if (!this.stage && (!this.last || now-this.last>=(this.shell.dataset.quality==='light'?80:38))) {
-      this.drawStill(this.idle(time));
+      this.drawStill(flight || this.idle(time));
       this.last=now;
     }
     this.frame=requestAnimationFrame(this.tick);

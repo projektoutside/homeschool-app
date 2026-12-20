@@ -1,7 +1,7 @@
 import { furniture, display, ornaments, sprite, walls } from './desk-art.mjs';
 import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { productArt } from './products.mjs';
-import { deskLuck, offer, packChances } from './luck.mjs';
+import { deskLuck, offer, ownsProp, packChances, propFor } from './luck.mjs';
 import { portrait } from './companion.mjs';
 import { ballInventory } from './ball-cooldowns.mjs';
 import { cashText } from './card-market.mjs';
@@ -74,6 +74,17 @@ function propShelf(j, items) {
   const price = upgradeCosts[level];
   const steps = upgradeCosts.map((_, i) => `<i${i < level ? ' class="lit"' : ''}></i>`).join('');
   return ornaments.map(item => {
+    if (item.cost) {
+      const owned = ownsProp(j, item);
+      const action = owned ? `data-prop-choice="${item.id}"` : `data-act="shop-offer/${item.id}"`;
+      const label = owned ? (items[item.id]?.hidden ? 'Show again' : 'Edit') : 'Buy · ' + points(item.cost);
+      return `<section class="bolt-shelf sky-shelf" data-companion="${item.id}">
+        <button type="button" class="bolt-item" ${action}>
+          ${portrait(item)}
+          <span><b>${item.name}</b><span>+${item.luck}% Luck</span><small>${label} ›</small></span>
+        </button>
+      </section>`;
+    }
     const note = items[item.id]?.hidden ? 'Place on desk' : 'On desk · Edit';
     return `<section class="bolt-shelf">
       <button type="button" class="bolt-item" data-prop-choice="${item.id}">
@@ -108,9 +119,13 @@ function ballShelf(j) {
 export function rewardPreview(item, j) {
   const {id, kind, name, cost} = item;
   const affordable = j.points >= cost;
-  const art = kind === 'ball' ? ballArt(id) : portrait(display);
+  const prop = kind === 'prop' ? propFor(id) : display;
+  const art = kind === 'ball' ? ballArt(id) : portrait(prop);
   let text;
-  if (kind === 'upgrade') {
+  if (kind === 'prop') {
+    text = `<b class="unlock-cost">★ ${cost.toLocaleString('en-US')} points</b>
+      Get <b>+${prop.luck}% Luck</b> while ${name} is on display.<br>Tap ${name} for ${prop.move}!`;
+  } else if (kind === 'upgrade') {
     const level = j.lightning.level;
     text = `<b>Level ${level + 1} · ${lightningMinutes(level)} → ${lightningMinutes(level + 1)} minutes</b><br>
       Get each energy bolt 1 minute sooner, even when Pikachu is put away.`;
@@ -131,8 +146,7 @@ export function shopView(page, layout, set, photo, j) {
   switch (page) {
     case 'props':
       title = 'Props';
-      hint = j.lightning ? 'Tap Pikachu on your desk for a lightning attack!' :
-        'Pikachu is free. Unlock lightning and extra energy with points.';
+      hint = 'Show your props to add their Luck together!';
       tiles = propShelf(j, layout.items);
       extra = '<button type="button" data-desk="showcase">Card display</button>';
       break;

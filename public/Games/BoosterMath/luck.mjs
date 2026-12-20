@@ -20,6 +20,8 @@ const packCash = {
 };
 export function offer(id) {
   if (id === 'lightning') return {id, kind:'power', name:'Unlock Pikachu', cost:1000};
+  const prop = propFor(id);
+  if (prop?.cost) return {id, kind:'prop', name:prop.name, cost:prop.cost, move:prop.move};
   const ball = ballStyles.find(b => b.id === id);
   if (ball) return {kind:'ball', name:ball.name, cost:ballPrices[id], id};
   const index = boosterTiers.findIndex(tier => tier.sets.includes(id));
@@ -29,6 +31,7 @@ export function offer(id) {
 
 export function canBuy(j, item, now = Date.now()) {
   return j.points >= item.cost &&
+    (item.kind !== 'prop' || (!!j.charms && !ownsProp(j, item))) &&
     (item.kind !== 'power' || (!!j.charms?.items.figure && !j.lightning)) &&
     (item.kind !== 'ball' || ballWait(j, item.id, now) > 0) &&
     (item.kind !== 'pack' || (Number.isSafeInteger(j.cashCents) && j.cashCents >= item.cashCents));

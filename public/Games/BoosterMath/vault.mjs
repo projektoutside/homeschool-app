@@ -174,6 +174,8 @@ export function buyReward(s, id, random = randomBelow, now = Date.now()) {
   if (!item || !canBuy(j, item, now)) return false;
   if (item.kind === 'power') {
     unlockLightning(j, now);
+  } else if (item.kind === 'prop') {
+    j.charms.items[id] = {};
   } else if (item.kind === 'ball') {
     delete j.ballCooldowns[id];
   } else {

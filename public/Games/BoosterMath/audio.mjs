@@ -214,12 +214,14 @@ export function configure(value, page) {
 }
 
 // A short electric rise and a single low thunderclap, routed through the normal effects mix.
-let discharge;
+const discharges = new Map();
 export function electricSound(impact) {
   if (!context || quiet() || !settings.sound || !host.sound || screen !== 'home') return;
+  let discharge=discharges.get(impact);
   if (!discharge) {
     const hz=22050;
     discharge=context.createBuffer(1,Math.ceil((impact+1.6)*hz),hz);
+    discharges.set(impact,discharge);
     const data=discharge.getChannelData(0);
     let rumble=0;
     for(let i=0;i<data.length;i++) {
@@ -236,6 +238,27 @@ export function electricSound(impact) {
   }
   const voice=play(discharge,effectsBus,.75,{});
   return () => stop(voice);
+}
+
+export function starterSound(leaf,impact) {
+  if (!context || quiet() || !settings.sound || !host.sound || screen !== 'home') return;
+  const hz=22050, key=leaf?'leaf':'water';
+  if (!discharges.has(key)) {
+    const sound=context.createBuffer(1,Math.ceil(hz*(impact+1.65)),hz);
+    const data=sound.getChannelData(0);
+    let wind=0, ripple=0;
+    for (let i=0;i<data.length;i++) {
+      const t=i/hz-impact, noise=Math.random()*2-1;
+      wind=wind*.81+.19*noise;
+      ripple=.95*ripple+.05*wind;
+      const swell=Math.max(0,Math.min(1,(t+.42)/.46,(1.63-t)*1.65));
+      data[i]=leaf ? swell*(wind-ripple)*(.21+.58*Math.sin(t*11)**6)
+        : swell*(.37*wind+.51*ripple+.058*Math.sin(6.283*(300*t+680*(t%.12)**2))*Math.sin(26*t)**8);
+    }
+    discharges.set(key,sound);
+  }
+  const voice=play(discharges.get(key),effectsBus,.68,{});
+  return ()=>stop(voice);
 }
 
 export function stopSummonAudio() {

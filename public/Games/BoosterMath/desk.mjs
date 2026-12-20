@@ -204,6 +204,27 @@ export function deskHome(s) {
 }
 
 // Default anchors follow the reference. Keep circular objects round as the room widens.
+// Keep the whole flight path in an open part of the wall, including on rotation.
+function flightBox(boxes, trophy, pos, w, h) {
+  const shop = boxes.get('shop'), jobs = boxes.get('jobs'), balls = boxes.get('bank');
+  let left = w * .06, right = balls.x - balls.w / 2 - 8;
+  let top = Math.max(jobs.y + jobs.h / 2, shop.y + shop.h / 2) + 3;
+  let bottom = Math.min(h * .49, trophy.top - 3);
+  if (w >= h * .88 && bottom - top < Math.min(h * .21, 158)) {
+    left = shop.x + shop.w / 2 + 4;
+    right = Math.min(jobs.x - jobs.w / 2, (w - trophy.w) / 2) - 6;
+    top = Math.max(49, h * .065);
+    bottom = h * .435;
+  }
+  const size = Math.max(44, Math.min(Math.min(w * .37, 180) * (pos.size ?? 1),
+    (right - left) * .59, bottom - top));
+  const pad = size / 2 + Math.min(size * .2, (right-left-size) * .25);
+  const x = clamp((pos.x ?? .44) * w, left + pad, right - pad);
+  const range = Math.max(0, Math.min(size * .59, x - left - size/2, right - x - size/2));
+  const y = clamp((pos.y ?? (top + bottom) / (2 * h)) * h, top + size / 2, bottom - size / 2);
+  return {x, y, w:size, h:size, range};
+}
+
 function placement(item, pos, w, h, dockSpace) {
   const { id, rect, ball } = item;
   const [left, top, width, height] = rect;
@@ -376,7 +397,7 @@ class CollectorDesk extends HTMLElement {
       const name = names.get(this.selected).name;
       const line = this.hidden(this.selected)
         ? 'Save to put ' + name + ' away'
-        : name + ' · +' + total + '% Luck' + (this.journey.lightning ? ' · +2 max energy' : '');
+        : name + ' · Total Luck ' + total + '%' + (this.journey.lightning ? ' · +2 max energy' : '');
       if (preview.textContent !== line) preview.textContent = line;
     }
   }
@@ -417,7 +438,14 @@ class CollectorDesk extends HTMLElement {
         el.title=label;
       }
       if (el.hidden) continue;
-      const box = placement(names.get(id), pos, w, h, this.dockSpace);
+      const item = names.get(id);
+      const box = item.flying ? flightBox(this.boxes, this.caseBox, pos, w, h)
+        : placement(item, pos, w, h, this.dockSpace);
+      if (item.move) {
+        if (item.flying) el.querySelector('desk-companion').flightRange = box.range;
+        el.title = this.editing ? 'Move ' + item.name : item.name + ' · ' + item.move;
+        el.setAttribute('aria-label', el.title);
+      }
       if (names.get(id).ball) {
         box.y = Math.max(box.y, nextCounterTop + box.h / 2);
         nextCounterTop = box.y + box.h / 2 + this.clockHeight + 3;
@@ -432,10 +460,29 @@ class CollectorDesk extends HTMLElement {
         this.trophy.style.top = frame.top + 'px';
         this.trophy.inert = this.editing;
       }
-      if (prop) {
+      if (prop && !item.flying) {
         makeRoom(box, this.caseBox, w);
         const last = this.boxes.get('badges');
         const start = last.y + last.h / 2 + this.clockHeight + this.luckLabel.offsetHeight;
+        if (item.cost && pos.x == null && pos.y == null) {
+          const front = this.boxes.get('dex');
+          const end = front.y - front.h/2 - 5;
+          const side = w/2 - this.caseBox.w/2;
+          const first = id === 'squirtle';
+          if (side > box.w*2.2) {
+            const left = w - side + 6;
+            const right = last.x - Math.max(last.w,this.luckLabel.offsetWidth)/2 - 6;
+            const cell = (right-left)/2;
+            box.w = box.h = Math.min(box.w,Math.max(44,cell-4));
+            box.x = left+cell*(first ? .5 : 1.5);
+            box.y = Math.min(h*.55, end-box.h/2);
+          } else {
+            const space = Math.max(44,(end-start-8)/2);
+            box.w = box.h = Math.min(box.w,space);
+            box.x = w-side/2;
+            box.y = end - box.h/2 - (first && !this.hidden('bulbasaur') && this.layout.items.bulbasaur ? space+4 : 0);
+          }
+        }
         if (Math.abs(box.x - last.x) < (box.w + Math.max(last.w, this.luckLabel.offsetWidth)) / 2)
           box.y = Math.max(box.y, start + box.h / 2 + 3);
         const below = id === 'figure' && !this.upgrade.hidden ? this.upgrade.offsetHeight : 0;
