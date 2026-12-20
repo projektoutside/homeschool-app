@@ -1,5 +1,6 @@
 import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
+import { mountHands, toggleHands } from './counting-hands.mjs';
 import { saveKey } from './save-slot.mjs';
 import {
   modes,
@@ -226,6 +227,7 @@ function updateJobs() {
   const tick = 1000 - now % 1000;
   jobTimer = setTimeout(updateJobs, nextHotChange > 0 ? Math.min(tick, nextHotChange) : tick);
 }
+let handPlan;
 function draw(releaseLink = false) {
   clearJobChain?.();
   clearJobChain = null;
@@ -246,6 +248,11 @@ function draw(releaseLink = false) {
   root.dataset.contrast = state.settings.contrast;
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  if (handPlan) {
+    const toggle = main.querySelector('[data-hands]');
+    if (toggle?.dataset.hands === handPlan.token) mountHands(toggle, handPlan);
+    else handPlan = null;
+  }
   if (u.page === 'round' && state.session.job) {
     const { goal, done } = state.session;
     clearJobChain = showChain(main.querySelector('.job-wrapper'), { goal, done, release: releaseLink }, state.settings, asleep, cue);
@@ -536,6 +543,7 @@ function showReward(reward) {
   }
 }
 function cleanHelp() {
+  handPlan = null;
   Object.assign(u, {
     hint: false,
     model: false,
@@ -558,6 +566,13 @@ const pages = [
   'challenges',
 ];
 async function act(action, button) {
+  if (action === 'model' && button?.hasAttribute('data-hands')) {
+    handPlan = toggleHands(button, handPlan);
+    main.scrollTop = 0;
+    if (handPlan && button.matches(':focus-visible'))
+      (main.querySelector('.digit:enabled') || main.querySelector('.hand-reset')).focus({preventScroll:true});
+    return;
+  }
   if (action === 'unlock-pikachu') return act('shop-offer/lightning', button);
   if (action === 'energy') return showEnergy();
   if (action === 'retry-images') return retryCardImages();
@@ -1677,6 +1692,12 @@ window.addEventListener('booster-wall-changed',()=>{
     change(s=>{delete s.journey.equipped.wall;}).then(draw).catch(()=>notify('Could not update wallpaper.'));
 });
 document.addEventListener('keydown',e=>{
+  if (handPlan && !dialog.open && e.key === 'Escape' && !e.repeat) {
+    const button = main.querySelector('[data-hands]');
+    button?.click();
+    button?.focus();
+    return;
+  }
   if (u.page === 'my-binder' && u.moving && !dialog.open && e.key === 'Escape' && !e.repeat)
     run('cancel-move');
   if (['campus', 'leaders', 'gym'].includes(u.page) && !dialog.open && e.key === 'Escape' && !e.repeat)

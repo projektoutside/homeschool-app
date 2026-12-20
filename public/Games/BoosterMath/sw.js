@@ -1,12 +1,15 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '114';
+const cacheName = prefix + '115';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
 const homeSong = 'audio/tilt-it-to-the-light.mp3';
 const files = [
   'index.html',
+  'counting-hands.mjs',
+  'counting-hands.css',
+  'hand-art.mjs',
   'run-rules.mjs',
   'energy.mjs',
   'ball-cooldowns.mjs',
@@ -151,7 +154,7 @@ self.addEventListener('activate', (e) =>
     (async () => {
       const keys = await caches.keys();
       // Reload older tabs so game code and cached sounds update together.
-      const upgrading = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 114);
+      const upgrading = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 115);
       const openGames = upgrading ? await self.clients.matchAll({ type: 'window' }) : [];
       for (const key of keys)
         if (key === oldArt || (key.startsWith(prefix) && key !== cacheName))

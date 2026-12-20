@@ -136,19 +136,13 @@ async function mainJourney() {
     await capture(p, '06-round');
     await click(p, 'model');
     await capture(p, '07-visual-model');
-    const originalGroups = await p.locator('.count-groups .crystals').count();
-    await click(p, 'combine');
-    assert.equal(await p.locator('.count-groups .crystals').count(), 1);
-    await click(p, 'combine');
-    assert.equal(
-      await p.locator('.count-groups .crystals').count(),
-      originalGroups,
-    );
-    const token = p.locator('.crystal').first();
-    if (await token.count()) {
-      await token.click();
-      assert.equal(await token.getAttribute('aria-pressed'), 'true');
-    }
+    assert.equal(await p.locator('.hand-guide .digit').count(), 10);
+    const raised = p.locator('.digit[aria-pressed=true]');
+    const initial = await raised.count();
+    await p.locator('.digit:enabled').first().click();
+    assert.equal(await raised.count(), initial + 1);
+    await p.locator('.hand-reset').click();
+    assert.equal(await raised.count(), initial);
     await click(p, 'model');
     const right = await correct(p),
       rightText = await right.innerText();
