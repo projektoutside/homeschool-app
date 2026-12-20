@@ -1,7 +1,7 @@
 import { accountScope, request, signedIn } from './league-connection.mjs';
 import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer } from './league-rules.mjs';
 import { cardById } from './library.mjs';
-import { loadMarket, availablePrices, marketUpdates } from './card-market.mjs';
+import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate } from './progress.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
@@ -163,9 +163,11 @@ export async function connectPlayer(dialog,getState,notify) {
     clearTimeout(timer);
     timer=setTimeout(flush,delay);
   }
-  async function flush(){
+  async function flush(leaving=false){
     timer=null;
     if(running || blocked || !dirty || !getState())return;
+    // WebKit rejects new price requests during pagehide. Keep the local save pending.
+    if((leaving || document.hidden) && !marketReady() && Object.keys(getState().owned).length)return;
     running=true;dirty=false;
     try{
       // Retry instead of replacing an existing collection value with a partial price list.
@@ -207,8 +209,12 @@ export async function connectPlayer(dialog,getState,notify) {
   addEventListener('online',()=>schedule(0));
   addEventListener('booster-wall-changed',()=>schedule());
   marketUpdates.addEventListener('change',()=>schedule(600));
-  addEventListener('pagehide',()=>{if(dirty)void flush()});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden && dirty)void flush()});
+  addEventListener('pagehide',()=>{if(dirty)void flush(true)});
+  document.addEventListener('visibilitychange',()=>{
+    if(!dirty)return;
+    if(document.hidden)void flush(true);
+    else schedule(0);
+  });
   function rename(back){
     if(blocked)return;
     pickName(dialog,async name=>{

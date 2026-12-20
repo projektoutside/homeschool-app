@@ -109,6 +109,7 @@ async function readPriceList() {
   return priceList.index;
 }
 
+export const marketReady = () => !!priceList;
 export function loadMarket() {
   return loading ??= readPriceList().catch(error => {
     loading = null;
