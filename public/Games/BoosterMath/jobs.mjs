@@ -73,12 +73,12 @@ function hotGrade(round) {
 }
 export const jobMultiplier = job => job?.hot ? 2 : 1;
 
-// Continue to load older boards with as few as two offers.
+// Players may finish every job on a scheduled board. Legacy boards always had at least two.
 export function validBoard(board) {
   return !!board && int(board.serial, 2, Number.MAX_SAFE_INTEGER) &&
     (board.round === undefined || (int(board.round, 0, Number.MAX_SAFE_INTEGER) &&
       board.nextHot === (board.round + 1) * cycle)) &&
-    Array.isArray(board.offers) && int(board.offers.length, 2, maxOffers) &&
+    Array.isArray(board.offers) && int(board.offers.length, board.round === undefined ? 2 : 0, maxOffers) &&
     board.offers.every(j => validJob(j) && j.id <= board.serial) &&
     board.offers.filter(j => j.hot).length <= 1 &&
     (board.nextHot === undefined || int(board.nextHot, 0, 9e15)) &&

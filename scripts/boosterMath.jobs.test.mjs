@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  fresh, acceptJob, advance, answer, openSummon, valid, migrate, savedJourney,
+  fresh, acceptJob, retryJob, advance, answer, openSummon, valid, migrate, savedJourney,
 } from '../public/Games/BoosterMath/progress.mjs';
-import { newBoard, refreshBoard, validBoard, mistakeLimit, hotJobDelay, matchingJobs, problemLimit, skills, grades } from '../public/Games/BoosterMath/jobs.mjs';
+import { newBoard, refreshBoard, validBoard, availableJob, mistakeLimit, hotJobDelay, matchingJobs, problemLimit, skills, grades } from '../public/Games/BoosterMath/jobs.mjs';
 import { rules } from '../public/Games/BoosterMath/catalog.mjs';
 import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 import { cardById } from '../public/Games/BoosterMath/library.mjs';
@@ -307,4 +307,163 @@ test('old saves keep their collection and unopened rewards, malformed jobs are r
   acceptJob(copy, copy.settings.jobs.offers[0].id);
   copy.session.goal = 99;
   assert.equal(valid(copy), false);
+});
+
+const windowStart = 360000;
+function playerAtStart() {
+  const s = fresh();
+  s.settings.jobs = newBoard(windowStart);
+  return s;
+}
+
+function failAttempt(s) {
+  const limit = mistakeLimit(s.session.job);
+  for (let i = 0; i <= limit; i++) {
+    const q = currentQuestion(s.session);
+    answer(s, q.seed, q.options.find(v => v !== q.answer));
+    if (s.session) {
+      assert.ok(answer(s, q.seed, q.answer));
+      advance(s);
+    }
+  }
+  assert.equal(s.session, null);
+}
+
+function finishAttempt(s) {
+  const goal = s.session.goal;
+  for (let i = 0; i < goal; i++) {
+    const q = currentQuestion(s.session);
+    assert.ok(answer(s, q.seed, q.answer));
+    advance(s);
+  }
+  assert.equal(s.session, null);
+  assert.equal(advance(s), undefined);
+}
+
+test('regular job retries keep the prize and a win removes only this player’s listing', () => {
+  let s = playerAtStart();
+  const other = playerAtStart();
+  const job = s.settings.jobs.offers.find(j => !j.hot);
+  assert.ok(acceptJob(s, job.id, windowStart));
+  failAttempt(s);
+  s = migrate(structuredClone(s));
+  assert.deepEqual(availableJob(s.settings.jobs, job.id, windowStart + 1), job);
+  assert.equal(s.summons.length, 0);
+  assert.equal(s.journey.energy.bolts, 9);
+  assert.ok(acceptJob(s, job.id, windowStart + 1));
+  assert.equal(s.journey.energy.bolts, 8);
+  assert.deepEqual(s.session.job, job);
+  assert.equal(s.session.jobMistakes, 0);
+  assert.equal(s.session.done, 0);
+  finishAttempt(s);
+  s = migrate(structuredClone(s));
+  refreshBoard(s.settings.jobs, windowStart + 2);
+  assert.equal(availableJob(s.settings.jobs, job.id, windowStart + 2), undefined);
+  assert.equal(acceptJob(s, job.id, windowStart + 2), false);
+  assert.equal(s.journey.energy.bolts, 8);
+  assert.deepEqual(s.summons, [{pack:job.pack, product:'booster', left:1}]);
+  assert.ok(acceptJob(other, job.id, windowStart + 2));
+  assert.deepEqual(other.session.job, job);
+  assert.equal(other.summons.length, 0);
+});
+
+test('a Hot Job is one attempt per player, even after failure and reload', () => {
+  let s = playerAtStart();
+  const other = playerAtStart();
+  const job = s.settings.jobs.offers.find(j => j.hot);
+  s.journey.energy = {bolts:0, since:windowStart};
+  assert.throws(() => acceptJob(s, job.id, windowStart), OutOfEnergy);
+  assert.deepEqual(availableJob(s.settings.jobs, job.id, windowStart), job);
+  s.journey.energy.bolts = 2;
+  assert.ok(acceptJob(s, job.id, windowStart));
+  failAttempt(s);
+  assert.equal(s.settings.jobRetry, undefined);
+  assert.equal(s.summons.length, 0);
+  s = migrate(structuredClone(s));
+  refreshBoard(s.settings.jobs, windowStart + 1);
+  assert.equal(availableJob(s.settings.jobs, job.id, windowStart + 1), undefined);
+  assert.equal(acceptJob(s, job.id, windowStart + 1), false);
+  assert.equal(retryJob(s, job.id, windowStart + 1), false);
+  assert.equal(s.journey.energy.bolts, 1);
+  assert.ok(acceptJob(other, job.id, windowStart + 1));
+  finishAttempt(other);
+  assert.deepEqual(other.summons, [{pack:job.pack, product:'booster', left:2}]);
+  const next = windowStart + 360000;
+  refreshBoard(s.settings.jobs, next);
+  assert.ok(acceptJob(s, s.settings.jobs.offers.find(j => j.hot).id, next));
+  failAttempt(s);
+  assert.equal(s.settings.jobRetry, undefined);
+  assert.equal(s.journey.energy.bolts, 0);
+});
+
+test('a stale saved Hot Job retry cannot grant another attempt or remove a new posting', () => {
+  const s = playerAtStart();
+  const job = s.settings.jobs.offers.find(j => j.hot);
+  s.settings.jobRetry = {job, started:windowStart};
+  assert.equal(retryJob(s, job.id, windowStart), false);
+  const restored = migrate(structuredClone(s));
+  assert.equal(restored.settings.jobRetry, undefined);
+  assert.equal(acceptJob(restored, job.id, windowStart), false);
+  assert.deepEqual(restored.journey, s.journey);
+  const next = windowStart + 360000;
+  refreshBoard(s.settings.jobs, next);
+  assert.deepEqual(migrate(s).settings.jobs, newBoard(next));
+});
+
+test('players can clear every listing, reload an empty board and get a fresh lineup', () => {
+  const s = playerAtStart();
+  for (const job of [...s.settings.jobs.offers]) {
+    assert.ok(acceptJob(s, job.id, windowStart));
+    finishAttempt(s);
+    assert.ok(valid(s));
+  }
+  const restored = migrate(structuredClone(s));
+  assert.equal(restored.settings.jobs.offers.length, 0);
+  refreshBoard(restored.settings.jobs, windowStart + 360000);
+  assert.deepEqual(restored.settings.jobs, newBoard(windowStart + 360000));
+});
+
+test('a failed regular job is private after expiry, costs one bolt per retry and survives empty energy', () => {
+  let s = playerAtStart();
+  const job = s.settings.jobs.offers.find(j => !j.hot);
+  job.mystery = true;
+  const now = windowStart + 360000;
+  assert.ok(acceptJob(s, job.id, windowStart));
+  refreshBoard(s.settings.jobs, now);
+  failAttempt(s);
+  s = migrate(structuredClone(s));
+  const next = structuredClone(s.settings.jobs);
+  assert.deepEqual(next, newBoard(now));
+  assert.equal(acceptJob(s, job.id, now), false);
+  assert.equal(retryJob(s, job.id + 1, now), false);
+  s.journey.energy = {bolts:0, since:now};
+  const before = structuredClone(s);
+  assert.throws(() => retryJob(s, job.id, now), OutOfEnergy);
+  assert.deepEqual(s, before);
+  s.journey.energy.bolts = 1;
+  assert.ok(retryJob(s, job.id, now));
+  assert.equal(s.journey.energy.bolts, 0);
+  assert.equal(retryJob(s, job.id, now), false);
+  s = migrate(structuredClone(s));
+  finishAttempt(s);
+  assert.equal(retryJob(s, job.id, now), false);
+  assert.deepEqual(s.settings.jobs, next);
+  assert.deepEqual(s.summons, [{pack:job.pack, product:'booster', left:1}]);
+  assert.ok(valid(s));
+});
+
+test('a new signup replaces the saved retry, and invalid retry saves are rejected', () => {
+  const s = playerAtStart();
+  const [first, second] = s.settings.jobs.offers;
+  assert.ok(acceptJob(s, first.id, windowStart));
+  failAttempt(s);
+  for (const bad of [null, {}, {job:first, started:first.expires}, {job:{...first,pack:'fake'},started:1}]) {
+    const edited = structuredClone(s);
+    edited.settings.jobRetry = bad;
+    assert.equal(valid(edited),false);
+  }
+  assert.ok(acceptJob(s, second.id, windowStart + 10));
+  assert.equal(s.settings.jobRetry, undefined);
+  finishAttempt(s);
+  assert.equal(retryJob(s, first.id, windowStart + 20), false);
 });

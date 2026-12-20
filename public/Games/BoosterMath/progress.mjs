@@ -117,21 +117,37 @@ export function milestones(s) {
     }
 }
 export function acceptJob(s, id, now = Date.now()) {
-  const board = s.settings.jobs;
-  const job = availableJob(board, id, now);
+  const job = availableJob(s.settings.jobs, id, now);
+  return beginJob(s, job, now, now);
+}
+
+export function retryJob(s, id, now = Date.now()) {
+  const retry = s.settings.jobRetry;
+  if (!retry || retry.job.hot || retry.job.id !== id) return false;
+  // A signed-up player keeps the original deadline and reward, even after rotation.
+  return beginJob(s, retry.job, retry.started, now);
+}
+
+function beginJob(s, job, started, now) {
   if (!job || s.session || s.journey.run || (s.reveal && s.reveal.phase !== 'results')) return false;
   spendBolt(s.journey, now);
+  delete s.settings.jobRetry;
   s.reveal = null;
   s.session = {
     style: 'job', job, mode: job.mode, pack: job.pack, goal: job.goal,
     depth: Math.min(4, Math.max(0, job.grade - 1)), stage: null, pace: 0,
-    started: now, seed: newSeed(), warmup: false, tried: [], feedback: '',
+    started, seed: newSeed(), warmup: false, tried: [], feedback: '',
     misses: 0, jobMistakes: 0, done: 0, first: 0,
   };
-  // Hot Jobs are once per player. Regular jobs remain available for another bolt.
-  if (job.hot) board.offers = board.offers.filter(offer => offer.id !== id);
+  // A Hot Job is spent at signup. A regular job is spent only on a win.
+  if (job.hot) removeListing(s.settings.jobs, job.id);
   return true;
 }
+
+function removeListing(board, id) {
+  board.offers = board.offers.filter(job => job.id !== id);
+}
+
 export function start(
   s,
   { mode, depth, pack, style = 'learn', pace = 120, stage = null },
@@ -184,7 +200,10 @@ export function answer(s, seed, choice) {
     r.chain = 0;
     (r.tried ??= []).push(choice);
     r.feedback = 'retry';
-    if (r.job && ++r.jobMistakes > mistakeLimit(r.job)) s.session = null;
+    if (r.job && ++r.jobMistakes > mistakeLimit(r.job)) {
+      if (!r.job.hot) s.settings.jobRetry = { job:r.job, started:r.started };
+      s.session = null;
+    }
     return false;
   }
   r.feedback = 'correct';
@@ -220,6 +239,7 @@ export function advance(s) {
   }
   let bonus = 0;
   if (r.style === 'job') {
+    removeListing(s.settings.jobs, r.job.id);
     addReward(s, r.pack, productFor('booster'), jobMultiplier(r.job));
     bonus = rules.roundBonus * jobMultiplier(r.job);
   } else if (r.style === 'practice') bonus = rules.practicePoints;
@@ -647,6 +667,9 @@ export function valid(s) {
     !Array.isArray(d.claimed) ||
     !d.claimed.every(id => ['solved','add','sub'].includes(id)) ||
     !record(t) || !validBoard(t.jobs) ||
+    (t.jobRetry !== undefined && (!validJob(t.jobRetry?.job) || t.jobRetry.job.hot || s.session?.job ||
+      !nat(t.jobRetry.started, 9e15) || t.jobRetry.started >= t.jobRetry.job.expires ||
+      t.jobRetry.job.id > t.jobs.serial)) ||
     (t.pullLuck !== undefined && !validPullLuck(t.pullLuck)) ||
     (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
     !validBinder(t.binderCards, s.owned) ||
@@ -836,6 +859,11 @@ export function migrate(data) {
     data.settings.homeMusic = defaultHomeMusic;
   if (data?.version === 1 && record(data.settings)) {
     if (data.settings.jobs === undefined) data.settings.jobs = newBoard();
+    const retry = data.settings.jobRetry;
+    if (retry?.job?.hot && validJob(retry.job) && validBoard(data.settings.jobs)) {
+      removeListing(data.settings.jobs, retry.job.id);
+      delete data.settings.jobRetry;
+    }
     if (data.settings.jobSession !== undefined) {
       if (data.session === null && !data.settings.journey?.run)
         data.session = data.settings.jobSession;

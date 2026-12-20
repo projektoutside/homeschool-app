@@ -52,11 +52,11 @@ Each slot holds one ball. Only empty slots count down, including while the game 
 
 ## Jobs
 
-Each board keeps seven to nine live listings, including every grade from K4 through Grade 5. A Hot Job awards two boosters of its listed set and doubles job points for one energy bolt. The bonus survives a reload or the signup deadline once a player has started. Opening the first pack leaves the other in **Binder → Packs**.
+Each board starts with seven to nine live listings, including every grade from K4 through Grade 5. A Hot Job awards two boosters of its listed set and doubles job points for one energy bolt. The bonus survives a reload or the signup deadline once a player has started. Opening the first pack leaves the other in **Binder → Packs**.
 
-Devices with accurate clocks share a six-minute schedule. Everyone sees the same offers and mystery sets. Hot Jobs accept signups for the first five minutes, then pause for one minute. Each player can take the Hot Job once per window. Regular jobs can be repeated for another bolt. Questions and rewards are individual. A player who signs up before the deadline can finish later.
+Devices with accurate clocks share a six-minute schedule. Everyone sees the same offers and mystery sets. Hot Jobs accept signups for the first five minutes, then pause for one minute. Each player can earn each listing once. A win removes it only from that player’s board. Every attempt costs one bolt at signup. A Hot Job disappears for that player as soon as signup succeeds. They can resume the same attempt, but a loss or leaving ends it for good. A player who signs up before the deadline can finish later.
 
-Every listing and signup shows its mistake limit. One regular job per board requires a perfect run. The other jobs allow whole-number limits between 10% and 25% of the goal, except that Hot Jobs can also require a perfect run. The next wrong answer after the allowance ends the job without a pack or completion bonus. Points already earned are kept. Repeated taps on a disabled answer don’t count.
+Every listing and signup shows its mistake limit. One regular job per board requires a perfect run. The other jobs allow whole-number limits between 10% and 25% of the goal, except that Hot Jobs can also require a perfect run. The next wrong answer after the allowance ends the job without a pack or completion bonus. Points already earned are kept. Repeated taps on a disabled answer don’t count. The last failed regular job stays available for a fresh attempt with the same prize, even after the listings change. Starting another job replaces that retry. A lack of energy never consumes the saved retry.
 
 ## Trophy case
 

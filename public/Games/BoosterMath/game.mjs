@@ -52,11 +52,12 @@ import {
   reviewSale,
   confirmSale,
   acceptJob,
+  retryJob,
   fresh,
   migrate,
 } from './progress.mjs';
 import { hotJobDelay, availableJob, needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
-import { jobDetails, jobHelp, jobListings, tickClocks } from './job-view.mjs';
+import { jobDetails, jobHelp, jobListings, retryDetails, tickClocks } from './job-view.mjs';
 import { transaction } from './store.mjs';
 import {
   navigation,
@@ -365,6 +366,14 @@ function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
   $('dialog-body').innerHTML =
     html + (confirm ? btn(label, 'confirm', 'gold wide') : '');
   dialog.showModal();
+}
+function offerRetry(job, justFailed = false) {
+  modal(retryDetails(job, justFailed), async () => {
+    const started = await change(s => retryJob(s, job.id));
+    if (!started) return act('jobs');
+    cleanHelp();
+    resume();
+  }, 'Try again · ⚡ 1', 'Jobs');
 }
 function showEnergy() {
   modal(energyInfo(state.journey));
@@ -1229,7 +1238,9 @@ async function act(action, button) {
         cleanHelp();
         await act('jobs');
         cue('retry');
-        modal('<h2>Job ended</h2><p>That was one mistake too many. You kept your points, but didn’t earn the pack. Pick a job to try again!</p>');
+        if (r.job.hot) {
+          modal('<h2>Hot Job ended</h2><p>Too many mistakes. You kept your points!</p><p>Hot Jobs get one try. Look for the next one!</p>', null, undefined, 'Back to jobs');
+        } else offerRetry(r.job, true);
         break;
       }
       if (correct) cleanHelp();
@@ -1405,9 +1416,11 @@ async function act(action, button) {
         }, 'Leave job');
       break;
     }
+    case 'job-retry':
     case 'job': {
       if (u.page !== 'jobs') break;
-      const job = availableJob(state.settings.jobs, n, Date.now());
+      const retry = state.settings.jobRetry?.job;
+      const job = retry?.id === n ? retry : availableJob(state.settings.jobs, n, Date.now());
       if (!job) {
         notify('This job closed. Pick a new one!');
         return act('job-refresh');
@@ -1417,6 +1430,7 @@ async function act(action, button) {
         modal(jobDetails(job, false) + '<p>Finish your current activity before starting another job.</p>', resume, 'Resume');
         break;
       }
+      if (job === retry) return offerRetry(job);
       modal(jobDetails(job), async () => {
         const started = await change(s => acceptJob(s, n));
         if (!started) {

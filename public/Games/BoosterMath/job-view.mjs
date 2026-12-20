@@ -1,5 +1,5 @@
 import { modes, boosterTier, productFor, rules } from './catalog.mjs';
-import { grades, difficulties, skills, jobNames, matchingJobs, jobMultiplier, mistakeLimit } from './jobs.mjs';
+import { grades, difficulties, skills, jobNames, availableJob, matchingJobs, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { packLabel, productArt } from './products.mjs';
 import { energyStatus, energyRules } from './energy.mjs';
 import { navArt } from './desk-art.mjs';
@@ -39,10 +39,10 @@ export function jobHelp() {
     <div><h2 id="job-help-title">Find your grade</h2>
     <p>Look for your color on the board.</p>
     <ul>${grades.map((name,i) => `<li data-grade="${i}"><strong>${name}</strong> ${colors[i]}</li>`).join('')}</ul>
-    </div><div><p><b>View</b> shows the prize and mistake limit. Joining costs 1 ⚡.</p>
-    <p><b>Join before time runs out.</b> Then solve at your own pace.</p>
+    </div><div><p><b>View</b> shows the prize and mistake limit. Each try costs 1 ⚡.</p>
+    <p>Win to clear a job. You can retry regular jobs for the same prize.</p>
     <p>Tap <b>Visual guide</b> to count or share. It never costs a try.</p>
-    <p><b>Hot Jobs</b> give 2 packs and double points!</p></div>
+    <p><b>Hot Jobs</b> give 2 packs and double points. One try only!</p></div>
   </section>`;
 }
 const symbols = {
@@ -87,7 +87,18 @@ export function jobDetails(job, signup = true) {
     <div class="job-preview">${jobArt(job, true)}</div>
     <h3>${packName(job)}</h3><p>${reward} · ${rules.collectorSize * jobMultiplier(job)} cards${job.hot ? ' total' : ''}</p>
     <div class="job-deadline">Join within ${timer(job)}</div>
-    <small>Finish at your own pace. Go over the mistake limit and the job ends.</small>
+    <small>${job.hot ? '<strong>One try only!</strong> Win or lose, this Hot Job goes away.' : 'Win to clear this job. Each retry costs 1 ⚡.'}</small>
+  </section>`;
+}
+
+export function retryDetails(job, justFailed) {
+  return `<section class="job-detail">
+    <h2>${justFailed ? 'Job ended' : 'Try again?'}</h2>
+    ${justFailed ? '<p>Too many mistakes. You kept your points!</p>' : ''}
+    <p>Help ${jobNames[job.role]} again for the same prize.</p>
+    ${jobTask(job)}
+    <h3>${packName(job)}</h3>
+    <small>Start from question 1 with a fresh try.</small>
   </section>`;
 }
 
@@ -98,9 +109,18 @@ function filterSelect(label, key, options, value) {
 }
 const indexed = values => values.map((name, i) => [i, name]);
 export function jobListings(s, u) {
-  const jobs = matchingJobs(s.settings.jobs.offers, u.jobFilters ?? {});
+  const board = s.settings.jobs;
+  const now = Date.now();
+  const jobs = matchingJobs(board.offers, u.jobFilters ?? {}, now);
   jobs.sort((a, b) => Number(!!b.hot) - Number(!!a.hot));
-  return jobs.length ? jobs.map(jobButton).join('') : `<div class="job-empty">
+  const retry = s.settings.jobRetry?.job;
+  const saved = retry && !availableJob(board, retry.id, now)
+    ? `<div class="job-resume job-retry"><button type="button" data-act="job-retry/${retry.id}">${gradeBadge(retry.grade)} ${jobNames[retry.role]} <b>Retry · ⚡ 1 ›</b></button></div>`
+    : '';
+  if (jobs.length) return saved + jobs.map(jobButton).join('');
+  if (!board.offers.some(job => job.expires > now))
+    return saved + `<div class="job-empty"><h2>Board cleared!</h2><p>New jobs in ${timer({expires: board.nextHot})}</p></div>`;
+  return saved + `<div class="job-empty">
     <h2>No matches yet</h2><p>New jobs arrive as the timers run out.</p>
     <button type="button" data-act="job-reset">Show all jobs</button></div>`;
 }
