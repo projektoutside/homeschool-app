@@ -46,6 +46,12 @@ for (const engine of [chromium,webkit]) {
     const original = await p.locator('collector-desk').elementHandle();
     await act('confirm');
     assert.equal(await original.evaluate(el=>el.isConnected), true);
+    const scene = p.locator('.companion-scene');
+    await scene.waitFor();
+    assert.equal(await p.locator('dialog[open]').count(),0,'the shop stays out of the way during lightning');
+    assert.equal(await p.locator('.desk-energy [data-bolt-count]').innerText(),'12/12');
+    await scene.waitFor({state:'detached'});
+    await p.locator('[data-window=shop][open] .bolt-upgrades').waitFor();
     let wallet=35000;
     assert.equal((await state()).journey.points, wallet);
     assert.equal(await p.locator('.room-piece.prop').count(),1);
@@ -62,6 +68,7 @@ for (const engine of [chromium,webkit]) {
       assert.equal(await p.locator('#dialog [data-act=confirm]').innerText(), 'Upgrade for ★ ' + price);
       await act('confirm');
       wallet -= price;
+      assert.equal(await scene.count(),0,'buying a faster refill does not replay the unlock');
       assert.equal((await state()).journey.points, wallet);
       assert.equal(await p.locator('.bolt-upgrades div b:last-of-type').innerText(), (14 - level) + ' min / bolt');
     }
@@ -77,6 +84,7 @@ for (const engine of [chromium,webkit]) {
     await p.reload();
     await home();
     const j = (await state()).journey;
+    assert.equal(await scene.count(),0,'loading a saved unlock does not replay it');
     assert.equal(j.lightning.level, 3);
     assert.equal(await p.locator('.companion-upgrade:visible').count(), 0);
     assert.equal(Object.keys(j.charms.items).length,ornaments.length);

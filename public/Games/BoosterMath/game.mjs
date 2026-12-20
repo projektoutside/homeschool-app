@@ -14,7 +14,7 @@ import { binderPacks, productKey } from './products.mjs';
 import { buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
-import { energyRules, energyStatus, OutOfEnergy, upgradeCosts, upgradeLightning } from './energy.mjs';
+import { energyRules, energyStatus, extraBolts, OutOfEnergy, upgradeCosts, upgradeLightning } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
 import { availablePrices, cashText, loadMarket, marketUpdates } from './card-market.mjs';
 import {
@@ -660,8 +660,11 @@ async function act(action, button) {
       if (item.kind === 'power') {
         refreshEnergy();
         const room = main.querySelector('collector-desk');
-        if (fromShop) room.openShop('props');
-        notify('Pikachu unlocked! Tap for lightning.');
+        notify('Pikachu unlocked! +' + extraBolts + ' max energy');
+        room.querySelector('[data-piece="figure"] desk-companion').activate({
+          purchase: true,
+          onComplete: fromShop ? () => room.openShop('props') : undefined,
+        });
       } else if (item.kind === 'ball') {
         refreshBalls();
         notify('+1 ' + item.name + ' on your desk!');

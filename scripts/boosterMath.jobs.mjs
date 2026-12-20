@@ -287,6 +287,7 @@ for (const engine of [chromium, webkit, firefox]) {
       assert.equal(await lock.count(), Number(i===4));
       if (i===4) {
         assert.equal(await lock.evaluate(el=>getComputedStyle(el).animationName),'lock-rattle');
+        assert.equal(await lock.evaluate(el=>getComputedStyle(el).animationDuration),'1.2s');
         const rect=await p.locator('.round-art').boundingBox(), clasp=await lock.boundingBox();
         assert.ok(Math.abs(rect.x + rect.width/2 - clasp.x - clasp.width/2) < 9);
         assert.ok(Math.abs(rect.y + rect.height/2 - clasp.y - clasp.height/2) < 9);

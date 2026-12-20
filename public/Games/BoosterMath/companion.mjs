@@ -43,7 +43,7 @@ class DeskCompanion extends HTMLElement {
     this.replaceChildren(this.canvas);
     this.ctx=this.canvas.getContext('2d');
     const canvas=this.canvas;
-    this.actor.load().then(()=>{
+    this.loaded=this.actor.load().then(()=>{
       if (!this.isConnected || this.canvas!==canvas) return;
       this.drawStill(still);
       this.setAttribute('ready','');
@@ -87,9 +87,12 @@ class DeskCompanion extends HTMLElement {
     return anchors.map(([u,v])=>[left+u*scale,top+v*scale]);
   };
   get paused() {
-    return !this.isConnected || this.button.hidden || this.desk.editing || document.hidden ||
+    return !this.isConnected || document.hidden ||
       this.shell.classList.contains('host-paused') || this.shell.dataset.page!=='home' ||
       !!document.querySelector('dialog[open]');
+  }
+  get onDesk() {
+    return !this.button.hidden && !this.desk.editing;
   }
   get reduced() {
     const {motion}=this.shell.dataset;
@@ -97,7 +100,7 @@ class DeskCompanion extends HTMLElement {
   }
   sync=()=>{
     if (!this.hasAttribute('ready')) return;
-    if (this.paused || this.reduced) {
+    if (this.paused || this.reduced || (!this.onDesk && !this.previewOnly)) {
       this.stop();
       this.drawStill(still);
     } else if (!this.frame) this.frame=requestAnimationFrame(this.tick);
@@ -108,7 +111,10 @@ class DeskCompanion extends HTMLElement {
     this.endScene();
     this.feedback?.cancel();
   }
-  endScene() {
+  endScene(completed=false) {
+    const onComplete=this.onComplete;
+    this.onComplete=null;
+    this.previewOnly=false;
     this.stage?.remove();
     this.stage=null;
     this.fx=null;
@@ -117,15 +123,20 @@ class DeskCompanion extends HTMLElement {
     this.shake?.cancel();
     this.shake=null;
     this.removeAttribute('casting');
+    if (completed) onComplete?.();
   }
-  activate() {
-    if (this.paused || this.stage || !this.hasAttribute('ready')) return;
+  async activate({purchase=false, onComplete}={}) {
+    if (!this.hasAttribute('ready')) await this.loaded;
+    if (this.paused || this.stage || (!this.onDesk && !purchase)) return;
     if (this.reduced) {
       this.feedback?.cancel();
       this.feedback=this.canvas.animate({filter:['none','brightness(1.22) drop-shadow(0 0 7px gold)','none']},820);
+      onComplete?.();
       return;
     }
     unlock();
+    this.onComplete=onComplete;
+    this.previewOnly=!this.onDesk;
     const stage=document.createElement('canvas');
     stage.className='companion-scene';
     stage.setAttribute('aria-hidden','true');
@@ -139,7 +150,9 @@ class DeskCompanion extends HTMLElement {
     stage.height=Math.round(h*res);
     this.fx=stage.getContext('2d');
     this.fx.scale(res,res);
-    this.origin={x:home.x-area.x+home.width/2,y:home.y-area.y+home.height/2,size:Math.min(home.width,home.height)};
+    // A purchase can happen with Pikachu put away. Keep the player's layout intact.
+    this.origin=this.previewOnly ? {x:w/2,y:h/2,size:1} :
+      {x:home.x-area.x+home.width/2,y:home.y-area.y+home.height/2,size:Math.min(home.width,home.height)};
     this.w=w; this.h=h;
     this.cast=performance.now();
     this.setAttribute('casting','');
@@ -153,8 +166,12 @@ class DeskCompanion extends HTMLElement {
     if (this.stage) {
       const t=Math.max(0,(now-this.cast)/1000);
       if (t>=this.actor.duration || Math.abs(this.w-this.desk.clientWidth)>1 || Math.abs(this.h-this.desk.clientHeight)>1) {
-        this.endScene();
+        this.endScene(t>=this.actor.duration);
         this.last=0;
+        if (this.paused || !this.onDesk) {
+          this.drawStill(still);
+          return;
+        }
       } else {
         if (t>=this.actor.impact && !this.light && !this.shake)
           this.shake=this.desk.plane.animate({transform:['none','translate(5px,-3px)','translate(-4px,3px)',
