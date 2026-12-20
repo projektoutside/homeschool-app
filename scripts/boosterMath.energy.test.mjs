@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  energyRules, energyStatus, OutOfEnergy, refillMs, spendBolt, upgradeLightning,
+  buyEnergy, energyRules, energyStatus, OutOfEnergy, refillMs, spendBolt, upgradeLightning,
 } from '../public/Games/BoosterMath/energy.mjs';
 import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { deskLuck } from '../public/Games/BoosterMath/luck.mjs';
@@ -200,4 +200,17 @@ test('rate changes preserve partial refills and never backdate faster earnings',
   assert.deepEqual(energyStatus(j, later + 6 * minute), {bolts:8, wait:12 * minute});
   assert.deepEqual(energyStatus(j, later + 54 * minute), {bolts:12, wait:0});
   assert.ok(valid(s));
+});
+
+test('a free bolt arriving during a refill confirmation cancels the quote without spending points', () => {
+  for (const kind of ['one','full']) {
+    const j = {points:1200,energy:{bolts:2,since:42}};
+    const quoted = energyStatus(j, 41 + refillMs).bolts;
+    assert.equal(quoted, 2);
+    assert.equal(buyEnergy(j, kind, 42 + refillMs, quoted), false);
+    assert.equal(j.points, 1200);
+    assert.equal(energyStatus(j, 42 + refillMs).bolts, 3);
+    assert.equal(buyEnergy(j, kind, 42 + refillMs, 3), true);
+    assert.equal(j.points, kind === 'one' ? 1000 : 200);
+  }
 });

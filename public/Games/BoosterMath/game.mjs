@@ -352,9 +352,13 @@ async function persist(edit) {
   else if (milestone) notify(milestone);
   return r.result;
 }
-channel?.addEventListener('message', () => {
-  if (player && !busy) sync().catch(() => notify('Could not refresh progress.'));
-});
+let refreshPending = false;
+function refreshOtherTab() {
+  if (!player) return;
+  refreshPending = busy;
+  if (!busy) sync().catch(() => notify('Could not refresh progress.'));
+}
+channel?.addEventListener('message', refreshOtherTab);
 function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
   dialog.querySelector('form > [value=close]').textContent = dismiss;
   confirmAction = confirm;
@@ -604,7 +608,7 @@ async function act(action, button) {
   }
   if (key === 'refill-energy') {
     if (!dialog.open || !dialog.querySelector('.energy-info') || !Object.hasOwn(refillPrices,arg)) return;
-    const j = state.journey, cost = refillPrices[arg];
+    const {journey:j, revision} = state, cost = refillPrices[arg];
     const {bolts, wait} = energyStatus(j);
     if (!wait || j.points < cost) return refreshEnergy();
     const max = energyRules(j).capacity;
@@ -615,7 +619,7 @@ async function act(action, button) {
       <p>You will have ${(j.points-cost).toLocaleString('en-US')} points left.</p>
       ${cheaper?'<p>Buying one bolt at a time costs less right now.</p>':''}</section>`,
       async () => {
-        const bought = await change(s=>buyEnergy(s.journey,arg));
+        const bought = revision === state.revision && await change(s=>buyEnergy(s.journey, arg, Date.now(), bolts));
         if (bought) cue('badge');
         if (u.page==='home') updateDeskInventory(state);
         refreshEnergy();
@@ -1487,6 +1491,7 @@ async function run(action, button) {
       notify('Action could not be saved. Please retry.');
   } finally {
     busy = false;
+    if (refreshPending) refreshOtherTab();
     $('shell').setAttribute('aria-busy', 'false');
   }
 }
