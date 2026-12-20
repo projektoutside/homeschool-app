@@ -74,11 +74,11 @@ function board(){
       ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
     </div>
     <div class="league-list"></div>
-    <p class="ls-note">Cards = total card value · Tap a heading to sort</p>
+    <p class="ls-note">Cards = current card value · Tap a heading to sort</p>
   </section>`;
 }
 export function openLeague(dialog,me) {
-  let entries=[],sort='points',direction=-1,query='',shown=40,view='board',person,page=0,card;
+  let entries=[],sort='value',direction=-1,query='',shown=40,view='board',person,page=0,card;
   let socket,reconnect,heartbeat,poll,debounce,connected=false,closed=false,received=false;
   let refreshId=0,visitId=0,scroll=0;
   const el=selector=>dialog.querySelector(selector);

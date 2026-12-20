@@ -94,8 +94,10 @@ for(const engine of [chromium,webkit]){
    assert.match(await row.innerText(),/Charizard/);
    assert.match(await row.innerText(),/\$12\.34/);
    await shot(p,'Populated');
-   for(const key of ['points','cash','value']){
-     for(const dir of (key==='points'?[1,-1]:[-1,1])){
+   assert.equal(await p.locator('[data-sort=value]').getAttribute('aria-pressed'),'true');
+   assert.equal(await p.locator('[data-sort=value] i').innerText(),'↓');
+   for(const key of ['value','cash','points']){
+     for(const dir of (key==='value'?[1,-1]:[-1,1])){
        await p.click('[data-sort='+key+']');
        const values=await p.locator('.league-row .ls-'+key).evaluateAll(nodes=>nodes.map(n=>Number(n.title.replace(/[^0-9.]/g,''))));
        assert.deepEqual(values,[...values].sort((x,y)=>dir*(x-y)),key);
