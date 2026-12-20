@@ -52,7 +52,7 @@ export const shortcuts = [
 ];
 
 // The position key is also used by earlier saves of the glass display.
-export const display = {id:'figure', name:'Pikachu', luck:3, rect:[81,537,254,254]};
+export const display = {id:'figure', name:'Pikachu', luck:3, rect:[67,509,282,282]};
 export const ornaments = [display];
 export const starterProps = () => ({figure:{x:.158}});
 

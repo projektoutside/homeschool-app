@@ -225,9 +225,11 @@ desk-companion[casting] { visibility: hidden; }
 desk-companion[live]::before {
   content: '';
   position: absolute;
-  inset: 80% 6% -1%;
+  inset: 81% 5% -1% 12%;
   z-index: -1;
-  background: radial-gradient(ellipse, #2b0d03df 8%, #49180c7a 37%, transparent 71%);
+  background:
+    radial-gradient(ellipse 31% 20% at 54% 47%, #28100be0, transparent),
+    radial-gradient(ellipse, #381806ab 11%, #521c0c63 38%, transparent 71%);
 }
 button.companion-upgrade {
   position: absolute;

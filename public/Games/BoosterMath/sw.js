@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '118';
+const cacheName = prefix + '119';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -50,6 +50,7 @@ const files = [
   'luck.mjs',
   'luck.css',
   'prop-art.mjs',
+  'assets/pikachu-portrait.png',
   'companion.mjs',
   'electric-scene.mjs',
   'art/collector-room.png',

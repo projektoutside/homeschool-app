@@ -156,6 +156,12 @@ test('three upgrades charge exactly the advertised prices and reject stale confi
   }
   assert.equal(j.points, 0);
   assert.equal(j.lifetimePoints, 2000);
+  place(j, true);
+  const stored = migrate({...s, journey:savedJourney(j)}).journey;
+  assert.equal(energyRules(stored).interval, 12 * minute);
+  assert.equal(energyRules(stored).capacity, 12);
+  assert.equal(deskLuck(stored.charms).total, 0);
+  place(j, false);
   j.points = 2000;
   assert.equal(upgradeLightning(j, 3, now), false);
   assert.equal(j.points, 2000);

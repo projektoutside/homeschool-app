@@ -62,6 +62,19 @@ for (const engine of [chromium, webkit]) {
     const balances = p.locator('.desk-dock strong');
     assert.deepEqual(await balances.allTextContents(), ['$0.00', '$0.00']);
     assert.deepEqual(await p.locator('.room-piece.prop').evaluateAll(els => els.map(el => el.dataset.piece)), ['figure']);
+    // Reduced motion must still paint the loaded portrait. Check the silhouette,
+    // both red cheeks and a clear background in the original 320px stage.
+    const figure = piece('figure').locator('desk-companion[ready] canvas');
+    await figure.waitFor();
+    assert.ok(await figure.evaluate(canvas => {
+      const ctx = canvas.getContext('2d');
+      const pixel = (x,y) => ctx.getImageData(x,y,1,1).data;
+      const red = (x,y) => {
+        const [r,g,b,a] = pixel(x,y);
+        return r>175 && g<145 && b<145 && a===255;
+      };
+      return !pixel(20,20)[3] && pixel(65,158)[3]===255 && red(141,154) && red(227,154);
+    }), 'the portrait shows both cheeks and the tail without a white background');
     assert.match(await p.locator('.luck-readout').innerText(), /Luck 3%/);
     // Older saves also get the free figure without reintroducing the old props.
     await p.evaluate(async () => (await import('./store.mjs')).transaction(s => {
@@ -214,6 +227,12 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await p.locator('#shell').getAttribute('data-page'), 'home');
     }
     await scene.waitFor({state:'detached'});
+    await piece('figure').tap();
+    await scene.waitFor();
+    await p.locator('#shell').evaluate(el => el.classList.add('host-paused'));
+    await scene.waitFor({state:'detached'});
+    assert.equal(await piece('figure').locator('[casting]').count(),0);
+    await p.locator('#shell').evaluate(el => el.classList.remove('host-paused'));
     assert.equal(await roomSave(), beforeTaps, 'props must not change the room');
     await p.emulateMedia({reducedMotion:'reduce'});
     await piece('jobs').tap();

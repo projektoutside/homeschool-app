@@ -1,184 +1,186 @@
-// Articulated portrait based on the seated figure in the supplied collector-room atlas.
-// Coordinates are in a 300-square stage, with the soles anchored at y=275.
-const tau = 2 * Math.PI;
-const outline = '#702509';
-const ink = '#2c1420';
-const paths = new Map();
+// Joints and outlines use the supplied portrait's 1024px coordinates. Build the
+// transparent layers once, shared by the desk, enlarged attack and shop.
+function layer(photo, [u,v,w,h], outline) {
+  const surface = document.createElement('canvas');
+  surface.width = w;
+  surface.height = h;
+  const ctx = surface.getContext('2d');
+  ctx.translate(-u,-v);
+  ctx.clip(new Path2D(outline));
+  ctx.drawImage(photo,0,0);
+  return (c, x=0, y=0, angle=0) => {
+    c.save();
+    if (angle) {
+      c.translate(x,y);
+      c.rotate(angle);
+      c.translate(-x,-y);
+    }
+    c.drawImage(surface,u,v);
+    c.restore();
+  };
+}
 
-function paint(g, colors) {
-  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
-  return g;
+function rig(photo) {
+  const body = `M405 490 Q386 492 379 542 C381 592 345 696 337 771
+    Q331 833 383 865 C428 883 470 847 597 865 Q630 870 658 863
+    C712 841 719 784 689 689 Q710 643 685 590 Q672 563 670 548
+    Q666 487 616 489 Z`;
+  return {
+    tail:layer(photo, [110,340,260,375], `M116 347 Q204 369 367 441 L367 480 313 602 363 609
+      343 678 352 680 344 711 310 705 323 644 257 639 277 549 145 544
+      Q125 439 114 352 Q114 347 116 347 Z`),
+    leftEar:layer(photo, [235,130,210,210], `M240 143 Q238 133 249 136 C308 146 399 211 439 284
+      L443 309 416 336 C332 289 257 213 240 143 Z`),
+    rightEar:layer(photo, [607,130,158,210], `M622 285 C644 218 710 145 750 135 Q759 132 758 145
+      C755 208 714 275 666 322 L648 338 610 309 Z`),
+    feet:layer(photo, [350,845,375,74], `M398 859 Q361 873 357 907 Q356 914 366 911
+      Q371 914 382 912 Q414 907 430 895 Q435 886 432 859 Z
+      M600 850 Q588 887 600 890 Q629 897 706 902 L706 898 Q719 904 717 898
+      Q703 872 645 859 Z`),
+    torso:layer(photo, [330,480,390,400], body),
+    bodyMask:new Path2D(body),
+    head:layer(photo, [360,250,350,345], `M369 480 C365 400 378 329 412 306
+      C467 248 592 247 657 310 C694 345 680 418 695 456
+      Q712 492 683 524 Q675 535 671 551
+      Q623 590 540 590 C456 590 397 568 380 541 Z`),
+    leftPaw:layer(photo, [360,550,154,200], `M373 596 Q388 545 432 580
+      Q483 608 509 718 L502 715 504 727 497 723 494 739 482 734 479 743
+      469 737 466 743 Q399 701 371 641 Q365 625 373 596 Z`),
+    rightPaw:layer(photo, [600,560,105,190], `M665 567 Q690 589 697 633 Q705 699 642 741
+      L639 735 628 739 627 731 618 736 616 725 610 728 612 716 605 717
+      Q622 603 665 567 Z`),
+  };
 }
-function orb(c, x, y, r, ...colors) {
-  return paint(c.createRadialGradient(x,y,0,x,y,r), colors);
+
+let parts, loading;
+export function loadPikachu() {
+  if (!loading) {
+    const photo = new Image();
+    photo.src = new URL('./assets/pikachu-portrait.png',import.meta.url).href;
+    loading = photo.decode().then(() => { parts = rig(photo); })
+      .catch(() => { loading = null; });
+  }
+  return loading;
 }
-function line(c, x, y, u, v, ...colors) {
-  return paint(c.createLinearGradient(x,y,u,v), colors);
+
+// The raised paw uncovers the belly. Keep its shading inside the torso.
+function paw(c, draw, side, reach) {
+  if (reach <= 0) return;
+  c.save();
+  c.clip(parts.bodyMask);
+  const left = side < 0, x = left ? 439 : 647;
+  const joint = left ? 411 : 659;
+  c.globalAlpha = Math.min(1,reach*16);
+  c.save();
+  c.translate(x,666);
+  c.rotate(left ? -.59 : .33);
+  c.scale(left ? .75 : .67,1);
+  const fur = c.createRadialGradient(0,0,5,0,0,150);
+  fur.addColorStop(0,left ? '#edb438' : '#fbda67');
+  fur.addColorStop(.69,left ? '#f4c044' : '#f9cf51');
+  fur.addColorStop(1,'#f6ca4700');
+  c.fillStyle = fur;
+  c.fillRect(-150,-150,300,300);
+  c.restore();
+  c.translate(joint,600);
+  c.rotate(-side*reach);
+  c.translate(x-joint,90);
+  c.scale(.73,1);
+  const shade=c.createRadialGradient(0,0,15,0,0,110);
+  shade.addColorStop(0,'#a4510bb5');
+  shade.addColorStop(1,'#b45b0400');
+  c.fillStyle=shade;
+  c.fillRect(-110,-110,220,220);
+  c.restore();
+  draw(c,joint,600,-side*reach);
 }
-function shape(c, d, fill, edge, width = 2) {
-  if (!paths.has(d)) paths.set(d, new Path2D(d));
-  const path = paths.get(d);
-  if (fill) { c.fillStyle = fill; c.fill(path); }
-  if (edge) { c.strokeStyle = edge; c.lineWidth = width; c.stroke(path); }
-}
-function oval(c, x, y, a, b, fill, angle = 0) {
+
+function blink(c,x,rx,amount) {
+  c.save();
+  c.translate(x,414);
+  const h=32*(1-amount);
+  const lid=c.createLinearGradient(0,-36,0,36);
+  lid.addColorStop(0,x<500 ? '#f8cd3f' : '#ffe363');
+  lid.addColorStop(.6,x<500 ? '#fcd447' : '#ffdc54');
+  lid.addColorStop(1,x<500 ? '#ffe154' : '#ffe46c');
+  c.fillStyle=lid;
   c.beginPath();
-  c.ellipse(x,y,a,b,angle,0,tau);
-  c.fillStyle = fill;
-  c.fill();
-}
-
-function tail(c, angle) {
-  c.save();
-  c.translate(188,233);
-  c.rotate(angle);
-  shape(c,'M-10 4 40 -4 30 -33 64 -39 50 -68 102 -90 79 -141 14 -88 36 -53 6 -45 21 -17 -14 -14Z',
-    line(c,34,-111,64,-13,'#fff497','#ffce09','#ff9104','#a13703'),outline,3);
-  shape(c,'M16 -88 78 -138 82 -130 27 -88 42 -51 10 -44 30 -10 20 -17 7 -45 36 -53Z','#fff7ae');
-  shape(c,'M-10 3 40 -5 30 -33 28 -22 21 -25 21 -17 -12 -14Z','#823010');
-  shape(c,'M50 -68 101 -90 79 -139 89 -96Z','#ff9904');
-  c.restore();
-}
-
-function ear(c, side, turn, flick) {
-  c.save();
-  c.translate(side*47, -36);
-  c.scale(side,1);
-  c.rotate((side < 0 ? -.23 : .12) + side*turn*.12 + flick);
-  const shell = 'M-13 5 Q-7 -52 72 -78 Q55 -5 8 13Z';
-  shape(c,shell,line(c,8,-49,38,-14,'#f6a007','#ffed5c','#ffd011','#e57400','#ffbe25'),outline,3);
-  shape(c,'M-9 -4 Q4 -51 70 -76 Q28 -54 9 -23Z','#fff6a4');
-  shape(c,'M31 -59 Q48 -70 72 -78 Q67 -56 55 -36 Q51 -54 31 -59Z',
-    line(c,45,-74,68,-42,'#564042','#211222','#100b16'),ink,1.5);
-  shape(c,'M34 -59 Q55 -71 70 -76 Q49 -67 42 -58Z','#b9a29a');
-  shape(c,'M8 -15 Q27 -43 45 -44 Q39 -22 8 -15Z','#ff9f094d');
-  c.restore();
-}
-
-function eye(c, side, blink, focus, yaw) {
-  c.save();
-  c.translate(40*side + 4*yaw, -5);
-  c.rotate(-side*focus*.35);
-  c.scale(1 - Math.max(0,side*yaw)*.14,1);
-  if (blink > .82) {
-    shape(c,'M-11 1 Q0 -9 11 1',null,ink,4);
-  } else {
-    c.scale(1, (1 - blink) * (1 - focus*.18));
-    oval(c,0,1,13,15,'#9d3d14');
-    oval(c,0,0,12.5,14.6,orb(c,0,7,19,'#b35721','#401b18','#110e18','#060512'));
-    oval(c,0,-2,10.6,11.7,'#1a101b');
-    oval(c,-4,-7,5,5.5,'#fff');
-    oval(c,5,5,1.9,2.1,'#ffe8ad');
-    shape(c,'M-6 11 Q0 14 6 10',null,'#ffbb508c',1.4);
-    if (focus>.04) {
-      c.globalAlpha = focus;
-      shape(c,'M-15 -10 Q-2 -15 15 -11',null,ink,3);
-    }
+  c.ellipse(0,0,rx+2,32,0,0,Math.PI*2);
+  c.clip();
+  c.fillRect(-34,-34,68,34-h);
+  c.fillRect(-34,h,68,34-h);
+  if (amount>.8) {
+    c.strokeStyle='#43200f';
+    c.lineWidth=6;
+    c.lineCap='round';
+    c.beginPath();
+    c.moveTo(-rx+4,1);
+    c.quadraticCurveTo(0,12,rx-4,1);
+    c.stroke();
   }
   c.restore();
 }
 
-function head(c, p) {
-  const {yaw, tilt, blink, focus, lift, breath, shout, charge} = p;
-  const x = 140 + yaw*5, y = 135 - 4*breath - 7*lift + 10*focus - 13*shout;
-  c.save();
-  c.translate(x,y);
-  c.rotate(tilt);
-  ear(c,-1,yaw,p.left);
-  ear(c,1,yaw,p.right);
-  const skull = 'M-76 -8 C-73 -49 -45 -67 0 -67 S73 -49 76 -8 C82 14 89 30 62 49 C35 68 -35 68 -62 49 C-89 30 -82 14 -76 -8Z';
-  shape(c,skull,orb(c,-19,-25,104,'#fff483','#ffe239','#ffd017','#ffb505','#e87806'),outline,2.7);
-  c.save();
-  c.clip(paths.get(skull));
-  shape(c,'M54 -52 Q77 -21 68 14 C61 58 -39 64 -73 30 Q-55 65 2 65 L81 57 87 -36Z','#f5880769');
-  shape(c,'M-68 41 Q-6 73 59 47 Q13 78 -68 41Z','#fff58585');
-  shape(c,'M-78 4 C-72 -58 -27 -73 21 -63 Q-60 -59 -78 4Z','#fffed5');
-  shape(c,'M62 -40 Q80 -10 79 15 Q73 -20 62 -40Z','#fffad4');
-  oval(c,-22,-51,22,5,'#fffffc44',-.21);
-  oval(c,-43,-43,5,3,'#fffffcc9',-.45);
-  const dx = 15*yaw, dy = focus*6 - lift*3;
-  c.translate(dx,dy);
-  const cheeks = [];
-  for (const s of [-1,1]) {
-    const cx = s*59 - yaw*6, cy = 20;
-    cheeks.push([x+(cx+dx)*Math.cos(tilt)-(cy+dy)*Math.sin(tilt),
-      y+(cx+dx)*Math.sin(tilt)+(cy+dy)*Math.cos(tilt)]);
+function expression(c,p) {
+  if (p.blink>0) {
+    blink(c,462,28,p.blink);
+    blink(c,645,22,p.blink);
+  }
+  if (p.shout>0) {
     c.save();
-    c.translate(cx,cy);
-    c.scale(1-s*yaw*.22,1);
-    oval(c,0,0,16,17.5,orb(c,-4,-6,23,'#ff5742','#ff3320','#f52412','#cc160c'),s*.24);
-    oval(c,-4,-8,4,2,'#fff1cf60',-.3);
-    if (charge>0) {
-      c.globalAlpha = charge;
-      oval(c,0,0,34,34,orb(c,0,0,34,'#fff','#fff577','#ffae0066','#ffb30000'));
-    }
+    c.translate(568,477);
+    c.scale(1,p.shout);
+    c.fillStyle='#571415';
+    c.beginPath();
+    c.moveTo(-40,7);
+    c.quadraticCurveTo(-23,9,0,-3);
+    c.quadraticCurveTo(24,9,39,7);
+    c.bezierCurveTo(20,68,-23,68,-40,7);
+    c.fill();
+    c.clip();
+    c.fillStyle='#fc7880';
+    c.beginPath();
+    c.ellipse(0,48,32,22,0,0,Math.PI*2);
+    c.fill();
     c.restore();
-    eye(c,s,blink,focus+.74*shout,yaw);
   }
-  shape(c,'M-5 7 Q0 4 5 7 Q4 10 0 11 Q-4 10 -5 7',ink);
-  oval(c,-1,7,1.6,.7,'#ffffff84');
-  c.translate(0,18);
-  c.scale(1.07+.2*shout,1-.78*focus+.39*shout+.08*breath);
-  shape(c,'M-14 4 Q-7 4 0 -2 Q6 4 14 4 Q11 24 0 24 Q-11 24 -14 4Z',
-    line(c,0,1,0,25,'#481526','#a42530'),ink,1.8);
-  shape(c,'M-10 12 Q0 6 10 12 Q7 23 0 23 Q-7 23 -10 12Z','#fc7780');
-  shape(c,'M-20 0 Q-14 8 0 -2 Q14 8 20 0',null,ink,3);
-  c.restore();
-  c.restore();
-  return cheeks;
 }
 
-function paw(c, side, raise) {
-  c.save();
-  c.translate(140+side*(42+10*raise),187+6*raise);
-  c.scale(side,1);
-  c.rotate(.16-raise*1.55);
-  shape(c,'M9 -6 Q30 9 14 34 L9 40 6 38 3 42 0 39 -4 41 -6 37 -10 36 Q-17 31 -9 7',
-    line(c,-11,0,21,26,'#ffaf00','#ffdf26','#fff370','#fda406'),'#873009cc',2);
-  shape(c,'M-10 9 Q-15 28 -7 36 L4 38 Q-7 31 -4 12Z','#e7770559');
-  shape(c,'M10 -5 Q28 11 12 33',null,'#fff8ac',3);
-  c.restore();
-}
-
-// Render each joint about its own pivot. Leave the placement and hit area untouched.
-export function drawPikachu(c, p) {
-  c.save();
-  c.lineJoin = 'round';
-  c.lineCap = 'round';
-  tail(c,p.tail);
-  const fur = orb(c,-10,-35,83,'#fff691','#ffdf31','#ffcd03','#ff9606','#cd4906');
-  c.save();
-  c.translate(140,257);
-  c.scale(1 + p.focus*.04,1 + .03*p.breath - p.focus*.09);
-  shape(c,'M-46 -101 C-48 -64 -95 -29 -60 -2 Q-36 14 0 7 Q36 14 60 -2 C95 -29 48 -64 46 -101Z',fur,outline,3);
-  c.restore();
-  c.save();
-  c.translate(140,188-4*p.breath-6*p.lift+9*p.focus-13*p.shout);
-  c.rotate(p.tilt);
-  shape(c,'M-50 -5 Q0 10 50 -5 Q28 24 -5 19 Q-37 18 -50 -5Z','#b24a0a6b');
-  c.restore();
-  oval(c,140,239,46,29,orb(c,137,246,50,'#fffab8aa','#fff97470','#ffdd0000'));
-  for (const s of [-1,1]) {
-    c.save();
-    c.translate(140+(49+7*p.shout)*s,246-(8+s*4)*p.shout);
-    c.scale(s,1);
-    c.rotate(-.34*p.shout);
-    oval(c,0,-3,24,27,'#a14c09');
-    oval(c,0,-4,23,26,orb(c,-6,-12,34,'#fff781','#ffcb04','#f77e06'));
-    shape(c,'M-19 14 Q-15 6 -1 8 Q13 8 21 22 Q24 32 -17 26 Q-24 24 -19 14Z',
-      line(c,0,6,0,30,'#ffb804','#fff581','#fc9708'),outline,2);
-    shape(c,'M-17 13 Q0 4 12 15 Q1 9 -17 16Z','#fffee0');
-    shape(c,'M2 26 0 21 M13 26 10 21',null,'#cc6901',1.6);
-    c.restore();
-    paw(c,s,p.reach + (s<0 ? p.wave : 0));
+export function drawPikachu(c,p) {
+  if (!parts) {
+    c.font='112px sans-serif';
+    c.fillStyle='#ffda57';
+    c.textAlign='center';
+    c.fillText('⚡',150,190);
+    return [[138,140],[174,140]];
   }
-  const cheeks = head(c,p);
-  if (p.charge) {
-    c.globalAlpha=p.charge*.5;
-    c.globalCompositeOperation='lighter';
-    for (const [cx,cy] of cheeks)
-      oval(c,cx,cy,66,66,orb(c,cx,cy,66,'#fff9a7','#ff9f0044','#ff770000'));
-  }
+  const base = c.getTransform().inverse();
+  c.save();
+  c.imageSmoothingQuality='high';
+  c.translate(166,275);
+  c.scale(.325,.325);
+  c.translate(-526,-913);
+  parts.feet(c);
+  c.translate(526,859);
+  c.rotate(p.tilt*.12);
+  c.scale(1+.025*p.focus,1+.013*p.breath+.019*p.lift-.055*p.focus+.035*p.shout);
+  c.translate(-526,-859);
+  parts.tail(c,350,690,p.tail);
+  parts.torso(c);
+  paw(c,parts.leftPaw,-1,.98*p.reach+1.28*p.wave);
+  paw(c,parts.rightPaw,1,.98*p.reach);
+  c.translate(526+11*p.yaw,539-3*p.lift+7*p.focus);
+  c.rotate(p.tilt*.73);
+  c.translate(-526,-539);
+  parts.leftEar(c,415,302,p.left);
+  parts.rightEar(c,645,302,p.right);
+  parts.head(c);
+  expression(c,p);
+  // Convert the animated cheek centers back into the scene's local space.
+  const face = base.multiply(c.getTransform());
   c.restore();
-  return cheeks;
+  return [417,683].map(x=>{
+    const pt = face.transformPoint({x,y:486});
+    return [pt.x,pt.y];
+  });
 }

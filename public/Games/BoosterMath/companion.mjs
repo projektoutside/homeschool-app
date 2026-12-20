@@ -1,8 +1,8 @@
-import { drawPikachu } from './prop-art.mjs';
+import { drawPikachu, loadPikachu } from './prop-art.mjs';
 import { electricScene, duration, impact, smooth } from './electric-scene.mjs';
 import { unlock, electricSound } from './audio.mjs';
 
-const actors = {figure:{draw:drawPikachu, scene:electricScene, duration, impact, sound:electricSound}};
+const actors = {figure:{load:loadPikachu, draw:drawPikachu, scene:electricScene, duration, impact, sound:electricSound}};
 const still = {yaw:0,tilt:0,left:0,right:0,blink:0,breath:0,reach:0,wave:0,tail:0,
   lift:0,focus:0,shout:0,charge:0};
 
@@ -31,7 +31,7 @@ function idleMotion() {
       left:.035*Math.cos(t*2.7)+(side<0 ? .28*twitch : 0),
       right:.04*Math.sin(t*2.2)+(side>0 ? .28*twitch : 0),
       tail:.04*Math.sin(t*2.6)+.08*Math.sin(t*4.2)*drift,
-      reach:.033*breath, wave:gesture===3?drift*(.42+.11*Math.sin(10*dt)):0};
+      wave:gesture===3?drift*(.42+.11*Math.sin(10*dt)):0};
   };
 }
 
@@ -42,7 +42,13 @@ class DeskCompanion extends HTMLElement {
     this.canvas.width=this.canvas.height=this.hasAttribute('live')?320:384;
     this.replaceChildren(this.canvas);
     this.ctx=this.canvas.getContext('2d');
-    this.drawStill(still);
+    const canvas=this.canvas;
+    this.actor.load().then(()=>{
+      if (!this.isConnected || this.canvas!==canvas) return;
+      this.drawStill(still);
+      this.setAttribute('ready','');
+      if (this.hasAttribute('live')) this.sync();
+    });
     if (!this.hasAttribute('live')) return;
     this.desk=this.closest('collector-desk');
     this.shell=this.closest('#shell');
@@ -56,9 +62,9 @@ class DeskCompanion extends HTMLElement {
     this.observer.observe(document.querySelector('#dialog'),{attributes:true,attributeFilter:['open']});
     document.addEventListener('visibilitychange',this.sync);
     this.media.addEventListener('change',this.sync);
-    this.sync();
   }
   disconnectedCallback() {
+    this.removeAttribute('ready');
     if (!this.observer) return;
     this.observer.disconnect();
     this.media.removeEventListener('change',this.sync);
@@ -90,6 +96,7 @@ class DeskCompanion extends HTMLElement {
     return motion==='reduced' || (motion==='system' && this.media.matches);
   }
   sync=()=>{
+    if (!this.hasAttribute('ready')) return;
     if (this.paused || this.reduced) {
       this.stop();
       this.drawStill(still);
@@ -112,7 +119,7 @@ class DeskCompanion extends HTMLElement {
     this.removeAttribute('casting');
   }
   activate() {
-    if (this.paused || this.stage) return;
+    if (this.paused || this.stage || !this.hasAttribute('ready')) return;
     if (this.reduced) {
       this.feedback?.cancel();
       this.feedback=this.canvas.animate({filter:['none','brightness(1.22) drop-shadow(0 0 7px gold)','none']},820);

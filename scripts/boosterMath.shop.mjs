@@ -23,7 +23,9 @@ for (const engine of [chromium,webkit]) {
     await p.goto(url.href);
     await home();
     await desk('luck');
+    await p.locator('.bolt-item desk-companion[ready]:not([live]) canvas').waitFor();
     await act('shop-offer/lightning');
+    await p.locator('#dialog desk-companion[ready]:not([live]) canvas').waitFor();
     assert.match(await p.locator('#dialog').innerText(),/1,000 more needed/);
     await act('confirm');
     await p.locator('.job-list .job-offer').first().waitFor();
@@ -76,6 +78,7 @@ for (const engine of [chromium,webkit]) {
     await home();
     const j = (await state()).journey;
     assert.equal(j.lightning.level, 3);
+    assert.equal(await p.locator('.companion-upgrade:visible').count(), 0);
     assert.equal(Object.keys(j.charms.items).length,ornaments.length);
     for (const {id} of ornaments) assert.ok(await p.locator('[data-piece="'+id+'"]').isVisible(), id);
     const score = deskLuck(j.charms);
