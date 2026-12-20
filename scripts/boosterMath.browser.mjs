@@ -377,6 +377,7 @@ async function mobileAndHost() {
         hasTouch: true,
       });
       const p = await ctx.newPage();
+      await enableTestGyms(p);
       p.setDefaultTimeout(20000);
       await p.goto(url);
       await pageIs(p, 'home');
