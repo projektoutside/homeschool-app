@@ -6,7 +6,7 @@ import { cardImageUrls, cardMeta, setMeta } from '../public/Games/BoosterMath/tc
 import { applyLiveOverlay, syncLiveCatalog } from '../public/Games/BoosterMath/tcgdex-live.mjs';
 import { readFileSync } from 'node:fs';
 import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
-import { fresh, migrate, openPack, openProduct, openSummon, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { fresh, migrate, openPack, openSummon, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { drawPrints, drawWithLuck, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
 import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 
@@ -89,7 +89,7 @@ test('pack odds apply once per upgrade slot, with no ownership or photo boost', 
   assert.ok(s.reveal.items.every(item => !item.isNew));
 });
 
-test('practice, shelf and stored boxes never borrow prints from a neighboring set', () => {
+test('practice packs and stored boxes never borrow prints from a neighboring set', () => {
   for (const id of boosterSets) {
     const other = id === 'sv03' ? 'sv03.5' : 'sv03';
     const foreign = setById[other].cards[0].id;
@@ -103,12 +103,6 @@ test('practice, shelf and stored boxes never borrow prints from a neighboring se
     for (const product of products) {
       s.reveal = null;
       s.settings.photosOnly = false;
-      s.selected = id;
-      s.solved = product.unlock;
-      openProduct(s, product.id, () => .5, photos);
-      checkPull(s, id, 10);
-      s.selected = other;
-      s.reveal = null;
       s.summons = [{ product: product.id, pack: id, left: product.count }];
       openSummon(s, 0, () => .99, new Set([foreign]));
       checkPull(s, id, 10);

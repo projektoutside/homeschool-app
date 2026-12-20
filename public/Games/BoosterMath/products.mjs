@@ -1,6 +1,6 @@
 import { escapeText, photoIds, setById } from './library.mjs';
 import { packagingPreview } from './packaging.mjs';
-import { boosterTier, productFor, products, rules } from './catalog.mjs';
+import { boosterTier, productFor, rules } from './catalog.mjs';
 
 export function packLabel(id) {
   const name = escapeText(setById[id].name);
@@ -22,11 +22,6 @@ export function binderPacks(s) {
   for (const {id} of s.packs) add(id, rules.packSize, 1, 'open-earned/' + id);
   return [...stacks.values()];
 }
-
-export const readyProducts = (s) =>
-  products.filter(
-    (p) => s.solved >= p.unlock && (s.productOpens[p.id] ?? 0) < p.count,
-  );
 
 // Visible wrapper edges in the supplied photos, as percentages of the original.
 // Leave custom uploads untouched, even when they share the same set ID.

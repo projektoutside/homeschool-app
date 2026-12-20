@@ -32,7 +32,6 @@ import {
   answer,
   advance,
   openPack,
-  openProduct,
   summon,
   openSummon,
   commonExtras,
@@ -66,8 +65,6 @@ import {
   pagePicker,
   cardFacts,
   btn,
-  inspectExtra,
-  inspectProduct,
   inspectBooster,
   confirmPack,
   packPrice,
@@ -700,10 +697,6 @@ async function act(action, button) {
     }
     if (key === 'jobs' && needsJobRefresh(state.settings.jobs))
       await change(s => refreshBoard(s.settings.jobs));
-    if (key === 'products' && u.page !== 'product') {
-      u.shopShelf = u.page === 'home' || u.page === 'market';
-      u.showShelf = false;
-    }
     if (key === 'prints') {
       u.dex = u.page === 'home' ? 'packs' : '';
       u.photo = null;
@@ -1017,9 +1010,7 @@ async function act(action, button) {
     case 'cover': {
       if (
         arg !== productKey(productFor('booster'), state.selected) &&
-        arg !== 'sleeve:' + state.selected &&
-        (!productFor(u.product) ||
-          arg !== productKey(productFor(u.product), state.selected))
+        arg !== 'sleeve:' + state.selected
       )
         break;
       const exists = photoIds.has(arg);
@@ -1065,9 +1056,6 @@ async function act(action, button) {
       break;
     case 'inspect-card':
       modal(fullInspect(state, u));
-      break;
-    case 'inspect-product':
-      if (u.page === 'product') modal(inspectProduct(state, u.product));
       break;
     case 'remove-cover':
       dialog.close();
@@ -1155,11 +1143,6 @@ async function act(action, button) {
       main.querySelector(`[data-act="browse-pack/${previous}"]`)?.focus({ preventScroll: true });
       break;
     }
-    case 'show-shelf':
-    case 'show-boosters':
-      u.showShelf = key === 'show-shelf';
-      route('products');
-      break;
     case 'preview-booster':
       if (u.page === 'products' && boosterTier(arg))
         modal(inspectBooster(arg) + btn('10 cards · ' + packPrice(offer(arg)),
@@ -1167,19 +1150,6 @@ async function act(action, button) {
           await chooseSet(arg);
           notify('Set selected for practice packs.');
         }, 'Use for practice packs');
-      break;
-    case 'product':
-      if (productFor(arg)) {
-        u.product = arg;
-        route('product');
-      }
-      break;
-    case 'extra':
-      modal(inspectExtra(state, u.product, n));
-      break;
-    case 'open-product':
-      await openWithPrices((s, prices) => openProduct(s, arg, Math.random, photoIds, prices));
-      resume();
       break;
     case 'prev-pack':
     case 'next-pack': {
@@ -1202,7 +1172,7 @@ async function act(action, button) {
       modal(
         `<h2>Inside each pack</h2>
          <p>Most cards are Common or Uncommon. Two spots can hold something special. You can find cards you already own.</p>
-         <p>Summons, shop and shelf packs have ten cards. Five-card packs have half the chance for each special pull.</p>
+         <p>Packs from Jobs, summons and the shop have ten cards. Five-card packs have half the chance for each special pull.</p>
          <p>Odds vary by set and are estimates. Luck changes which pack you summon. It doesn’t change the cards inside.</p>
          <p>Photos only uses your photos when available. Small photo sets can repeat cards and change the odds.</p>
          <p>Complete a set for ${rules.completionPoints} points.</p>`,
@@ -1671,7 +1641,7 @@ function tiltArtwork(e) {
 for (const container of [main, dialog]) {
   container.addEventListener('pointermove', tiltArtwork);
   container.addEventListener('pointerout', (e) => {
-    const stage = e.target.closest('.product-stage, .package-viewer');
+    const stage = e.target.closest('.package-viewer');
     if (stage && !stage.contains(e.relatedTarget)) {
       stage.style.removeProperty('--pitch');
       stage.style.removeProperty('--tilt');

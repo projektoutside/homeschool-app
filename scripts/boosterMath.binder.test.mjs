@@ -8,7 +8,7 @@ import { purchase } from '../public/Games/BoosterMath/vault.mjs';
 import { shop } from '../public/Games/BoosterMath/run-rules.mjs';
 import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
 import {
-  fresh, migrate, valid, openPack, openProduct, openSummon, commonExtras, tossCopies, sellCard,
+  fresh, migrate, valid, openPack, openSummon, commonExtras, tossCopies, sellCard,
   cardCents, collectionValue, reviewSale, confirmSale,
   newBinderPage, removeEmptyPage, toggleBinderCard, placeBinderCard, undoBinderMove,
 } from '../public/Games/BoosterMath/progress.mjs';
@@ -102,8 +102,8 @@ test('history tracks actual pack sets, not current selection or reveal replay', 
   s.reveal = null;
   openSummon(s, 0);
   s.reveal = null;
-  s.solved = 50;
-  openProduct(s, 'trainer');
+  s.summons.push({ pack: 'ja_S12a', product: 'trainer', left: 1 });
+  openSummon(s, 0);
   const expected = [
     { pack: 'ja_S12a', product: 'trainer', count: 1 },
     { pack: 'base1', product: 'trainer', count: 2 },

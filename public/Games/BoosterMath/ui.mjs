@@ -4,18 +4,16 @@ import {
   levelOf,
   challenges,
   rules,
-  products,
   productFor,
   ballStyles,
   boosterTier,
   boosterTiers,
 } from './catalog.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { binderPacks, packLabel, productArt, productKey, readyProducts } from './products.mjs';
+import { binderPacks, packLabel, productArt, productKey } from './products.mjs';
 import { gradeBadge, jobBoard, jobArt } from './job-view.mjs';
 import { jobNames, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
-import { packagingPreview } from './packaging.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
@@ -166,23 +164,12 @@ function difficulty(s, u) {
     `<div class="stack">${levels.map((name, i) => btn(`<span>${name}</span><small>${['Small numbers', 'Build fluency', 'Larger numbers', 'Complex problems', 'Advanced problems'][i]}</small>`, 'depth/' + i, 'choice ' + (i === s.settings.difficulty ? 'chosen' : ''))).join('')}</div>`
   );
 }
-function shelfLink(s) {
-  const ready = readyProducts(s).length;
-  return btn(
-    icon('packs') +
-      ' Collector Shelf <strong>' +
-      (ready ? ready + ' ready' : products.length + ' items') +
-      '</strong>',
-    'products',
-    'shelf-link',
-  );
-}
 function packGallery(s, dex = false) {
   const title = dex
     ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Pick a pack to see its cards.</p></div>
         ${btn('All cards ›', 'browse-pack/all')}</div>`
     : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span>★ ${s.journey.points.toLocaleString('en-US')} points</span><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
-       <div class="pack-guide">${btn('Ball odds', 'pack-odds')}${btn('Collector shelf ›', 'show-shelf')}</div>`;
+       <div class="pack-guide">${btn('Ball odds', 'pack-odds')}</div>`;
   const luck = deskLuck(s.journey.charms).total;
   const groups = boosterTiers.map(tier => {
     const odds = dex ? '' : ballStyles.filter(ball => tier.odds[ball.id]).map(ball =>
@@ -232,38 +219,11 @@ export function packCheckout(item, j, hasCards) {
 
 export function inspectBooster(id) {
   const tier = boosterTier(id);
-  return `<div class="package-viewer pack-preview">
+  return `<div class="package-viewer pack-preview" data-tilt>
     <h2>${packLabel(id)}</h2>
     ${productArt(productFor('booster'), id, true)}
     <small>${tier.name} · US market · ${packPriceDate}</small>
   </div>`;
-}
-function productShelf(s, u) {
-  if (u.shopShelf && !u.showShelf) return packGallery(s);
-  const next = products.find((p) => p.unlock > s.solved);
-  return `<div class="shelf-header"><div><small>${s.solved} solved · ${readyProducts(s).length} ready</small><h1>Collector Shelf</h1></div>${u.shopShelf ? btn('‹ Card Packs', 'show-boosters') : btn('‹ Shop', 'shop')}</div>
- ${next ? `<div class="next-unlock">${next.unlock - s.solved} more to unlock ${next.name}${progress(s.solved, next.unlock, 'Next product')}</div>` : '<p>All 11 rewards unlocked!</p>'}
- <div class="product-grid">${products
-   .map((p) => {
-     const tier = p.id === 'booster' && boosterTier(s.selected);
-     const opened = s.productOpens[p.id] ?? 0,
-       locked = s.solved < p.unlock;
-     const status = locked
-       ? 'Solve ' + p.unlock
-       : opened === p.count
-         ? 'Collected'
-         : opened
-           ? p.count - opened + ' left'
-           : 'Ready!';
-     return btn(
-       `<span>${tier ? tier.name : p.tier}</span>${productArt(p, s.selected)}<b>${p.name}</b>
-        <span class="pack-status"><span class="pack-count">${p.count} ${p.count === 1 ? 'pack' : 'packs'}</span><small>${status}</small></span>`,
-       'product/' + p.id,
-       'product-tile ' + (locked ? 'locked' : ''),
-       `style="--accent:${tier ? tier.color : p.color}"`,
-     );
-   })
-   .join('')}</div>`;
 }
 function cardBack(setId, style = 'card-back') {
   const id = 'sleeve:' + setId;
@@ -271,23 +231,6 @@ function cardBack(setId, style = 'card-back') {
     ? `<local-photo data-id="${escapeText(id)}" data-size="full" data-label="Card sleeve"></local-photo>`
     : '';
   return `<div class="${style}" aria-hidden="true">${sleeve}</div>`;
-}
-const extraSlots = {
-  Promo: 'promo',
-  Jumbo: 'jumbo',
-  Dice: 'dice',
-  Coin: 'coin',
-  Playmat: 'playmat',
-};
-function extraPhoto(kind, setId) {
-  const slot = extraSlots[kind];
-  if (!slot) return '';
-  const scoped = 'extra:' + slot + ':' + setId;
-  return photoIds.has(scoped)
-    ? scoped
-    : photoIds.has('extra:' + slot)
-      ? 'extra:' + slot
-      : '';
 }
 function suppliedDesignCount(id) {
   return bundledAssets.get(id)?.length || 0;
@@ -298,83 +241,12 @@ function variantButton(id, label) {
   const chosen = Math.min(bundledChoice.get(id) ?? 0, count - 1) + 1;
   return btn(label + ' ' + chosen + ' / ' + count, 'variant/' + id, 'link');
 }
-function keepsake(p, kind, setId) {
-  const slot =
-    kind === 'Sleeves'
-      ? photoIds.has('sleeve:' + setId)
-        ? 'sleeve:' + setId
-        : ''
-      : extraPhoto(kind, setId);
-  if (slot)
-    return `<local-photo data-id="${slot}" data-size="full" data-label="${kind}"></local-photo>`;
-  return packagingPreview(kind);
-}
-export function inspectExtra(s, id, n) {
-  const p = productFor(id),
-    kind = p?.extras[n];
-  if (!kind) return '';
-  const slot =
-    kind === 'Sleeves' ? 'sleeve:' + s.selected : extraPhoto(kind, s.selected);
-  const source =
-    slot && photoIds.has(slot)
-      ? 'Your supplied photo'
-      : 'Desk preview';
-  return `<small>${p.name} · ${s.productOpens[id] ? 'Collected' : 'Preview'}</small><h2>${kind}${['Jumbo', 'Promo'].includes(kind) ? ' card' : ''}</h2><div class="inspect-extra"><span class="souvenir ${kind}">${keepsake(p, kind, s.selected)}</span></div><small class="extra-source">${source}</small>`;
-}
 function coverButton(id, label) {
   return btn(
     (photoIds.has(id) ? 'Change ' : 'Add ') + label,
     'cover/' + id,
     'link',
   );
-}
-export function inspectProduct(s, id) {
-  const product = productFor(id);
-  if (!product) return '';
-  return `<div class="package-viewer" data-tilt>
-    <h2>${product.name}</h2>
-    ${productArt(product, s.selected, true)}
-    <small>${packLabel(s.selected)} · ${photoIds.has(productKey(product, s.selected)) ? 'Your photo' : 'Desk preview'}</small>
-  </div>`;
-}
-function productDetail(s, id) {
-  const p = productFor(id),
-    opened = s.productOpens[id] ?? 0;
-  const locked = s.solved < p.unlock,
-    empty = opened === p.count;
-  const index = products.indexOf(p);
-  const tier = id === 'booster' && boosterTier(s.selected);
-  const set = setById[s.selected];
-  const contents =
-    p.count === 1
-      ? '1 pack · 10 cards'
-      : id === 'case'
-        ? '6 boxes · 216 packs · 10 cards per pack'
-        : p.count + ' packs · 10 cards each';
-  return `<div class="product-view" style="--accent:${tier ? tier.color : p.color}">
- <div class="shelf-header">${btn('‹ Shelf', 'products')}<small>${tier ? tier.name : p.tier} · ${index + 1} / ${products.length}</small></div>
- <div class="product-stage" data-tilt>
-   ${btn('‹', 'product/' + products.at(index - 1).id, 'arrow', 'aria-label="Previous item"')}
-   ${productArt(p, s.selected, true)}
-   ${btn('<span aria-hidden="true">⤢</span>', 'inspect-product', 'package-zoom', 'aria-label="Enlarge product"')}
-   ${btn('›', 'product/' + products[(index + 1) % products.length].id, 'arrow', 'aria-label="Next item"')}
- </div>
- <section><h1>${p.name}</h1><p>${contents}</p>
- <div class="photo-actions">
-   <small class="art-source">${photoIds.has(productKey(p, s.selected)) ? 'Your supplied packaging image' : 'Desk preview · ' + packLabel(set.id)}</small>
-   ${coverButton(productKey(p, s.selected), id === 'booster' ? 'pack art' : 'photo')}
-   ${variantButton(productKey(p, s.selected), 'Packaging design')}
- </div>
- ${p.extras.length ? `<div class="souvenirs"><small>${opened ? 'Your keepsakes' : 'Keepsakes with the first pack'}</small><div>${p.extras.map((kind, n) => btn(`<span class="souvenir ${kind}">${keepsake(p, kind, s.selected)}</span>${kind}`, 'extra/' + n)).join('')}</div></div>` : ''}
- ${
-   locked
-     ? `<b>${s.solved} / ${p.unlock} questions solved</b>${progress(s.solved, p.unlock, 'Unlock progress')}`
-     : empty
-       ? '<b>Pack added to your collection!</b>'
-       : `<b>${packLabel(set.id)} · Pack ${opened + 1} of ${p.count}</b>${progress(opened, p.count, 'Opened packs')}`
- }
- ${s.reveal ? btn('Resume opening', 'resume', 'gold wide') : locked ? btn(s.session ? 'Resume round' : 'Play to unlock', 'play', 'gold wide') : empty ? btn('Binder', 'my-binder', 'gold wide') : btn(opened ? 'Open next pack' : p.count > 1 ? 'Open first pack' : 'Open pack', 'open-product/' + id, 'gold wide')}
- </section></div>`;
 }
 function setChoices(s, set) {
   const list = sets.filter((x) => x.lang === set.lang);
@@ -410,10 +282,7 @@ function roundSetup(s) {
     `<div class="carousel scene-art" data-swipe="packs"><div class="side-packs" aria-hidden="true">${neighbors.map((p) => packImage(p)).join('')}</div>${btn('‹', 'prev-pack', 'arrow', 'aria-label="Previous set"')}${packImage(set)}${btn('›', 'next-pack', 'arrow', 'aria-label="Next set"')}</div>
  <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton(wrapper, 'pack art')}${variantButton(wrapper, 'Pack design')}${coverButton('sleeve:' + set.id, 'sleeve')}${variantButton('sleeve:' + set.id, 'Sleeve design')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
     btn('Start round', 'start', 'gold wide') +
-    '<div class="pack-actions">' +
-    shelfLink(s) +
-    btn('Pack rules', 'odds', 'link') +
-    '</div>'
+    btn('Pack rules', 'odds', 'link')
   );
 }
 export function correctMessage(answer) {
@@ -467,9 +336,6 @@ function unlocked(s, u) {
       <p>+${u.reward.goal * rules.answerPoints * u.reward.packs + u.reward.bonus} points</p>
     </section>`;
   }
-  const unlocked = readyProducts(s).find(
-    (p) => p.unlock > s.solved - u.reward.goal && !s.productOpens[p.id],
-  );
   return (
     heading(
       u.reward?.style === 'practice' ? 'Practice complete' : 'Booster unlocked',
@@ -477,13 +343,6 @@ function unlocked(s, u) {
     ) +
     `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round points', (u.reward?.goal || 5) * rules.answerPoints + (u.reward?.bonus || 0))}</div>` +
     (u.reward?.gift ? '<p>' + bonusDesign(u.reward.gift) + '</p>' : '') +
-    (unlocked
-      ? btn(
-          icon('packs') + ' New · ' + unlocked.name,
-          'product/' + unlocked.id,
-          'shelf-link',
-        )
-      : '') +
     (u.reward?.style === 'practice'
       ? btn('Keep practicing', 'practice', 'gold wide')
       : btn('Open pack', 'reward-open', 'gold wide')) +
@@ -530,9 +389,7 @@ function reveal(s) {
     c = cardById[item.id];
   if (v.phase === 'opening') {
     const tier = boosterTier(set.id);
-    const detail = v.summoned || !product
-      ? (tier?.name || 'Booster Pack') + ' · ' + v.items.length + ' cards'
-      : product.name + ' · ' + s.productOpens[v.product] + ' / ' + product.count;
+    const detail = (tier?.name || 'Booster Pack') + ' · ' + v.items.length + ' cards';
     return `<section class="seal-scene" style="--aura:${tier?.color || '#76caff'}">
       <header>
         <span class="seal-rank">${detail}</span>
@@ -1276,9 +1133,7 @@ export function screen(s, u) {
     case 'round-setup':
       return roundSetup(s);
     case 'products':
-      return productShelf(s, u);
-    case 'product':
-      return productDetail(s, u.product);
+      return packGallery(s);
     case 'round':
       return round(s, u);
     case 'unlocked':

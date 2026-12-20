@@ -25,12 +25,16 @@ for (const engine of [chromium, webkit]) {
   );
   try {
     const ctx = await browser.newContext({
+      // Exercise real offline caching in Chromium. WebKit routes the image fixture directly.
+      serviceWorkers: engine === chromium ? 'allow' : 'block',
       hasTouch: true,
       isMobile: true,
       reducedMotion: 'reduce',
       viewport: { width: 390, height: 844 },
     });
     const p = await ctx.newPage();
+    if (engine === webkit) await p.route('https://assets.tcgdex.net/**', route =>
+      route.fulfill({ contentType: sample.mimeType, body: sample.buffer, headers: { 'Access-Control-Allow-Origin': '*' } }));
     p.setDefaultTimeout(8500);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -72,7 +76,13 @@ for (const engine of [chromium, webkit]) {
       for (const id of ['jobs', 'challenges', 'challenge/ten', 'mode/add', 'depth/0'])
         await act(id);
     }
-    const act = (id) => click('[data-act="' + id + '"]');
+    const act = async (id) => {
+      if (id === 'collection' && !await p.locator('[data-act="collection"]:visible').count())
+        await click('[data-act="my-binder"]');
+      await click('[data-act="' + id + '"]');
+      if (id === 'prints' && await p.locator('[data-act="browse-pack/all"]:visible').count())
+        await click('[data-act="browse-pack/all"]');
+    };
     const showFilters = async () => {
       if (!(await p.locator('[data-options][aria-expanded=true]').count()))
         await click('[data-options]');
@@ -116,7 +126,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await p.locator('[data-card="base1-1"] .quote').innerText(), '$1.25–$2.50');
     await p.locator('[data-card="base1-2"] .quote').filter({ hasText: 'No price' }).waitFor();
     await p.setViewportSize({width:344, height:805});
-    assert.ok(await p.locator('.album').evaluate(grid =>
+    assert.ok(await p.locator('#grid').evaluate(grid =>
       grid.getBoundingClientRect().top - document.querySelector('main').getBoundingClientRect().top <= 120));
     let previousWidth = Infinity;
     for (const size of ['large', 'medium', 'small']) {
@@ -325,10 +335,7 @@ for (const engine of [chromium, webkit]) {
         await click('[data-use]');
         await roundSetup();
         await p.locator('.carousel > .pack local-photo img').waitFor();
-        await act('products');
-        await p
-          .locator('[data-act="product/display"] local-photo img')
-          .waitFor();
+        assert.ok(await p.evaluate(async () => (await import('./library.mjs')).photoIds.has('product:display:base1')));
         await p.reload();
         await roundSetup();
         assert.equal(
@@ -337,7 +344,6 @@ for (const engine of [chromium, webkit]) {
         );
         await act('home');
         await act('prints');
-        await act('browse-pack/all');
         await choose();
         await click('[data-save]');
         await p.getByText(/4 added · 2 skipped/).waitFor();
@@ -351,14 +357,7 @@ for (const engine of [chromium, webkit]) {
         await p.reload();
         await roundSetup();
         await p.locator('.carousel > .pack local-photo img').waitFor();
-        await act('products');
-        await act('product/display');
-        await p
-          .locator('.product-stage [data-id="product:display:base1"] img')
-          .waitFor();
-        await act('cover/product:display:base1');
-        await act('remove-cover/product:display:base1');
-        await act('confirm');
+        assert.ok(await p.evaluate(async () => (await import('./library.mjs')).photoIds.has('product:display:base1')));
       } finally {
         for (const path of paths) await unlink(path);
         await rmdir(dir);
@@ -369,20 +368,14 @@ for (const engine of [chromium, webkit]) {
     await act('cover/pack:base1');
     await p.locator('#cover-file').setInputFiles(sample);
     await p.locator('.carousel > .pack local-photo img').waitFor();
-    await act('products');
-    await act('product/booster');
-    await p.locator('.product-stage [data-id="pack:base1"] img').waitFor();
-    await act('products');
-    await act('product/trainer');
-    await act('cover/product:trainer:base1');
-    await p.locator('#cover-file').setInputFiles(sample);
-    await p.locator('.product-stage [data-id="product:trainer:base1"] img').waitFor();
-    await act('cover/product:trainer:base1');
-    await act('remove-cover/product:trainer:base1');
+    assert.equal(await p.locator('[data-act=products]').count(), 0);
+    await act('cover/pack:base1');
+    await act('remove-cover/pack:base1');
     await act('confirm');
-    await p.locator('.product-stage .desk-package[data-shape="trainer"]').waitFor();
-    assert.equal(await p.locator('.product-stage local-photo').count(), 0);
-    await roundSetup();
+    await p.locator('.carousel > .pack local-photo img').waitFor({state:'detached'});
+    await act('cover/pack:base1');
+    await p.locator('#cover-file').setInputFiles(sample);
+    await p.locator('.carousel > .pack local-photo img').waitFor();
     await p.locator('[data-field=photosOnly]').check();
     await p.locator('[data-field=photosOnly][checked]').waitFor();
     await act('my-binder');
@@ -403,6 +396,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await p.locator('.results card-market').count(), 5);
     await check('photo-reward');
     await act('results-album');
+    await act('collection');
     await p.locator('.album-card [data-id="base1-4"] img').waitFor();
     await act('prints');
     await showFilters();

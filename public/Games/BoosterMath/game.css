@@ -1133,7 +1133,6 @@ dialog form,
   #shell:is(
       [data-page='collection'],
       [data-page='products'],
-      [data-page='product'],
       [data-page='modes'],
       [data-page='reveal']
     )
@@ -1280,8 +1279,7 @@ dialog form,
 .set-strip > span,
 .heading,
 .round-head,
-.panel,
-.product-view {
+.panel {
   min-width: 0;
   overflow-wrap: anywhere;
 }

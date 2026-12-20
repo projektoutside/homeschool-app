@@ -277,6 +277,7 @@ async function mainJourney() {
     assert.equal(exported.solved, 10);
     assert.equal(exported.favorites.length, 1);
     exported.name = 'River'; // A save from before the profile screen was retired.
+    exported.summons = [{pack:'sv03', product:'sleeved', left:1}];
     await click(p, 'reset');
     await click(p, 'confirm');
     await pageIs(p, 'home');
@@ -312,17 +313,14 @@ async function mainJourney() {
     await click(p, 'home');
     await click(p, 'shop');
     await click(p, 'products');
-    await click(p, 'show-shelf');
-    assert.equal(await p.locator('.product-tile').count(), 11);
-    await capture(p, '24-shelf');
-    await click(p, 'product/ultra');
-    await capture(p, '25-ultra');
-    assert.equal(await p.locator('[data-act^="open-product/"]').count(), 0);
-    await click(p, 'extra/0');
-    await p.locator('#dialog button[value=close]').click();
-    await click(p, 'products');
-    await click(p, 'product/sleeved');
-    await click(p, 'open-product/sleeved');
+    assert.equal(await p.locator('[data-act="show-shelf"], [data-act^="product/"]').count(), 0);
+    await capture(p, '24-shop-packs');
+    await click(p, 'home');
+    await click(p, 'my-binder');
+    await click(p, 'binder-tab/packs');
+    await capture(p, '25-saved-pack');
+    await click(p, 'open-summon/0');
+    await click(p, 'confirm');
     await p.reload();
     await click(p, 'tear');
     for (let i = 0; i < 10; i++) {

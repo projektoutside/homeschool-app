@@ -19,7 +19,7 @@ export const series = [
   ['fraction', 'Fraction Islands', 'fraction'],
   ['mixed', 'Master Arena', 'mixed'],
 ].map(([id, region, mode]) => ({ id, region, mode }));
-// Each milestone grants one product. Its packs use the selected print set.
+// Counts describe real inventory. Unlock thresholds only validate old saves.
 export const products = [
   ['booster', 'Booster Pack', 'Common', 5, 1, ['add'], '#ff504e'],
   ['sleeved', 'Sleeved Booster Pack', 'Common', 10, 1, ['sub'], '#ff3499'],

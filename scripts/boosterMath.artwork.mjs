@@ -155,43 +155,16 @@ async function catalogJourney() {
     await shot(p, 'catalog-booster-selection');
     await fit(p, 'art-packs-390');
 
+    assert.equal(await p.locator('[data-act=products], .shelf-link').count(), 0);
+    await click(p, 'home');
+    await click(p, 'shop');
     await click(p, 'products');
     await pageIs(p, 'products');
-    assert.equal(await p.locator('.product-tile').count(), 11);
-    assert.equal(
-      await p
-        .locator('.product-tile .pack-count')
-        .count(),
-      11,
-    );
-    assert.equal(await p.locator('.product-tile img').count(), 0);
-    const previews = p.locator('.product-tile .desk-package');
-    assert.equal(await previews.count(), 11);
-    assert.equal(await previews.evaluateAll(nodes =>
-      new Set(nodes.map(node => node.dataset.shape)).size), 11);
-    assert.ok(await previews.evaluateAll(nodes =>
-      nodes.every(node => node.getBBox().width > 0 && node.getBBox().height > 0)));
-    await click(p, 'product/ultra');
-    await pageIs(p, 'product');
-    assert.match(
-      await p.locator('.art-source').innerText(),
-      /Desk preview/,
-    );
-    assert.equal(await p.locator('.product-stage img').count(), 0);
-    await click(p, 'inspect-product');
-    await p.locator('#dialog .package-viewer [data-shape="ultra"]').waitFor();
+    assert.equal(await p.locator('.pack-option').count(), 16);
+    await click(p, 'preview-booster/sv03');
+    await p.locator('#dialog .package-viewer .product-art').waitFor();
     assert.ok(await p.locator('#dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await p.locator('#dialog button[value=close]').click();
-    await click(p, 'extra/0');
-    assert.match(
-      await p.locator('#dialog .extra-source').innerText(),
-      /Desk preview/,
-    );
-    await p.locator('#dialog button[value=close]').click();
-    await click(p, 'products');
-    await click(p, 'product/tin');
-    assert.equal(await p.locator('.product-stage img').count(), 0);
-
     await click(p, 'collection');
     await pageIs(p, 'collection');
     await p.waitForFunction(
@@ -591,43 +564,19 @@ async function bundledJourney() {
           .endsWith('base1--2.png'),
     );
 
-    await click(p, 'products');
-    await pageIs(p, 'products');
-    await p.locator('[data-act="product/trainer"] local-photo img').waitFor();
-    await shot(p, 'supplied-product-shelf');
-    await click(p, 'product/trainer');
-    await p.waitForFunction(
-      () =>
-        document.querySelector('.product-stage local-photo img')?.naturalWidth ===
-        400,
-    );
-    assert.match(
-      await p.locator('.art-source').innerText(),
-      /Your supplied packaging image/,
-    );
-    await click(p, 'inspect-product');
-    await p.locator('.package-viewer local-photo img').waitFor();
-    assert.ok(await p.locator('#dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-    assert.equal(await p.locator('.package-viewer .desk-package').isVisible(), false);
-    await p.locator('#dialog button[value=close]').click();
-    assert.equal(
-      await p.locator('[data-act^="variant/product:trainer"]').count(),
-      0,
-    );
-    await click(p, 'products');
-    await click(p, 'product/ultra');
-    await click(p, 'extra/2');
-    await p.waitForFunction(
-      () =>
-        document.querySelector('#dialog .inspect-extra local-photo img')
-          ?.naturalWidth === 120,
-    );
-    assert.match(
-      await p.locator('#dialog .extra-source').innerText(),
-      /Your supplied photo/,
-    );
-    await p.locator('#dialog button[value=close]').click();
-
+    // Imported packaging can still render on a real prize, without a shop claim.
+    assert.equal(await p.locator('[data-act=products]').count(), 0);
+    await p.evaluate(async () => {
+      const { productArt } = await import('./products.mjs');
+      const { productFor } = await import('./catalog.mjs');
+      const sample = document.createElement('div');
+      sample.id = 'fixture-prize';
+      sample.innerHTML = productArt(productFor('trainer'), 'base1', true);
+      document.querySelector('main').append(sample);
+    });
+    await p.waitForFunction(() => document.querySelector('#fixture-prize local-photo img')?.naturalWidth === 400);
+    assert.equal(await p.locator('#fixture-prize .desk-package').isVisible(), false);
+    await shot(p, 'supplied-product-prize');
     const fixture = fresh();
     fixture.packs.push({ id: 'base1', xp: 50 });
     await click(p, 'home');
@@ -868,8 +817,10 @@ async function serviceWorkerJourney() {
     await click(p, 'products');
     await pageIs(p, 'products');
     assert.equal(await p.locator('.pack-option').count(), 16);
-    await click(p, 'show-shelf');
-    assert.equal(await p.locator('.product-tile .desk-package:visible').count(), 11);
+    assert.equal(await p.locator('[data-act=show-shelf], .product-tile').count(), 0);
+    await click(p, 'preview-booster/sv03');
+    await p.locator('.package-viewer .product-art').waitFor();
+    await p.locator('#dialog button[value=close]').click();
     await click(p, 'home');
     await p.locator('[data-piece="shop"]').click();
     await p.locator('[data-shop="props"]').click();

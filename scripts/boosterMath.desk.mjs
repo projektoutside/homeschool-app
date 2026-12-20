@@ -173,9 +173,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await preview.locator('h2').innerText(), '30th Celebration');
     await preview.locator('local-photo[data-id="pack:30th"] img.framed-pack').evaluate(img => img.decode());
     await p.locator('#dialog [value=close]').tap();
-    await p.locator('[data-act=show-shelf]').tap();
-    assert.equal(await p.locator('.product-tile').count(), 11);
-    await p.locator('[data-act=show-boosters]').tap();
+    assert.equal(await p.locator('[data-act=show-shelf], .product-tile').count(), 0);
     await p.locator('.shelf-header [data-act=shop]').tap();
     await shop.waitFor();
     await desk('close');

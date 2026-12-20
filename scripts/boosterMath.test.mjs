@@ -5,6 +5,7 @@ import {
   cardById,
 } from '../public/Games/BoosterMath/library.mjs';
 import test from 'node:test';
+import { binderPacks } from '../public/Games/BoosterMath/products.mjs';
 import { ballWait, refillTimes, refillClock } from '../public/Games/BoosterMath/ball-cooldowns.mjs';
 import { ballInventory, buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import {
@@ -32,7 +33,6 @@ import {
   answer,
   advance,
   openPack,
-  openProduct,
   summon,
   openSummon,
   valid,
@@ -510,7 +510,23 @@ test('featured boosters preserve the album language and reject malformed summons
   delete s.reveal.summoned;
   assert.equal(valid(s),false);
 });
-test('collector milestones open once, preserve rounds and resume every pack in the case', () => {
+test('lifetime answers and old collector receipts never create spendable packs', () => {
+  const s = fresh();
+  s.solved = 500;
+  for (const product of products) {
+    s.productOpens[product.id] = 1;
+    assert.equal(buyReward(s, product.id), false);
+  }
+  const restored = migrate(structuredClone(s));
+  assert.deepEqual(binderPacks(restored), []);
+  openPack(restored, restored.selected);
+  openSummon(restored, 0);
+  assert.equal(restored.reveal, null);
+  assert.equal(restored.opened, 0);
+  assert.deepEqual(restored.owned, {});
+});
+
+test('stored products spend one owned pack per reveal, even across a reload', () => {
   const s = fresh();
   delete s.productOpens;
   assert.deepEqual(migrate(s).productOpens, {});
@@ -522,23 +538,20 @@ test('collector milestones open once, preserve rounds and resume every pack in t
     [1, 1, 3, 2, 6, 4, 9, 36, 9, 16, 216],
   );
   for (const p of products) {
-    s.solved = p.unlock - 1;
-    openProduct(s, p.id);
-    assert.equal(s.reveal, null);
-    s.solved++;
+    s.summons.push({ pack: s.selected, product: p.id, left: p.count });
     for (let i = 0; i < p.count; i++) {
-      openProduct(s, p.id, () => 0);
+      openSummon(s, 0, () => 0);
       const v = s.reveal;
       assert.equal(v.items.length, 10);
       assert.equal(v.pack, s.selected);
-      openProduct(s, p.id);
-      assert.equal(s.productOpens[p.id], i + 1);
+      openSummon(s, 0);
+      assert.equal(s.summons[0]?.left ?? 0, p.count - i - 1);
       assert.equal(s.reveal, v);
       v.index = 9;
       assert.deepEqual(migrate(structuredClone(s)).reveal, v);
       s.reveal = null;
     }
-    openProduct(s, p.id);
+    openSummon(s, 0);
     assert.equal(s.reveal, null);
   }
   assert.deepEqual(s.session, session);
@@ -551,7 +564,13 @@ test('collector milestones open once, preserve rounds and resume every pack in t
 test('collector saves reject invalid counts and mismatched openings', () => {
   const s = fresh();
   s.solved = 5;
-  openProduct(s, 'booster');
+  s.summons.push({ pack: s.selected, product: 'booster', left: 1 });
+  openSummon(s, 0);
+  // A reveal started in an old build can finish, but its receipt is never a new pack.
+  delete s.reveal.summoned;
+  s.productOpens.booster = 1;
+  assert.deepEqual(migrate(structuredClone(s)).reveal, s.reveal);
+  assert.deepEqual(binderPacks(s), []);
   for (const bad of [
     { booster: 2 },
     { booster: -1 },

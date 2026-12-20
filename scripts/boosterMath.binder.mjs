@@ -361,10 +361,10 @@ for (const engine of [chromium, webkit]) {
     await packsTab();
     await emptyRewards();
     assert.equal((await progress()).opened, 15, 'past draws are saved but stay out of the bag');
-    // Shelf-only rewards stay off the desk even if a player has opened part of a box.
+    // A partially claimed shelf from an old save must never become inventory.
     await page.evaluate(async () => {
       await (await import('./store.mjs')).transaction(s => {
-        s.solved = 15;
+        s.solved = 500;
         s.productOpens.blister = 2;
       });
     });
@@ -374,14 +374,25 @@ for (const engine of [chromium, webkit]) {
     await closeRewards();
     await tap('shop');
     await tap('products');
-    await tap('show-shelf');
-    await tap('product/blister');
-    await tap('open-product/blister');
-    await tap('all');
-    await tap('results-home');
+    assert.equal(await page.locator('.pack-option').count(), 16);
+    assert.doesNotMatch(await page.locator('main').innerText(), /Collector Shelf|rewards unlocked/i);
+    const before = await progress();
+    // Even stale controls from the previous build must not grant anything.
+    for (const action of ['show-shelf','product/blister','open-product/blister','open-product/case']) {
+      await page.evaluate(action => {
+        const b = document.createElement('button');
+        b.dataset.act = action;
+        document.body.append(b);
+        b.click();
+        b.remove();
+      }, action);
+      await page.locator('#shell[data-page=products]:not([aria-busy=true])').waitFor();
+    }
+    assert.deepEqual(await progress(), before);
+    await page.reload();
     await packsTab();
     await emptyRewards();
-    assert.equal((await progress()).productOpens.blister, 3);
+    assert.equal((await progress()).productOpens.blister, 2);
     // First-copy sales have no ownership entry. Restore the reveal without paying twice.
     await page.evaluate(async () => {
       const { transaction } = await import('./store.mjs');

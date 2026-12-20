@@ -56,7 +56,7 @@ export function fresh() {
     favorites: [],
     packs: [],
     summons: [],
-    productOpens: {},
+    productOpens: {}, // Legacy receipt only. Never redeem this as inventory.
     session: null,
     reveal: null,
     daily: newDay(),
@@ -249,7 +249,7 @@ export function openPack(s, pack, random = Math.random, photos = new Set(), pric
   const [earned] = s.packs.splice(index, 1);
   drawPack(s, pack, earned.xp, random, photos, undefined, prices);
 }
-// Summons are separate from both earned round packs and one-time shelf unlocks.
+// Only paid, summoned or earned packs can be opened.
 export function summon(s, color, random = Math.random, now = Date.now()) {
   const ball = ballStyles.find(b => b.id === color);
   if (!ball || ballWait(s.journey, color, now)) return;
@@ -264,20 +264,13 @@ export function summon(s, color, random = Math.random, now = Date.now()) {
   return item;
 }
 export function openSummon(s, index, random = Math.random, photos = new Set(), prices) {
+  if (s.reveal || !Number.isSafeInteger(index) || index < 0) return;
   const item = s.summons[index];
-  if (s.reveal || !item) return;
+  if (!item || !Number.isSafeInteger(item.left) || item.left < 1 || !productFor(item.product) || !packOk(item.pack)) return;
   item.left--;
   if (!item.left) s.summons.splice(index, 1);
   drawPack(s, item.pack, 0, random, photos, item.product, prices);
   s.reveal.summoned = true;
-}
-export function openProduct(s, id, random = Math.random, photos = new Set(), prices) {
-  const product = productFor(id);
-  if (!product || s.reveal || s.solved < product.unlock) return;
-  const opened = s.productOpens[id] ?? 0;
-  if (opened >= product.count) return;
-  s.productOpens[id] = opened + 1;
-  drawPack(s, s.selected, 0, random, photos, id, prices);
 }
 // One row per set and outer product, newest first. Replaying a reveal never draws again.
 function recordPack(s, pack, product = 'round') {
