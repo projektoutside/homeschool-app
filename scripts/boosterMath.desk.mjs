@@ -125,6 +125,13 @@ for (const engine of [chromium, webkit]) {
       assert.ok(await p.locator('.desk-controls button').evaluateAll(nodes =>
         nodes.every(button => button.scrollWidth <= button.clientWidth + 1)), 'dock buttons fit ' + width);
       const dock = await p.locator('.desk-dock').boundingBox();
+      const controls = p.locator('.desk-controls button');
+      assert.deepEqual(await controls.allTextContents(),['','']);
+      assert.deepEqual(await controls.evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label'))),['Edit desk','Settings']);
+      const editBox = await controls.first().boundingBox(), gearBox = await controls.last().boundingBox();
+      const rightInset = width - gearBox.x - gearBox.width;
+      assert.ok(editBox.x >= 8 && editBox.x <= 32 && Math.abs(editBox.x - rightInset)<1);
+      assert.ok([editBox,gearBox].every(rect=>rect.width>=44 && rect.height>=44));
       const amounts = await balances.evaluateAll(nodes => nodes.map(el => {
         const r = el.getBoundingClientRect();
         const panel = el.parentElement;
@@ -135,6 +142,11 @@ for (const engine of [chromium, webkit]) {
       const plane = await p.locator('.desk-plane').boundingBox();
       const row = await Promise.all(['binder','play','dex'].map(id => piece(id).boundingBox()));
       const centers = row.map(r => r.y + r.height / 2);
+      const play = row[1], trophy = await p.locator('.desk-trophy').boundingBox();
+      assert.ok(play.width >= 2*play.height && play.height >= 44);
+      assert.ok(Math.abs(play.x + play.width/2 - width/2) < 1);
+      assert.ok(row[0].x + row[0].width < play.x && play.x + play.width < row[2].x);
+      assert.ok(trophy.y + trophy.height < play.y);
       assert.ok(Math.max(...centers) - Math.min(...centers) < 1, 'desk buttons stay level');
       assert.ok(centers[1] > plane.y + plane.height * .75, 'buttons near front of desk');
       assert.ok(row.every(r => r.y + r.height < dock.y), 'buttons clear the bottom controls');

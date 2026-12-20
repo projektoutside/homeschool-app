@@ -141,8 +141,8 @@ export function updateBallCounters(desk, journey, now) {
 function deskDock(s) {
   return `<div class="desk-dock">
     <div class="desk-controls">
-      <button type="button" data-desk="arrange"><img src="art/edit-desk.svg" alt="" draggable="false">Edit desk</button>
-      <button type="button" data-act="settings"><img src="art/settings.svg" alt="" draggable="false">Settings</button>
+      <button type="button" data-desk="arrange" aria-label="Edit desk"><img src="art/edit-desk.svg" alt="" draggable="false"></button>
+      <button type="button" data-act="settings" aria-label="Settings"><img src="art/settings.svg" alt="" draggable="false"></button>
     </div>
     ${cardBalances(s)}
   </div>`;
@@ -250,6 +250,12 @@ function placement(item, pos, w, h, dockSpace) {
     y = (top + height) * sy - ph / 2;
   } else if (inRow) {
     if (short) x = ({ binder: .19, play: .5, dex: .81 })[id] * w;
+    if (id === 'play') {
+      // Keep a full thumb target even when landscape leaves little vertical space.
+      x = w / 2;
+      pw = clamp(pw, Math.min(94, w * .33), 192);
+      ph = Math.max(44, pw * height / width);
+    }
     y = h * .78;
   } else if (short) {
     const positions = {

@@ -5,7 +5,7 @@ export function caseBounds(play, jobs, width, height, mat, titleLength) {
   const gap = Math.max(7, height * .018);
   const minTop = jobs.y + jobs.h / 2 + gap;
   const caption = titleLength > 22 ? 28 : titleLength && height < 540 ? 12 : 0;
-  const bottom = Math.min(height * (mat ? .556 : .66), play.y - play.h / 2 - gap - caption);
+  const bottom = Math.min(height * (mat ? .556 : .728), play.y - play.h / 2 - gap - caption);
   const h = Math.min(395, width * .60, height * .33, Math.max(60, bottom - minTop));
   return { top: bottom - h, bottom, w: h * 220 / 324 };
 }
