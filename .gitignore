@@ -56,6 +56,8 @@ Thumbs.db
 .codex/skills/*
 !.codex/skills/cross-device-quality-gate/
 !.codex/skills/cross-device-quality-gate/**
+!.codex/skills/booster-math-companion/
+!.codex/skills/booster-math-companion/**
 .playwright-cli/
 output/
 tmp/

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Booster Math Pokémon Props"
+  short_description: "Create and test interactive Booster Math desk companions"
+  default_prompt: "Use $booster-math-companion to add a Pokémon desk figure from supplied artwork with idle gestures, a unique tap ability, and tested shop behavior."
