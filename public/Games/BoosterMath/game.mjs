@@ -13,7 +13,7 @@ import { binderPacks, productKey } from './products.mjs';
 import { buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
-import { energyStatus, maxEnergy, OutOfEnergy } from './energy.mjs';
+import { energyRules, energyStatus, OutOfEnergy, setDeskItems, upgradeCosts, upgradeLightning } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
 import { availablePrices, cashText, loadMarket, marketUpdates } from './card-market.mjs';
 import {
@@ -158,7 +158,7 @@ function refreshEnergy() {
   const { bolts, wait } = energyStatus(state.journey);
   const seconds = Math.ceil(wait / 1000);
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-  const count = bolts + '/' + maxEnergy;
+  const count = bolts + '/' + energyRules(state.journey).capacity;
   if (meter) {
     meter.setAttribute('aria-label', 'Energy ' + count + (wait ? ' · Next bolt in ' + time : ' · Full'));
     meter.querySelector('[data-bolt-count]').textContent = count;
@@ -261,7 +261,8 @@ function draw(releaseLink = false) {
   if (u.page === 'prints' && u.dex !== 'packs')
     main.querySelector('print-binder').collection = state.owned;
   if (u.page === 'home') updateDeskInventory(state, async items => {
-    await change(s => { s.journey.charms.items = items; });
+    await change(s => setDeskItems(s.journey, items));
+    refreshEnergy();
     return state.journey;
   });
   refreshEnergy();
@@ -345,7 +346,7 @@ function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
   dialog.showModal();
 }
 function showEnergy() {
-  modal(energyInfo);
+  modal(energyInfo(state.journey));
   refreshEnergy();
 }
 function begin(style, mode = 'add') {
@@ -579,6 +580,28 @@ async function act(action, button) {
     confirmAction = null;
     dialog.close();
     await fn?.();
+    return;
+  }
+  if (key === 'upgrade-lightning') {
+    const desk = main.querySelector('collector-desk');
+    const j = state.journey;
+    const level = j.lightning?.level;
+    const cost = upgradeCosts[level];
+    if (!desk?.shop.open || !cost) return;
+    const enough = j.points >= cost;
+    const upgrade = {...offer('lightning'), kind:'upgrade', cost};
+    modal(rewardPreview(upgrade, j), async () => {
+      if (!enough) {
+        desk.shop.close();
+        return act('jobs');
+      }
+      if (!await change(s => upgradeLightning(s.journey, level)))
+        return notify('Check your points and upgrade level.');
+      cue('badge');
+      updateDeskInventory(state);
+      refreshEnergy();
+      desk.openShop('props');
+    }, enough ? 'Upgrade for ★ ' + cost : 'Earn points in Jobs');
     return;
   }
   if (key === 'shop-offer') {

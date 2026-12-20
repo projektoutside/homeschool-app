@@ -71,11 +71,33 @@ for (const engine of [chromium,webkit]) {
       assert.equal(savedJourney.points,wallet);
       assert.equal(savedJourney.charms.items[id].hidden, false, id+' should stay on the desk');
     }
+    const energy = () => p.locator('main [data-bolt-count]').innerText();
+    assert.equal(await energy(), '12/12');
+    await desk('luck');
+    await act('upgrade-lightning');
+    await tap('#dialog [value=close]');
+    assert.equal((await state()).journey.points, wallet);
+    for (const [level, price] of [200, 300, 500].entries()) {
+      await act('upgrade-lightning');
+      assert.equal(await p.locator('#dialog [data-act=confirm]').innerText(), 'Upgrade for ★ ' + price);
+      await act('confirm');
+      wallet -= price;
+      assert.equal((await state()).journey.points, wallet);
+      assert.equal(await p.locator('.bolt-upgrades div b').innerText(), (14 - level) + ' min / bolt');
+    }
+    assert.equal(await p.locator('[data-act=upgrade-lightning]').count(), 0);
+    await desk('close');
     await act('play');
     await p.locator('#shell[data-page=jobs]').waitFor();
+    assert.equal(await energy(), '12/12');
+    await act('energy');
+    assert.equal(await p.locator('.energy-cells [data-filled]').count(), 12);
+    assert.match(await p.locator('.energy-info').innerText(), /every 12 minutes/);
+    await tap('#dialog [value=close]');
     await p.reload();
     await home();
     const j = (await state()).journey;
+    assert.equal(j.lightning.level, 3);
     assert.equal(Object.keys(j.charms.items).length,ornaments.length);
     for (const {id} of ornaments) assert.ok(await p.locator('[data-piece="'+id+'"]').isVisible(), id);
     const score = deskLuck(j.charms);
@@ -149,6 +171,6 @@ for (const engine of [chromium,webkit]) {
     await act('binder-tab/packs');
     assert.match(await p.locator('.pack-stream').innerText(), /Obsidian Flames/);
     assert.deepEqual(issues,[]);
-    console.log(engine.name(),'all purchasable props, cancel, hide, save, odds, ball, pack and balance passed');
+    console.log(engine.name(),'all purchasable props, energy upgrades, cancel, hide, save, odds, ball, pack and balance passed');
   } finally { await browser.close(); }
 }

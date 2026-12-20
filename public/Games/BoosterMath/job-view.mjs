@@ -1,7 +1,7 @@
 import { modes, boosterTier, productFor, rules } from './catalog.mjs';
 import { grades, difficulties, skills, jobNames, matchingJobs, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { packLabel, productArt } from './products.mjs';
-import { energyStatus, maxEnergy } from './energy.mjs';
+import { energyStatus, energyRules } from './energy.mjs';
 import { navArt } from './desk-art.mjs';
 
 const booster = productFor('booster');
@@ -100,7 +100,7 @@ export function jobBoard(s, u) {
     : s.session || s.journey.run ? 'Finish your round' : '';
   return `<header class="jobs-head">
     ${navArt('jobs')}<div><h1>Job Board</h1><p>Pick a job. Earn a pack!</p></div>
-    <button type="button" data-act="energy" aria-label="Energy">⚡ <span data-bolt-count>${energyStatus(s.journey).bolts}/${maxEnergy}</span></button>
+    <button type="button" data-act="energy" aria-label="Energy">⚡ <span data-bolt-count>${energyStatus(s.journey).bolts}/${energyRules(s.journey).capacity}</span></button>
     <button type="button" class="job-filter-toggle" data-act="job-filters" aria-label="Filters" aria-expanded="${!!u.jobFiltersOpen}">${filterIcon}<span>Filters</span></button>
   </header>
   ${u.jobFiltersOpen || summary ? `<section class="job-tools" aria-label="Job filters">

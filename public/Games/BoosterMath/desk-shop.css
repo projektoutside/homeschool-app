@@ -166,6 +166,74 @@ dialog[data-window="shop"] {
   box-shadow: inset 0 2px #ffffff35, 0 4px 0 #070711, 0 5px 8px #05051099;
 }
 .shop-grid .shop-tile:is(:focus-visible,:hover) { border-color: #fff; }
+.bolt-shelf {
+  grid-column: 1 / -1;
+  border-radius: 18px;
+  border: 1.5px solid #ffc858;
+  background:
+    radial-gradient(ellipse 44% 90% at 20% 40%, #1686cb78, transparent),
+    linear-gradient(125deg, #162451, #161933 62%, #452b22);
+  box-shadow: inset 0 1px 9px #ffda6a30, 0 3px 0 #070711;
+  color: #fff;
+}
+.bolt-shelf .bolt-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  align-items: center;
+  padding: 6px;
+  text-align: left;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+.bolt-item .charm-art {
+  height: clamp(82px, 14dvh, 112px);
+  filter: drop-shadow(0 3px 6px #ff980055);
+}
+[data-piece=lightning] .charm-art { filter: drop-shadow(0 0 5px #ffb42b99); }
+.bolt-item > span {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  font: 600 clamp(15px, 4.6vw, 19px)/1.15 var(--display);
+  color: #97eaff;
+}
+.bolt-item b { font-size: 1.23em; color: #fff; }
+.bolt-item small {
+  font-size: .94em;
+  background: #100f26;
+  padding: 4px 10px;
+  color: #ffdf71;
+  border-radius: 10px;
+}
+.bolt-upgrades {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 6px;
+  padding: 9px 6px;
+  flex-wrap: wrap;
+  background: #060919ad;
+  border-top: 1px solid #766442;
+  border-radius: 0 0 18px 18px;
+  font: 600 16px/1.2 var(--display);
+}
+.bolt-upgrades b { display: block; }
+.bolt-upgrades small { color: #bcecff; font-size: 14px; }
+.bolt-steps { display: inline-flex; gap: 3px; margin-right: 5px; }
+.bolt-steps i { background: #414668; width: 12px; height: 8px; border-radius: 3px; }
+.bolt-steps .lit { background: #ffdc59; box-shadow: 0 0 6px #ffad30; }
+.bolt-upgrades button {
+  padding: 8px 10px;
+  font-size: 16px;
+  background: linear-gradient(#ffec96, #ffaf31);
+  color: #291507;
+  border-color: #ffdb63;
+  text-shadow: none;
+}
+.bolt-max { color: #ffdf71; }
 .shop-tile[aria-pressed="true"]::after {
   content: '✓';
   position: absolute;

@@ -127,7 +127,7 @@ function piece(item) {
   const label = ball ? style.name : name;
   const group = ball ? 'counter' : menus.has(id) ? 'shortcut' : 'prop';
   const command = group === 'prop' ? '' : `data-act="${ball ? 'summon/' + style.id : action}"`;
-  const art = item.luck && !item.classic ? '<span class="prop-fx">' + propArt(item,'room') + '</span>' : ball
+  const art = group === 'prop' && !item.classic ? '<span class="prop-fx">' + propArt(item,'room') + '</span>' : ball
     ? `<span class="ball-count">${counterBall(id)}<b aria-hidden="true"></b></span>`
     : pieceArt(item, 'desk');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
@@ -202,7 +202,7 @@ export function deskHome(s) {
       <button class="luck-readout" type="button" data-desk="luck"></button>
       <div class="luck-preview" role="status" hidden></div>
       ${s.journey.equipped.decor?jar():''}
-      ${furniture.filter(item => !item.luck || ownsProp(s.journey, item))
+      ${furniture.filter(item => !movable.has(item.id) || ownsProp(s.journey, item))
         .map(piece).join('')}
     </div>
     <div class="desk-edit-bar" hidden>
@@ -361,7 +361,7 @@ class CollectorDesk extends HTMLElement {
     shop.innerHTML = shopView(page, this.layout, shop.dataset.set, this.pendingUrl || savedUrl, this.journey);
     if (!shop.open) shop.showModal();
     shop.scrollTop = 0;
-    shop.querySelector('.shop-tile').focus({ preventScroll: true });
+    shop.querySelector('.shop-grid button').focus({ preventScroll: true });
   }
   previewChoice({propChoice, paperChoice, ballChoice}, purchased = false) {
     if (this.shop.open) this.shop.close();
@@ -424,7 +424,9 @@ class CollectorDesk extends HTMLElement {
     preview.hidden = !this.editing || !charms;
     if (!preview.hidden) {
       const detail = group.map(p => p.name).join(' + ') || 'Add lucky props in the shop';
-      const line = this.purchase && !this.hidden(this.purchase)
+      const line = this.selected === 'lightning'
+        ? this.hidden('lightning') ? 'Save to pause the energy boost' : 'Drag your Lightning Bolt, then tap Save'
+        : this.purchase && !this.hidden(this.purchase)
         ? names.get(this.purchase).name + ' is yours! Drag it, then tap Save.'
         : 'Preview · ' + detail + (bonus ? ' · Mix +' + bonus + '%' : '');
       if (preview.textContent !== line) preview.textContent = line;

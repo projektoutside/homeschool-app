@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { energyStatus, OutOfEnergy, refillMs } from '../public/Games/BoosterMath/energy.mjs';
+import {
+  energyRules, energyStatus, OutOfEnergy, refillMs, setDeskItems, spendBolt, upgradeLightning,
+} from '../public/Games/BoosterMath/energy.mjs';
+import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
+import { deskLuck } from '../public/Games/BoosterMath/luck.mjs';
 import { fresh, migrate, start, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { freeze, startRun, unfreeze } from '../public/Games/BoosterMath/sprint.mjs';
 
@@ -62,4 +66,107 @@ test('invalid balances are rejected and a clock change cannot strand a player', 
   assert.equal(valid(s), false);
   s.journey.energy.since = Date.now() + 12 * refillMs;
   assert.ok(migrate(s).journey.energy.since <= Date.now());
+});
+
+const minute = 60000;
+const place = (j, hidden, now) =>
+  setDeskItems(j, {...j.charms.items, lightning:{hidden}}, now);
+
+test('Lightning Bolt charges once on first saved placement, with no effect on Luck', () => {
+  const s = fresh();
+  const j = s.journey;
+  const now = 20 * minute;
+  j.points = 999;
+  assert.equal(buyReward(s, 'lightning'), false);
+  assert.equal(upgradeLightning(j, 0, now), false);
+  assert.equal(j.points, 999);
+  j.points = j.lifetimePoints = 3000;
+  spendBolt(j, now);
+  const luck = deskLuck(j.charms);
+  assert.ok(buyReward(s, 'lightning'));
+  assert.equal(buyReward(s, 'lightning'), false);
+  assert.equal(j.points, 2000);
+  assert.equal(energyRules(j).capacity, 10);
+  assert.equal(energyStatus(j, now).bolts, 9);
+  assert.ok(valid(s));
+  place(j, false, now);
+  assert.deepEqual(deskLuck(j.charms), luck);
+  assert.deepEqual(energyStatus(j, now), {bolts:12, wait:0});
+  spendBolt(j, now);
+  assert.ok(valid(s));
+  place(j, true, now);
+  assert.deepEqual(energyStatus(j, now), {bolts:10, wait:0});
+  const saved = migrate(structuredClone(s));
+  place(saved.journey, false, now);
+  assert.equal(energyStatus(saved.journey, now).bolts, 11);
+  for (let i = 0; i < 11; i++) spendBolt(saved.journey, now);
+  place(saved.journey, true, now);
+  place(saved.journey, false, now);
+  assert.throws(() => spendBolt(saved.journey, now), OutOfEnergy);
+  assert.ok(valid(saved));
+});
+
+test('three upgrades charge exactly the advertised prices and reject stale confirmations', () => {
+  const s = fresh();
+  const j = s.journey;
+  const now = 30 * minute;
+  j.points = j.lifetimePoints = 2000;
+  buyReward(s, 'lightning');
+  place(j, false, now);
+  spendBolt(j, now);
+  assert.equal(energyStatus(j, now).wait, 15 * minute);
+  for (const [level, price] of [200, 300, 500].entries()) {
+    const balance = j.points;
+    j.points = price - 1;
+    assert.equal(upgradeLightning(j, level, now), false);
+    assert.equal(j.points, price - 1);
+    j.points = balance;
+    assert.equal(upgradeLightning(j, level, now), true);
+    assert.equal(upgradeLightning(j, level, now), false);
+    assert.equal(j.points, balance - price);
+    const interval = (14 - level) * minute;
+    assert.deepEqual(energyStatus(j, now), {bolts:11, wait:interval});
+    assert.equal(energyStatus(j, now + interval - 1).bolts, 11);
+    assert.equal(energyStatus(j, now + interval).bolts, 12);
+    assert.ok(valid(s));
+  }
+  assert.equal(j.points, 0);
+  assert.equal(j.lifetimePoints, 2000);
+  j.points = 2000;
+  assert.equal(upgradeLightning(j, 3, now), false);
+  assert.equal(j.points, 2000);
+  assert.equal(energyRules(migrate(structuredClone(s)).journey).interval, 12 * minute);
+  for (const level of [-1, 1.5, 4, '2']) {
+    j.lightning.level = level;
+    assert.equal(valid(s), false);
+  }
+  j.lightning = {level:1, stored:1};
+  assert.equal(valid(s), false);
+  delete j.lightning;
+  assert.equal(valid(s), false);
+});
+
+test('rate changes preserve partial refills and never backdate faster earnings', () => {
+  const s = fresh();
+  const j = s.journey;
+  const now = 60 * minute;
+  j.points = j.lifetimePoints = 2000;
+  buyReward(s, 'lightning');
+  place(j, false, now);
+  for (let i = 0; i < 12; i++) spendBolt(j, now);
+  const later = now + 7.5 * refillMs;
+  assert.equal(energyStatus(j, later).bolts, 7);
+  upgradeLightning(j, 0, later);
+  assert.deepEqual(energyStatus(j, later), {bolts:7, wait:7 * minute});
+  place(j, true, later);
+  upgradeLightning(j, 1, later);
+  assert.deepEqual(energyStatus(j, later), {bolts:7, wait:7.5 * minute});
+  place(j, false, later);
+  upgradeLightning(j, 2, later);
+  const moved = {...j.charms.items, lightning:{x:0.3, size:1.2}};
+  setDeskItems(j, moved, later + minute);
+  assert.deepEqual(energyStatus(j, later + minute), {bolts:7, wait:5 * minute});
+  assert.deepEqual(energyStatus(j, later + 6 * minute), {bolts:8, wait:12 * minute});
+  assert.deepEqual(energyStatus(j, later + 54 * minute), {bolts:12, wait:0});
+  assert.ok(valid(s));
 });

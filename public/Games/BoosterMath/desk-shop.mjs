@@ -1,11 +1,11 @@
-import { furniture, ornaments, sprite, walls } from './desk-art.mjs';
+import { furniture, lightning, ornaments, sprite, walls } from './desk-art.mjs';
 import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { productArt } from './products.mjs';
 import { luckyProps, deskLuck, ownsProp, offer, packChances } from './luck.mjs';
 import { propArt } from './prop-art.mjs';
 import { ballInventory } from './ball-cooldowns.mjs';
 import { cashText } from './card-market.mjs';
-import { maxEnergy, refillMs } from './energy.mjs';
+import { energyRules, extraBolts, lightningMinutes, maxEnergy, upgradeCosts } from './energy.mjs';
 
 const bolt = `<svg class="energy-bolt" viewBox="0 0 34 40" aria-hidden="true">
   <path d="M17 3 4 23h11l-4 15 20-24H20l7-11Z" fill="#ea7810" stroke="#ff990f" stroke-width="3" stroke-linejoin="round"/>
@@ -19,14 +19,19 @@ export const energyMeter = `<button type="button" class="desk-energy" data-act="
   ${bolt}<b data-bolt-count></b><span data-refill></span>
 </button>`;
 
-export const energyInfo = `<section class="energy-info">
+export function energyInfo(journey) {
+  const {capacity, interval, active} = energyRules(journey);
+  return `<section class="energy-info">
   <h2>Energy</h2>
   <div>${bolt}<b data-bolt-count></b></div>
-  <div class="energy-cells" aria-hidden="true">${'<i></i>'.repeat(maxEnergy)}</div>
+  <div class="energy-cells" aria-hidden="true">${'<i></i>'.repeat(capacity)}</div>
   <strong data-refill></strong>
-  <p>Starting a level or trying again costs 1 bolt. Resuming is free.</p>
-  <p>You get 1 bolt back every ${refillMs / 60000} minutes, even when the game is closed.</p>
+  <p>Starting a job or trying again costs 1 bolt. Resuming is free.</p>
+  <p>You get 1 bolt back every ${interval / 60000} minutes, even when the game is closed.</p>
+  ${active ? `<strong>Lightning Bolt · +${extraBolts} max energy</strong>` :
+    journey.lightning ? '<p>Place your Lightning Bolt on the desk to turn it on.</p>' : ''}
 </section>`;
+}
 
 export function ballArt(id) {
   const style = ballStyles.find(b => b.id === id);
@@ -63,15 +68,42 @@ function categories(setId) {
   const paper = '<span class="shop-landscape"><i></i></span>';
   const balls = `<span class="shop-balls">${ballArt('blue')}${ballArt('yellow')}${ballArt('red')}</span>`;
   return [
-    tile('Props', 'data-shop="props"', props, '#55edc4','Boost your Luck'),
+    tile('Props', 'data-shop="props"', props, '#55edc4','Luck &amp; energy'),
     tile('Wallpaper', 'data-shop="wallpaper"', paper, '#cb9eff','Free room styles'),
     tile('Poke Balls', 'data-shop="balls"', balls, '#ff8985','Summon a pack'),
     tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Cash + points'),
   ].join('');
 }
 
+function lightningShelf(j, items) {
+  const owned = !!j.lightning;
+  const level = j.lightning?.level ?? 0;
+  const price = upgradeCosts[level];
+  const action = owned ? 'data-prop-choice="lightning"' : 'data-act="shop-offer/lightning"';
+  const note = owned ? items.lightning?.hidden ? 'Place on desk' : 'On desk · Edit' : points(lightning.cost) + ' points';
+  const steps = upgradeCosts.map((_, i) => `<i${i < level ? ' class="lit"' : ''}></i>`).join('');
+  return `<section class="bolt-shelf">
+    <button type="button" class="bolt-item" ${action}>
+      ${propArt(lightning, 'shop')}
+      <span><b>Lightning Bolt</b>
+        <span>+${extraBolts} max energy</span>
+        <small>${note} ›</small>
+      </span>
+    </button>
+    ${owned ? `<div class="bolt-upgrades">
+      <div><b>${lightningMinutes(level)} min / bolt</b>
+        <span class="bolt-steps" aria-hidden="true">${steps}</span>
+        <small>Level ${level}/${upgradeCosts.length}</small>
+      </div>
+      ${price ? `<button type="button" data-act="upgrade-lightning">Upgrade · ${points(price)}</button>` :
+        '<b class="bolt-max">Max level</b>'}
+    </div>` : ''}
+  </section>`;
+}
+
 function propShelf(j, items) {
   return ornaments.map(item => {
+    if (item === lightning) return lightningShelf(j, items);
     const {id, name, color, luck, cost} = item;
     const owned = ownsProp(j, item);
     const active = !items[id]?.hidden;
@@ -97,8 +129,16 @@ function ballShelf(j) {
 export function rewardPreview(item, j) {
   const {id, kind, name, cost} = item;
   const affordable = j.points >= cost;
-  const art = item.classic ? prop(id) : kind === 'prop' ? propArt(item,'preview') : ballArt(id);
-  const text = kind === 'prop' ? `+${item.luck}% Luck. Place it with other lucky props, then save your desk.` :
+  const art = item.classic ? prop(id) : kind === 'ball' ? ballArt(id) : propArt(item,'preview');
+  let text;
+  if (kind === 'upgrade') {
+    const level = j.lightning.level;
+    text = `<b>Level ${level + 1} · ${lightningMinutes(level)} → ${lightningMinutes(level + 1)} minutes</b><br>
+      Get each bolt 1 minute sooner while this prop is on your desk.`;
+  } else if (id === lightning.id) {
+    text = `Save it on your desk for +${extraBolts} max energy. The first time fills you up to ${maxEnergy + extraBolts}/${maxEnergy + extraBolts}!
+      Upgrade it ${upgradeCosts.length} times to refill every ${lightningMinutes(upgradeCosts.length)} minutes.`;
+  } else text = kind === 'prop' ? `+${item.luck}% Luck. Place it with other lucky props, then save your desk.` :
     `<span data-ball-wait="${id}"></span>`;
   const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
   return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${name}</h2><p>${text}</p>
@@ -112,7 +152,7 @@ export function shopView(page, layout, set, photo, j) {
   switch (page) {
     case 'props':
       title = 'Props';
-      hint = 'Save props on your desk for a chance at rarer packs. Your best 3 neighbors count.';
+      hint = 'Save props on your desk to power them up. Your best 3 lucky neighbors count.';
       tiles = propShelf(j, layout.items);
       extra = '<button type="button" data-desk="showcase">Card display</button>';
       break;

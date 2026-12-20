@@ -1,9 +1,32 @@
 // Small inline vector sculptures. Local paint IDs let each scene light its own copy.
 const star = 'M60 10 74 37 105 42 83 65 88 96 60 82 32 96 37 65 15 42 46 37Z';
+const bolt = 'M57 7H91L66 39H94L38 94 51 58H25Z';
+const sparks = 'M34 31 13 49 22 51 13 72 37 52M93 60 106 54 99 70 110 69 83 87';
 const pedestal = `<path fill="url(#rim)" d="M22 96h76v10c0 13-76 13-76 0Z"/>
   <ellipse cx="60" cy="96" rx="38" ry="9" fill="url(#base)" stroke="url(#gold)" stroke-width="2"/>
   <path d="M24 104q33 14 72 0" fill="none" stroke="@light" stroke-width="2"/>`;
 const figures = {
+  lightning: `<defs><radialGradient id="@aura">
+      <stop stop-color="#ffffac"/><stop offset=".55" stop-color="#ffab24" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#ff8400" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="60" cy="52" rx="59" ry="54" fill="url(#aura)"/>
+    <path d="${sparks}"
+      stroke="#22baff" stroke-width="5" fill="none" stroke-linejoin="round"/>
+    <path d="${sparks}"
+      stroke="#eaffff" stroke-width="2" fill="none"/>
+    ${pedestal}
+    <ellipse cx="60" cy="96" rx="28" ry="5" fill="#187be6" stroke="#75f7ff" stroke-width="2"/>
+    <ellipse cx="60" cy="95" rx="18" ry="3" fill="#fffed8"/>
+    <g stroke-linejoin="round">
+      <path d="${bolt}" transform="translate(3 4)" fill="#c95303" stroke="#7d3006" stroke-width="6"/>
+      <path d="${bolt}" fill="url(#gold)" stroke="#ffae14" stroke-width="5"/>
+      <path d="${bolt}" fill="@light" stroke="#fff7a3" stroke-width="2.6"/>
+    </g>
+    <path d="M57 7H91L67 16 25 58Z" fill="#fffde7"/>
+    <path d="M91 7 66 39 55 44 67 16Z M51 58 60 52 38 94Z" fill="#f18b08"/>
+    <path d="M25 58 55 44 94 39 60 52Z" fill="#ffffbf"/>
+    <path d="M94 39 38 94 60 52Z" fill="#ffad10"/>
+    <path d="M35 8 38 19 48 22 38 24 35 36 32 24 22 22 32 19Z M83 67 85 74 92 76 85 78 83 86 81 78 74 76 81 74Z" fill="white"/>`,
   star: `${pedestal}<path d="M60 71v27" stroke="url(#gold)" stroke-width="10"/>
     <path d="${star}" fill="url(#gold)" stroke="#b9530e" stroke-linejoin="round" stroke-width="7"/>
     <path d="${star}" fill="url(#shine)" stroke="#fff7a7" stroke-linejoin="round" stroke-width="4"/>
@@ -75,5 +98,5 @@ export function propArt({id, color}, scene) {
     <stop stop-color="#fff"/><stop offset=".34" stop-color="${color}"/><stop offset="1" stop-color="#232357"/>
     </radialGradient></defs>
     <ellipse cx="60" cy="109" rx="43" ry="8" fill="#0d072978"/>
-    ${figures[id].replaceAll('url(#', 'url(#'+prefix).replaceAll('@light',color)}</svg>`;
+    ${figures[id].replaceAll('url(#', 'url(#'+prefix).replace('@aura',prefix+'aura').replaceAll('@light',color)}</svg>`;
 }

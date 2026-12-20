@@ -176,6 +176,7 @@ export function buyReward(s, id, random = randomBelow, now = Date.now()) {
     if (ownsProp(j, item)) return false;
     const charms = j.charms ??= {seed:random(1000000000), items:{}};
     charms.items[id] = {hidden:true};
+    if (id === 'lightning') j.lightning = {level:0};
   } else if (item.kind === 'ball') {
     delete j.ballCooldowns[id];
   } else {
@@ -402,7 +403,7 @@ export function validJourney(j) {
   return !!(
     obj(j) &&
     j.version === 1 &&
-    validEnergy(j.energy) &&
+    validEnergy(j) &&
     Number.isSafeInteger(j.cashCents) && j.cashCents >= 0 &&
     [
       'points',

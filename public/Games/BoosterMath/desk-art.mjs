@@ -81,7 +81,12 @@ const classic = [
     path: '907,732 910,609 1032,607 1064,619 1061,757 1060,773 921,776 905,757' },
 ];
 
+export const lightning = {
+  id:'lightning', name:'Lightning Bolt', cost:1000, color:'#ffdb39', rect:[722,613,164,164],
+};
+
 export const ornaments = [
+  lightning,
   ...luckyProps,
   ...classic.map((item, i) => ({ ...item, classic: true, index: luckyProps.length + i })),
 ];

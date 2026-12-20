@@ -61,7 +61,7 @@ function mixBonus(seed, group) {
 export function deskLuck(charms) {
   const items = charms?.items ?? {};
   const x = p => items[p.id].x ?? (p.rect[0] + p.rect[2] / 2) / 1086;
-  const visible = ornaments.filter(p => items[p.id] && !items[p.id].hidden)
+  const visible = ornaments.filter(p => p.luck && items[p.id] && !items[p.id].hidden)
     .sort((a,b) => x(a) - x(b));
   let best = {total:0, bonus:0, group:[]};
   for (let i = 0; i < visible.length; i++) {
