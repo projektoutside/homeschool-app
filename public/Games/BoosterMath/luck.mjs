@@ -8,7 +8,6 @@ const retired = new Set(['lightning','star','sprout','robot','planet','ruby','ar
 export const ownsProp = (j, item) => !!j.charms?.items[item.id];
 export const propFor = id => ornaments.find(p => p.id === id);
 export const ballPrices = {red:120, blue:350, yellow:950, purple:2500};
-const packPoints = [400, 800, 1500, 3000, 6000];
 // US English single boosters, in cents. See docs/booster-math/README.md for the sources.
 export const packPriceDate = 'Dec 17, 2026';
 const packCash = {
@@ -26,15 +25,15 @@ export function offer(id) {
   if (ball) return {kind:'ball', name:ball.name, cost:ballPrices[id], id};
   const index = boosterTiers.findIndex(tier => tier.sets.includes(id));
   if (index >= 0 && Number.isSafeInteger(packCash[id]) && packCash[id] > 0)
-    return {kind:'pack', cost:packPoints[index], cashCents:packCash[id], id};
+    return {kind:'pack', cost:0, cashCents:packCash[id], id};
 }
 
 export function canBuy(j, item, now = Date.now()) {
+  if(item.kind==='pack')return Number.isSafeInteger(j.cashCents) && j.cashCents>=item.cashCents;
   return j.points >= item.cost &&
     (item.kind !== 'prop' || (!!j.charms && !ownsProp(j, item))) &&
     (item.kind !== 'power' || (!!j.charms?.items.figure && !j.lightning)) &&
-    (item.kind !== 'ball' || ballWait(j, item.id, now) > 0) &&
-    (item.kind !== 'pack' || (Number.isSafeInteger(j.cashCents) && j.cashCents >= item.cashCents));
+    (item.kind !== 'ball' || ballWait(j, item.id, now) > 0);
 }
 
 export function validCharms(charms) {

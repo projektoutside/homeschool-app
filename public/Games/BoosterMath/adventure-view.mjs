@@ -504,7 +504,7 @@ function store(s) {
       `<div class="wallet"><b>★ ${j.points.toLocaleString('en-US')} points</b>${button('Jobs', 'jobs')}</div>
     <div class="goods-grid"><article>
       <div class="goods-art">${productArt(productFor('booster'), boosterTiers[0].sets[0])}</div>
-      <h2>Card Packs</h2><small>Green cash + points</small>
+      <h2>Card Packs</h2><small>Green cash</small>
       ${button('See packs', 'products')}</article>${shop
       .map((item) => {
         const { id, slot, cost, detail } = item,

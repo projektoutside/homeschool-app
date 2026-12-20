@@ -168,7 +168,7 @@ function packGallery(s, dex = false) {
   const title = dex
     ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Pick a pack to see its cards.</p></div>
         ${btn('All cards ›', 'browse-pack/all')}</div>`
-    : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span>★ ${s.journey.points.toLocaleString('en-US')} points</span><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
+    : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
        <div class="pack-guide">${btn('Ball odds', 'pack-odds')}</div>`;
   const luck = deskLuck(s.journey.charms).total;
   const groups = boosterTiers.map(tier => {
@@ -187,7 +187,7 @@ function packGallery(s, dex = false) {
       }
       const item = offer(id);
       return btn(art + packPrice(item), 'preview-booster/' + id, 'pack-option',
-        `aria-label="${name} · ${tier.name} · ${cashText(item.cashCents)} cash plus ${item.cost} points" aria-pressed="${s.selected === id}"`);
+        `aria-label="${name} · ${tier.name} · ${cashText(item.cashCents)} cash" aria-pressed="${s.selected === id}"`);
     });
     return `<section style="--accent:${tier.color}">
       <h2>${tier.name}${odds ? '<small>' + odds + '</small>' : ''}</h2>
@@ -196,22 +196,19 @@ function packGallery(s, dex = false) {
   return title + `<div class="pack-gallery">${groups.join('')}</div>`;
 }
 export function packPrice(item) {
-  return `<span class="pack-price"><span class="pack-cash">${cashText(item.cashCents)}</span><span>+ ★ ${item.cost.toLocaleString('en-US')}</span></span>`;
+  return `<span class="pack-price"><span class="pack-cash">${cashText(item.cashCents)}</span></span>`;
 }
 
 export function packCheckout(item, j, hasCards) {
   const cash = j.cashCents - item.cashCents;
-  const points = j.points - item.cost;
   const tip = cash < 0
     ? hasCards ? 'Sell cards in Binder to earn green cash.' : 'Open a pack, then sell cards in Binder to earn cash.'
-    : points < 0 ? 'Play math or finish jobs for points.' : 'Only green cash and points are spent.';
+    : 'Pay with green cash from selling cards.';
   return inspectBooster(item.id) + `<div class="pack-checkout">
     <b>10 cards · Open now or later in Binder → Packs</b>
     <div class="pack-budget">
       <div class="pack-cash">Cash ${cashText(item.cashCents)}
         <small>${cashText(Math.abs(cash))} ${cash < 0 ? 'more needed' : 'left after'}</small></div>
-      <div>★ ${item.cost.toLocaleString('en-US')} points
-        <small>${Math.abs(points).toLocaleString('en-US')} ${points < 0 ? 'more needed' : 'left after'}</small></div>
     </div>
     <p>${tip}</p>
   </div>`;

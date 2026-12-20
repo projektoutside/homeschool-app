@@ -6,10 +6,33 @@ export function fraction(n, d) {
   return d === g ? String(n / g) : n / g + '/' + d / g;
 }
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-export function currentQuestion(round) {
-  return question(round.mode, round.depth, round.seed, round.warmup === true, round.job);
+// Preserve the winning index. Saved rounds replay the player's original button presses.
+export function placeValueChoices(options, answer, random) {
+  const tens=Math.floor(answer/10);
+  let alternatives;
+  if(tens>=3){
+    // Vary the correct answer's position in a window of nearby tens.
+    const below=random(Math.min(3,tens-1)+1);
+    alternatives=Array.from({length:4},(_,i)=>answer+10*(i-below)).filter(n=>n!==answer);
+    if(answer>=100 && random(2))alternatives[2]=answer+(answer>=200 && random(2)?-100:100);
+  }else{
+    // Two pairs avoid revealing the correct ones digit on smaller problems.
+    const step=tens && random(2)?-10:10;
+    const unit=answer%10;
+    const neighbor=answer+(unit===9 || (unit>0 && random(2))?-1:1);
+    alternatives=[answer+step,neighbor,neighbor+step];
+  }
+  for(let i=2;i>0;i--){
+    const j=random(i+1);
+    [alternatives[i],alternatives[j]]=[alternatives[j],alternatives[i]];
+  }
+  return options.map(n=>n===answer?answer:alternatives.pop());
 }
-export function question(mode, depth, seed, warmup = false, job) {
+
+export function currentQuestion(round) {
+  return question(round.mode, round.depth, round.seed, round.warmup === true, round.job, round.tried);
+}
+export function question(mode, depth, seed, warmup = false, job, tried) {
   if (!Object.hasOwn(modes, mode) || !levels[depth] || !Number.isInteger(seed))
     throw Error('Invalid lesson');
   let word = seed >>> 0;
@@ -168,6 +191,10 @@ export function question(mode, depth, seed, warmup = false, job) {
     const j = rand(0, i);
     [options[i], options[j]] = [options[j], options[i]];
   }
+  // A pre-update wrong answer must remain valid until this question advances.
+  const choicesToShow = den===1 && (value>=10 || /\d{2}/.test(expression))
+    ? placeValueChoices(options.map(Number),value,n=>rand(0,n-1)).map(String)
+    : options;
   return {
     id: [mode, depth, seed].join('-'),
     seed,
@@ -176,7 +203,7 @@ export function question(mode, depth, seed, warmup = false, job) {
     kind,
     expression,
     answer,
-    options,
+    options: Array.isArray(tried) && tried.some(v=>!choicesToShow.includes(v)) ? options : choicesToShow,
     hint,
     model,
     explanation: explanation ?? hint + ' ' + expression + ' = ' + answer + '.',

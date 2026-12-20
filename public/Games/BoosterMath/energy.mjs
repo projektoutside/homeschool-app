@@ -86,6 +86,20 @@ export function upgradeLightning(journey, expectedLevel, now = Date.now()) {
   return true;
 }
 
+export const refillPrices = Object.freeze({one:200, full:1000});
+
+export function buyEnergy(journey, kind, now = Date.now()) {
+  if (!Object.hasOwn(refillPrices, kind)) return false;
+  const cost = refillPrices[kind];
+  const {bolts, wait} = energyStatus(journey, now);
+  if (!wait || !Number.isSafeInteger(journey.points) || journey.points < cost) return false;
+  const {capacity, interval} = energyRules(journey);
+  journey.points -= cost;
+  if (kind === 'full' || bolts + 1 === capacity) delete journey.energy;
+  else journey.energy = {bolts:bolts + 1, since:now + wait - interval};
+  return true;
+}
+
 export class OutOfEnergy extends Error {}
 
 export function spendBolt(journey, now) {

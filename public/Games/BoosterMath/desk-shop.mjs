@@ -5,7 +5,7 @@ import { deskLuck, offer, ownsProp, packChances, propFor } from './luck.mjs';
 import { portrait } from './companion.mjs';
 import { ballInventory } from './ball-cooldowns.mjs';
 import { cashText } from './card-market.mjs';
-import { energyRules, extraBolts, lightningMinutes, maxEnergy, upgradeCosts } from './energy.mjs';
+import { refillPrices, energyRules, extraBolts, lightningMinutes, maxEnergy, upgradeCosts } from './energy.mjs';
 
 const bolt = `<svg class="energy-bolt" viewBox="0 0 34 40" aria-hidden="true">
   <path d="M17 3 4 23h11l-4 15 20-24H20l7-11Z" fill="#ea7810" stroke="#ff990f" stroke-width="3" stroke-linejoin="round"/>
@@ -26,6 +26,12 @@ export function energyInfo(journey) {
   <div>${bolt}<b data-bolt-count></b></div>
   <div class="energy-cells" aria-hidden="true">${'<i></i>'.repeat(capacity)}</div>
   <strong data-refill></strong>
+  <div class="energy-shop">
+    <b>${points(journey.points)} points</b>
+    <div>${Object.entries(refillPrices).map(([kind,cost])=>
+      `<button type="button" data-act="refill-energy/${kind}" data-refill-kind="${kind}" disabled>
+        ${kind==='one'?'+1 bolt':'Fill to '+capacity}<span>${points(cost)} points</span></button>`).join('')}</div>
+  </div>
   <p>Starting a job or trying again costs 1 bolt. Resuming is free.</p>
   <p>You get 1 bolt back every ${interval / 60000} minutes, even when the game is closed.</p>
   ${active ? `<strong>Pikachu · +${extraBolts} max energy</strong>` : ''}
@@ -65,7 +71,7 @@ function categories(setId) {
     tile('Props', 'data-shop="props"', props, '#55edc4','Luck &amp; energy'),
     tile('Wallpaper', 'data-shop="wallpaper"', paper, '#cb9eff','Free room styles'),
     tile('Poke Balls', 'data-shop="balls"', balls, '#ff8985','Summon a pack'),
-    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Cash + points'),
+    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Green cash'),
   ].join('');
 }
 

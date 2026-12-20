@@ -64,7 +64,7 @@ Tap the empty case to pick an owned card. Its name and the starting dollar value
 
 ## Poke Shop and desk Luck
 
-Spend points on balls, props and cosmetics. Each ten-card booster needs both points and green cash from selling cards. Blue collection value cannot be spent. **More prizes** opens the same pack offers.
+Spend points on balls, props, cosmetics and energy. Tap the bolt for one energy (200 points) or a full refill (1,000 points). Each ten-card booster costs only green cash from selling cards. Blue collection value cannot be spent. **More prizes** opens the same pack offers.
 
 The 16 English single booster prices in `luck.mjs` are a US market snapshot checked December 17, 2026. They use [TCG Prices](https://tcgprices.app/games/pokemon/booster-pack) for 15 sets and [PokeFocus](https://pokefocus.com/sealed/evolving-skies-booster-pack) for Evolving Skies. Update the amounts in cents and the display date together. These are game prices with no real-money checkout.
 

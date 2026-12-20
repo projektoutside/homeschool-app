@@ -191,6 +191,7 @@ for (const engine of [chromium,webkit]) {
     assert.equal(await p.locator('.pack-price').count(),16);
     for (const id of boosterSets) {
       const label = p.locator('[data-act="preview-booster/' + id + '"]');
+      assert.doesNotMatch(await label.getAttribute('aria-label'),/points/i);
       assert.equal(await label.locator('.pack-cash').innerText(), cashText(offer(id).cashCents));
     }
     await act('preview-booster/swsh7');
@@ -206,7 +207,7 @@ for (const engine of [chromium,webkit]) {
     assert.equal(after.journey.cashCents,0);
     assert.equal(after.owned['base1-4'].count,1);
     assert.equal(await p.locator('.pack-wallet .pack-cash').innerText(),'Cash $0.00');
-    assert.equal(after.journey.points,wallet-offer('yellow').cost-400);
+    assert.equal(after.journey.points,wallet-offer('yellow').cost);
     assert.deepEqual(after.summons[0],{pack:'sv03',product:'booster',left:1});
     assert.match(await p.locator('#dialog-body').innerText(), /later in Binder/);
     await tap('#dialog [value=close]');
@@ -222,6 +223,33 @@ for (const engine of [chromium,webkit]) {
     await act('my-binder');
     await act('binder-tab/packs');
     assert.match(await p.locator('.pack-stream').innerText(), /Obsidian Flames/);
+    await p.evaluate(async () => {
+      const {transaction} = await import('./store.mjs');
+      await transaction(s=>{
+        s.journey.points=1200;
+        s.journey.energy={bolts:2,since:Date.now()-60000};
+      });
+    });
+    await p.reload();
+    await home();
+    await act('energy');
+    await act('refill-energy/full');
+    await tap('#dialog [value=close]');
+    assert.equal((await state()).journey.points,1200);
+    await act('energy');
+    await act('refill-energy/one');
+    await act('confirm');
+    assert.equal(await p.locator('.desk-energy b').innerText(),'3/12');
+    assert.equal((await state()).journey.points,1000);
+    await act('energy');
+    await act('refill-energy/full');
+    await act('confirm');
+    assert.equal((await state()).journey.points,0);
+    await p.reload();
+    await home();
+    assert.equal(await p.locator('.desk-energy b').innerText(),'12/12');
+    await act('energy');
+    assert.equal(await p.locator('.energy-shop button:disabled').count(),2);
     assert.deepEqual(issues,[]);
     console.log(engine.name(),'all purchasable props, energy upgrades, cancel, hide, save, odds, ball, pack and balance passed');
   } finally { await browser.close(); }

@@ -17,7 +17,7 @@ import { binderPacks, productKey } from './products.mjs';
 import { buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
-import { energyRules, energyStatus, extraBolts, OutOfEnergy, upgradeCosts, upgradeLightning } from './energy.mjs';
+import { buyEnergy, refillPrices, energyRules, energyStatus, extraBolts, OutOfEnergy, upgradeCosts, upgradeLightning } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
 import { availablePrices, cashText, loadMarket, marketUpdates } from './card-market.mjs';
 import {
@@ -171,6 +171,9 @@ function refreshEnergy() {
     popup.querySelector('h2').textContent = bolts ? 'Energy' : 'Out of energy';
     popup.querySelector('[data-bolt-count]').textContent = count;
     popup.querySelector('[data-refill]').textContent = wait ? 'Next bolt in ' + time : 'Energy full!';
+    popup.querySelector('.energy-shop b').textContent = '★ ' + state.journey.points.toLocaleString('en-US') + ' points';
+    for (const b of popup.querySelectorAll('[data-refill-kind]'))
+      b.disabled = !wait || state.journey.points < refillPrices[b.dataset.refillKind];
     popup.querySelectorAll('i').forEach((cell, i) => cell.toggleAttribute('data-filled', i < bolts));
   }
   if (wait) refillTimer = setTimeout(refreshEnergy, wait % 1000 || 1000);
@@ -597,6 +600,27 @@ async function act(action, button) {
     confirmAction = null;
     dialog.close();
     await fn?.();
+    return;
+  }
+  if (key === 'refill-energy') {
+    if (!dialog.open || !dialog.querySelector('.energy-info') || !Object.hasOwn(refillPrices,arg)) return;
+    const j = state.journey, cost = refillPrices[arg];
+    const {bolts, wait} = energyStatus(j);
+    if (!wait || j.points < cost) return refreshEnergy();
+    const max = energyRules(j).capacity;
+    const target = arg === 'one' ? bolts + 1 : max;
+    const cheaper = arg === 'full' && (max-bolts)*refillPrices.one < cost;
+    modal(`<section class="energy-confirm"><h2>${arg==='one'?'Buy 1 bolt?':'Fill energy?'}</h2>
+      <div>${bolts} → ${target}/${max}</div>
+      <p>You will have ${(j.points-cost).toLocaleString('en-US')} points left.</p>
+      ${cheaper?'<p>Buying one bolt at a time costs less right now.</p>':''}</section>`,
+      async () => {
+        const bought = await change(s=>buyEnergy(s.journey,arg));
+        if (bought) cue('badge');
+        if (u.page==='home') updateDeskInventory(state);
+        refreshEnergy();
+        notify(bought ? (arg==='one'?'+1 energy!':'Energy full!') : 'No points spent. Check your energy.');
+      }, 'Spend ' + cost.toLocaleString('en-US') + ' points', 'Cancel');
     return;
   }
   if (key === 'upgrade-lightning') {

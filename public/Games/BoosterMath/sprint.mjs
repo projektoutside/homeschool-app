@@ -1,6 +1,6 @@
 import { pace, combos, difficulties, operators, gymStage, gymOpen } from './run-rules.mjs';
 import { modes } from './catalog.mjs';
-import { newSeed } from './math.mjs';
+import { newSeed, placeValueChoices } from './math.mjs';
 import { spendBolt } from './energy.mjs';
 
 // Previously saved gym attempts use the practice style. Replay their exact
@@ -162,7 +162,7 @@ function question(r, score) {
     b,
     expression,
     answer,
-    choices,
+    choices: Math.max(a,b,answer)>=10 ? placeValueChoices(choices,answer,random) : choices,
     double: (i + 1) % pace.doubleEvery === 0,
   };
 }
