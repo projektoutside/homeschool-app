@@ -213,6 +213,31 @@ export function configure(value, page) {
   if (changed) applyMix();
 }
 
+// A short electric rise and a single low thunderclap, routed through the normal effects mix.
+let discharge;
+export function electricSound(impact) {
+  if (!context || quiet() || !settings.sound || !host.sound || screen !== 'home') return;
+  if (!discharge) {
+    const hz=22050;
+    discharge=context.createBuffer(1,Math.ceil((impact+1.6)*hz),hz);
+    const data=discharge.getChannelData(0);
+    let rumble=0;
+    for(let i=0;i<data.length;i++) {
+      const t=i/hz, age=t-impact, noise=Math.random()*2-1;
+      rumble=.91*rumble+.09*noise;
+      if (age<0) {
+        const swell=(t/impact)**2;
+        data[i]=swell*(.09*Math.sin(6.283*(120*t+53*t*t))+.19*noise*Math.sin(t*57)**12);
+      } else {
+        const bass=Math.sin(6.283*(45*age+4*(1-Math.exp(-age*12))));
+        data[i]=.42*noise*Math.exp(-age*18)+(.43*bass+rumble)*Math.exp(-age*3.9);
+      }
+    }
+  }
+  const voice=play(discharge,effectsBus,.75,{});
+  return () => stop(voice);
+}
+
 export function stopSummonAudio() {
   // Skip also cancels a cue that is still downloading or decoding.
   summonGeneration++;

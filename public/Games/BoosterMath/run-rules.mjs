@@ -157,7 +157,6 @@ export const shop = [
   ['frost', 'Ice crystal', 'sleeve', 1300, 'An icy card back'],
   ['halo', 'Star halo', 'trim', 2400, 'A gold ring for your ball'],
   ['aurora', 'Northern lights', 'display', 3250, 'A shimmering card display'],
-  ['light', 'Firefly jar', 'decor', 3900, 'A glowing desk companion'],
   ['coral', 'Coral sunset', 'wall', 6000, 'A warm sunset in your room'],
   ['nova', 'Nova prism', 'sleeve', 10500, 'Prismatic card back'],
   ['royal', 'Royal crown', 'trim', 22500, 'A jeweled ball accessory'],

@@ -6,8 +6,8 @@ export const upgradeCosts = [200, 300, 500];
 export const lightningMinutes = level => refillMs / minute - level;
 
 export function energyRules(journey) {
-  const prop = journey.charms?.items?.lightning;
-  const active = !!prop && !prop.hidden;
+  // Only an old, hidden standalone bolt is inactive, until its first migration.
+  const active = !!journey.lightning && !journey.charms?.items?.lightning?.hidden;
   return {
     active,
     capacity: active ? maxEnergy + extraBolts : maxEnergy,
@@ -17,15 +17,18 @@ export function energyRules(journey) {
 
 export function validEnergy(journey) {
   const {energy, lightning} = journey;
-  const prop = journey.charms?.items?.lightning;
-  if (prop) {
+  const items = journey.charms?.items;
+  if (items?.lightning && !lightning) return false;
+  if (lightning !== undefined) {
+    const prop = items?.lightning ?? items?.figure;
+    if (!prop) return false;
     if (!Number.isInteger(lightning?.level) || lightning.level < 0 || lightning.level > upgradeCosts.length)
       return false;
     const {stored} = lightning;
-    if (!prop.hidden && stored !== 0) return false;
+    if (!items.lightning?.hidden && stored !== 0) return false;
     if (stored !== undefined && (!Number.isInteger(stored) || stored < 0 || stored > extraBolts))
       return false;
-  } else if (lightning !== undefined) return false;
+  }
   return energy === undefined || (
     Number.isInteger(energy?.bolts) && energy.bolts >= 0 && energy.bolts < energyRules(journey).capacity &&
     Number.isSafeInteger(energy.since) && energy.since >= 0
@@ -42,22 +45,17 @@ export function energyStatus(journey, now = Date.now()) {
   return { bolts, wait: bolts === capacity ? 0 : interval - elapsed % interval };
 }
 
-// Settle time away at the old rate. Carry only the fraction of the current refill
-// across a rate change, so repeatedly putting the bolt away cannot speed it up.
+// Settle elapsed time at the old speed and keep fractional progress on the next bolt.
 function changePower(journey, now, edit) {
   const before = energyRules(journey);
   const {bolts, wait} = energyStatus(journey, now);
   edit();
   const after = energyRules(journey);
   if (before.active === after.active && before.interval === after.interval) return;
-
-  const boost = journey.lightning;
   let balance = bolts;
-  if (!after.active) {
-    boost.stored = Math.max(0, bolts - maxEnergy);
-    balance -= boost.stored;
-  } else if (!before.active) {
-    // First placement fills the meter. Later placements return only unused extra bolts.
+  if (!before.active) {
+    // A first unlock fills the meter. A retired bolt returns only its unspent reserve.
+    const boost = journey.lightning;
     balance = boost.stored === undefined ? after.capacity : bolts + boost.stored;
     boost.stored = 0;
   }
@@ -68,13 +66,18 @@ function changePower(journey, now, edit) {
   }
 }
 
-export function setDeskItems(journey, items, now = Date.now()) {
-  changePower(journey, now, () => { journey.charms.items = items; });
+export function restoreLightning(journey, now = Date.now()) {
+  if (journey.charms.items.lightning)
+    changePower(journey, now, () => { delete journey.charms.items.lightning; });
+}
+
+export function unlockLightning(journey, now) {
+  changePower(journey, now, () => { journey.lightning = {level:0}; });
 }
 
 export function upgradeLightning(journey, expectedLevel, now = Date.now()) {
   const cost = upgradeCosts[expectedLevel];
-  if (!journey.charms?.items.lightning || journey.lightning?.level !== expectedLevel ||
+  if (!journey.lightning || journey.lightning.level !== expectedLevel ||
       !cost || journey.points < cost) return false;
   changePower(journey, now, () => {
     journey.points -= cost;

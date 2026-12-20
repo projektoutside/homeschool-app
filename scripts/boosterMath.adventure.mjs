@@ -476,10 +476,11 @@ for (const engine of [chromium, webkit, firefox]) {
       assert.equal(await visible('buy/pack').count(), 0);
       assert.equal(await visible('buy/pilot').count(), 0);
       assert.equal(await visible('wear/champion').count(), 0);
-      for (const id of ['royal', 'light', 'cove', 'aurora', 'comet'])
+      assert.equal(await visible('buy/light').count(), 0);
+      for (const id of ['royal', 'cove', 'aurora', 'comet'])
         await tap('buy/' + id);
       await tap('home');
-      await p.waitForSelector('.desk-plane .firefly-jar');
+      await p.waitForSelector('.desk-plane desk-companion[live]');
       await p.reload();
       await page('home');
       await tap('play');

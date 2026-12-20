@@ -1,102 +1,184 @@
-// Small inline vector sculptures. Local paint IDs let each scene light its own copy.
-const star = 'M60 10 74 37 105 42 83 65 88 96 60 82 32 96 37 65 15 42 46 37Z';
-const bolt = 'M57 7H91L66 39H94L38 94 51 58H25Z';
-const sparks = 'M34 31 13 49 22 51 13 72 37 52M93 60 106 54 99 70 110 69 83 87';
-const pedestal = `<path fill="url(#rim)" d="M22 96h76v10c0 13-76 13-76 0Z"/>
-  <ellipse cx="60" cy="96" rx="38" ry="9" fill="url(#base)" stroke="url(#gold)" stroke-width="2"/>
-  <path d="M24 104q33 14 72 0" fill="none" stroke="@light" stroke-width="2"/>`;
-const figures = {
-  lightning: `<defs><radialGradient id="@aura">
-      <stop stop-color="#ffffac"/><stop offset=".55" stop-color="#ffab24" stop-opacity=".6"/>
-      <stop offset="1" stop-color="#ff8400" stop-opacity="0"/></radialGradient></defs>
-    <ellipse cx="60" cy="52" rx="59" ry="54" fill="url(#aura)"/>
-    <path d="${sparks}"
-      stroke="#22baff" stroke-width="5" fill="none" stroke-linejoin="round"/>
-    <path d="${sparks}"
-      stroke="#eaffff" stroke-width="2" fill="none"/>
-    ${pedestal}
-    <ellipse cx="60" cy="96" rx="28" ry="5" fill="#187be6" stroke="#75f7ff" stroke-width="2"/>
-    <ellipse cx="60" cy="95" rx="18" ry="3" fill="#fffed8"/>
-    <g stroke-linejoin="round">
-      <path d="${bolt}" transform="translate(3 4)" fill="#c95303" stroke="#7d3006" stroke-width="6"/>
-      <path d="${bolt}" fill="url(#gold)" stroke="#ffae14" stroke-width="5"/>
-      <path d="${bolt}" fill="@light" stroke="#fff7a3" stroke-width="2.6"/>
-    </g>
-    <path d="M57 7H91L67 16 25 58Z" fill="#fffde7"/>
-    <path d="M91 7 66 39 55 44 67 16Z M51 58 60 52 38 94Z" fill="#f18b08"/>
-    <path d="M25 58 55 44 94 39 60 52Z" fill="#ffffbf"/>
-    <path d="M94 39 38 94 60 52Z" fill="#ffad10"/>
-    <path d="M35 8 38 19 48 22 38 24 35 36 32 24 22 22 32 19Z M83 67 85 74 92 76 85 78 83 86 81 78 74 76 81 74Z" fill="white"/>`,
-  star: `${pedestal}<path d="M60 71v27" stroke="url(#gold)" stroke-width="10"/>
-    <path d="${star}" fill="url(#gold)" stroke="#b9530e" stroke-linejoin="round" stroke-width="7"/>
-    <path d="${star}" fill="url(#shine)" stroke="#fff7a7" stroke-linejoin="round" stroke-width="4"/>
-    <path d="M21 44 60 55 60 14 47 39Z M60 55 85 90 80 64 99 45Z" fill="white" opacity=".45"/>
-    <circle cx="60" cy="54" r="8" fill="#fffde7"/>`,
-  sprout: `<path d="M61 81Q63 53 72 29" fill="none" stroke="url(#gold)" stroke-width="7"/>
-    <path fill="url(#shine)" stroke="#086e63" stroke-width="2" d="M61 62Q11 69 10 25Q62 22 61 62M65 51Q57 7 104 6Q112 48 65 51M61 73Q76 38 109 53Q100 80 61 73"/>
-    <path d="M22 34 59 60M68 44 94 15M68 70 97 57" stroke="#d4ff9a" stroke-width="3"/>
-    <path d="M23 74H97L87 105Q60 121 33 105Z" fill="url(#rim)" stroke="#ffc677" stroke-width="2"/>
-    <ellipse cx="60" cy="75" rx="37" ry="7" fill="#391b34" stroke="url(#gold)" stroke-width="5"/>
-    <path d="m60 85 9 10-9 10-9-10Z" fill="url(#shine)"/>`,
-  robot: `<path d="M60 28V13" stroke="#ffa747" stroke-width="4"/><circle cx="60" cy="10" r="6" fill="url(#gold)"/>
-    <rect x="33" y="59" width="54" height="42" rx="16" fill="url(#shine)" stroke="#0f4866" stroke-width="3"/>
-    <path d="M23 76 14 90M97 76 106 90" stroke="url(#gold)" stroke-linecap="round" stroke-width="15"/>
-    <rect x="16" y="21" width="88" height="51" rx="19" fill="url(#shine)" stroke="#d4fdff" stroke-width="2"/>
-    <rect x="23" y="31" width="74" height="33" rx="15" fill="url(#base)"/>
-    <path d="M39 45v7M81 45v7M55 53q5 7 10 0" fill="none" stroke-linecap="round" stroke="#74ffff" stroke-width="6"/>
-    <circle cx="60" cy="85" r="7" fill="url(#gold)"/>
-    <rect x="25" y="97" width="31" height="14" rx="7" fill="url(#rim)"/><rect x="64" y="97" width="31" height="14" rx="7" fill="url(#rim)"/>`,
-  planet: `${pedestal}<path d="M60 95V74" stroke="url(#gold)" stroke-width="8"/>
-    <g transform="rotate(-24 60 52)"><ellipse cx="60" cy="52" rx="59" ry="14" stroke="url(#gold)" fill="none" stroke-width="5"/>
-    <circle cx="60" cy="52" r="41" fill="url(#shine)" stroke="#ffc2ff" stroke-width="2"/>
-    <path d="M22 38Q54 57 99 39M32 79Q63 88 90 77" stroke="#fff7" stroke-width="7" fill="none"/>
-    <path d="M2 51c0 23 116 23 116 0" fill="none" stroke="url(#gold)" stroke-width="8"/></g>
-    <circle cx="98" cy="18" r="8" fill="url(#gold)"/>`,
-  ruby: `${pedestal}<path d="M56 93 21 49 37 22 67 9 98 39 93 70Z" fill="url(#shine)" stroke="#ff9e8a" stroke-width="3"/>
-    <path d="M56 93 44 40 67 9 75 46Z" fill="#ff154d"/><path d="M56 93 75 46 98 39Z" fill="#8b093c"/>
-    <path d="M21 49 37 22 67 9 44 40Z M75 46 67 9 98 39Z" fill="#ffb6be"/>
-    <path d="M21 49 44 40 75 46 98 39M56 91 44 40 65 12" fill="none" stroke="#fff7bd" stroke-width="2"/>
-    <path d="M44 18 47 37 62 40 47 43 44 60 41 43 24 40 41 37Z" fill="white"/>`,
-  arcade: `<path d="M23 10 91 7 104 15 100 103 83 114 18 108 14 69 26 59Z" fill="url(#rim)" stroke="#43cddd" stroke-width="2"/>
-    <path d="M18 9 88 13 85 31 16 26Z M14 69 85 73 84 86 15 81Z" fill="url(#shine)"/>
-    <path d="M22 29 81 33 79 66 25 62Z" fill="#0a1545" stroke="#da62e6" stroke-width="3"/>
-    <path d="m28 56 13-14 9 10 7-5 15 14Z" fill="#38ddee"/><circle cx="63" cy="42" r="6" fill="#ffb433"/>
-    <path d="M33 18 71 21M32 74v-9" stroke="#fffe9a" stroke-width="4"/><circle cx="32" cy="64" r="6" fill="#fe2066"/>
-    <path d="M57 76h4M70 77h4" stroke="#fa2163" stroke-linecap="round" stroke-width="6"/>
-    <rect x="40" y="90" width="20" height="10" rx="3" fill="url(#gold)"/>`,
-  moon: `${pedestal}<path d="M73 8C11 0 0 90 58 96Q97 98 106 60C63 89 30 29 73 8" fill="url(#shine)" stroke="#ecfaff" stroke-width="3"/>
-    <path d="${star}" transform="translate(55 14) scale(.44)" fill="url(#gold)" stroke="#fff8ab" stroke-width="4"/>
-    <path d="M33 43Q27 70 53 84" stroke="#ebffff" stroke-width="4" stroke-linecap="round" fill="none"/>`,
-  rocket: `<path d="M40 55Q6 69 16 110L47 85H73L104 110Q111 67 80 55" fill="url(#shine)" stroke="#802626" stroke-width="3"/>
-    <path d="M42 96H78L72 108H48Z" fill="url(#gold)"/>
-    <path d="M60 4Q21 39 39 95H81Q99 39 60 4" fill="url(#silver)" stroke="#fff0bb" stroke-width="2"/>
-    <path d="M39 36Q44 18 60 4Q76 18 81 36ZM38 85H82L80 96H40Z" fill="url(#shine)"/>
-    <circle cx="60" cy="57" r="16" fill="url(#base)" stroke="url(#gold)" stroke-width="5"/>
-    <path d="M52 56L60 49" stroke="#68eaff" stroke-width="6" stroke-linecap="round"/>`,
-  castle: `${pedestal}<path d="M26 59H94V94H26Z" fill="url(#base)"/>
-    ${[27,93,60].map((x,i)=>`<g transform="translate(${x},${i===2?0:19})"><path d="M-13 39H13V${i===2?99:74}H-13Z" fill="url(#shine)" stroke="#d8ffff" stroke-width="2"/>
-      <path d="M0 6 18 42H-18Z" fill="url(#gold)" stroke="#ffea9e" stroke-width="2"/>
-      <path d="M0 50v12" stroke="#224387" stroke-width="6"/></g>`).join('')}
-    <path d="M52 98V82a8 8 0 0 1 16 0V98Z" fill="url(#base)"/>`,
-  trophy: `${pedestal}<path d="M35 26H8Q9 60 43 61M85 26H112Q111 60 77 61" stroke="url(#gold)" stroke-width="8" fill="none"/>
-    <path d="M29 22H91Q86 63 66 70V84L82 94H38L54 84V70Q34 63 29 22Z" fill="url(#gold)" stroke="#ffce5d" stroke-width="2"/>
-    <ellipse cx="60" cy="21" rx="32" ry="8" fill="#8c3307" stroke="#ffef83" stroke-width="4"/>
-    <path d="${star}" transform="translate(42 30) scale(.3)" fill="#fffdac" stroke="#ee790c" stroke-width="4"/>
-    <path d="M81 4 84 18 99 22 84 25 81 39 77 25 64 22 77 18Z" fill="white"/>`,
-};
+// Articulated portrait based on the seated figure in the supplied collector-room atlas.
+// Coordinates are in a 300-square stage, with the soles anchored at y=275.
+const tau = 2 * Math.PI;
+const outline = '#702509';
+const ink = '#2c1420';
+const paths = new Map();
 
-export function propArt({id, color}, scene) {
-  const prefix = scene + '-' + id + '-';
-  const metal = (name, colors) => `<linearGradient id="${prefix}${name}">${colors.map((c,i) =>
-    `<stop offset="${i/(colors.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
-  return `<svg viewBox="0 0 120 120" class="charm-art" aria-hidden="true">
-    <defs>${metal('gold',['#c26505','#fff7ae','#ffb91c','#ba4c06','#ffdf53'])}
-    ${metal('silver',['#7183a3','#fff','#b8e6ff','#32578d'])}
-    ${metal('rim',['#120e28','#667492','#182347','#080b24','#535a89'])}
-    ${metal('base',['#25315d','#060925','#394779'])}
-    <radialGradient id="${prefix}shine" cx="32%" cy="22%" r="85%">
-    <stop stop-color="#fff"/><stop offset=".34" stop-color="${color}"/><stop offset="1" stop-color="#232357"/>
-    </radialGradient></defs>
-    <ellipse cx="60" cy="109" rx="43" ry="8" fill="#0d072978"/>
-    ${figures[id].replaceAll('url(#', 'url(#'+prefix).replace('@aura',prefix+'aura').replaceAll('@light',color)}</svg>`;
+function paint(g, colors) {
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+  return g;
+}
+function orb(c, x, y, r, ...colors) {
+  return paint(c.createRadialGradient(x,y,0,x,y,r), colors);
+}
+function line(c, x, y, u, v, ...colors) {
+  return paint(c.createLinearGradient(x,y,u,v), colors);
+}
+function shape(c, d, fill, edge, width = 2) {
+  if (!paths.has(d)) paths.set(d, new Path2D(d));
+  const path = paths.get(d);
+  if (fill) { c.fillStyle = fill; c.fill(path); }
+  if (edge) { c.strokeStyle = edge; c.lineWidth = width; c.stroke(path); }
+}
+function oval(c, x, y, a, b, fill, angle = 0) {
+  c.beginPath();
+  c.ellipse(x,y,a,b,angle,0,tau);
+  c.fillStyle = fill;
+  c.fill();
+}
+
+function tail(c, angle) {
+  c.save();
+  c.translate(188,233);
+  c.rotate(angle);
+  shape(c,'M-10 4 40 -4 30 -33 64 -39 50 -68 102 -90 79 -141 14 -88 36 -53 6 -45 21 -17 -14 -14Z',
+    line(c,34,-111,64,-13,'#fff497','#ffce09','#ff9104','#a13703'),outline,3);
+  shape(c,'M16 -88 78 -138 82 -130 27 -88 42 -51 10 -44 30 -10 20 -17 7 -45 36 -53Z','#fff7ae');
+  shape(c,'M-10 3 40 -5 30 -33 28 -22 21 -25 21 -17 -12 -14Z','#823010');
+  shape(c,'M50 -68 101 -90 79 -139 89 -96Z','#ff9904');
+  c.restore();
+}
+
+function ear(c, side, turn, flick) {
+  c.save();
+  c.translate(side*47, -36);
+  c.scale(side,1);
+  c.rotate((side < 0 ? -.23 : .12) + side*turn*.12 + flick);
+  const shell = 'M-13 5 Q-7 -52 72 -78 Q55 -5 8 13Z';
+  shape(c,shell,line(c,8,-49,38,-14,'#f6a007','#ffed5c','#ffd011','#e57400','#ffbe25'),outline,3);
+  shape(c,'M-9 -4 Q4 -51 70 -76 Q28 -54 9 -23Z','#fff6a4');
+  shape(c,'M31 -59 Q48 -70 72 -78 Q67 -56 55 -36 Q51 -54 31 -59Z',
+    line(c,45,-74,68,-42,'#564042','#211222','#100b16'),ink,1.5);
+  shape(c,'M34 -59 Q55 -71 70 -76 Q49 -67 42 -58Z','#b9a29a');
+  shape(c,'M8 -15 Q27 -43 45 -44 Q39 -22 8 -15Z','#ff9f094d');
+  c.restore();
+}
+
+function eye(c, side, blink, focus, yaw) {
+  c.save();
+  c.translate(40*side + 4*yaw, -5);
+  c.rotate(-side*focus*.35);
+  c.scale(1 - Math.max(0,side*yaw)*.14,1);
+  if (blink > .82) {
+    shape(c,'M-11 1 Q0 -9 11 1',null,ink,4);
+  } else {
+    c.scale(1, (1 - blink) * (1 - focus*.18));
+    oval(c,0,1,13,15,'#9d3d14');
+    oval(c,0,0,12.5,14.6,orb(c,0,7,19,'#b35721','#401b18','#110e18','#060512'));
+    oval(c,0,-2,10.6,11.7,'#1a101b');
+    oval(c,-4,-7,5,5.5,'#fff');
+    oval(c,5,5,1.9,2.1,'#ffe8ad');
+    shape(c,'M-6 11 Q0 14 6 10',null,'#ffbb508c',1.4);
+    if (focus>.04) {
+      c.globalAlpha = focus;
+      shape(c,'M-15 -10 Q-2 -15 15 -11',null,ink,3);
+    }
+  }
+  c.restore();
+}
+
+function head(c, p) {
+  const {yaw, tilt, blink, focus, lift, breath, shout, charge} = p;
+  const x = 140 + yaw*5, y = 135 - 4*breath - 7*lift + 10*focus - 13*shout;
+  c.save();
+  c.translate(x,y);
+  c.rotate(tilt);
+  ear(c,-1,yaw,p.left);
+  ear(c,1,yaw,p.right);
+  const skull = 'M-76 -8 C-73 -49 -45 -67 0 -67 S73 -49 76 -8 C82 14 89 30 62 49 C35 68 -35 68 -62 49 C-89 30 -82 14 -76 -8Z';
+  shape(c,skull,orb(c,-19,-25,104,'#fff483','#ffe239','#ffd017','#ffb505','#e87806'),outline,2.7);
+  c.save();
+  c.clip(paths.get(skull));
+  shape(c,'M54 -52 Q77 -21 68 14 C61 58 -39 64 -73 30 Q-55 65 2 65 L81 57 87 -36Z','#f5880769');
+  shape(c,'M-68 41 Q-6 73 59 47 Q13 78 -68 41Z','#fff58585');
+  shape(c,'M-78 4 C-72 -58 -27 -73 21 -63 Q-60 -59 -78 4Z','#fffed5');
+  shape(c,'M62 -40 Q80 -10 79 15 Q73 -20 62 -40Z','#fffad4');
+  oval(c,-22,-51,22,5,'#fffffc44',-.21);
+  oval(c,-43,-43,5,3,'#fffffcc9',-.45);
+  const dx = 15*yaw, dy = focus*6 - lift*3;
+  c.translate(dx,dy);
+  const cheeks = [];
+  for (const s of [-1,1]) {
+    const cx = s*59 - yaw*6, cy = 20;
+    cheeks.push([x+(cx+dx)*Math.cos(tilt)-(cy+dy)*Math.sin(tilt),
+      y+(cx+dx)*Math.sin(tilt)+(cy+dy)*Math.cos(tilt)]);
+    c.save();
+    c.translate(cx,cy);
+    c.scale(1-s*yaw*.22,1);
+    oval(c,0,0,16,17.5,orb(c,-4,-6,23,'#ff5742','#ff3320','#f52412','#cc160c'),s*.24);
+    oval(c,-4,-8,4,2,'#fff1cf60',-.3);
+    if (charge>0) {
+      c.globalAlpha = charge;
+      oval(c,0,0,34,34,orb(c,0,0,34,'#fff','#fff577','#ffae0066','#ffb30000'));
+    }
+    c.restore();
+    eye(c,s,blink,focus+.74*shout,yaw);
+  }
+  shape(c,'M-5 7 Q0 4 5 7 Q4 10 0 11 Q-4 10 -5 7',ink);
+  oval(c,-1,7,1.6,.7,'#ffffff84');
+  c.translate(0,18);
+  c.scale(1.07+.2*shout,1-.78*focus+.39*shout+.08*breath);
+  shape(c,'M-14 4 Q-7 4 0 -2 Q6 4 14 4 Q11 24 0 24 Q-11 24 -14 4Z',
+    line(c,0,1,0,25,'#481526','#a42530'),ink,1.8);
+  shape(c,'M-10 12 Q0 6 10 12 Q7 23 0 23 Q-7 23 -10 12Z','#fc7780');
+  shape(c,'M-20 0 Q-14 8 0 -2 Q14 8 20 0',null,ink,3);
+  c.restore();
+  c.restore();
+  return cheeks;
+}
+
+function paw(c, side, raise) {
+  c.save();
+  c.translate(140+side*(42+10*raise),187+6*raise);
+  c.scale(side,1);
+  c.rotate(.16-raise*1.55);
+  shape(c,'M9 -6 Q30 9 14 34 L9 40 6 38 3 42 0 39 -4 41 -6 37 -10 36 Q-17 31 -9 7',
+    line(c,-11,0,21,26,'#ffaf00','#ffdf26','#fff370','#fda406'),'#873009cc',2);
+  shape(c,'M-10 9 Q-15 28 -7 36 L4 38 Q-7 31 -4 12Z','#e7770559');
+  shape(c,'M10 -5 Q28 11 12 33',null,'#fff8ac',3);
+  c.restore();
+}
+
+// Render each joint about its own pivot. Leave the placement and hit area untouched.
+export function drawPikachu(c, p) {
+  c.save();
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  tail(c,p.tail);
+  const fur = orb(c,-10,-35,83,'#fff691','#ffdf31','#ffcd03','#ff9606','#cd4906');
+  c.save();
+  c.translate(140,257);
+  c.scale(1 + p.focus*.04,1 + .03*p.breath - p.focus*.09);
+  shape(c,'M-46 -101 C-48 -64 -95 -29 -60 -2 Q-36 14 0 7 Q36 14 60 -2 C95 -29 48 -64 46 -101Z',fur,outline,3);
+  c.restore();
+  c.save();
+  c.translate(140,188-4*p.breath-6*p.lift+9*p.focus-13*p.shout);
+  c.rotate(p.tilt);
+  shape(c,'M-50 -5 Q0 10 50 -5 Q28 24 -5 19 Q-37 18 -50 -5Z','#b24a0a6b');
+  c.restore();
+  oval(c,140,239,46,29,orb(c,137,246,50,'#fffab8aa','#fff97470','#ffdd0000'));
+  for (const s of [-1,1]) {
+    c.save();
+    c.translate(140+(49+7*p.shout)*s,246-(8+s*4)*p.shout);
+    c.scale(s,1);
+    c.rotate(-.34*p.shout);
+    oval(c,0,-3,24,27,'#a14c09');
+    oval(c,0,-4,23,26,orb(c,-6,-12,34,'#fff781','#ffcb04','#f77e06'));
+    shape(c,'M-19 14 Q-15 6 -1 8 Q13 8 21 22 Q24 32 -17 26 Q-24 24 -19 14Z',
+      line(c,0,6,0,30,'#ffb804','#fff581','#fc9708'),outline,2);
+    shape(c,'M-17 13 Q0 4 12 15 Q1 9 -17 16Z','#fffee0');
+    shape(c,'M2 26 0 21 M13 26 10 21',null,'#cc6901',1.6);
+    c.restore();
+    paw(c,s,p.reach + (s<0 ? p.wave : 0));
+  }
+  const cheeks = head(c,p);
+  if (p.charge) {
+    c.globalAlpha=p.charge*.5;
+    c.globalCompositeOperation='lighter';
+    for (const [cx,cy] of cheeks)
+      oval(c,cx,cy,66,66,orb(c,cx,cy,66,'#fff9a7','#ff9f0044','#ff770000'));
+  }
+  c.restore();
+  return cheeks;
 }

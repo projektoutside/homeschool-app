@@ -5,18 +5,18 @@ import { showcase } from './collectibles.mjs';
 import { escapeText } from './library.mjs';
 import { ballStyles } from './catalog.mjs';
 import { rasterFile } from './photo-library.mjs';
-import { ballArt, shopView, totalPoints, energyMeter } from './desk-shop.mjs';
-import { jar } from './adventure-view.mjs';
+import { shopView, totalPoints, energyMeter } from './desk-shop.mjs';
+import { upgradeCosts } from './energy.mjs';
+import { portrait } from './companion.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { cardBalances } from './card-market.mjs';
 import { ballWait, refillClock } from './ball-cooldowns.mjs';
 import { deskLuck, ownsProp, packChances } from './luck.mjs';
-import { propArt } from './prop-art.mjs';
 import { installPackaging } from './packaging.mjs';
 
 const key = saveKey('layout');
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-const defaults = () => ({ wall: 'studio', light: true, items: {} });
+const defaults = () => ({ wall: 'studio', items: {} });
 const names = new Map(furniture.map((item) => [item.id, item]));
 const movable = new Set(ornaments.map(({ id }) => id));
 const menus = new Set(shortcuts.map(({ id }) => id));
@@ -30,19 +30,6 @@ function readLayout() {
     const data = JSON.parse(localStorage.getItem(key));
     if (walls.some((w) => w.id === data?.wall) || data?.wall === 'photo')
       result.wall = data.wall;
-    result.light = data?.light !== false;
-    // Older layouts could also contain positions and sizes for menu buttons.
-    for (const { id, classic } of ornaments) {
-      if (!classic) continue;
-      const pos = data?.items?.[id];
-      if (!pos) continue;
-      const item = result.items[id] = {};
-      for (const field of ['x', 'y', 'size', 'order']) {
-        if (Number.isFinite(pos[field])) item[field] = clamp(pos[field], 0, 1000);
-      }
-      if (pos.hidden === true) item.hidden = true;
-      if (id === 'lamp' && ballStyles.some(b => b.id === pos.ball)) item.ball = pos.ball;
-    }
   } catch { /* A damaged layout never blocks the player's game. */ }
   return result;
 }
@@ -75,7 +62,6 @@ function paint(layout, photo = savedUrl) {
   const wall = walls.find((w) => w.id === layout.wall);
   background.dataset.wall = wall?.id || (photo ? 'photo' : 'studio');
   background.style.setProperty('--paint', wall?.paint || (photo ? `url("${photo}")` : walls[0].paint));
-  document.getElementById('shell').dataset.lamp = layout.light ? 'on' : 'off';
 }
 
 export function setUpRoom() {
@@ -90,48 +76,17 @@ export function setUpRoom() {
   }).catch(() => {});
 }
 
-// Animate only the moving layer. The prop's hit area and saved position stay put.
-function propEffect({ id, rect, path }) {
-  const layer = ['plant', 'pencils', 'stack'].includes(id) ? sprite(rect, path) : '';
-  return `<span aria-hidden="true" class="prop-fx">${layer}</span>`;
-}
-
-const reactions = {
-  plant: { transform: ['rotate(0)', 'rotate(12deg)', 'rotate(-8deg)', 'rotate(4deg)', 'rotate(-2deg)', 'rotate(0)'] },
-  pencils: { transform: ['rotate(0)', 'rotate(-10deg)', 'rotate(6deg)', 'rotate(-4deg)', 'rotate(0)'] },
-  lamp: { opacity: [0, 1, .65, 0], transform: ['scale(.6)', 'scale(1.3)'] },
-  mat: { opacity: [0, 1, .8, 0], transform: ['scale(.2)', 'scale(2.9)'] },
-  stack: { transform: ['none', 'translate(-13%, -15%) rotate(-5deg)', 'translate(8%, -9%) rotate(3deg)', 'none'] },
-  figure: { backgroundPosition: ['140% 50%', '-40% 50%'], opacity: [0, 1, 1, 0] },
-};
-
-function animateProp(button) {
-  const { motion, quality } = button.closest('#shell').dataset;
-  if (quality === 'light' || motion === 'reduced' ||
-      (motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-  const layer = button.querySelector('.prop-fx');
-  const id = button.dataset.piece;
-  for (const running of layer.getAnimations()) running.cancel();
-  layer.animate(reactions[id] ?? {
-    transform:['none','translateY(-14%) rotate(-9deg)','translateY(-9%) rotate(7deg)','none'],
-    filter:['none','brightness(1.6) drop-shadow(0 0 7px #ffff95)','none'],
-  }, {
-    duration: id === 'pencils' ? 470 : 720,
-    easing: 'ease-out',
-  });
-}
-
 function piece(item) {
   const { id, name, action, ball } = item;
   const style = ball && ballStyles.find(b => b.counter === id);
   const label = ball ? style.name : name;
   const group = ball ? 'counter' : menus.has(id) ? 'shortcut' : 'prop';
   const command = group === 'prop' ? '' : `data-act="${ball ? 'summon/' + style.id : action}"`;
-  const art = group === 'prop' && !item.classic ? '<span class="prop-fx">' + propArt(item,'room') + '</span>' : ball
+  const art = group === 'prop' ? portrait(item, true) : ball
     ? `<span class="ball-count">${counterBall(id)}<b aria-hidden="true"></b></span>`
     : pieceArt(item, 'desk');
   return `<button type="button" class="room-piece ${group}" data-piece="${id}" ${command} aria-label="${label}" title="${label}">
-    <span class="piece-art">${art}${item.classic ? propEffect(item) : ''}</span>
+    <span class="piece-art">${art}</span>
     ${ball ? '<span class="ball-clock" aria-hidden="true">&nbsp;</span>' : ''}
   </button>`;
 }
@@ -198,10 +153,14 @@ export function deskHome(s) {
     <div class="desk-plane">
       ${totalPoints(s.journey.points)}
       ${energyMeter}
+      <button type="button" class="companion-upgrade" data-act="upgrade-lightning" hidden>
+        <svg viewBox="0 0 20 22" width="15" height="17" fill="none" stroke="currentColor" stroke-width="3.6"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 7-7 7 7M3 19l7-7 7 7"/></svg>
+        Upgrade
+      </button>
       ${trophyCase(s)}
       <button class="luck-readout" type="button" data-desk="luck"></button>
       <div class="luck-preview" role="status" hidden></div>
-      ${s.journey.equipped.decor?jar():''}
       ${furniture.filter(item => !movable.has(item.id) || ownsProp(s.journey, item))
         .map(piece).join('')}
     </div>
@@ -234,7 +193,6 @@ export function deskHome(s) {
       <small data-file-note>Stays on this device · JPG, PNG or WebP</small>
       <label>Desk item<select aria-label="Desk item">${ornaments.filter(p => ownsProp(s.journey, p)).map(({id,name}) =>
         `<option value="${id}">${name}</option>`).join('')}</select></label>
-      <label class="lamp-setting"><input type="checkbox" data-lamp-switch> Lamp on</label>
       <label>Size <output></output><input aria-label="Item size" type="range" min="75" max="130" step="5"></label>
       <div class="duo">
         <button type="button" data-desk="hide">Hide item</button>
@@ -264,13 +222,7 @@ function placement(item, pos, w, h, dockSpace) {
   let x = (left + width / 2) * sx;
   let y = (top + height / 2) * sy;
   if (prop) {
-    if (id === 'mat') {
-      pw = Math.min(width * sx, 7.6 * height * sy) * k;
-      ph = height * Math.min(sy, sx * 1.32) * k;
-      y = .584 * h;
-    } else {
-      y = (top + height) * sy - ph / 2;
-    }
+    y = (top + height) * sy - ph / 2;
   } else if (inRow) {
     if (short) x = ({ binder: .19, play: .5, dex: .81 })[id] * w;
     y = h * .78;
@@ -303,6 +255,7 @@ class CollectorDesk extends HTMLElement {
     lightCase(this.trophy);
     this.points = this.querySelector('.desk-points');
     this.energy = this.querySelector('.desk-energy');
+    this.upgrade = this.querySelector('.companion-upgrade');
     this.luckLabel = this.querySelector('.luck-readout');
     this.luckPreview = this.querySelector('.luck-preview');
     this.shop = this.querySelector('[data-window=shop]');
@@ -310,7 +263,7 @@ class CollectorDesk extends HTMLElement {
     this.arrange = this.dock.querySelector('[data-desk=arrange]');
     this.editor = this.querySelector('.desk-edit-bar');
     this.styleBox = this.querySelector('[data-window=style]');
-    this.selected = draft?.selected ?? (this.items.has('lamp') ? 'lamp' : 'figure');
+    this.selected = draft?.selected ?? 'figure';
     this.history = [];
     this.resize = new ResizeObserver(() => this.place());
     this.resize.observe(this.plane);
@@ -338,11 +291,6 @@ class CollectorDesk extends HTMLElement {
       this.controls();
       this.place();
     };
-    this.styleBox.querySelector('[data-lamp-switch]').onchange = (e) => {
-      this.remember();
-      this.layout.light = e.target.checked;
-      this.place();
-    };
     const size = this.styleBox.querySelector('[type=range]');
     size.oninput = () => {
       if (!this.scaling) this.remember();
@@ -363,19 +311,17 @@ class CollectorDesk extends HTMLElement {
     shop.scrollTop = 0;
     shop.querySelector('.shop-grid button').focus({ preventScroll: true });
   }
-  previewChoice({propChoice, paperChoice, ballChoice}, purchased = false) {
+  previewChoice({propChoice, paperChoice}) {
     if (this.shop.open) this.shop.close();
-    if (purchased) this.purchase = propChoice;
-    if ((propChoice && !this.items.has(propChoice)) || (ballChoice && !this.items.has('lamp'))) return;
-    if (propChoice || ballChoice) this.selected = propChoice || 'lamp';
+    if (propChoice && !this.items.has(propChoice)) return;
+    if (propChoice) this.selected = propChoice;
     if (!this.editing) this.edit(true);
     if (paperChoice) {
       this.changeWall(paperChoice);
-    } else if (propChoice || ballChoice) {
-      if (ballChoice || this.hidden(this.selected)) {
+    } else if (propChoice) {
+      if (this.hidden(propChoice)) {
         this.remember();
         this.item().hidden = false;
-        if (ballChoice) this.item().ball = ballChoice;
       }
       this.place();
       this.items.get(this.selected).focus({ preventScroll: true });
@@ -385,7 +331,7 @@ class CollectorDesk extends HTMLElement {
       this.styleBox.querySelector('[type=file]').click();
       return;
     }
-    this.tip(purchased ? '' : propChoice ? 'Drag your prop, then tap Save' : 'Tap Save to keep it');
+    this.tip(propChoice ? 'Drag, then tap Save' : 'Tap Save to keep it');
   }
   disconnectedCallback() {
     window.removeEventListener('blur', this.interruptDrag);
@@ -408,11 +354,15 @@ class CollectorDesk extends HTMLElement {
   }
   charmItems() {
     const owned = this.journey?.charms?.items || {};
-    return Object.fromEntries(Object.keys(owned).map(id => [id, this.layout.items[id] ?? {hidden:true}]));
+    const items = {...owned};
+    for (const id of movable) {
+      if (owned[id]) items[id] = this.layout.items[id] ?? {hidden:true};
+    }
+    return items;
   }
   showLuck() {
     const charms = this.journey?.charms;
-    const {total, group, bonus} = deskLuck(charms && {seed:charms.seed, items:this.charmItems()});
+    const {total} = deskLuck(charms && {seed:charms.seed, items:this.charmItems()});
     const badge = this.boxes.get('badges');
     if (!badge) return;
     const label = this.luckLabel;
@@ -423,12 +373,10 @@ class CollectorDesk extends HTMLElement {
     const preview = this.luckPreview;
     preview.hidden = !this.editing || !charms;
     if (!preview.hidden) {
-      const detail = group.map(p => p.name).join(' + ') || 'Add lucky props in the shop';
-      const line = this.selected === 'lightning'
-        ? this.hidden('lightning') ? 'Save to pause the energy boost' : 'Drag your Lightning Bolt, then tap Save'
-        : this.purchase && !this.hidden(this.purchase)
-        ? names.get(this.purchase).name + ' is yours! Drag it, then tap Save.'
-        : 'Preview · ' + detail + (bonus ? ' · Mix +' + bonus + '%' : '');
+      const name = names.get(this.selected).name;
+      const line = this.hidden(this.selected)
+        ? 'Save to put ' + name + ' away'
+        : name + ' · +' + total + '% Luck' + (this.journey.lightning ? ' · +2 max energy' : '');
       if (preview.textContent !== line) preview.textContent = line;
     }
   }
@@ -459,6 +407,15 @@ class CollectorDesk extends HTMLElement {
       const prop = movable.has(id);
       const pos = prop ? this.layout.items[id] || {} : {};
       el.hidden = this.hidden(id);
+      if (id === 'figure') {
+        const power = this.journey?.lightning;
+        this.upgrade.hidden = !power || !upgradeCosts[power.level] || el.hidden || this.editing;
+        if (power || this.editing) delete el.dataset.act;
+        else el.dataset.act = 'unlock-pikachu';
+        const label = this.editing ? 'Move Pikachu' : power ? 'Pikachu · Lightning attack' : 'Unlock Pikachu';
+        el.setAttribute('aria-label',label);
+        el.title=label;
+      }
       if (el.hidden) continue;
       const box = placement(names.get(id), pos, w, h, this.dockSpace);
       if (names.get(id).ball) {
@@ -469,26 +426,33 @@ class CollectorDesk extends HTMLElement {
         box.y = Math.max(box.y, this.points.offsetTop + this.points.offsetHeight + 4 + box.h / 2);
       }
       if (id === 'play') {
-        const mat = this.items.has('mat') && !this.hidden('mat');
-        this.caseBox = caseBounds(box, this.boxes.get('jobs'), w, h, mat, this.trophy.querySelector('.case-plaque').textContent.length);
+        this.caseBox = caseBounds(box, this.boxes.get('jobs'), w, h, false, this.trophy.querySelector('.case-plaque').textContent.length);
         const frame = this.caseBox;
         this.trophy.style.width = frame.w + 'px';
         this.trophy.style.top = frame.top + 'px';
         this.trophy.inert = this.editing;
       }
       if (prop) {
-        if (id !== 'mat') {
-          makeRoom(box, this.caseBox, w);
-          const last = this.boxes.get('badges');
-          const start = last.y + last.h / 2 + this.clockHeight + this.luckLabel.offsetHeight;
-          if (Math.abs(box.x - last.x) < (box.w + Math.max(last.w, this.luckLabel.offsetWidth)) / 2)
-            box.y = Math.max(box.y, start + box.h / 2 + 3 + (id === 'stack' && pos.y == null ? box.h * 1.55 : 0));
-        }
+        makeRoom(box, this.caseBox, w);
+        const last = this.boxes.get('badges');
+        const start = last.y + last.h / 2 + this.clockHeight + this.luckLabel.offsetHeight;
+        if (Math.abs(box.x - last.x) < (box.w + Math.max(last.w, this.luckLabel.offsetWidth)) / 2)
+          box.y = Math.max(box.y, start + box.h / 2 + 3);
+        const below = id === 'figure' && !this.upgrade.hidden ? this.upgrade.offsetHeight : 0;
         for (const button of bottomRow) {
           const target = this.boxes.get(button);
           if (Math.abs(box.x - target.x) < (box.w + target.w) / 2)
-            box.y = Math.min(box.y, target.y - (box.h + target.h) / 2 - 2);
+            box.y = Math.min(box.y, target.y - (box.h + target.h) / 2 - 2 - below);
         }
+      }
+      if (id === 'figure' && !this.upgrade.hidden) {
+        const half=this.upgrade.offsetWidth/2;
+        const side=(w-this.caseBox.w)/2;
+        const left=box.x<=w/2;
+        const center=left ? Math.min(box.x,side-half-4) : Math.max(box.x,w-side+half+4);
+        this.upgrade.style.left=clamp(center,half+1,w-half-1)+'px';
+        this.upgrade.style.top=(box.y+box.h*.435)+'px';
+        this.upgrade.setAttribute('aria-label','Upgrade Pikachu for '+upgradeCosts[this.journey.lightning.level]+' points');
       }
       this.boxes.set(id, box);
       const active = this.editing && id === this.selected;
@@ -497,29 +461,13 @@ class CollectorDesk extends HTMLElement {
       el.style.top = (box.y - box.h / 2) + 'px';
       el.style.width = box.w + 'px';
       el.style.height = box.h + 'px';
-      el.style.zIndex = !prop ? 2100 : active ? 2000 : id === 'mat' ? 1 : 2 + (pos.order || 0);
-      if (id === 'lamp') {
-        const ball = pos.ball || 'red';
-        if (el.dataset.ball !== ball) {
-          el.dataset.ball = ball;
-          el.querySelector('.lamp-ball')?.remove();
-          if (ball !== 'red') el.querySelector('.prop-fx').insertAdjacentHTML(
-            'beforebegin', `<span class="lamp-ball">${ballArt(ball)}</span>`,
-          );
-        }
-        background.style.setProperty('--lamp-x', (100 * box.x / w) + '%');
-      }
+      el.style.zIndex = !prop ? 2100 : active ? 2000 : 2 + (pos.order || 0);
     }
     this.showLuck();
     if (moving) return;
-    background.classList.toggle('no-lamp', !this.items.has('lamp') || this.hidden('lamp'));
     paint(this.layout, this.pendingUrl || savedUrl);
   }
   edit(on, history = []) {
-    if (!on) this.purchase = null;
-    if (on) for (const fx of this.querySelectorAll('.prop-fx')) {
-      for (const running of fx.getAnimations()) running.cancel();
-    }
     this.editing = on;
     this.toggleAttribute('editing', on);
     this.editor.hidden = !on;
@@ -603,8 +551,6 @@ class CollectorDesk extends HTMLElement {
     const panel = this.styleBox;
     const item = this.layout.items[this.selected] || {};
     panel.querySelector('select').value = this.selected;
-    panel.querySelector('.lamp-setting').hidden = this.selected !== 'lamp';
-    panel.querySelector('[data-lamp-switch]').checked = this.layout.light;
     const percent = Math.round(100 * (item.size ?? 1));
     panel.querySelector('output').textContent = percent + '%';
     panel.querySelector('[type=range]').value = percent;
@@ -656,13 +602,12 @@ class CollectorDesk extends HTMLElement {
     this.controls();
   }
   cancel() {
-    const purchase = this.purchase;
     this.uploadVersion = null;
     this.discardPhoto();
     this.layout = clone(saved);
     Object.assign(this.layout.items, clone(this.journey.charms?.items || {}));
     this.edit(false);
-    this.tip(purchase ? 'Still yours! Find it in Shop › Props.' : 'Changes cancelled');
+    this.tip('Changes cancelled');
   }
   async save() {
     if (this.saving) return;
@@ -707,11 +652,12 @@ class CollectorDesk extends HTMLElement {
     const b = e.target.closest('button');
     if (!b) return;
     if (movable.has(b.dataset.piece)) {
+      if (!this.editing && b.dataset.act) return;
       e.stopPropagation();
       if (this.editing) {
         this.selected = b.dataset.piece;
         this.place();
-      } else animateProp(b);
+      } else b.querySelector('desk-companion').activate();
       return;
     }
     if (this.drag && !this.drag.el.hasPointerCapture(this.drag.pointer)) this.interruptDrag();
@@ -720,7 +666,7 @@ class CollectorDesk extends HTMLElement {
       return;
     }
     if (b.dataset.shop) return this.openShop(b.dataset.shop);
-    if (b.dataset.propChoice || b.dataset.ballChoice || b.dataset.paperChoice || b.dataset.desk === 'shop-photo')
+    if (b.dataset.propChoice || b.dataset.paperChoice || b.dataset.desk === 'shop-photo')
       return this.previewChoice(b.dataset);
     if (b.dataset.wallChoice) return this.changeWall(b.dataset.wallChoice);
     const command = b.dataset.desk;
@@ -767,7 +713,7 @@ class CollectorDesk extends HTMLElement {
       case 'reset':
         this.remember();
         this.layout = defaults();
-        if (this.journey.starterKit) this.layout.items = starterProps();
+        this.layout.items = starterProps();
         for (const id of Object.keys(this.journey.charms?.items || {}))
           this.layout.items[id] ??= {hidden:true};
         this.place();

@@ -658,7 +658,10 @@ test('older saves with avatars still load without offering profile items', () =>
   const s = fresh();
   s.name = 'Explorer';
   s.journey.points = 2500;
-  assert.ok(!shop.some(item => item.slot === 'avatar'));
+  assert.ok(!shop.some(item => ['avatar','decor'].includes(item.slot)));
+  assert.equal(purchase(s, 'light'), false);
+  s.journey.items.push('light');
+  s.journey.equipped.decor = 'light';
   assert.equal(purchase(s, 'pilot'), false);
   s.journey.items.push('pilot', 'champion');
   s.journey.equipped.avatar = 'pilot';

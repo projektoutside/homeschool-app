@@ -519,17 +519,13 @@ function store(s) {
         const art =
           slot === 'trim'
             ? sphere(byId[j.equipped.ball] || balls[0], id)
-            : slot === 'decor'
-              ? jar()
-              : `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
+            : `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
         return `<article><div class="goods-art">${art}</div><h2>${item.name}</h2><small>${detail}</small>
       ${button(label, (owned ? 'wear/' : 'buy/') + id, wearing ? 'gold' : '', `aria-label="${item.name} · ${label}" ${!owned && (locked || !cost || j.points < cost) ? 'disabled' : ''}`)}</article>`;
       })
       .join('')}</div>${button('Earn more points', 'play', 'gold')}`,
   );
 }
-export const jar = () =>
-  '<span class="firefly-jar" aria-hidden="true"><i></i><i></i><i></i></span>';
 export const adventureViews = {
   leaders,
   gym,

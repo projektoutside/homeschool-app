@@ -2,11 +2,10 @@ import { ballWait } from './ball-cooldowns.mjs';
 import { ballStyles, boosterTiers } from './catalog.mjs';
 
 import { ornaments } from './desk-art.mjs';
-export { luckyProps } from './desk-art.mjs';
-
-export const ownsProp = (j, item) =>
-  !!j.charms?.items[item.id] || (item.classic && !j.starterKit);
-
+// Keep paid entries readable in old saves. Only active figures can appear or affect odds.
+const retired = new Set(['lightning','star','sprout','robot','planet','ruby','arcade','moon',
+  'rocket','castle','trophy','mat','plant','lamp','pencils','stack']);
+export const ownsProp = (j, item) => !!j.charms?.items[item.id];
 export const propFor = id => ornaments.find(p => p.id === id);
 export const ballPrices = {red:120, blue:350, yellow:950, purple:2500};
 const packPoints = [400, 800, 1500, 3000, 6000];
@@ -20,8 +19,7 @@ const packCash = {
   swsh7: 4489, 'sv08.5': 1287, '30th': 812,
 };
 export function offer(id) {
-  const prop = propFor(id);
-  if (prop?.cost) return {kind:'prop', ...prop};
+  if (id === 'lightning') return {id, kind:'power', name:'Unlock Pikachu', cost:1000};
   const ball = ballStyles.find(b => b.id === id);
   if (ball) return {kind:'ball', name:ball.name, cost:ballPrices[id], id};
   const index = boosterTiers.findIndex(tier => tier.sets.includes(id));
@@ -31,6 +29,7 @@ export function offer(id) {
 
 export function canBuy(j, item, now = Date.now()) {
   return j.points >= item.cost &&
+    (item.kind !== 'power' || (!!j.charms?.items.figure && !j.lightning)) &&
     (item.kind !== 'ball' || ballWait(j, item.id, now) > 0) &&
     (item.kind !== 'pack' || (Number.isSafeInteger(j.cashCents) && j.cashCents >= item.cashCents));
 }
@@ -41,38 +40,16 @@ export function validCharms(charms) {
     !charms.items || typeof charms.items !== 'object' || Array.isArray(charms.items)) return false;
   const ranges = {x:[0,1], y:[0,1], size:[.75,1.3], order:[0,1000]};
   return Object.entries(charms.items).every(([id, pos]) =>
-    propFor(id) && pos && typeof pos === 'object' && !Array.isArray(pos) &&
+    (propFor(id) || retired.has(id)) && pos && typeof pos === 'object' && !Array.isArray(pos) &&
     Object.entries(pos).every(([k,v]) => k === 'hidden' ? typeof v === 'boolean'
       : k === 'ball' ? id === 'lamp' && ballStyles.some(ball => ball.id === v)
       : Object.hasOwn(ranges,k) && Number.isFinite(v) && v >= ranges[k][0] && v <= ranges[k][1]));
 }
 
-// A mix stays the same for this player across reloads, even if reversed.
-// Use the best consecutive group, so even a full display can score well.
-function mixBonus(seed, group) {
-  if (group.length < 2) return 0;
-  const mask = group.reduce((bits, item) => bits | (1 << item.index), 0);
-  let x = seed ^ mask;
-  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
-  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
-  return 1 + ((x ^ (x >>> 16)) >>> 0) % (group.length === 2 ? 5 : 14);
-}
-
 export function deskLuck(charms) {
   const items = charms?.items ?? {};
-  const x = p => items[p.id].x ?? (p.rect[0] + p.rect[2] / 2) / 1086;
-  const visible = ornaments.filter(p => p.luck && items[p.id] && !items[p.id].hidden)
-    .sort((a,b) => x(a) - x(b));
-  let best = {total:0, bonus:0, group:[]};
-  for (let i = 0; i < visible.length; i++) {
-    for (let n = 1; n <= Math.min(3, visible.length - i); n++) {
-      const group = visible.slice(i, i + n);
-      const bonus = mixBonus(charms.seed, group);
-      const total = group.reduce((sum, item) => sum + item.luck, bonus);
-      if (total > best.total) best = {total, bonus, group};
-    }
-  }
-  return best;
+  const group = ornaments.filter(p => p.luck && items[p.id] && !items[p.id].hidden);
+  return {total:group.reduce((sum, p) => sum + p.luck, 0), group};
 }
 
 // Move a fraction of each eligible tier up exactly one step. Keep the top tier.

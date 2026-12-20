@@ -1,8 +1,8 @@
-import { furniture, lightning, ornaments, sprite, walls } from './desk-art.mjs';
+import { furniture, display, ornaments, sprite, walls } from './desk-art.mjs';
 import { ballStyles, boosterTier, productFor } from './catalog.mjs';
 import { productArt } from './products.mjs';
-import { luckyProps, deskLuck, ownsProp, offer, packChances } from './luck.mjs';
-import { propArt } from './prop-art.mjs';
+import { deskLuck, offer, packChances } from './luck.mjs';
+import { portrait } from './companion.mjs';
 import { ballInventory } from './ball-cooldowns.mjs';
 import { cashText } from './card-market.mjs';
 import { energyRules, extraBolts, lightningMinutes, maxEnergy, upgradeCosts } from './energy.mjs';
@@ -28,8 +28,7 @@ export function energyInfo(journey) {
   <strong data-refill></strong>
   <p>Starting a job or trying again costs 1 bolt. Resuming is free.</p>
   <p>You get 1 bolt back every ${interval / 60000} minutes, even when the game is closed.</p>
-  ${active ? `<strong>Lightning Bolt · +${extraBolts} max energy</strong>` :
-    journey.lightning ? '<p>Place your Lightning Bolt on the desk to turn it on.</p>' : ''}
+  ${active ? `<strong>Pikachu · +${extraBolts} max energy</strong>` : ''}
 </section>`;
 }
 
@@ -37,11 +36,6 @@ export function ballArt(id) {
   const style = ballStyles.find(b => b.id === id);
   return sprite(furniture.find(item => item.id === style.counter).ball, 'circle');
 }
-
-const prop = id => {
-  const item = ornaments.find(p => p.id === id);
-  return `<span class="shop-object" data-object="${id}" style="aspect-ratio:${item.rect[2]}/${item.rect[3]}">${sprite(item.rect, item.path)}</span>`;
-};
 
 export function totalPoints(balance) {
   const score = balance.toLocaleString('en-US');
@@ -64,7 +58,7 @@ function tile(name, action, art, tone, note = '', selected = false) {
 }
 
 function categories(setId) {
-  const props = '<span class="shop-twins">' + propArt(luckyProps[0],'title') + propArt(luckyProps[2],'title') + '</span>';
+  const props = portrait(display);
   const paper = '<span class="shop-landscape"><i></i></span>';
   const balls = `<span class="shop-balls">${ballArt('blue')}${ballArt('yellow')}${ballArt('red')}</span>`;
   return [
@@ -75,42 +69,27 @@ function categories(setId) {
   ].join('');
 }
 
-function lightningShelf(j, items) {
-  const owned = !!j.lightning;
+function propShelf(j, items) {
   const level = j.lightning?.level ?? 0;
   const price = upgradeCosts[level];
-  const action = owned ? 'data-prop-choice="lightning"' : 'data-act="shop-offer/lightning"';
-  const note = owned ? items.lightning?.hidden ? 'Place on desk' : 'On desk · Edit' : points(lightning.cost) + ' points';
   const steps = upgradeCosts.map((_, i) => `<i${i < level ? ' class="lit"' : ''}></i>`).join('');
-  return `<section class="bolt-shelf">
-    <button type="button" class="bolt-item" ${action}>
-      ${propArt(lightning, 'shop')}
-      <span><b>Lightning Bolt</b>
-        <span>+${extraBolts} max energy</span>
-        <small>${note} ›</small>
-      </span>
-    </button>
-    ${owned ? `<div class="bolt-upgrades">
-      <div><b>${lightningMinutes(level)} min / bolt</b>
-        <span class="bolt-steps" aria-hidden="true">${steps}</span>
-        <small>Level ${level}/${upgradeCosts.length}</small>
-      </div>
-      ${price ? `<button type="button" data-act="upgrade-lightning">Upgrade · ${points(price)}</button>` :
-        '<b class="bolt-max">Max level</b>'}
-    </div>` : ''}
-  </section>`;
-}
-
-function propShelf(j, items) {
   return ornaments.map(item => {
-    if (item === lightning) return lightningShelf(j, items);
-    const {id, name, color, luck, cost} = item;
-    const owned = ownsProp(j, item);
-    const active = !items[id]?.hidden;
-    const action = owned ? `data-prop-choice="${id}"` : `data-act="shop-offer/${id}"`;
-    const note = owned ? active ? 'On desk · Edit' : 'Place on desk' : points(cost);
-    const badge = item.classic && !j.starterKit ? '' : `<span class="luck-tag">+${luck}% Luck</span>`;
-    return tile(name, action, badge + (item.classic ? prop(id) : propArt(item,'shop')), color || '#79caff', note);
+    const note = items[item.id]?.hidden ? 'Place on desk' : 'On desk · Edit';
+    return `<section class="bolt-shelf">
+      <button type="button" class="bolt-item" data-prop-choice="${item.id}">
+        ${portrait(item)}
+        <span><b>${item.name}</b><span>+${item.luck}% Luck</span><small>${note} ›</small></span>
+      </button>
+      <div class="bolt-upgrades">
+        ${!j.lightning ? `<b>⚡ Attack &amp; +${extraBolts} energy</b>
+          <button type="button" data-act="shop-offer/lightning">Unlock · ${points(offer('lightning').cost)}</button>`
+        : `<div><b>⚡ +${extraBolts} max energy</b><b>${lightningMinutes(level)} min / bolt</b>
+          <span class="bolt-steps" aria-hidden="true">${steps}</span>
+          <small>Level ${level}/${upgradeCosts.length}</small></div>
+          ${price ? `<button type="button" data-act="upgrade-lightning">Upgrade · ${points(price)}</button>` :
+            '<b class="bolt-max">Max level</b>'}`}
+      </div>
+    </section>`;
   }).join('');
 }
 
@@ -129,19 +108,19 @@ function ballShelf(j) {
 export function rewardPreview(item, j) {
   const {id, kind, name, cost} = item;
   const affordable = j.points >= cost;
-  const art = item.classic ? prop(id) : kind === 'ball' ? ballArt(id) : propArt(item,'preview');
+  const art = kind === 'ball' ? ballArt(id) : portrait(display);
   let text;
   if (kind === 'upgrade') {
     const level = j.lightning.level;
     text = `<b>Level ${level + 1} · ${lightningMinutes(level)} → ${lightningMinutes(level + 1)} minutes</b><br>
-      Get each bolt 1 minute sooner while this prop is on your desk.`;
-  } else if (id === lightning.id) {
-    text = `Save it on your desk for +${extraBolts} max energy. The first time fills you up to ${maxEnergy + extraBolts}/${maxEnergy + extraBolts}!
-      Upgrade it ${upgradeCosts.length} times to refill every ${lightningMinutes(upgradeCosts.length)} minutes.`;
-  } else text = kind === 'prop' ? `+${item.luck}% Luck. Place it with other lucky props, then save your desk.` :
-    `<span data-ball-wait="${id}"></span>`;
+      Get each energy bolt 1 minute sooner, even when Pikachu is put away.`;
+  } else if (kind === 'power') {
+    const max = maxEnergy + extraBolts;
+    text = `<b class="unlock-cost">★ ${cost.toLocaleString('en-US')} points</b>
+      Tap Pikachu for a lightning attack!<br>Get <b>+${extraBolts} max energy forever</b> and start at ${max}/${max}.`;
+  } else text = `<span data-ball-wait="${id}"></span>`;
   const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
-  return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${name}</h2><p>${text}</p>
+  return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${kind === 'upgrade' ? 'Upgrade Pikachu' : name}</h2><p>${text}</p>
     ${chances.map(t => `<div class="row" style="color:${t.color}">${t.name}<b>${t.chance}%</b></div>`).join('')}
     <strong data-offer-cost>${points(j.points)} · ${affordable ? points(j.points-cost) + ' left after buying' : points(cost-j.points) + ' more needed'}</strong></div>`;
 }
@@ -152,7 +131,8 @@ export function shopView(page, layout, set, photo, j) {
   switch (page) {
     case 'props':
       title = 'Props';
-      hint = 'Save props on your desk to power them up. Your best 3 lucky neighbors count.';
+      hint = j.lightning ? 'Tap Pikachu on your desk for a lightning attack!' :
+        'Pikachu is free. Unlock lightning and extra energy with points.';
       tiles = propShelf(j, layout.items);
       extra = '<button type="button" data-desk="showcase">Card display</button>';
       break;
@@ -168,14 +148,6 @@ export function shopView(page, layout, set, photo, j) {
       title = 'Poke Balls';
       hint = 'Hold one of each. Wait for a free refill or buy one now.';
       tiles = ballShelf(j);
-      if (ownsProp(j, ornaments.find(p => p.id === 'lamp')))
-        extra = '<button type="button" data-shop="lamps">Change lamp color · Free</button>';
-      break;
-    case 'lamps':
-      title = 'Desk lamp';
-      hint = 'Try a color for free. Your ball count stays the same.';
-      tiles = ballStyles.map(({id, name, glow}) =>
-        tile(name, `data-ball-choice="${id}"`, ballArt(id), glow, '', (layout.items.lamp?.ball || 'red') === id)).join('');
       break;
     default:
       title = 'Poke Shop';

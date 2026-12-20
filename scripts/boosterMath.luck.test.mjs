@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fresh, migrate, valid, summon, openSummon } from '../public/Games/BoosterMath/progress.mjs';
 import { buyReward, ballInventory } from '../public/Games/BoosterMath/vault.mjs';
-import { luckyProps, deskLuck, packChances, offer } from '../public/Games/BoosterMath/luck.mjs';
+import { deskLuck, packChances, offer } from '../public/Games/BoosterMath/luck.mjs';
 import { ballStyles, boosterTier, boosterSets } from '../public/Games/BoosterMath/catalog.mjs';
 
-test('only owned, visible props count and mixes survive save, move and restore', () => {
+test('only Pikachu grants Luck and retired items stay readable without remaining on sale', () => {
   const s = fresh(), j = s.journey;
   assert.deepEqual(Object.keys(j.charms.items), ['figure']);
   assert.equal(deskLuck(j.charms).total,3);
@@ -16,34 +16,17 @@ test('only owned, visible props count and mixes survive save, move and restore',
   j.points = 20000;
   for (const bad of ['__proto__', 'constructor', 'unknown', 'figure', '']) assert.equal(buyReward(s,bad),false);
   assert.equal(j.points,20000);
-  assert.equal(luckyProps.length,10);
-  let total = 0;
-  for (const item of luckyProps) {
-    assert.ok(buyReward(s,item.id,()=>42));
-    assert.equal(buyReward(s,item.id),false);
-    total += item.cost;
+  for (const id of ['lamp','star','planet','ruby','pencils','mat','trophy']) {
+    assert.equal(offer(id), undefined);
+    assert.equal(buyReward(s,id), false);
+    j.charms.items[id]={x:.1};
   }
-  assert.equal(j.points,20000-total);
-  const c = j.charms;
-  assert.equal(deskLuck(c).total,0);
-  c.items.star = {x:.1};
-  assert.equal(deskLuck(c).total,2);
-  c.items.planet = {x:.2};
-  c.items.ruby = {x:.3};
-  const mix = deskLuck(c);
-  assert.ok(mix.bonus > 0);
-  assert.equal(mix.total,9+mix.bonus);
-  assert.deepEqual(deskLuck(migrate(structuredClone(s)).journey.charms),mix);
-  c.items.star.x = .4;
-  assert.equal(deskLuck(c).total,mix.total);
-  c.items.trophy = {x:.25};
-  assert.equal(deskLuck(c).group.length,3);
-  const a = deskLuck(c).total;
-  c.items.trophy.x = .05;
-  assert.notEqual(deskLuck(c).total,a);
-  for (const p of Object.values(c.items)) p.hidden=false;
-  assert.ok(deskLuck(c).total<=30);
+  assert.equal(deskLuck(j.charms).total,0);
+  j.charms.items.figure.hidden=false;
+  assert.equal(deskLuck(j.charms).total,3);
+  assert.equal(j.points,20000);
   assert.ok(valid(s));
+  assert.deepEqual(migrate(structuredClone(s)).journey.charms,j.charms);
   for (const bad of [{seed:-1,items:{}},{seed:12,items:{lamp:{ball:"bad"}}},{seed:0,items:{star:{x:8}}},
     {seed:0,items:{ruby:{hidden:'true'}}},{seed:1,items:{star:{luck:54}}},null]) {
     j.charms=bad;

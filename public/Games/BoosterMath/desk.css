@@ -49,7 +49,6 @@
 [data-wall='studio'] .wall-paper { opacity: .25; }
 .room-ambience {
   background:
-    radial-gradient(ellipse 27% 48% at var(--lamp-x) 99%, #ff975bdb, #fe74462e 59%, transparent),
     radial-gradient(ellipse 65% 60% at 20% -14%, #ff9a4e61, transparent),
     radial-gradient(ellipse 58% 78% at 61% 90%, #4666a136, transparent),
     linear-gradient(#03051466, transparent 40%, transparent 88%, #0658d95c 96%, #0f92ffc4 99%, #89f5ff);
@@ -106,7 +105,6 @@
 .wood-light {
   background:
     linear-gradient(180deg, #336ff989, #2128793b 11%, transparent 34%, #39141e27 98%, #ffbf7b66),
-    radial-gradient(ellipse 12% 82% at var(--lamp-x) 15%, #ffd477f2, #ff762581 38%, transparent 97%),
     radial-gradient(ellipse 10% 56% at 90% 22%, #ffbe6a94, transparent),
     repeating-linear-gradient(0deg, #652e2315 0 1px, transparent 1px 4px);
 }
@@ -114,14 +112,6 @@
   top: 83.43%;
   mask-image: linear-gradient(transparent, black 11%);
 }
-[data-lamp='off'] .room-backdrop,
-.room-backdrop.no-lamp {
-  --lamp-x: -80% !important;
-}
-[data-lamp='off'] [data-piece='lamp'] .room-sprite {
-  filter: brightness(.52) saturate(.8);
-}
-
 collector-desk {
   position: absolute;
   inset: 0;
@@ -225,73 +215,46 @@ button.room-piece {
   0%, 35%, 100% { opacity: .25; transform: scale(.66); }
   15% { opacity: 1; transform: scale(1.16); }
 }
-.room-piece[data-piece='lamp'] .piece-art {
-  filter: drop-shadow(0 0 9px #fd925798);
-}
-.room-piece[data-piece='mat'] { border-radius: 4%; }
-/* Complete the part of the pot covered by the stack in the portrait. */
-[data-piece='plant'] .piece-art::after,
-.shop-object[data-object='plant']::after {
-  content: '';
-  position: absolute;
-  inset: 61% 42% 2% 37%;
-  background: linear-gradient(90deg, #483547, #c9b4b5 18%, #e3c7b5 45%, #8b6259 95%);
-  mask-image: linear-gradient(transparent, black 10%);
-  border-bottom-left-radius: 55% 10%;
-}
-.prop-fx {
-  position: absolute;
-  inset: 0;
+desk-companion, desk-companion canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-/* Anchor the leaves and pencils at the rims of their containers. */
-[data-piece='plant'] { --rim-y: 52%; }
-[data-piece='pencils'] { --rim-y: 43%; }
-:is([data-piece='plant'], [data-piece='pencils']) .piece-art > .room-sprite {
-  mask-image: linear-gradient(transparent calc(var(--rim-y) - 1px), black var(--rim-y));
-}
-:is([data-piece='plant'], [data-piece='pencils']) .prop-fx {
-  clip-path: inset(0 0 calc(100% - var(--rim-y)) 0);
-  transform-origin: 50% var(--rim-y);
-}
-[data-piece='stack'] .prop-fx {
-  clip-path: polygon(0 0,100% 0,100% 30%,16% 31%,0 13%);
-}
-/* Match the angle of the top card on the 150 × 77 desk sprite. */
-:is([data-piece='stack'], [data-object='stack']) .room-sprite::after {
+desk-companion[casting] { visibility: hidden; }
+desk-companion[live]::before {
   content: '';
   position: absolute;
-  left: 49%;
-  top: 13%;
-  width: 50%;
-  aspect-ratio: 8 / 11;
-  border-radius: 6% / 4.3%;
-  background: var(--card-back-art);
-  transform: translate(-50%, -50%) matrix(.42, .18, -1, .025, 0, 0);
+  inset: 80% 6% -1%;
+  z-index: -1;
+  background: radial-gradient(ellipse, #2b0d03df 8%, #49180c7a 37%, transparent 71%);
 }
-[data-piece='lamp'] .prop-fx {
-  inset: -52% -65% -30%;
-  background: radial-gradient(ellipse, #fff8c4ea, #ffb3439c 30%, transparent 68%);
-  opacity: 0;
+button.companion-upgrade {
+  position: absolute;
+  z-index: 2050;
+  transform: translateX(-50%);
+  min-height: 34px;
+  padding: 3px 8px;
+  gap: 3px;
+  color: #fff7cc;
+  font: 600 clamp(12px, 3.4cqw, 16px)/1 var(--display);
+  border: 1.5px solid #ffd569;
+  border-radius: 99px;
+  background: linear-gradient(#453420, #151223 55%, #111023);
+  box-shadow: inset 0 1px #fff6, 0 2px 2px #431508, 0 0 7px #ffb129aa;
 }
-[data-piece='mat'] .prop-fx {
-  inset: 20% 35%;
-  border: 2px solid #c2ffff;
-  border-radius: 50%;
-  box-shadow: 0 0 6px #27eaff, inset 0 0 5px #27eaff;
-  opacity: 0;
-}
-[data-piece='figure'] .prop-fx {
-  inset: 5% 4% 15% 6%;
-  background: linear-gradient(115deg, transparent 42%, #efffffaa 48%, #fffc 49%, transparent 51%, #fffa 52%, transparent 56%) 0 / 260% 100%;
-  opacity: 0;
-}
-.lamp-setting:not([hidden]) {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 42px;
-  cursor: pointer;
+button.companion-upgrade:not([hidden]) { display: flex; align-items: center; }
+button.companion-upgrade svg { color: #ffe260; }
+button.companion-upgrade:active:enabled { transform: translateX(-50%) scale(.97); }
+collector-desk:has(dialog[open], desk-companion[casting]) .companion-upgrade { visibility: hidden; }
+.unlock-cost { display: block; margin-bottom: 8px; color: #ffdd64; }
+.companion-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4100;
+  pointer-events: none;
 }
 button.room-piece:active:enabled { transform: none; }
 collector-desk:not([editing]) .room-piece.prop:active .piece-art { filter: brightness(1.24); }

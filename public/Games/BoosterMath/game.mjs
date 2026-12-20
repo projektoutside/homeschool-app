@@ -13,7 +13,7 @@ import { binderPacks, productKey } from './products.mjs';
 import { buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
-import { energyRules, energyStatus, OutOfEnergy, setDeskItems, upgradeCosts, upgradeLightning } from './energy.mjs';
+import { energyRules, energyStatus, OutOfEnergy, upgradeCosts, upgradeLightning } from './energy.mjs';
 import { albumSize } from './card-views.mjs';
 import { availablePrices, cashText, loadMarket, marketUpdates } from './card-market.mjs';
 import {
@@ -261,7 +261,7 @@ function draw(releaseLink = false) {
   if (u.page === 'prints' && u.dex !== 'packs')
     main.querySelector('print-binder').collection = state.owned;
   if (u.page === 'home') updateDeskInventory(state, async items => {
-    await change(s => setDeskItems(s.journey, items));
+    await change(s => { s.journey.charms.items = items; });
     refreshEnergy();
     return state.journey;
   });
@@ -558,6 +558,7 @@ const pages = [
   'challenges',
 ];
 async function act(action, button) {
+  if (action === 'unlock-pikachu') return act('shop-offer/lightning', button);
   if (action === 'energy') return showEnergy();
   if (action === 'retry-images') return retryCardImages();
   const [key, arg] = action.split('/');
@@ -587,7 +588,7 @@ async function act(action, button) {
     const j = state.journey;
     const level = j.lightning?.level;
     const cost = upgradeCosts[level];
-    if (!desk?.shop.open || !cost) return;
+    if (!desk || !cost || (desk.editing && !desk.shop.open)) return;
     const enough = j.points >= cost;
     const upgrade = {...offer('lightning'), kind:'upgrade', cost};
     modal(rewardPreview(upgrade, j), async () => {
@@ -600,7 +601,8 @@ async function act(action, button) {
       cue('badge');
       updateDeskInventory(state);
       refreshEnergy();
-      desk.openShop('props');
+      if (desk.shop.open) desk.openShop('props');
+      else notify('Pikachu upgraded! Level ' + (level+1) + ' of ' + upgradeCosts.length);
     }, enough ? 'Upgrade for ★ ' + cost : 'Earn points in Jobs');
     return;
   }
@@ -608,7 +610,7 @@ async function act(action, button) {
     const item = offer(arg);
     if (!item || (item.kind === 'pack' ? u.page !== 'products' : u.page !== 'home')) return;
     const j = state.journey;
-    if (item.kind === 'prop' && j.charms?.items[arg]) return;
+    if (item.kind === 'power' && j.lightning) return;
     const pack = item.kind === 'pack';
     if (item.kind === 'ball' && !ballWait(j, arg)) {
       modal(rewardPreview(item, j));
@@ -620,7 +622,7 @@ async function act(action, button) {
     const hasCards = needsCash && Object.keys(state.owned).length > 0;
     const preview = pack ? packCheckout(item, j, hasCards) : rewardPreview(item,j);
     const label = enough
-      ? pack ? 'Buy for ' + packPrice(item) : 'Buy for ★ ' + item.cost.toLocaleString('en-US')
+      ? pack ? 'Buy for ' + packPrice(item) : (item.kind === 'power' ? 'Unlock · ★ ' : 'Buy for ★ ') + item.cost.toLocaleString('en-US')
       : needsCash ? (hasCards ? 'Sell cards in Binder' : 'Get cards') : 'Earn points in Jobs';
     modal(preview, async () => {
       const desk = main.querySelector('collector-desk');
@@ -628,7 +630,8 @@ async function act(action, button) {
         refreshBalls();
         return;
       }
-      if (desk?.shop.open) desk.shop.close();
+      const fromShop = desk?.shop.open;
+      if (fromShop) desk.shop.close();
       if (!enough) {
         if (needsCash) return hasCards ? openBinder('all') : act('home');
         return act('jobs');
@@ -641,8 +644,11 @@ async function act(action, button) {
       cue('badge');
       if (desk?.isConnected) updateDeskInventory(state);
       else draw();
-      if (item.kind === 'prop') {
-        main.querySelector('collector-desk').previewChoice({propChoice:arg}, true);
+      if (item.kind === 'power') {
+        refreshEnergy();
+        const room = main.querySelector('collector-desk');
+        if (fromShop) room.openShop('props');
+        notify('Pikachu unlocked! Tap for lightning.');
       } else if (item.kind === 'ball') {
         refreshBalls();
         notify('+1 ' + item.name + ' on your desk!');

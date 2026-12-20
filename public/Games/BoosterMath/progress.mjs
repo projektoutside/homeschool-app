@@ -8,10 +8,11 @@ import {
 } from './library.mjs';
 import { newBoard, availableJob, validBoard, validJob, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
-import { spendBolt } from './energy.mjs';
+import { spendBolt, restoreLightning } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
 import { drawWithLuck, packPools, validPullLuck } from './pack-odds.mjs';
+import { starterProps } from './desk-art.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import { ballWait } from './ball-cooldowns.mjs';
 import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, restoreBallSlots, addReward, validGymPrize} from './vault.mjs';
@@ -751,6 +752,10 @@ const gymExtensions = gymMaps.slice(1).map((_, i) => ({
 }));
 export function savedJourney(j) {
   const saved = { ...j };
+  // Older offline tabs expect a separate bolt entry whenever an upgrade exists.
+  if (j.lightning) saved.charms = {...j.charms, items:{
+    ...j.charms.items, lightning:{hidden:false},
+  }};
   for (let i = gymExtensions.length - 1; i >= 0; i--) {
     const { field, offset } = gymExtensions[i];
     if (!saved.gymWins || saved.gymWins.length < offset) continue;
@@ -782,6 +787,7 @@ export function migrate(data) {
   if (data?.version === 0 && typeof data.name === 'string' && nat(data.xp)) {
     const s = fresh();
     s.journey = newJourney(data.xp, { legacy: true });
+    s.journey.charms = {seed:0, items:starterProps()};
     s.name = data.name.trim().slice(0, 24) || 'Player';
     s.xp = data.xp;
     return s;
@@ -877,6 +883,10 @@ export function migrate(data) {
   }
   // A clock correction or a save from another device must not freeze refills.
   if (data.journey.energy?.since > Date.now()) data.journey.energy.since = Date.now();
+  const j = data.journey;
+  j.charms ??= {seed:0, items:{}};
+  j.charms.items.figure ??= starterProps().figure;
+  restoreLightning(j);
   restoreBallSlots(data.journey);
   if (!data.journey.packLog && data.opened && packOk(data.reveal?.pack))
     recordPack(data, data.reveal.pack, data.reveal.product);

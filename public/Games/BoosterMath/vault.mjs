@@ -1,6 +1,6 @@
 import { refillTimes, ballWait } from './ball-cooldowns.mjs';
 export { ballInventory } from './ball-cooldowns.mjs';
-import { validEnergy } from './energy.mjs';
+import { validEnergy, unlockLightning } from './energy.mjs';
 import {
   gymStage,
   gymLevels,
@@ -23,7 +23,7 @@ import {
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
 import { rules, levelOf, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
-import { validCharms, offer, ownsProp, canBuy } from './luck.mjs';
+import { validCharms, offer, canBuy } from './luck.mjs';
 import { starterProps } from './desk-art.mjs';
 
 export function weekKey(now = new Date()) {
@@ -172,11 +172,8 @@ export function buyReward(s, id, random = randomBelow, now = Date.now()) {
   const j = s.journey;
   const item = offer(id);
   if (!item || !canBuy(j, item, now)) return false;
-  if (item.kind === 'prop') {
-    if (ownsProp(j, item)) return false;
-    const charms = j.charms ??= {seed:random(1000000000), items:{}};
-    charms.items[id] = {hidden:true};
-    if (id === 'lightning') j.lightning = {level:0};
+  if (item.kind === 'power') {
+    unlockLightning(j, now);
   } else if (item.kind === 'ball') {
     delete j.ballCooldowns[id];
   } else {
@@ -354,10 +351,10 @@ const amount = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 1e10;
 const list = (v, check) =>
   Array.isArray(v) && new Set(v).size === v.length && v.every(check);
 const award = (id) => badges.some(([key]) => id === key);
-// Old saves can still contain retired avatars in inventory, equipment and reward receipts.
-const retiredAvatars = new Set(['pilot', 'champion']);
+// Retired purchases remain valid on old saves but cannot be equipped or sold again.
+const retiredSlots = new Map([['pilot','avatar'],['champion','avatar'],['light','decor']]);
 const cosmetic = (id) =>
-  typeof id === 'string' && id !== 'pack' && (retiredAvatars.has(id) || Object.hasOwn(goods, id));
+  typeof id === 'string' && id !== 'pack' && (retiredSlots.has(id) || Object.hasOwn(goods, id));
 const setIndex = (i) => [0, 1, 2].includes(i);
 const ballId = (id) => typeof id === 'string' && Object.hasOwn(byId, id);
 const entry = (v) =>
@@ -443,7 +440,7 @@ export function validJourney(j) {
     Object.entries(j.equipped).every(([slot, id]) =>
       slot === 'ball'
         ? j.owned.includes(id)
-        : j.items.includes(id) && (retiredAvatars.has(id) ? slot === 'avatar' : goods[id].slot === slot),
+        : j.items.includes(id) && (retiredSlots.get(id) ?? goods[id].slot) === slot,
     ) &&
     (j.gymRecords === undefined || (obj(j.gymRecords) &&
       Object.entries(j.gymRecords).every(([level, points]) =>

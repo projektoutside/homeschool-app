@@ -26,7 +26,7 @@ for (const engine of [chromium, webkit]) {
       binder:'my-binder', play:'jobs', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
     const locked = [...Object.keys(routes), ...counters];
-    const props = ['mat','plant','lamp','pencils','stack','figure'];
+    const props = ['figure'];
     const buttonBounds = () => Promise.all(locked.map(id => piece(id).boundingBox()));
     const wallpaper = id => p.locator('.room-backdrop[data-wall="' + id + '"]').waitFor();
     const center = async id => {
@@ -63,7 +63,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await balances.allTextContents(), ['$0.00', '$0.00']);
     assert.deepEqual(await p.locator('.room-piece.prop').evaluateAll(els => els.map(el => el.dataset.piece)), ['figure']);
     assert.match(await p.locator('.luck-readout').innerText(), /Luck 3%/);
-    // Players with the original starter desk keep all six of their decorations.
+    // Older saves also get the free figure without reintroducing the old props.
     await p.evaluate(async () => (await import('./store.mjs')).transaction(s => {
       delete s.journey.starterKit;
       delete s.journey.charms;
@@ -134,9 +134,9 @@ for (const engine of [chromium, webkit]) {
     const bounds = await buttonBounds();
     await piece('shop').tap();
     await category('Props');
-    assert.equal(await shop.locator('[data-prop-choice]').count(), 6);
-    await category('Plant');
-    await p.locator('[data-piece=plant].picked').waitFor();
+    assert.equal(await shop.locator('[data-prop-choice]').count(), 1);
+    await shop.locator('[data-prop-choice=figure]').tap();
+    await p.locator('[data-piece=figure].picked').waitFor();
     await desk('cancel');
     await piece('shop').tap();
     await category('Wallpaper');
@@ -146,16 +146,7 @@ for (const engine of [chromium, webkit]) {
     await wallpaper('studio');
     await piece('shop').tap();
     await category('Poke Balls');
-    await shop.locator('[data-shop=lamps]').tap();
-    await category('Master Ball');
-    await piece('lamp').locator('.lamp-ball').waitFor();
-    await desk('save');
-    await home();
-    await p.reload();
-    await home();
-    assert.equal(await piece('lamp').getAttribute('data-ball'), 'purple');
-    await piece('shop').tap();
-    await category('Poke Balls');
+    assert.equal(await shop.locator('[data-shop=lamps]').count(),0);
     await desk('shop-back');
     await category('Card Packs');
     await p.locator('#shell[data-page=products]').waitFor();
@@ -186,9 +177,28 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await buttonBounds(), bounds, 'ignore old button changes');
     const roomSave = () => p.evaluate(key => localStorage.getItem(key), layoutKey);
     const beforeTaps = await roomSave();
-    const running = id => piece(id).locator('.prop-fx').evaluate(fx => fx.getAnimations().length);
-    await piece('lamp').tap();
-    assert.equal(await running('lamp'), 0, 'respect reduced motion');
+    const scene = p.locator('.companion-scene');
+    await piece('figure').tap();
+    await p.locator('#dialog[open]').waitFor();
+    assert.match(await p.locator('#dialog').innerText(), /Unlock Pikachu/);
+    assert.equal(await scene.count(), 0);
+    await p.locator('#dialog [value=close]').tap();
+    await p.evaluate(async () => (await import('./store.mjs')).transaction(s => {
+      s.journey.points = s.journey.lifetimePoints = 2000;
+    }));
+    await p.reload();
+    await home();
+    await piece('figure').tap();
+    await p.locator('#dialog [data-act=confirm]').tap();
+    await p.locator('.companion-upgrade').waitFor();
+    assert.equal(await p.locator('.desk-energy [data-bolt-count]').innerText(),'12/12');
+    assert.equal(await scene.count(),0);
+    await p.locator('.companion-upgrade').tap();
+    await p.locator('#dialog [data-act=confirm]').tap();
+    await p.locator('.companion-upgrade[aria-label*="300"]').waitFor();
+    assert.equal(await p.locator('.desk-points b').innerText(),'800');
+    await piece('figure').tap();
+    assert.equal(await scene.count(), 0, 'respect reduced motion');
     await p.emulateMedia({reducedMotion:'no-preference'});
     for (const id of props) {
       const prop = piece(id);
@@ -196,14 +206,14 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await prop.getAttribute('data-act'), null);
       assert.equal(await prop.getAttribute('data-desk'), null);
       await prop.tap();
-      assert.equal(await running(id), 1, id + ' plays on tap');
+      await scene.waitFor();
       await prop.press('Enter');
-      assert.equal(await running(id), 1, id + ' restarts without stacking effects');
+      assert.equal(await scene.count(), 1, id + ' never stacks effects');
       assert.deepEqual(await prop.boundingBox(), start);
       assert.equal(await p.locator('dialog[open], collector-desk[editing]').count(), 0);
       assert.equal(await p.locator('#shell').getAttribute('data-page'), 'home');
     }
-    await p.waitForFunction(() => [...document.querySelectorAll('.prop-fx')].every(el => !el.getAnimations().length));
+    await scene.waitFor({state:'detached'});
     assert.equal(await roomSave(), beforeTaps, 'props must not change the room');
     await p.emulateMedia({reducedMotion:'reduce'});
     await piece('jobs').tap();
@@ -214,14 +224,11 @@ for (const engine of [chromium, webkit]) {
     await desk('showcase');
     await p.locator('[data-window=showcase][open]').waitFor();
     await desk('close');
-    const initial = await center('lamp');
+    const initial = await center('figure');
     await edit();
     await desk('style');
-    await style.locator('[data-lamp-switch]').uncheck();
+    assert.equal(await style.locator('[data-lamp-switch]').count(),0);
     await desk('close');
-    assert.equal(await p.locator('#shell').getAttribute('data-lamp'), 'off');
-    await desk('undo');
-    assert.equal(await p.locator('#shell').getAttribute('data-lamp'), 'on');
     for (const id of locked) {
       await piece(id).press('Shift+ArrowRight');
       await drag(id, 169, 245);
@@ -242,33 +249,34 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(await p.locator('.ball-count b').allTextContents(), ['×0','×0','×0','×0']);
     if (process.env.BOOSTER_QA)
       await p.screenshot({path: process.env.BOOSTER_QA + '/locked-' + engine.name() + '.jpg'});
-    await drag('lamp', 196, 620);
+    await drag('figure', 196, 620);
     assert.deepEqual(await buttonBounds(), bounds, 'props leave Play in place');
     await piece('play').tap({trial:true});
+    assert.equal(await scene.count(),0,'editing never triggers attacks');
     await desk('undo');
-    await drag('lamp', 54, 468, true);
-    assert.ok(Math.abs((await center('lamp')).x - 54) < 3, 'drag the lamp');
+    await drag('figure', 54, 468, true);
+    assert.ok(Math.abs((await center('figure')).x - 54) < 3, 'drag Pikachu');
     await desk('undo');
-    assert.deepEqual(await center('lamp'), initial);
-    await drag('lamp', 54, 468);
-    await piece('lamp').press('Shift+ArrowRight');
-    assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'nudge');
+    assert.deepEqual(await center('figure'), initial);
+    await drag('figure', 54, 468);
+    await piece('figure').press('Shift+ArrowDown');
+    assert.ok(Math.abs((await center('figure')).y - 484) < 3, 'nudge');
     for (const [id, page] of Object.entries(routes)) {
       await piece(id).tap();
       if (id === 'shop') await category('Card Packs');
       await p.locator('#shell[data-page="' + page + '"]').waitFor();
       await p.locator('#nav [data-act=home]').tap();
       await p.locator('collector-desk[editing]').waitFor();
-      assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'keep draft after ' + id);
+      assert.ok(Math.abs((await center('figure')).x - 54) < 3, 'keep draft after ' + id);
     }
     assert.deepEqual(await buttonBounds(), bounds);
     await desk('style');
     assert.deepEqual(await style.locator('option').evaluateAll(nodes => nodes.map(n => n.value)), props);
     await style.locator('[data-wall-choice=cosmos]').tap();
-    await style.locator('select').selectOption('pencils');
     await desk('hide');
-    await piece('pencils').waitFor({state:'hidden'});
-    await style.locator('select').selectOption('lamp');
+    await piece('figure').waitFor({state:'hidden'});
+    await desk('hide');
+    await piece('figure').waitFor();
     await style.locator('[type=range]').press('ArrowRight');
     assert.equal(await style.locator('output').innerText(), '105%');
     await desk('close');
@@ -279,19 +287,19 @@ for (const engine of [chromium, webkit]) {
     await wallpaper('cosmos');
     assert.deepEqual(await buttonBounds(), bounds, 'fixed after reload');
     const savedIds = Object.keys(JSON.parse(await roomSave()).items);
-    assert.deepEqual(savedIds.sort(), ['lamp','pencils']);
-    assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'remember placement');
-    assert.equal(await piece('pencils').isVisible(), false);
+    assert.deepEqual(savedIds, [], 'figure positions belong to the player save');
+    assert.ok(Math.abs((await center('figure')).x - 54) < 3, 'remember placement');
+    assert.equal(await piece('pencils').count(), 0);
     if (process.env.BOOSTER_QA)
       await p.screenshot({path: process.env.BOOSTER_QA + '/custom-' + engine.name() + '.jpg'});
     await p.setViewportSize({width:844,height:390});
-    await p.waitForFunction(() => document.querySelector('[data-piece=lamp]').getBoundingClientRect().x > 100);
+    await p.waitForFunction(() => document.querySelector('[data-piece=figure]').getBoundingClientRect().x > 55);
     for (const id of ['shop','jobs','binder','play','dex']) {
       await piece(id).tap({trial:true});
     }
     await p.setViewportSize({width:390,height:844});
-    await p.waitForFunction(() => document.querySelector('[data-piece=lamp]').getBoundingClientRect().x < 250);
-    assert.ok(Math.abs((await center('lamp')).x - 70) < 3, 'rotation keeps saved layout');
+    await p.waitForFunction(() => document.querySelector('[data-piece=figure]').getBoundingClientRect().x < 250);
+    assert.ok(Math.abs((await center('figure')).x - 54) < 3, 'rotation keeps saved layout');
     await edit();
     await desk('reset');
     await wallpaper('studio');
@@ -317,9 +325,9 @@ for (const engine of [chromium, webkit]) {
     await desk('save');
     await home();
     await wallpaper('studio');
-    assert.deepEqual(await center('lamp'), initial);
+    assert.deepEqual(await center('figure'), initial);
     assert.deepEqual(errors, []);
-    console.log(engine.name() + ' points, shop, categories, lamp designs, animations, editing, drafts and reload passed');
+    console.log(engine.name() + ' points, shop, categories, Pikachu, animations, editing, drafts and reload passed');
   } finally {
     await browser.close();
   }

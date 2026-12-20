@@ -8,11 +8,6 @@
 .shop-wallet span { color:#7bffd9; }
 .shop-wallet + p { text-align:center; font-size:15px; margin:0; color:#e7eeff; }
 .shop-more button { min-height:44px; padding:6px 2px; font-size:16px; }
-.charm-art { display:block; width:100%; height:100%; pointer-events:none; }
-.shop-art > .charm-art { height:90%; width:90%; filter:drop-shadow(0 4px 5px #04082799); }
-.shop-twins { position:relative; width:100%; height:100%; }
-.shop-twins svg { position:absolute; inset:0 auto auto 3%; width:62%; height:85%; }
-.shop-twins svg + svg { inset:15% 2% auto auto; }
 .luck-tag {
   position:absolute; right:5px; top:5px; padding:2px 8px; border-radius:10px;
   color:#a0ffe1; font:600 14px/1.25 var(--display); background:#082637; z-index:1;
@@ -22,9 +17,6 @@
   min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:3px 4px 8px;
   scrollbar-width:thin; grid-auto-rows:max-content; scroll-padding:6px;
 }
-[data-category=props] .shop-art:has(.charm-art) { padding-top:20px; height:clamp(90px,15dvh,120px); }
-[data-category=props] .shop-art:has(.charm-art) svg { height:100%; }
-[data-category=props] .shop-caption { padding-block:6px; font-size:17px; }
 .reward-preview { text-align:center; display:grid; gap:8px; }
 .reward-preview .shop-art { height:clamp(94px,18dvh,155px); }
 .reward-preview strong { color:#ffe37d; font-size:16px; }

@@ -105,17 +105,6 @@
 @container (min-aspect-ratio: 5/4) and (max-height: 520px) {
   .desk-plane .desk-energy { right: 20%; }
 }
-.lamp-ball {
-  position: absolute;
-  inset: 0 -1% auto;
-  aspect-ratio: 1;
-  filter: drop-shadow(0 0 3px #ffda5b);
-}
-[data-piece="lamp"]:not([data-ball="red"]) .piece-art > .room-sprite {
-  mask-image: linear-gradient(transparent 77%, black 80%);
-}
-[data-lamp="off"] .lamp-ball { filter: none; }
-
 dialog[data-window="shop"] {
   width: min(94vw, 470px);
   max-width: 94vw;
@@ -188,11 +177,12 @@ dialog[data-window="shop"] {
   background: transparent;
   box-shadow: none;
 }
-.bolt-item .charm-art {
-  height: clamp(82px, 14dvh, 112px);
-  filter: drop-shadow(0 3px 6px #ff980055);
+.bolt-item desk-companion {
+  height: clamp(90px, 18dvh, 152px);
+  filter: drop-shadow(0 3px 9px #ffad2355);
 }
-[data-piece=lightning] .charm-art { filter: drop-shadow(0 0 5px #ffb42b99); }
+desk-companion:not([live]) canvas { object-fit: contain; }
+.shop-art > desk-companion { position: absolute; inset: 0; }
 .bolt-item > span {
   display: grid;
   justify-items: start;
@@ -265,24 +255,13 @@ dialog[data-window="shop"] {
   border-top: 1px solid var(--tint);
   text-shadow: 0 2px 2px black;
 }
-.shop-object, .shop-props, .shop-balls {
+.shop-balls {
   display: block;
   position: relative;
   height: 82%;
   filter: drop-shadow(0 5px 4px #06031499);
 }
-.shop-props, .shop-balls { width: 94%; }
-.shop-props .shop-object {
-  position: absolute;
-  right: 4%;
-  bottom: 5%;
-  height: min(98%, 58cqw);
-}
-.shop-props .shop-object + .shop-object {
-  right: 50%;
-  bottom: 0;
-  height: min(82%, 52cqw);
-}
+.shop-balls { width: 94%; }
 .shop-landscape, .shop-paper {
   position: relative;
   width: 80%;
@@ -332,11 +311,6 @@ dialog[data-window="shop"] {
   top: 61%;
 }
 [data-category="props"] .shop-art { height: clamp(64px, min(25vw, 15dvh), 120px); }
-[data-prop-choice="mat"] .shop-object, [data-prop-choice="stack"] .shop-object {
-  width: 85%;
-  height: auto;
-}
-[data-prop-choice="stack"] .shop-object { max-width: 150cqh; }
 @media (max-height: 500px) and (min-aspect-ratio: 5/4) {
   dialog[data-window="shop"] { width: min(96vw, 680px); padding: 10px 14px; gap: 8px; }
   .shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
