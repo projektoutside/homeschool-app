@@ -97,3 +97,14 @@ export function makeZip(entries) {
   eocd.writeUInt32LE(offset, 16);
   return Buffer.concat([...localParts, centralBuffer, eocd]);
 }
+
+// The public Play button opens Jobs. Only opt in to the parked gym routes
+// in the two suites that exercise the older gym and lesson screens.
+export async function enableTestGyms(page) {
+  // The Chromium offline test also fetches the catalog from its service worker.
+  await page.context().route('**/BoosterMath/catalog.mjs',async route=>{
+    const response=await route.fetch();
+    const body=(await response.text()).replace('const gymsEnabled = false','const gymsEnabled = true');
+    await route.fulfill({response,body});
+  });
+}

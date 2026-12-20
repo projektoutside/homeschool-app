@@ -410,7 +410,10 @@ async function bundledJourney() {
       [lib('assets/library/packaging/sleeve/base1.png'), SLEEVE_PHOTO],
     ]);
     await p.route('**/assets/library/**', async (route) => {
-      const body = images.get(new URL(route.request().url()).pathname);
+      const path = new URL(route.request().url()).pathname;
+      // The navigation icon uses three real local pack thumbnails outside this fixture.
+      if (/\/packaging\/pack\/sv0[358]\.thumb\.webp$/.test(path)) return route.continue();
+      const body = images.get(path);
       if (!body) return route.fulfill({ status: 404, body: '' });
       await route.fulfill({ status: 200, contentType: 'image/png', body });
     });

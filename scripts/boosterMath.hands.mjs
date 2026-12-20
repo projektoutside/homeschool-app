@@ -34,13 +34,16 @@ for (const engine of [chromium, webkit]) {
       await p.evaluate(async ({offer,seed,job}) => {
         const {transaction} = await import('./store.mjs');
         const {acceptJob,start} = await import('./progress.mjs');
+        const {newBoard} = await import('./jobs.mjs');
         await transaction(s => {
           s.session = null;
           s.settings.autoAdvance = false;
           if (job) {
+            const now=Date.now();
+            s.settings.jobs=newBoard(now);
             const item = s.settings.jobs.offers.find(entry => !entry.hot);
-            Object.assign(item,offer,{expires:Date.now()+60000});
-            acceptJob(s, item.id);
+            Object.assign(item,offer,{expires:now+60000});
+            if (!acceptJob(s,item.id,now)) throw Error('Unable to start the sample job');
           } else start(s,{mode:offer.mode,depth:1,style:'practice',pack:offer.pack});
           s.session.seed = seed;
         });

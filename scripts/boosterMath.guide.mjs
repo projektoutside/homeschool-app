@@ -29,11 +29,11 @@ for (const engine of [chromium, webkit]) {
       await page.locator('.desk-controls').waitFor();
     }
     await page.locator('[data-piece=play]').tap();
-    await page.locator('[data-subject=math]').tap();
-    await page.locator('[data-act="gym-map/0"]').waitFor();
+    await page.locator('#shell[data-page=jobs] .job-offer').first().waitFor();
+    assert.equal(await page.locator('[data-subject=math], .guide-invite').count(),0);
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'fresh and returning desks, Settings and Math without the tutorial passed');
+    console.log(engine.name(), 'fresh and returning desks, Settings and Jobs without the tutorial passed');
   } finally {
     await browser.close();
   }

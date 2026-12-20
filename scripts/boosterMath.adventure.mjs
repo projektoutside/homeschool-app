@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fresh } from '../public/Games/BoosterMath/progress.mjs';
+import { enableTestGyms } from './boosterMath.fixtures.mjs';
 
 const { chromium, webkit, firefox } = await import(
   process.env.PLAYWRIGHT_MODULE || 'playwright'
@@ -30,11 +31,13 @@ for (const engine of [chromium, webkit, firefox]) {
   );
   try {
     const ctx = await b.newContext({
+      serviceWorkers: 'block',
       hasTouch: true,
       viewport: { width: 390, height: 844 },
       reducedMotion: engine === webkit ? 'reduce' : 'no-preference',
     });
     const p = await ctx.newPage();
+    await enableTestGyms(p);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.setDefaultTimeout(25000);

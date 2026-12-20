@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { enableTestGyms } from './boosterMath.fixtures.mjs';
 const { chromium, webkit } = await import(
   process.env.PLAYWRIGHT_MODULE || 'playwright'
 );
@@ -98,6 +99,7 @@ async function mainJourney() {
       acceptDownloads: true,
     });
     const p = await ctx.newPage();
+    await enableTestGyms(p);
     p.setDefaultTimeout(12000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
