@@ -216,8 +216,47 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(home.packs,saved.packs);
     assert.deepEqual(home.owned,saved.owned);
     assert.equal(home.journey.points,saved.journey.points);
+
+    // No premium pulls. Both opening paths must still linger on the same foil.
+    await page.evaluate(async () => {
+      const {openSummon} = await import('./progress.mjs');
+      await (await import('./store.mjs')).transaction(s => {
+        s.summons = [{product:'booster',pack:'sv08',left:1}];
+        s.settings.pullLuck = {early:6,hits:1,left:7};
+        openSummon(s,0,()=>.99);
+      });
+    });
+    const plain = (await read()).reveal;
+    const foil = plain.items.findIndex(item => item.holo);
+    assert.equal(foil,9);
+    await restore(plain);
+    await page.locator('[data-act=all]').tap();
+    const closeup = page.locator('.result-slot.spotlit[data-finish=holo]');
+    await closeup.waitFor();
+    const start = Date.now();
+    await closeup.locator('.result-turn:not(:has(.card-back)) [data-foil=holo]').waitFor();
+    assert.match(await page.locator('.pack-light strong').innerText(),/Holo/);
+    await page.locator('#shell[aria-busy=false]').waitFor();
+    assert.ok(Date.now()-start > 1500);
+    assert.equal(await page.locator('.results [data-foil=holo]').count(),1);
+    await act('results-album');
+    const savedFoil = page.locator('[data-act="card/'+plain.items[foil].id+'"]');
+    await savedFoil.locator('[data-foil=holo]').waitFor();
+    await savedFoil.tap();
+    await page.locator('.card-reader [data-foil=holo]').waitFor();
+    await restore({...plain,phase:'reveal',index:foil});
+    await act('flip');
+    const reveal = page.locator('.reveal-stage[data-finish=holo]');
+    await reveal.locator('.card-back').waitFor();
+    const flipped = Date.now();
+    await reveal.locator('canvas').waitFor({state:'detached'});
+    assert.ok(Date.now()-flipped > 1250);
+    assert.match(await page.locator('.pull').innerText(),/Holo/);
+    assert.equal((await read()).reveal.items[foil].id,plain.items[foil].id);
+    await act('next-card');
+    await act('results-home');
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'foil drag, six finishes, ordered flips, spotlights, all three exits, rotation, resume and reduced motion passed');
+    console.log(engine.name(),'foil drag, seven finishes, ordered flips, holo spotlights, Binder, all three exits, rotation, resume and reduced motion passed');
   } finally {
     await browser.close();
   }

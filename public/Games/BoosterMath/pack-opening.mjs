@@ -2,9 +2,13 @@ import { boosterFrame } from './products.mjs';
 import { ease, glow } from './summon-scene.mjs';
 import { cue, unlock } from './audio.mjs';
 
-export function quickOpening(settings) {
-  return settings.quality === 'light' || settings.motion === 'reduced' ||
+export function reducedMotion(settings) {
+  return settings.motion === 'reduced' ||
     (settings.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+export function quickOpening(settings) {
+  return settings.quality === 'light' || reducedMotion(settings);
 }
 
 // Both edges of the tear use the same cut. Coordinates are fractions of the foil.

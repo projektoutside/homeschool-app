@@ -6,13 +6,15 @@ import { cardImageUrls, cardMeta, setMeta } from '../public/Games/BoosterMath/tc
 import { applyLiveOverlay, syncLiveCatalog } from '../public/Games/BoosterMath/tcgdex-live.mjs';
 import { readFileSync } from 'node:fs';
 import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
-import { fresh, migrate, openPack, openSummon, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { fresh, migrate, openPack, openSummon, sellCard, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { drawPrints, drawWithLuck, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
+import { dealPack } from '../workers/booster-league/draw.mjs';
 import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 
 function checkPull(s, id, size) {
   assert.equal(s.reveal.pack, id);
   assert.equal(s.reveal.items.length, size);
+  assert.ok(s.reveal.items.some(item => item.holo));
   for (const item of s.reveal.items) {
     const card = cardById[item.id];
     assert.equal(card.series, id);
@@ -20,6 +22,71 @@ function checkPull(s, id, size) {
     assert.ok(setById[id].cards.includes(card));
   }
 }
+
+test('every featured pack has a catalog holo without adding premium pulls or replacing rares', () => {
+  for (const pack of boosterSets) {
+    const profile = packPools(setById[pack]);
+    const ordinary = new Set(['common', 'uncommon', 'rare', 'holo']);
+    const groups = new Map([...profile.pools].flatMap(([group, cards]) => cards.map(c => [c.id, group])));
+    const hits = ids => ids.filter(id => !ordinary.has(groups.get(id)));
+    for (const size of [5, 10]) for (const online of [false, true]) {
+      for (const roll of [.999, .62, .18, 0]) {
+        const random = () => roll;
+        const deal = online ? Object.freeze(dealPack(pack, size, null, random)) : undefined;
+        const base = deal ?? drawPrints(profile, size, random, new Set());
+        const s = fresh();
+        s.settings.pullLuck = { early: 6, hits: 2, left: 7 };
+        if (size === 5) {
+          s.packs.push({ id: pack, xp: 0 });
+          openPack(s, pack, random, new Set(), undefined, deal);
+        } else {
+          s.summons = [{ product: 'booster', pack, left: 1 }];
+          openSummon(s, 0, random, new Set(), undefined, deal);
+        }
+        checkPull(s, pack, size);
+        const cards = s.reveal.items;
+        const ids = cards.map(i => i.id);
+        const foil = cards.filter(i => i.holo);
+        assert.equal(foil.length, 1);
+        assert.ok(cardMeta(foil[0].id).variants.includes('holo'), foil[0].id);
+        assert.equal(s.owned[foil[0].id].holo, true);
+        assert.equal(new Set(ids).size, size);
+        assert.deepEqual(hits(ids), hits(base));
+        assert.ok(base.filter(id => groups.get(id) === 'rare').every(id => ids.includes(id)));
+        assert.ok(valid(s));
+      }
+    }
+  }
+});
+
+test('holo stays with the stack and survives a reload, including sales and older reveals', () => {
+  const s = fresh();
+  s.settings.photosOnly = true;
+  const id = 'sv03-001';
+  const open = () => {
+    s.summons = [{product:'booster', pack:'sv03', left:1}];
+    openSummon(s, 0, () => .99, new Set([id]));
+  };
+  open();
+  assert.ok(s.reveal.items.every(i => i.id === id));
+  assert.equal(s.reveal.items.filter(i => i.holo).length, 1);
+  assert.deepEqual(migrate(structuredClone(s)).reveal, s.reveal);
+  const old = structuredClone(s);
+  for (const item of old.reveal.items) delete item.holo;
+  delete old.owned[id].holo;
+  const restored = migrate(old);
+  assert.deepEqual(restored.owned, s.owned);
+  assert.deepEqual(restored.reveal, s.reveal);
+  s.reveal = null;
+  assert.ok(sellCard(s, id));
+  assert.ok(s.owned[id].holo);
+  while (s.owned[id]) assert.ok(sellCard(s, id));
+  s.settings.autoSellTiers = ['common'];
+  open();
+  assert.ok(s.reveal.items.some(i => i.holo && i.tossed));
+  assert.ok(!s.owned[id]);
+  assert.deepEqual(migrate(structuredClone(s)).reveal, s.reveal);
+});
 
 test('every featured print is reachable and has its own matching set, number and images', () => {
   for (const id of boosterSets) {

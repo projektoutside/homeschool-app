@@ -2,7 +2,7 @@ import { rarityInfo, cardImageUrls } from './tcgdex.mjs';
 import { photoIds, cardById } from './library.mjs';
 import { cue } from './audio.mjs';
 import { ease, glow, line, oval } from './summon-scene.mjs';
-import { quickOpening } from './pack-opening.mjs';
+import { reducedMotion } from './pack-opening.mjs';
 
 const {sin, cos, PI} = Math;
 const circle = PI*2;
@@ -12,26 +12,27 @@ const finishes = {
   common:    {color:'#b0ecff', duration:720, count:12, rate:1.12},
   uncommon:  {color:'#38ffad', duration:930, count:21, rate:1.06},
   rare:      {color:'#3095ff', duration:1160, count:30, rate:1},
+  holo:      {color:'#51f5ed', duration:1850, count:38, rate:.96},
   prism:     {color:'#bb63ff', duration:1360, count:36, rate:.95},
   sun:       {color:'#ffac24', duration:1590, count:48, rate:.88},
   supernova: {color:'#ff214a', duration:1850, count:64, rate:.81},
 };
 
-export function finishFor(id) {
+export function finishFor(id, holo = false) {
   const rarity = rarityInfo(id);
-  if (!rarity) return 'plain';
+  if (!rarity) return holo ? 'holo' : 'plain';
   const {label, tier} = rarity;
   if (/special illustration|secret|hyper|black white|mega attack|rgb rare/i.test(label)) return 'supernova';
   if (/illustration|shiny ultra|full art|rainbow|gold|legend|character super|futuristic/i.test(label)) return 'sun';
   if (tier === 'ultra' || /triple rare|rare shining|character rare/i.test(label)) return 'prism';
-  return tier === 'other' ? 'plain' : tier;
+  return holo ? 'holo' : tier === 'other' ? 'plain' : tier;
 }
 
-export const isShowcase = kind => ['prism','sun','supernova'].includes(kind);
+export const isShowcase = kind => ['holo','prism','sun','supernova'].includes(kind);
 
 export function readyCard(stage, {items, index, flipped}) {
   if (flipped) {
-    const finish = finishFor(items[index].id);
+    const finish = finishFor(items[index].id, items[index].holo);
     stage.dataset.finish = finish;
     stage.style.setProperty('--spark', finishes[finish].color);
   }
@@ -75,7 +76,7 @@ function burst(c,kind,style,t) {
   c.globalAlpha = fade;
   glow(c,0,0,2.3,2.6,color,.8);
   glow(c,0,0,2.7,.085,'#ffffff',1-p);
-  if (kind === 'rare' || kind === 'supernova') {
+  if (kind === 'rare' || kind === 'holo' || kind === 'supernova') {
     for (let j=0;j<3;j++) {
       const r = .24 + 1.78*ease(t,.21+j*.09,.68+j*.13);
       c.beginPath();
@@ -124,7 +125,8 @@ function burst(c,kind,style,t) {
     } else {
       if (kind==='supernova' || kind==='rare')
         line(c,x*.76,y*.76,x,y,color,.013);
-      sparkle(c,x,y,r,kind==='supernova' && i%3===0 ? '#ffb135' : color);
+      const tint = kind === 'holo' ? ['#8cfcff','#ff97ef','#fff39a','#b4abff'][i%4] : color;
+      sparkle(c,x,y,r,kind==='supernova' && i%3===0 ? '#ffb135' : tint);
     }
   }
   c.restore();
@@ -136,17 +138,20 @@ export function presentCard(main, back, settings) {
   const kind = stage.dataset.finish;
   const style = finishes[kind];
   cue('card',{rate:style.rate});
-  if (quickOpening(settings)) return;
+  const light = settings.quality === 'light';
+  if (reducedMotion(settings) || (light && !isShowcase(kind))) return;
 
   const spin = stage.querySelector('.card-spin');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
-  stage.prepend(canvas);
-  const c = canvas.getContext('2d');
+  if (!light) stage.prepend(canvas);
+  const c = !light && canvas.getContext('2d');
   spin.append(back);
   stage.classList.add('turning');
-  const rare = ['rare','prism','sun','supernova'].includes(kind);
+  const rare = kind === 'rare' || isShowcase(kind);
   const apex = kind === 'supernova';
+  const foil = !!spin.querySelector('[data-foil=holo]');
+  const duration = foil ? Math.max(finishes.holo.duration, style.duration) : style.duration;
   let elapsed=0, last, sounded=false;
   const settle = () => {
     spin.style.removeProperty('transform');
@@ -164,9 +169,9 @@ export function presentCard(main, back, settings) {
     }
     elapsed += Math.min(90,now-(last??now));
     last=now;
-    const t = elapsed/style.duration;
+    const t = elapsed/duration;
     if (t>=1) return settle();
-    const turn = ease(t,apex ? .17 : .065,.64);
+    const turn = ease(t,apex || foil ? .17 : .065,.64);
     const tilt = sin(turn*PI);
     const lift = sin(PI*ease(t,0,.9));
     const bounce = sin(PI*ease(t,.49,.93));
@@ -229,6 +234,7 @@ function drawShowcase(light, origin, kind, time, duration) {
   light.style.opacity = ease(time, 140, 895) * (1 - down);
   light.querySelector('strong').style.opacity = ease(time, 1050, 1350);
   const canvas = light.querySelector('canvas');
+  if (!canvas) return;
   const t = (time - 705) / 1120;
   if (t < 0 || t > 1) {
     canvas.hidden = true;
@@ -245,7 +251,7 @@ function drawShowcase(light, origin, kind, time, duration) {
 // The saved reveal is already complete. This layer only plays it back.
 export async function presentPack(main, start, settings, paused) {
   const board = main.querySelector('.pack-board');
-  if (!board || quickOpening(settings)) return;
+  if (!board || reducedMotion(settings)) return;
   const slots = [...board.querySelectorAll('.result-slot')].slice(start);
   if (!slots.length) return;
   const back = board.querySelector('.result-back').content;
@@ -253,6 +259,7 @@ export async function presentPack(main, start, settings, paused) {
   const light = document.createElement('div');
   light.className = 'pack-light';
   light.innerHTML = '<canvas hidden></canvas><div class="spot-target"></div><strong></strong>';
+  if (settings.quality === 'light') light.querySelector('canvas').remove();
   light.hidden = true;
   board.querySelector('.result-stage').append(light);
   const meter = document.createElement('div');
@@ -311,7 +318,8 @@ export async function presentPack(main, start, settings, paused) {
           slot.classList.add('spotlit');
           light.hidden = false;
           light.style.setProperty('--spark', finishes[kind].color);
-          light.querySelector('strong').textContent = rarityInfo(id).label + ' · ' + cardById[id].name;
+          const label = kind === 'holo' ? '✦ Holo' : rarityInfo(id)?.label;
+          light.querySelector('strong').textContent = label + ' · ' + cardById[id].name;
           cue('card', {rate:.75, volume:.5});
         }
       }

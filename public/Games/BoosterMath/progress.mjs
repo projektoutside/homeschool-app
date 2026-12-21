@@ -11,7 +11,7 @@ import { currentQuestion, newSeed } from './math.mjs';
 import { spendBolt, restoreLightning, maxEnergy, extraBolts } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
 import { rarityInfo } from './tcgdex.mjs';
-import { drawWithLuck, packPools, validPullLuck } from './pack-odds.mjs';
+import { drawWithLuck, holoSlot, packPools, validPullLuck } from './pack-odds.mjs';
 import { starterProps, ornaments } from './desk-art.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import { ballWait } from './ball-cooldowns.mjs';
@@ -553,7 +553,8 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal) {
   // Accept only a full, unique deal from the right set. Offline and custom decks roll locally.
   const verified = Array.isArray(deal) && deal.length === size && !scans.length &&
     new Set(deal).size === size && deal.every(id => typeof id === 'string' && cardById[id]?.series === pack);
-  const ids = drawWithLuck(s.settings, profile, size, random, photos, verified ? deal : undefined);
+  const ids = drawWithLuck(s.settings, profile, size, random, photos, verified ? deal.slice() : undefined);
+  const holo = holoSlot(ids, profile, random, photos);
   for (const id of ids) {
     if (!protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
       if (!s.owned[id]) s.settings.dexHistory[id] = true;
@@ -566,6 +567,7 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal) {
       s.owned[id].count++;
     }
   }
+  markHolo(s, items[holo]);
   const completed = hadMissing && !s.settings.completedSets.includes(pack) &&
     unlockedCount(s, set) === set.cards.length;
   if (completed) {
@@ -585,6 +587,11 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal) {
     flipped: false,
   };
   milestones(s);
+}
+function markHolo(s, item) {
+  item.holo = true;
+  // Stacks show the best finish. Extra copies sell first, the last sale clears it.
+  if (!item.tossed) s.owned[item.id].holo = true;
 }
 const nat = (v, max = 1e9) => Number.isSafeInteger(v) && v >= 0 && v <= max;
 const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -644,6 +651,7 @@ export function valid(s) {
         record(v) &&
         nat(v.count) &&
         v.count > 0 &&
+        (v.holo === undefined || v.holo === true) &&
         date(v.date),
     ) ||
     !record(s.productOpens) ||
@@ -763,6 +771,7 @@ export function valid(s) {
           has(cardById, i.id) &&
           (i.tossed === true || has(s.owned, i.id)) &&
           cardById[i.id].series === v.pack &&
+          (i.holo === undefined || i.holo === true) &&
           (i.tossed === undefined || (i.tossed === true && i.isNew === false)) &&
           typeof i.isNew === 'boolean',
       )
@@ -932,6 +941,9 @@ export function migrate(data) {
   const oldDex = record(data?.settings) && data.settings.dexHistory === undefined;
   if (oldDex) data.settings.dexHistory = {};
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
+  // Resume a pre-holo pack without changing any committed cards or sales.
+  const items = data.reveal?.items;
+  if (items && !items.some(i => i.holo)) markHolo(data, items[holoSlot(items.map(i => i.id))]);
   // Pre-history saves can still prove completed sets and pending sales.
   if (oldDex) {
     for (const setId of data.settings.completedSets) {

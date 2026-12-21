@@ -360,11 +360,11 @@ function packResults(v, set) {
     <div class="result-stage">
       <div class="results" data-series="${set.id}">${v.items.map(i => {
         const card = cardById[i.id];
-        const kind = finishFor(card.id);
+        const kind = finishFor(card.id, i.holo);
         const status = i.tossed ? 'Sold +1' : i.isNew ? 'New!' : 'Duplicate';
         return `<div class="result-slot" data-finish="${kind}" data-id="${escapeText(i.id)}">
           <div class="result-origin"><div class="result-flight"><div class="result-turn">
-            ${cardFace(card, isShowcase(kind))}
+            ${cardFace(card, isShowcase(kind), false, {holo:i.holo})}
           </div></div></div>
           <div class="result-info"><small class="${i.tossed ? 'sold' : i.isNew ? 'new' : ''}">${status}</small>${marketLine(card)}</div>
         </div>`;
@@ -404,7 +404,7 @@ function reveal(s) {
     </section>`;
   }
   if (v.phase === 'results') return packResults(v, set);
-  const card = v.flipped ? cardFace(c, true) : cardBack(set.id);
+  const card = v.flipped ? cardFace(c, true, false, {holo:item.holo}) : cardBack(set.id);
   const last = v.index === v.items.length - 1;
   return (
     heading(
@@ -417,7 +417,7 @@ function reveal(s) {
     (v.flipped
       ? `<div class="pull" role="status"><strong>${escapeText(rarityLabel(c) || 'Unrated')}</strong>
          <span>${item.isNew ? 'New discovery' : item.tossed ? 'Sold +1' : 'Duplicate'} · #${escapeText(c.num)}</span>
-         ${marketLine(c, 'pull')}<small>${escapeText(cardSourceText(c))}</small></div>`
+         ${marketLine(c, 'pull')}<small>${item.holo ? '✦ Holo' : escapeText(cardSourceText(c))}</small></div>`
       : '<div class="pull waiting">Tap the card or swipe to flip</div>') +
     btn(
       v.flipped
@@ -492,7 +492,7 @@ function cardGrid(s, u, filtered, binder = false) {
       const favorite = s.favorites.includes(c.id);
       const kept = saved && saved.has(c.id);
       const card = btn(
-        '<div class="book-art">' + cardFace(c) + '</div>' +
+        '<div class="book-art">' + cardFace(c, false, false, {holo:own?.holo}) + '</div>' +
           '<span class="catalog-name">' +
           escapeText(c.name) +
           '</span>' +
@@ -509,6 +509,7 @@ function cardGrid(s, u, filtered, binder = false) {
               c.name +
               (own ? ' · ' + own.count + (own.count === 1 ? ' copy' : ' copies') : ' · missing') +
               (favorite ? ' · Favorite' : '') +
+              (own?.holo ? ' · Holo' : '') +
               (kept ? ' · In binder' : '') +
               (rarity ? ' · ' + rarity : '') +
               (arranging && u.moving ? (u.moving === c.id ? ' · Cancel move' : ' · Swap here') : ''),
@@ -536,7 +537,7 @@ function cardGrid(s, u, filtered, binder = false) {
         <div class="album">${grid}${empty}</div>
         <template>
           <div class="facing-page" inert>
-            ${behind.map(c => c ? `<div class="book-art ${s.owned[c.id] ? '' : 'unowned'}">${cardFace(c)}</div>` : '<div class="empty-slot"></div>').join('')}
+            ${behind.map(c => c ? `<div class="book-art ${s.owned[c.id] ? '' : 'unowned'}">${cardFace(c, false, false, {holo:s.owned[c.id]?.holo})}</div>` : '<div class="empty-slot"></div>').join('')}
           </div>
         </template>
       </section>
@@ -664,7 +665,7 @@ function myBinder(s, u) {
     const card = cardById[u.moving];
     const savedCard = saved.includes(card.id);
     tools = `<div class="binder-rule move-rule">
-      <span class="held-card" aria-hidden="true">${cardFace(card)}</span>
+      <span class="held-card" aria-hidden="true">${cardFace(card, false, false, {holo:s.owned[card.id]?.holo})}</span>
       <b>${escapeText(card.name)}</b>${addPage}${btn('Cancel', 'cancel-move')}
     </div>
     <p class="binder-tip" role="status">${savedCard ? 'Tap a pocket to move or a card to swap.' : 'Tap a pocket. Replaced cards stay in All cards.'}</p>`;
@@ -796,7 +797,7 @@ export function salePreview(s, id) {
     : 'This is your last copy. It will leave your collection.';
   return `<section class="sell-preview">
     <h2>Sell one card?</h2>
-    ${cardFace(card)}
+    ${cardFace(card, false, false, {holo:count === 1 && s.owned[id].holo})}
     <strong>${escapeText(card.name)}</strong>
     <small>${escapeText(setById[card.series].name + ' · #' + card.num)}</small>
     <p>${s.favorites.includes(id) ? '★ This is a favorite. ' : ''}${warning}</p>
@@ -993,7 +994,7 @@ function detail(s, u) {
       ${flipButton(u.showBack)}
       ${btn(icon('star'), 'favorite', 'protect', 'aria-pressed="' + starred + '" aria-label="Favorite" ' + (own ? '' : 'disabled'))}
     </header>
-    ${btn(cardFace(c, true, u.showBack), 'zoom', 'detail-art' + (saved ? ' kept' : '') + (u.zoom ? ' zoom' : ''),
+    ${btn(cardFace(c, true, u.showBack, {holo:own?.holo}), 'zoom', 'detail-art' + (saved ? ' kept' : '') + (u.zoom ? ' zoom' : ''),
       'data-tilt aria-label="Zoom ' + (u.zoom ? 'out' : 'in') + '" aria-pressed="' + u.zoom + '"')}
     <div class="reader-info">
       <div class="reader-stats">
@@ -1003,7 +1004,7 @@ function detail(s, u) {
         </div>
         <div>
           ${marketLine(c, 'pull')}
-          <small>${own ? own.count + (own.count === 1 ? ' copy' : ' copies') : 'Missing'}</small>
+          <small>${own ? own.count + (own.count === 1 ? ' copy' : ' copies') + (own.holo ? ' · ✦ Holo' : '') : 'Missing'}</small>
         </div>
       </div>
       <div class="reader-actions">
@@ -1032,7 +1033,7 @@ export function fullInspect(s, u) {
     .join(' · ');
   return `<div class="inspection">
     <div><small>${escapeText(set.name)} · #${escapeText(c.num)}</small><h2>${escapeText(c.name)}</h2></div>
-    <div class="card-lightbox">${cardFace(c, true, u.showBack)}</div>
+    <div class="card-lightbox">${cardFace(c, true, u.showBack, {holo:s.owned[c.id]?.holo})}</div>
     <div><p>${u.showBack ? 'Card back' : escapeText(cardSourceText(c, true))}</p>${details ? `<p class="lightbox-meta">${escapeText(details)}</p>` : ''}</div>
   </div>`;
 }

@@ -1,4 +1,4 @@
-import { rarityInfo } from './tcgdex.mjs';
+import { cardMeta, rarityInfo } from './tcgdex.mjs';
 import { drawPrints, slotsFor } from './pack-roll.mjs';
 export { drawPrints };
 
@@ -35,6 +35,42 @@ export function packPools(set, cards = set.cards) {
     pools.get(key).push(card);
   }
   return { pools, odds, fixed };
+}
+
+// Choose the finish after all upgrades. Prefer a natural hit, then a holo rare.
+// The last matching slot wins so the reveal tends to land near the end.
+export function holoSlot(ids, profile, random, photos) {
+  let best = -1, priority = 0;
+  ids.forEach((id, index) => {
+    if (!cardMeta(id)?.variants?.includes('holo')) return;
+    const tier = rarityInfo(id)?.tier;
+    const score = tier === 'ultra' ? 3 : tier === 'rare' ? 2 : 1;
+    if (score >= priority) {
+      best = index;
+      priority = score;
+    }
+  });
+  if (best >= 0) return best;
+
+  // Older packs can have a non-foil rare. Keep it collectible and trade a
+  // basic slot for an ordinary Holo Rare, never another premium roll.
+  const pool = profile?.pools.get('holo');
+  if (pool?.length) {
+    const slot = ids.findLastIndex(id => ['common', 'uncommon'].includes(rarityInfo(id)?.tier));
+    if (slot >= 0) {
+      const available = pool.filter(c => !ids.includes(c.id));
+      const scans = available.filter(c => photos.has(c.id));
+      const choices = scans.length ? scans : available;
+      if (choices.length) {
+        ids[slot] = choices[Math.floor(random() * choices.length)].id;
+        return slot;
+      }
+    }
+  }
+  // Restricted photos, older saves and custom sets may lack a foil print.
+  // Apply an in-game finish to an existing card without changing its rarity.
+  const reverse = ids.findLastIndex(id => cardMeta(id)?.variants?.includes('reverse'));
+  return reverse >= 0 ? reverse : ids.length - 1;
 }
 
 // Lower-priced 60% of each set's Ultra Rares in the bundled price snapshot.

@@ -748,7 +748,7 @@ async function act(action, button) {
     case 'enlarge-trophy': {
       const card = cardById[state.settings.trophyCard];
       if (u.page !== 'home' || !card) break;
-      modal(trophyView(card), () => act('show-trophy'), 'Change card');
+      modal(trophyView(card, state.owned[card.id]?.holo), () => act('show-trophy'), 'Change card');
       updateCardValue();
       break;
     }

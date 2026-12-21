@@ -406,6 +406,32 @@
 .card-face.has-photo .card-foil {
   opacity: 0.3;
 }
+/* Foil belongs to this pull. Move the spectrum with the flip or the reader tilt. */
+[data-holo=true] .card-face[data-foil=holo] .card-foil {
+  z-index: 2;
+  opacity: .78;
+  background:
+    radial-gradient(circle, #ffffff8c 0 8%, transparent 15%) 0 0 / 3.2cqw 3.2cqw,
+    linear-gradient(118deg, transparent 15%, #69eaff80, #bc79ff6b, #ff92ca80, #ffe88e70,
+      #51ffcb75, #5b9aff66, transparent 84%) var(--glint, var(--shine, 48%)) 50% / 210% 100%;
+  mask-image: linear-gradient(118deg, #000, #0004 32%, #000 45%, #0003 66%, #000);
+  box-shadow: inset 0 0 0 1cqw #d5ffff, inset 0 0 6cqw #64efff;
+}
+.result-slot .card-face[data-foil=holo] .rarity-chip { max-width: 54%; }
+:is(.book-art, .result-slot:not(.spotlit)) .card-face[data-foil=holo]::before {
+  content: '✦ Holo';
+  position: absolute;
+  z-index: 3;
+  left: 3%;
+  top: 3%;
+  padding: 1.6cqw 3cqw;
+  border-radius: 99px;
+  color: #121939;
+  font: 900 8cqw/1 var(--body);
+  background: linear-gradient(110deg,#a2fcff,#fff6cb,#f0b7ff);
+  box-shadow: 0 1px 4px #030724b0;
+  pointer-events: none;
+}
 .card-face.has-photo local-photo img {
   object-fit: contain;
 }

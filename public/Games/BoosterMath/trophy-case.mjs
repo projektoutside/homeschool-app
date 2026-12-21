@@ -46,7 +46,7 @@ export function trophyCase(s, visit = null) {
     <span class="case-pool" aria-hidden="true"></span>
     <span class="case-glass" aria-hidden="true">
     <span class="case-glow"><i></i><i></i></span>
-    <span class="case-slot" aria-hidden="true">${card ? cardFace(card, true, false, !!visit) :
+    <span class="case-slot" aria-hidden="true">${card ? cardFace(card, true, false, {catalogOnly:!!visit, holo:!visit && s.owned[card.id]?.holo}) :
       `<svg viewBox="0 0 120 140" stroke-linejoin="round">
         <defs>
           <linearGradient id="cup" x2="1" y2=".2">
@@ -76,10 +76,10 @@ export function trophyCase(s, visit = null) {
   ${visit ? '</div>' : '</button>'}`;
 }
 
-export function trophyView(card) {
+export function trophyView(card, holo) {
   return `<section class="trophy-view">
     <header><h2>${escapeText(card.name)}</h2><strong data-trophy-value>…</strong></header>
-    <div class="card-lightbox">${cardFace(card, true)}</div>
+    <div class="card-lightbox">${cardFace(card, true, false, {holo})}</div>
   </section>`;
 }
 
@@ -106,7 +106,7 @@ export function trophyPicker(root, s) {
       const name = escapeText(card.name);
       return `<button type="button" data-act="display-card" data-card="${escapeText(id)}"
         aria-label="${name} · ${detail}" aria-pressed="${current === id}">
-        ${cardFace(card)}<b>${name}</b><small>${detail}</small></button>`;
+        ${cardFace(card, false, false, {holo:s.owned[card.id]?.holo})}<b>${name}</b><small>${detail}</small></button>`;
     }).join(''));
     if (offset < matches.length) {
       grid.insertAdjacentHTML('beforeend', '<button class="case-more" type="button">Show more cards</button>');

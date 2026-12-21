@@ -18,7 +18,7 @@ const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionD
 const full=(k,n)=>k==='points'?count(n):cashText(n);
 const short=(k,n)=>full(k,n).length<=8?full(k,n):k==='points'?compact.format(n):'$'+compact.format(n/100);
 const price=p=>p.price?cashText(p.price):'No price';
-const image=(id,big=false)=>cardFace(cardById[id],big,false,true);
+const image=(id,big=false)=>cardFace(cardById[id],big,false,{catalogOnly:true});
 function playerRow(p,rank,you){
   const title=p.trophy?esc(cardById[p.trophy].name):'No trophy yet';
   const name=esc(nickname(p));

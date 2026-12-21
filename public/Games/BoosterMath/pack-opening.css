@@ -502,10 +502,11 @@ main:has(> .reveal-stage) .heading h1 {
   box-shadow: 0 3px 9px #010518cc, 0 0 0 1px #bbcdff70;
 }
 .result-slot[data-finish=rare] { --spark: #56adff; }
+.result-slot[data-finish=holo] { --spark: #73fff1; }
 .result-slot[data-finish=prism] { --spark: #ce88ff; }
 .result-slot[data-finish=sun] { --spark: #ffc049; }
 .result-slot[data-finish=supernova] { --spark: #ff3151; }
-.result-slot:not(.pending):is([data-finish=rare],[data-finish=prism],[data-finish=sun],[data-finish=supernova]) .result-turn {
+.result-slot:not(.pending):is([data-finish=rare],[data-finish=holo],[data-finish=prism],[data-finish=sun],[data-finish=supernova]) .result-turn {
   box-shadow: 0 0 0 1px var(--spark), 0 0 12px color-mix(in srgb, var(--spark) 64%, transparent);
 }
 .result-turn:has(.card-back) .card-face { opacity: 0; }
@@ -637,6 +638,7 @@ main:has(> .reveal-stage) .heading h1 {
 }
 .reveal-stage[data-finish=uncommon] + .pull strong { color: #76ffbf; }
 .reveal-stage[data-finish=rare] + .pull strong { color: #7bd4ff; }
+.reveal-stage:has([data-foil=holo]) + .pull small { color: #89fff2; font-weight: 900; }
 .reveal-stage[data-finish=prism] + .pull strong { color: #e5afff; }
 .reveal-stage[data-finish=supernova] + .pull strong { color: #ff95a1; }
 .pull card-market[data-view=pull] { margin: 0; font-size: inherit; grid-area: 1 / 2; }
