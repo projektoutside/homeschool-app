@@ -39,6 +39,15 @@ for (const engine of [chromium, webkit, firefox]) {
             ...[...document.querySelectorAll(measurable.join(','))].map(el => el.scrollWidth - el.clientWidth)];
         });
         assert.ok(Math.max(...overflow) <= 1, name + ' ' + width + ' overflow ' + overflow);
+        if (name === 'mystery') {
+          const fits = await p.locator('.job-preview .sealed-job').evaluate(el => {
+            const card = el.getBoundingClientRect(), box = el.parentElement.getBoundingClientRect();
+            return card.height > 0 && card.width > 0 && card.top >= box.top - 1 &&
+              card.bottom <= box.bottom + 1 && card.left >= box.left - 1 && card.right <= box.right + 1;
+          });
+          assert.ok(fits, 'Mystery pack stays within its preview at ' + width);
+          await p.locator('#dialog [data-act=confirm]').tap({ trial: true });
+        }
         if (name === 'board') {
           const titles = await p.locator('.job-title').evaluateAll(elements => elements.every(el =>
             parseFloat(getComputedStyle(el).borderTopWidth) > 0 && el.scrollHeight <= el.clientHeight + 1));
