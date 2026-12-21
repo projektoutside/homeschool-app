@@ -1,8 +1,14 @@
 # Booster Math
 
-Open **Games → Booster Math** in Homeschool Hub. On the desk, choose **Play → Math**. Clear the first six levels with at least four correct answers out of five on each. At level 7, beat the Gym Master by answering at least eight of ten questions correctly. Gym levels have no time limit.
+Open **Games → Booster Math** in Homeschool Hub. Choose **Jobs** for math challenges or **Lets Rip!** for your unopened packs. **More Packs** returns to that same list after the reveal. **Binder** and **Home** are still available.
 
-Beating the first Gym Master unlocks **Frost Peak**. Choose **Next Map** or return through **Play → Math** and tap a leader. Each portrait shows the gym difficulty and the math for your next level. Saved wins unlock new maps automatically.
+The leaderboard ranks players by the current total value of their cards. Equal values share a rank. Sorting by Cash or Points, reversing the order and searching change only which rows you see and how they are ordered.
+
+## Saved gym maps (currently hidden)
+
+In the gym test configuration, choose **Math**. Clear the first six levels with at least four correct answers out of five on each. At level 7, beat the Gym Master by answering at least eight of ten questions correctly. Gym levels have no time limit.
+
+Beating the first Gym Master unlocks **Frost Peak**. Choose **Next Map** or return through **Math** and tap a leader. Each portrait shows the gym difficulty and the math for your next level. Saved wins unlock new maps automatically.
 
 Levels 8–13 mix all four operations with bigger numbers on each trail. Get four out of five right on each to unlock level 14. At the summit, beat **Master Skye** with eight correct answers out of ten.
 
@@ -12,8 +18,6 @@ Beat Master Kai to visit **Starfall**. Clear levels 22–27 with four out of fiv
 
 Choose **Free Play** for timed rounds, ten-question practice, the ×7 challenge and the original lessons.
 
-**Quests → Today** has three short math goals and a bonus for beating Master Leo at level 7. Play leads to the next unlocked level or resumes an unfinished game. Win or rematch Leo and claim a second random multi-pack in Quests that day. It goes to the Stash along with the usual gym prize. Daily goals refresh at local midnight. Use **This week** for longer goals.
-
 ## Points and discoveries
 
 Gym questions start at 10 points per correct answer on level 1 and pay 2 more points with each level. Levels 7, 14, 21 and 28 pay 22, 36, 50 and 64 before bonuses. Rounds started before this change keep their original scoring. In Free Play, Easy, Medium, Hard and Expert start at 10, 14, 18 and 24 points per correct answer.
@@ -22,7 +26,7 @@ A streak of 1, 3, 5, 10, 15 or 20 earns 1×, 1.5×, 2×, 3×, 4× or 5× respect
 
 In new timed rounds, the first correct answer starts an 8-second combo timer. Each step shortens the next window by 0.35 seconds down to 2 seconds. The window excludes the 0.35-second correct-answer feedback and pauses with the round. When it runs out, the same question stays playable. A correct answer still earns regular points, preserves accuracy and starts a new combo. Consecutive misses take 1, 2, 3 and then more seconds from the round clock. Any correct answer resets the penalty. Practice and ×7 remain untimed. Rounds started before this change finish under their original rules.
 
-Correct answers add 5 bonus points in timed rounds and 3 in untimed rounds. Each 100 lifetime points earns a level. Spending points never lowers your level. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
+Correct answers add 5 bonus points in timed rounds and 3 in untimed rounds. There are no player levels. The Night flight sleeve unlocks at 900 lifetime points, including points you already spent. First-try successes build mastery toward a crown at 200 for each operation. Weekly goals are optional and taking a break never costs progress.
 
 Each victory over a Gym Master at level 7, 14, 21 or 28, including a rematch, earns a collectible design and a box of packs. Designs can be equipped. They never refill a desk ball. The three design sets have equal chances.
 
@@ -95,7 +99,7 @@ Card reveals follow each card’s printed rarity, including duplicates. Common c
 
 ### Pull rates
 
-Each featured set has its own odds in `pack-odds.mjs`. Two slots independently roll for upgrades, then choose a print within that set and rarity. Existing ownership never forces a new card. A full ten-card booster uses the listed rates once per category. A five-card game pack halves each upgrade chance. Within a rarity, a supplied scan takes priority. **Photos only** can change the distribution by restricting the pool.
+Each featured set has its own base odds in `pack-roll.mjs`. Run `node scripts/boosterMath.packIndex.mjs` when the featured sets, rarity groups or price snapshot change. `node --test scripts/boosterMath.standings.test.mjs` checks the Worker index against the game. Two slots independently roll for upgrades, then choose a print within that set and rarity. Existing ownership never forces a new card. A full ten-card booster uses the listed rates once per category. A five-card game pack halves each upgrade chance. Within a rarity, a supplied scan takes priority. **Photos only** can change the distribution by restricting the pool.
 
 The natural roll runs first. Each local save has a hidden Ultra Rare countdown shared across pack sources. The first deadline is pack 1–3 after this update. Later deadlines favor the end of a 4–8 pack window until the player has pulled 5–8 Ultra Rares, then switch to 10–20 packs. A natural Ultra Rare starts a fresh window. Selling a card does not change the counter. A due draw upgrades only an ordinary slot, using the lower-priced 60% of that set’s Ultra Rares in the bundled snapshot. If no eligible card is available (for example, 30th Celebration), the upgrade waits for an eligible pack.
 
@@ -175,7 +179,7 @@ Each browser origin has one local player slot. Switching profiles uses export an
 
 Play build 40 starts Booster Math in a new local slot once per installation. Keep the prefix in `save-slot.mjs` stable on subsequent releases. The previous collection, imports and desk stay separate on the device. No Hub data or other game's saves are cleared.
 
-Explicitly imported older saves keep their wallet and level progress. Each remaining gem converts into one point once. Old XP overlaps previous scores, so it counts toward lifetime level progress without a second payout. The new progress record travels with the existing v1 save. The game recalculates scores from the recorded choices and closes the round in the same transaction as the reward. Reopening a reveal never grants it again. These local rewards are separate from Hub account balances. An editable offline save cannot establish ownership for a server. Export the save before changing browser origins or devices.
+Explicitly imported older saves keep their wallet and lifetime earnings. Each remaining gem converts into one point once. Old XP overlaps previous scores, so it counts toward lifetime points without a second payout. The new progress record travels with the existing v1 save. The game recalculates scores from the recorded choices and closes the round in the same transaction as the reward. Reopening a reveal never grants it again. These local rewards are separate from Hub account balances. An editable offline save cannot establish ownership for a server. Export the save before changing browser origins or devices.
 
 In the original lessons, correct answers move on after a 1.25-second confirmation. Turn off automatic progression in Settings for self-paced reading. After a miss, read the hint and choose another answer. The first five Beginner successes in each skill use smaller numbers. Each regular daily quest awards 18 points. The adventure has eighteen stages.
 

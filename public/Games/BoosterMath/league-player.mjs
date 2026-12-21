@@ -232,5 +232,11 @@ export async function connectPlayer(dialog,getState,notify) {
       }finally{running=false;if(dirty && !timer)schedule()}
     },false,null,{name:nickname(me),back});
   }
-  return {schedule, rename, get id(){return me.id},get name(){return nickname(me)}};
+  async function draw(pack, size) {
+    if (!me.id || blocked || !navigator.onLine) return;
+    const body = JSON.stringify({pack, size});
+    const result = await request('/draw', {method:'POST', guest:me.guest, body, timeout:1500});
+    return result.cards;
+  }
+  return {schedule, rename, draw, get id(){return me.id},get name(){return nickname(me)}};
 }

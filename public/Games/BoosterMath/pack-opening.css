@@ -413,22 +413,33 @@ main:has(> .reveal-stage) .heading h1 {
 }
 .pack-board footer {
   position: relative;
-  max-width: 490px;
-  justify-content: center;
+  max-width: 590px;
+  display: grid;
+  grid-template-columns: 1fr 1.32fr 1fr;
+  gap: clamp(5px, 1.6vw, 12px);
 }
 .pack-board footer button {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  font: 600 clamp(18px,2.6dvh,24px)/1 var(--display);
+  gap: clamp(3px, 1vw, 8px);
+  padding-inline: 3px;
+  white-space: nowrap;
+  font: 600 clamp(15px,4.5vw,22px)/1 var(--display);
   min-height: clamp(46px,6.8dvh,62px);
 }
 .pack-board footer button:not(.gold) {
   border-color: #94c4ff;
   background: linear-gradient(#446eb3, #192956);
   box-shadow: inset 0 2px #ffffff30, inset 0 -3px #0b153b, 0 3px 8px #080816;
+}
+.pack-board footer button.more-packs {
+  background: linear-gradient(#28a865, #0b563a);
+  border-color: #a9ffbf;
+  box-shadow: inset 0 2px #ffffff54, inset 0 -3px #073d29, 0 3px 8px #080816;
+}
+@media (max-width: 359px) {
+  .pack-board footer .symbol { display: none; }
 }
 .result-stage {
   --spot-width: min(94cqw, 58dvh, 680px);

@@ -52,7 +52,7 @@
   border: 1px solid #afaadc70;
   box-shadow: var(--shine);
 }
-.quest-page :is(.quest-top, .run-header, .finish-level, .wallet) {
+.quest-page :is(.quest-top, .run-header, .finish-points, .wallet) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -540,12 +540,12 @@
 .run-data small {
   color: #eee6ff;
 }
-.finish-level {
+.finish-points {
   flex-wrap: wrap;
   gap: 6px;
   padding: 3px 6px;
 }
-.finish-level b,
+.finish-points b,
 .round-medals span {
   color: var(--room-gold);
 }
@@ -991,7 +991,7 @@
   .finish-title h1 {
     font-size: 26px;
   }
-  .finish-level {
+  .finish-points {
     font-size: 14px;
   }
   .finish .loot {
@@ -1100,7 +1100,7 @@
   }
   .finish-title,
   .run-data,
-  .finish-level {
+  .finish-points {
     grid-column: 1;
   }
   .finish .loot {

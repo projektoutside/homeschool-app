@@ -93,14 +93,20 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(final.summons,original.summons);
     const checkResults = async count => {
       const buttons = page.locator('#shell button:visible');
-      assert.deepEqual(await buttons.allTextContents(), ['Binder','Home']);
+      assert.deepEqual(await buttons.allTextContents(), ['Binder','More Packs','Home']);
       for (const [width,height] of sizes) {
         await page.setViewportSize({width,height});
         const fits = await page.locator('.pack-board').evaluate(board => {
           const cards = [...board.querySelectorAll('.result-origin')].map(el => el.getBoundingClientRect());
           const bottom = board.querySelector('footer').getBoundingClientRect();
           const top = board.querySelector('header').getBoundingClientRect();
-          return bottom.bottom <= innerHeight + 1 && cards.every((box,i) => {
+          const controls = [...board.querySelectorAll('footer button')];
+          const fits = controls.every(b => {
+            const r = b.getBoundingClientRect();
+            return r.height >= 44 && r.left >= 0 && r.right <= innerWidth + 1 &&
+              Math.abs(r.top - bottom.top) < 1 && b.scrollWidth <= b.clientWidth + 1;
+          });
+          return fits && bottom.bottom <= innerHeight + 1 && cards.every((box,i) => {
             const prev = cards[i-1];
             return box.width > 48 && box.left >= 0 && box.right <= innerWidth + 1 &&
               box.top >= top.bottom && box.bottom <= bottom.top &&
@@ -111,7 +117,14 @@ for (const engine of [chromium, webkit]) {
       }
     };
     await checkResults(10);
-    await act('results-home');
+    await act('results-packs');
+    await page.getByRole('region', {name:'Unopened packs'}).waitFor();
+    assert.equal((await read()).reveal,null);
+    assert.deepEqual((await read()).owned, original.owned);
+    await act('home');
+    await page.getByRole('button', {name:'Lets Rip!', exact:true}).tap();
+    await page.getByText('No unopened packs yet.').waitFor();
+    await act('home');
     assert.equal((await read()).reveal,null);
 
     // Replay this isolated pack with motion. Observe the actual sequence, including
@@ -175,7 +188,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await page.locator('.pack-light, .card-back').count(),0);
     assert.ok(await page.locator('.result-flight, .result-turn').evaluateAll(els => els.every(el => !el.style.length)));
     await act('results-home');
-    // Interrupt the five-card reveal with pricing offline. Results and both exits still work.
+    // Interrupt the five-card reveal with pricing offline. Results and all exits still work.
     // Block the bundled fallback as well, regardless of when the home screen finishes loading.
     await page.route('**/market-prices.json', route => route.fulfill({status:503,body:''}));
     await page.route('https://api.tcgdex.net/v2/en/cards/base1-*', route => route.fulfill({
@@ -204,7 +217,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(home.owned,saved.owned);
     assert.equal(home.journey.points,saved.journey.points);
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'foil drag, six finishes, ordered flips, spotlights, both exits, rotation, resume and reduced motion passed');
+    console.log(engine.name(),'foil drag, six finishes, ordered flips, spotlights, all three exits, rotation, resume and reduced motion passed');
   } finally {
     await browser.close();
   }

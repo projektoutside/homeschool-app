@@ -8,7 +8,6 @@ import { saveKey } from './save-slot.mjs';
 import {
   modes,
   gymsEnabled,
-  levelOf,
   rules,
   productFor,
   boosterTier,
@@ -324,8 +323,7 @@ function change(edit) {
   return result;
 }
 async function persist(edit) {
-  const oldBadge = state.badges.length,
-    oldLevel = levelOf(state.journey.lifetimePoints);
+  const oldBadge = state.badges.length;
   const r = await transaction(edit, state.revision);
   state = r.state;
   if (r.conflict) {
@@ -341,10 +339,7 @@ async function persist(edit) {
   // The round already plays answer or chain feedback. Keep milestones visual here.
   const announce = u.page !== 'round';
   let milestone;
-  if (levelOf(state.journey.lifetimePoints) > oldLevel) {
-    if (announce) cue('level');
-    milestone = 'Level ' + levelOf(state.journey.lifetimePoints) + ' reached!';
-  } else if (state.badges.length > oldBadge) {
+  if (state.badges.length > oldBadge) {
     if (announce) cue('badge');
     milestone = 'Achievement earned · +' + (state.badges.length - oldBadge) * rules.badgePoints + ' points';
   }
@@ -445,21 +440,22 @@ function saleReceipt(points, cents) {
 }
 
 // Fetch before the atomic save so an automatic sale credits cash exactly once.
-async function openWithPrices(edit) {
-  let prices;
+async function openWithPrices(pack, size, edit) {
   const {autoSellCents, autoSellTiers, autoToss} = state.settings;
-  if (autoSellCents || autoSellTiers.length || autoToss) {
-    try {
-      prices = await loadMarket();
-    } catch {
-      prices = null;
-      notify('Prices unavailable. Your new cards will be kept.');
-    }
-  }
-  return change(s => edit(s, prices));
+  const autoSell = autoSellCents || autoSellTiers.length || autoToss;
+  const revision = state.revision;
+  // Never send a player's personal photo list to the service.
+  const local = !pack || setById[pack]?.cards.some(card => photoIds.has(card.id));
+  const [prices, deal] = await Promise.all([
+    autoSell ? loadMarket().catch(() => null) : undefined,
+    local ? undefined : player?.draw(pack, size).catch(() => undefined),
+  ]);
+  if (revision !== state.revision) return notify('Your packs changed. Pick a pack again.');
+  if (autoSell && !prices) notify('Prices unavailable. Your new cards will be kept.');
+  return change(s => edit(s, prices, deal));
 }
 async function takePack(id) {
-  await openWithPrices((s, prices) => openPack(s, id, Math.random, photoIds, prices));
+  await openWithPrices(id, rules.packSize, (s, prices, deal) => openPack(s, id, Math.random, photoIds, prices, deal));
   resume();
 }
 function saleChoices() {
@@ -979,10 +975,12 @@ async function act(action, button) {
       const revision = state.revision;
       const open = async () => {
         if (revision !== state.revision) return notify('Your packs changed. Pick a pack again.');
-        await openWithPrices((s, prices) => {
+        const earned = key === 'open-earned';
+        const pack = earned ? arg : state.summons[n]?.pack;
+        await openWithPrices(pack, earned ? rules.packSize : rules.collectorSize, (s, prices, deal) => {
           if (s.reveal?.phase === 'results') s.reveal = null;
-          if (key === 'open-earned') openPack(s, arg, Math.random, photoIds, prices);
-          else openSummon(s, n, Math.random, photoIds, prices);
+          if (earned) openPack(s, arg, Math.random, photoIds, prices, deal);
+          else openSummon(s, n, Math.random, photoIds, prices, deal);
         });
         resume();
       };
@@ -1122,7 +1120,7 @@ async function act(action, button) {
       u.gymMap = undefined;
       return route('leaders');
     case 'play':
-      if (u.page === 'home') return act(gymsEnabled ? 'campus' : 'jobs');
+      if (u.page === 'home') return act(gymsEnabled ? 'campus' : 'my-binder/packs');
       if (state.session || state.reveal || state.journey.run) resume();
       else {
         u.practice = false;
@@ -1216,7 +1214,7 @@ async function act(action, button) {
         `<h2>Inside each pack</h2>
          <p>Most cards are Common or Uncommon. Two spots can hold something special. You can find cards you already own.</p>
          <p>Packs from Jobs, summons and the shop have ten cards. Five-card packs have half the chance for each special pull.</p>
-         <p>Odds vary by set and are estimates. Luck changes which pack you summon. It doesn’t change the cards inside.</p>
+         <p>Odds vary by set and are estimates. Desk Luck helps you summon better packs.</p>
          <p>Photos only uses your photos when available. Small photo sets can repeat cards and change the odds.</p>
          <p>Complete a set for ${rules.completionPoints} points.</p>`,
       );
@@ -1334,6 +1332,7 @@ async function act(action, button) {
       await presentPack(main, start, state.settings, () => hostPaused);
       break;
     }
+    case 'results-packs':
     case 'results-home':
     case 'results-album': {
       if (state.reveal?.phase !== 'results') break;
@@ -1344,6 +1343,7 @@ async function act(action, button) {
         return items.filter(i => !i.tossed).map(i => i.id);
       });
       if (key === 'results-home') route('home');
+      else if (key === 'results-packs') openBinder('packs');
       else openBinder(picks.some(id => !state.settings.binderCards.includes(id)) ? 'all' : 'saved', 0, picks);
       break;
     }

@@ -25,7 +25,7 @@ for (const engine of [chromium, webkit]) {
     const shop = p.locator('[data-window=shop][open]');
     const category = name => shop.getByRole('button', {name, exact:true}).tap();
     const routes = {shop:'products', jobs:'jobs',
-      binder:'my-binder', play:'jobs', dex:'prints'};
+      binder:'my-binder', play:'my-binder', dex:'prints'};
     const counters = ['bank', 'cards', 'gems', 'badges'];
     const locked = [...Object.keys(routes), ...counters];
     const props = ['figure'];
@@ -289,7 +289,7 @@ for (const engine of [chromium, webkit]) {
     if (process.env.BOOSTER_QA)
       await p.screenshot({path: process.env.BOOSTER_QA + '/locked-' + engine.name() + '.jpg'});
     await drag('figure', 196, 620);
-    assert.deepEqual(await buttonBounds(), bounds, 'props leave Play in place');
+    assert.deepEqual(await buttonBounds(), bounds, 'props leave Lets Rip! in place');
     await piece('play').tap({trial:true});
     assert.equal(await scene.count(),0,'editing never triggers attacks');
     await desk('undo');
@@ -304,6 +304,7 @@ for (const engine of [chromium, webkit]) {
       await piece(id).tap();
       if (id === 'shop') await category('Card Packs');
       await p.locator('#shell[data-page="' + page + '"]').waitFor();
+      if (id === 'play') await p.getByRole('region', {name:'Unopened packs'}).waitFor();
       await p.locator('#nav [data-act=home]').tap();
       await p.locator('collector-desk[editing]').waitFor();
       assert.ok(Math.abs((await center('figure')).x - 54) < 3, 'keep draft after ' + id);

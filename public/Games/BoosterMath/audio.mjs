@@ -25,7 +25,6 @@ const mix = {
   retry: 0.65,
   rare: 0.88,
   badge: 0.78,
-  level: 0.85,
   arena: 0.48,
 };
 const host = { muted: false, paused: false, music: 1, sound: 1 };
@@ -307,7 +306,7 @@ export async function cue(id, { rate = 1, volume = 1 } = {}) {
     performance.now() - requested > 450
   )
     return;
-  const group = ['level', 'badge', 'rare'].includes(id)
+  const group = ['badge', 'rare'].includes(id)
     ? 'reward'
     : answer
       ? 'answer'

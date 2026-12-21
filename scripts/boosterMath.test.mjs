@@ -21,7 +21,6 @@ import {
   ballStyles,
   prizeAt,
   boosterTiers,
-  levelOf,
 } from '../public/Games/BoosterMath/catalog.mjs';
 import {
   currentQuestion,
@@ -123,14 +122,14 @@ test('retry, practice, points, levels and local-day reset', () => {
   assert.equal(s.packs.length, 0);
   assert.equal(s.journey.points, 90);
   assert.equal(s.gems, 0);
-  assert.equal(levelOf(s.journey.lifetimePoints), 1);
+  assert.equal(s.journey.lifetimePoints, 90);
   s.daily.date = '2000-01-01';
   updateDay(s);
   assert.deepEqual(s.daily.claimed, []);
   assert.equal(s.daily.solved, 0);
   assert.ok(valid(s));
 });
-test('legacy gems convert only once and overlapping experience preserves levels without re-paying points', () => {
+test('legacy gems convert only once and overlapping experience preserves lifetime points without re-paying points', () => {
   const player = fresh();
   delete player.journey.lifetimePoints;
   player.journey.points = 42;

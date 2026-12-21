@@ -170,7 +170,7 @@ export const shop = [
     100,
   ],
   ['boreal', 'Polar star', 'effect', 0, 'Complete a ball set'],
-  ['night', 'Night flight', 'sleeve', 0, 'Reach level 10'],
+  ['night', 'Night flight', 'sleeve', 0, 'Earn 900 points in total'],
 ].map(([id, name, slot, cost, detail, rounds = 0]) => ({
   id,
   name,

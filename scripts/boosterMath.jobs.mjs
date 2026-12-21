@@ -67,7 +67,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await p.clock.install({ time: new Date('2026-12-20T12:00:00Z') });
     await p.goto(url);
     await page('home');
-    await button('play').press('Enter');
+    await button('jobs').press('Enter');
     await page('jobs');
     await p.locator('.job-offer').first().waitFor();
     assert.equal(await p.locator('.campus, .leader-face, .gym-node').count(), 0);
@@ -256,7 +256,11 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(opened.reveal.items.length, 10);
     assert.deepEqual(opened.summons, [{pack:'sv03', product:'booster', left:1}, {pack:'sv03', product:'blister', left:3}]);
     await tap('all');
-    await tap('results-home');
+    await tap('results-packs');
+    await p.locator('.pack-stream').waitFor();
+    assert.equal(await packsNav.getAttribute('aria-current'), 'page');
+    assert.deepEqual((await read()).summons, opened.summons);
+    await tap('home');
     await page('home');
     await p.evaluate(async () => {
       const {transaction} = await import('./store.mjs');

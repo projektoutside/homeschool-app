@@ -52,7 +52,7 @@ for (const [description, questions, accuracy, depth] of [
   let first = 0,
     all = 0,
     complete = 0,
-    level = 0,
+    nightSleeveRound = 0,
     allBallsAt = 0,
     gross = 0;
   for (let round = 1; round <= 2000; round++) {
@@ -69,7 +69,7 @@ for (const [description, questions, accuracy, depth] of [
     }
     const receipt = settle(s, r.seed, r.since + 66000, random);
     gross += receipt.points;
-    if (!level && j.lifetimePoints >= 900) level = round;
+    if (!nightSleeveRound && j.items.includes('night')) nightSleeveRound = round;
     if (!first && buyReward(s, 'sv03')) first = round;
     const missing = shop.filter(
       (g) => g.cost && !j.items.includes(g.id),
@@ -86,7 +86,7 @@ for (const [description, questions, accuracy, depth] of [
   console.log(description, {
     average,
     firstPack: first,
-    level10: level,
+    nightSleeve: nightSleeveRound,
     allPaidItems: all,
     firstSet: complete,
     allBallDesigns: allBallsAt,
@@ -96,8 +96,8 @@ for (const [description, questions, accuracy, depth] of [
   assert.ok(
     first > 0 &&
       first <= 15 &&
-      level > 0 &&
-      level < 50 &&
+      nightSleeveRound > 0 &&
+      nightSleeveRound < 50 &&
       all > 0 &&
       complete > 0 &&
       allBallsAt > 0,

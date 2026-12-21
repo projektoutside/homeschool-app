@@ -24,11 +24,13 @@ function askHub() {
 }
 let ticket=signedIn?await askHub():null;
 export const accountScope=ticket?.scope;
-export async function request(path, {method='GET', body, guest, keepalive=false}={}) {
+export async function request(path, {method='GET', body, guest, keepalive=false, timeout=9000}={}) {
   const headers={};
-  if(path==='/me'){
+  if(path==='/me'||path==='/draw'){
     if(signedIn){
       if(!ticket || ticket.expires<Date.now()+30000){
+        // Optional pack draws must not pause gameplay waiting for a new sign-in ticket.
+        if(path==='/draw')throw Error('Ticket expired');
         const next=await askHub();
         if(!next || next.scope!==accountScope)throw Error('Sign in again');
         ticket=next;
@@ -38,7 +40,7 @@ export async function request(path, {method='GET', body, guest, keepalive=false}
   }
   if(body)headers['Content-Type']='application/json';
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),9000);
+  const timer=setTimeout(()=>controller.abort(),timeout);
   try{
     const response=await fetch(endpoint+path,{method,headers,body,signal:controller.signal,keepalive,
       credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error'});

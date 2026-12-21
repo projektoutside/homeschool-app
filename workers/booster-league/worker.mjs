@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { drawPolicy, dealPack, featured } from './draw.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
@@ -69,6 +70,12 @@ export class League extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
   }
+  *rankedPlayers() {
+    for (const row of this.sql.exec('SELECT id,summary FROM players')) {
+      const summary=JSON.parse(row.summary);
+      if(hasPlayed(summary))yield {id:row.id,...summaryOf(summary)};
+    }
+  }
   async ticket(owner) {
     const token=crypto.randomUUID()+crypto.randomUUID();
     const fingerprint=await digest(token);
@@ -88,19 +95,15 @@ export class League extends DurableObject {
       return new Response(null,{status:101,webSocket:client});
     }
     if(get && path==='/board'){
-      const players=[];
-      for (const row of this.sql.exec('SELECT id,summary FROM players')) {
-        const summary=JSON.parse(row.summary);
-        if(hasPlayed(summary))players.push({id:row.id,...summaryOf(summary)});
-      }
-      return json(players);
+      return json([...this.rankedPlayers()]);
     }
     const id=path.slice(8);
     if(get && path.startsWith('/player/') && playerId(id)){
       const row=this.sql.exec('SELECT summary,details FROM players WHERE id=?',id).toArray()[0];
       return row && hasPlayed(JSON.parse(row.summary)) ? json({id,...JSON.parse(row.details)}) : json({},404);
     }
-    if(path!=='/me'||(!get && request.method!=='POST'))return json({},404);
+    const draw=path==='/draw' && request.method==='POST';
+    if(!draw && (path!=='/me'||(!get && request.method!=='POST')))return json({},404);
     const key=/^(Guest|XiO) ([0-9a-f-]{72})$/.exec(request.headers.get('Authorization')||'');
     if(!key)return denied();
     const account=key[1]==='XiO';
@@ -108,6 +111,15 @@ export class League extends DurableObject {
     const payload=!get && await request.json().catch(()=>null);
     const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);
     if(!owner)return denied();
+    if(draw){
+      if(!featured(payload?.pack,payload?.size))return json({error:'invalid'},400);
+      const row=this.sql.exec('SELECT summary FROM players WHERE owner=?',owner).toArray()[0];
+      if(!row)return denied();
+      const summary=JSON.parse(row.summary);
+      // Same active population as /board. No client-supplied score, stale rank or saved multiplier.
+      const policy=hasPlayed(summary)?drawPolicy(this.rankedPlayers(),summary.value):null;
+      return json({cards:dealPack(payload.pack,payload.size,policy)});
+    }
     // No awaits between checking the current revision and committing the new save.
     const row=this.sql.exec('SELECT * FROM players WHERE owner=?',owner).toArray()[0];
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),

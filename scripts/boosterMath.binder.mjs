@@ -317,7 +317,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(saved.journey.points, 808);
     assert.equal(saved.owned['base1-43'].count, 1);
     await tap('results-home');
-    await tap('play');
+    await tap('jobs');
     await page.locator('.job-offer').first().waitFor();
     assert.equal(await page.locator('.campus, .gym').count(), 0);
     const resumed = await progress();

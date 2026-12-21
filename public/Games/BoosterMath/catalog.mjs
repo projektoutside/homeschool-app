@@ -162,11 +162,9 @@ export const rules = {
   practicePoints: 25,
   roundBonus: 2,
   challengePoints: 50,
-  levelPoints: 100,
   completionPoints: 100,
   badgePoints: 15,
 };
-export const levelOf = (earnedPoints) => 1 + Math.floor(earnedPoints / rules.levelPoints);
 export const challenges = [
   ['ten', 'Ten-question trail', 'Finish ten questions in one round.'],
   ['mix', 'Mixed circuit', 'Switch operations across ten questions.'],

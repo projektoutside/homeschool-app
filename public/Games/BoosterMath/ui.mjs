@@ -1,7 +1,6 @@
 import {
   levels,
   modes,
-  levelOf,
   challenges,
   rules,
   productFor,
@@ -374,6 +373,7 @@ function packResults(v, set) {
     </div>
     <footer>
       ${btn(icon('collection') + 'Binder', 'results-album', 'gold')}
+      ${btn(icon('packs') + 'More Packs', 'results-packs', 'more-packs')}
       ${btn(icon('home') + 'Home', 'results-home')}
     </footer>
   </section>`;
@@ -1061,7 +1061,7 @@ function dashboard(s) {
         : 0;
   return (
     heading('Learning dashboard', 'Player record') +
-    `<div class="panel">${row('Level ' + levelOf(s.journey.lifetimePoints), s.journey.lifetimePoints.toLocaleString('en-US') + ' points earned')}${row('Distinct cards', unique(s))}${row('Correct submissions', s.solved)}${row('Answer attempts', s.attempts)}${row('Accuracy', s.attempts ? Math.round((s.solved / s.attempts) * 100) + '%' : '—')}${row('Latest first-try rate', recent.length ? rate(recent) + '%' : '—')}${row('Previous ten', prior.length ? rate(prior) + '%' : '—')}</div><div class="panel">${Object.entries(
+    `<div class="panel">${row('Total points earned', s.journey.lifetimePoints.toLocaleString('en-US'))}${row('Distinct cards', unique(s))}${row('Correct submissions', s.solved)}${row('Answer attempts', s.attempts)}${row('Accuracy', s.attempts ? Math.round((s.solved / s.attempts) * 100) + '%' : '—')}${row('Latest first-try rate', recent.length ? rate(recent) + '%' : '—')}${row('Previous ten', prior.length ? rate(prior) + '%' : '—')}</div><div class="panel">${Object.entries(
       modes,
     )
       .map(

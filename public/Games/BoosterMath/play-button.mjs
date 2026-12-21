@@ -16,9 +16,8 @@ export function playButton(scope) {
       </linearGradient>
       <radialGradient id="@light"><stop stop-color="white"/><stop offset="1" stop-color="#ffff7d" stop-opacity="0"/></radialGradient>
       <g id="@label">
-        <path d="M40 36 Q40 30 46 33 L73 49 Q78 52 73 56 L46 72 Q40 75 40 69Z"/>
-        <text x="0" y="70" text-anchor="middle" transform="translate(158) skewX(-10)"
-          font-family="Fredoka, sans-serif" font-weight="600" font-size="62" letter-spacing="1">Play</text>
+        <text x="0" y="68" text-anchor="middle" transform="translate(132) skewX(-8)"
+          font-family="Fredoka, sans-serif" font-weight="600" font-size="48" textLength="190" lengthAdjust="spacingAndGlyphs">Lets Rip!</text>
       </g>
     </defs>
     <rect x="1" y="4" width="248" height="107" rx="32" fill="#592706" stroke="#ffcf45" stroke-width="2"/>

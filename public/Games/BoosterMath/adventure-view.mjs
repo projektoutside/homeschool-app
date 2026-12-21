@@ -1,4 +1,4 @@
-import { modes, rules, levelOf, productFor, gymPrizes, gymsEnabled, boosterTiers } from './catalog.mjs';
+import { modes, rules, productFor, gymPrizes, gymsEnabled, boosterTiers } from './catalog.mjs';
 import { packLabel, productArt, prizeArt } from './products.mjs';
 import { icon } from './collectibles.mjs';
 import { deskLuck, packChances } from './luck.mjs';
@@ -388,7 +388,7 @@ function finish(s, u) {
     ${stage ? '<small>' + message + '</small>' : ''}
     <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
     <div class="run-data">${info('Correct', v.correct + '/' + (stage?.count ?? v.count))}${info('Accuracy', Math.round((100 * v.correct) / (stage?.count ?? v.count)) + '%')}${info('Best combo', v.best)}</div>
-    <div class="finish-level"><b>+${v.earned} points</b><span>Level ${levelOf(s.journey.lifetimePoints)}</span>${bar('Level progress', s.journey.lifetimePoints % rules.levelPoints, rules.levelPoints)}</div>
+    <div class="finish-points"><b>+${v.earned} points</b></div>
     ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
     ${gymPrize(s, v.prize)}
     ${notes.length ? `<div class="round-medals">${notes.map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}

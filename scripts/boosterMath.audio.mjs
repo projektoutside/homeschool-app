@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 const { chromium, firefox } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('Games/BoosterMath/index.html', process.env.BOOSTER_ROOT || 'http://127.0.0.1:5196/');
-const wrapper = new URL('audio-host.html', url.origin).href;
+// Seed the isolated guest on the parent before Firefox loads its first game frame.
+const wrapper = new URL('audio-host.html', url).href;
 for (const engine of [chromium, firefox]) {
   const b = await engine.launch(engine === chromium ? {chromiumSandbox:true} : {});
   try {
@@ -122,7 +123,7 @@ for (const engine of [chromium, firefox]) {
       await transaction(s => {
         const job = s.settings.jobs.offers.find(j => !j.hot && mistakeLimit(j) > 0);
         job.goal = 5;
-        // First solve earns a badge. The third solve crosses the 100-point level.
+        // First solve earns a badge. The third solve crosses 100 points.
         s.journey.points = s.journey.lifetimePoints = 55;
         if (!acceptJob(s, job.id)) throw Error('Could not start audio test job');
       });
@@ -154,7 +155,7 @@ for (const engine of [chromium, firefox]) {
     await f.waitForFunction(() => window.played.includes('chain-fall.mp3'));
     assert.deepEqual(await sounds(), [
       'retry.mp3', 'chain-link.mp3', 'chain-link.mp3', 'chain-link.mp3', 'chain-unlock.mp3', 'chain-fall.mp3'
-    ], 'Badges and level-ups must not interrupt feedback for a job');
+    ], 'Badges must not interrupt feedback for a job');
     assert.deepEqual(await f.evaluate(() => window.linkRates), [1, 1, 1]);
     const earned = await f.evaluate(async () => {
       const { state } = await (await import('./store.mjs')).transaction();

@@ -22,7 +22,7 @@ import {
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
-import { rules, levelOf, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
+import { rules, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
 import { validCharms, offer, canBuy } from './luck.mjs';
 import { starterProps } from './desk-art.mjs';
 
@@ -68,7 +68,7 @@ export function newJourney(points = 0, { legacy = false } = {}) {
     week: week(weekKey()),
   };
 }
-// Spending points never takes away a player's earned level.
+// Spending points does not reduce lifetime earnings.
 export function creditPoints(j, amount) {
   j.lifetimePoints = Math.max(j.lifetimePoints, j.points) + amount;
   j.points += amount;
@@ -127,7 +127,7 @@ export function checkGoals(s) {
     }
   }
   for (const [id, ready] of [
-    ['night', levelOf(j.lifetimePoints) >= 10],
+    ['night', j.lifetimePoints >= 900],
     ['boreal', j.sets.length > 0],
   ]) {
     if (ready && !j.items.includes(id)) j.items.push(id);

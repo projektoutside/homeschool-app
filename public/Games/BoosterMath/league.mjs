@@ -1,4 +1,5 @@
 import { endpoint, request } from './league-connection.mjs';
+import { cardStandings } from './standings.mjs';
 import { nickname, playerId, summaryOf, publicPlayer } from './league-rules.mjs';
 import { isCard } from './league-player.mjs';
 import { cardById, setById, escapeText as esc } from './library.mjs';
@@ -77,6 +78,19 @@ function board(){
     <p class="ls-note"></p>
   </section>`;
 }
+async function fetchStandings() {
+  const data = await request('/board');
+  const seen = new Set();
+  const players = [];
+  for (const row of data) {
+    const s = summaryOf(row);
+    if (!s || !playerId(row.id) || seen.has(row.id) || (s.trophy !== null && !isCard(s.trophy))) continue;
+    seen.add(row.id);
+    players.push({...s, id:row.id});
+  }
+  return cardStandings(players);
+}
+
 export function openLeague(dialog,me) {
   let entries=[],sort='value',direction=-1,query='',shown=40,view='board',person,page=0,card;
   let socket,reconnect,heartbeat,poll,debounce,connected=false,closed=false,received=false;
@@ -90,13 +104,14 @@ export function openLeague(dialog,me) {
   }
   function rows(){
     if(view!=='board')return;
-    const ranked=[...entries].sort((a,b)=>direction*(a[sort]-b[sort])||nickname(a).localeCompare(nickname(b)));
-    const rank=ranked.findIndex(p=>p.id===me.id)+1;
-    const matched=ranked.map((p,i)=>({p,rank:i+1})).filter(({p})=>nickname(p).toLowerCase().includes(query.toLowerCase().trim()));
+    const rank=entries.find(({p})=>p.id===me.id)?.rank;
+    const term=query.toLowerCase().trim();
+    const matched=entries.filter(({p})=>nickname(p).toLowerCase().includes(term));
+    matched.sort((a,b)=>direction*(a.p[sort]-b.p[sort]) || a.rank-b.rank);
     el('.ls-me').textContent=(rank?'#'+rank+'  ·  ':'')+me.name;
     el('.ls-note').textContent=received && !rank && !offline
       ? 'Earn points or collect a card to join!'
-      : 'Cards = current card value · Tap a heading to sort';
+      : 'Rank is by card value · Tap a heading to sort';
     el('.ls-count').textContent=received?count(entries.length)+(entries.length===1?' player':' players'):'';
     for(const b of dialog.querySelectorAll('[data-sort]')){
       const active=b.dataset.sort===sort;
@@ -135,12 +150,9 @@ export function openLeague(dialog,me) {
     if(refreshing){queued=true;return}
     refreshing=true;
     try{
-      const data=await request('/board');
+      const data=await fetchStandings();
       if(closed)return;
-      entries=data.flatMap(row=>{
-        const s=summaryOf(row);
-        return s && playerId(row.id) && (s.trophy===null||isCard(s.trophy))?[{...s,id:row.id}]:[];
-      });
+      entries=data;
       received=true;offline=false;rows();
     }catch{
       if(!closed){offline=true;rows()}

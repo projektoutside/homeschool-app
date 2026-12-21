@@ -15,20 +15,20 @@ const stats=async p=>p.evaluate(async()=>{
   const s=(await (await import('./store.mjs')).transaction()).state;
   return [s.journey.points,s.journey.cashCents,s.settings.trophyCard,s.settings.binderCards];
 });
-async function award(p,n){
-  await p.evaluate(async points=>{
+async function award(p,n,copies=1){
+  await p.evaluate(async ({points,copies})=>{
     const {transaction}=await import('./store.mjs');
     await transaction(s=>{
-      s.owned={'base1-4':{count:1,date:'2026-12-16'},'base1-1':{count:1,date:'2026-12-16'}};
+      s.owned={'base1-4':{count:copies,date:'2026-12-16'},'base1-1':{count:1,date:'2026-12-16'}};
       s.settings.trophyCard='base1-4';
       s.settings.binderCards=['base1-4',...Array(8).fill(null),'base1-1'];
       s.journey.points=s.journey.lifetimePoints=points;
-      s.journey.cashCents=1234;
+      s.journey.cashCents=copies===1?1234:100;
     });
     const channel=new BroadcastChannel((await import('./save-slot.mjs')).saveKey('changes'));
     channel.postMessage('updated');
     channel.close();
-  },n);
+  },{points:n,copies});
 }
 async function join(p){
   const dialog=p.locator('.league-form');
@@ -95,7 +95,7 @@ for(const engine of [chromium,webkit]){
    await a.locator('.ls-me').filter({hasText:'Sky '+name}).waitFor();
    await a.reload();await a.waitForSelector('collector-desk');
    await p.goto(url);await join(p);
-   const original=await stats(p);
+   let original=await stats(p);
    await p.route('**/board',r=>r.fulfill({status:503,json:{}}));
    await p.click('[data-act=league]');
    await p.waitForSelector('[data-l=retry]');
@@ -126,6 +126,19 @@ for(const engine of [chromium,webkit]){
    await row.locator('.ls-points').filter({hasText:'391'}).waitFor();
    assert.match(await row.innerText(),/Charizard/);
    assert.match(await row.innerText(),/\$12\.34/);
+   // Make our own cards worth more but our cash and points lower.
+   // The two browser runs share the same isolated Worker.
+   const leadCopies=engine===chromium?2:20;
+   await award(p,50,leadCopies);
+   await p.locator('.league-row[data-self][data-place="1"]').waitFor();
+   original=await stats(p);
+   const myRank=await p.locator('.ls-me').innerText();
+   assert.ok(myRank.startsWith('#1'));
+   const places=()=>p.locator('.league-row').evaluateAll(rows=>rows.map(r=>[
+     r.querySelector('.league-visit').dataset.id,r.dataset.place,r.querySelector('.league-place').textContent,
+   ]).sort());
+   const byValue=await places();
+   assert.ok(Number(await row.getAttribute('data-place'))>1);
    await shot(p,'Populated');
    assert.equal(await p.locator('[data-sort=value]').getAttribute('aria-pressed'),'true');
    assert.equal(await p.locator('[data-sort=value] i').innerText(),'↓');
@@ -134,9 +147,26 @@ for(const engine of [chromium,webkit]){
        await p.click('[data-sort='+key+']');
        const values=await p.locator('.league-row .ls-'+key).evaluateAll(nodes=>nodes.map(n=>Number(n.title.replace(/[^0-9.]/g,''))));
        assert.deepEqual(values,[...values].sort((x,y)=>dir*(x-y)),key);
+       assert.deepEqual(await places(),byValue,'Card value ranks stay fixed when sorting by '+key);
+       assert.equal(await p.locator('.ls-me').innerText(),myRank);
      }
    }
+   // A new leader arrives while we are looking at another sort, ties us, then falls behind.
+   const newcomer=await page();
+   await newcomer.goto(url);await join(newcomer);
+   const self=p.locator('.league-row[data-self]');
+   await award(newcomer,18,leadCopies+1);
+   await p.waitForSelector('.league-row[data-self][data-place="2"]');
+   assert.ok((await p.locator('.ls-me').innerText()).startsWith('#2'));
+   await award(newcomer,19,leadCopies);
+   await p.waitForSelector('.league-row[data-self][data-place="1"]');
+   assert.ok(await p.locator('.league-row[data-place="1"]').count()>=2);
+   await award(newcomer,20,1);
+   await p.locator('.league-row .ls-points').filter({hasText:/^20$/}).waitFor();
+   assert.equal(await self.getAttribute('data-place'),'1');
+   await newcomer.close();
    await fit(p,'.league-row');await p.click('[data-l=find]');await p.fill('.ls-search input',name);
+   assert.ok(Number(await row.getAttribute('data-place'))>1,'Filtering does not renumber the matching player');
    await row.locator('.league-visit').click();await p.waitForSelector('.guest-book');await shot(p,'Room');
    assert.equal(await p.locator('.league-room button').count(),2);
    await fit(p,'.guest-book');
@@ -182,6 +212,37 @@ for(const engine of [chromium,webkit]){
    assert.equal(await blocked.locator('collector-desk').count(),0);
    await blocked.getByText('Play as guest instead').click();await blocked.waitForSelector('collector-desk');
    assert.deepEqual(await stats(blocked),original);
+   await p.goto(url);await p.waitForSelector('collector-desk');
+   await p.evaluate(async()=>{
+     const {transaction}=await import('./store.mjs');
+     await transaction(s=>{
+       s.settings.pullLuck={early:6,hits:0,left:3};
+       s.summons=[{pack:'sv03',product:'booster',left:1},{pack:'sv08',product:'booster',left:1}];
+     });
+   });
+   await p.reload();await p.waitForSelector('collector-desk');
+   await shot(p,'RipDesk');
+   await p.getByRole('button',{name:'Lets Rip!',exact:true}).click();
+   await p.click('[data-act="open-summon/0"]');
+   const response=p.waitForResponse(r=>r.url().endsWith('/draw')&&r.request().method()==='POST');
+   await p.click('#dialog [data-act=confirm]');
+   const result=await (await response).json();
+   assert.deepEqual(Object.keys(result),['cards']);
+   await p.waitForSelector('.tearable');
+   const readReveal=()=>p.evaluate(async()=>(await (await import('./store.mjs')).transaction()).state.reveal.items.map(i=>i.id));
+   assert.deepEqual(await readReveal(),result.cards);
+   await p.click('[data-act=all]');
+   await p.waitForSelector('.pack-board');
+   await p.waitForFunction(()=>!document.getElementById('notice')?.textContent);
+   await shot(p,'RipResults');
+   await p.click('[data-act=results-packs]');
+   await p.locator('.pack-stream').waitFor();
+   await p.route('**/draw',r=>r.fulfill({status:503,json:{}}));
+   await p.click('[data-act="open-summon/0"]');
+   await p.click('#dialog [data-act=confirm]');
+   await p.waitForSelector('.tearable');
+   assert.ok((await readReveal()).every(id=>id.startsWith('sv08-')));
+   console.log(engine.name(),'PASS live arrivals, ties, authenticated draw, More Packs and offline fallback');
    assert.deepEqual(errors,[]);
    console.log(engine.name(),'PASS two-device XiO restore, rejected login, guest isolation');
  }finally{await b.close()}

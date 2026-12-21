@@ -264,11 +264,11 @@ export function advance(s) {
   return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal, ...loot,
     ...(r.job && { packs: jobMultiplier(r.job) }) };
 }
-export function openPack(s, pack, random = Math.random, photos = new Set(), prices) {
+export function openPack(s, pack, random = Math.random, photos = new Set(), prices, deal) {
   const index = s.packs.findIndex((p) => p.id === pack);
   if (s.reveal || index < 0) return;
   const [earned] = s.packs.splice(index, 1);
-  drawPack(s, pack, earned.xp, random, photos, undefined, prices);
+  drawPack(s, pack, earned.xp, random, photos, undefined, prices, deal);
 }
 // Only paid, summoned or earned packs can be opened.
 export function summon(s, color, random = Math.random, now = Date.now()) {
@@ -284,13 +284,13 @@ export function summon(s, color, random = Math.random, now = Date.now()) {
   s.journey.ballCooldowns[color] = now;
   return item;
 }
-export function openSummon(s, index, random = Math.random, photos = new Set(), prices) {
+export function openSummon(s, index, random = Math.random, photos = new Set(), prices, deal) {
   if (s.reveal || !Number.isSafeInteger(index) || index < 0) return;
   const item = s.summons[index];
   if (!item || !Number.isSafeInteger(item.left) || item.left < 1 || !productFor(item.product) || !packOk(item.pack)) return;
   item.left--;
   if (!item.left) s.summons.splice(index, 1);
-  drawPack(s, item.pack, 0, random, photos, item.product, prices);
+  drawPack(s, item.pack, 0, random, photos, item.product, prices, deal);
   s.reveal.summoned = true;
 }
 // One row per set and outer product, newest first. Replaying a reveal never draws again.
@@ -542,14 +542,19 @@ export function confirmSale(s, quote, prices) {
   return true;
 }
 
-function drawPack(s, pack, xp, random, photos, product, prices) {
+function drawPack(s, pack, xp, random, photos, product, prices, deal) {
   const size = product ? rules.collectorSize : rules.packSize;
   const set = setById[pack];
   const scans = set.cards.filter((c) => photos.has(c.id));
   const available = s.settings.photosOnly && scans.length ? scans : set.cards;
   const hadMissing = available.some(c => !unlocked(s, c.id));
   const items = [];
-  for (const id of drawWithLuck(s.settings, packPools(set, available), size, random, photos)) {
+  const profile = packPools(set, available);
+  // Accept only a full, unique deal from the right set. Offline and custom decks roll locally.
+  const verified = Array.isArray(deal) && deal.length === size && !scans.length &&
+    new Set(deal).size === size && deal.every(id => typeof id === 'string' && cardById[id]?.series === pack);
+  const ids = drawWithLuck(s.settings, profile, size, random, photos, verified ? deal : undefined);
+  for (const id of ids) {
     if (!protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
       if (!s.owned[id]) s.settings.dexHistory[id] = true;
       creditSale(s, 1, cardCents(prices, id));
@@ -905,7 +910,7 @@ export function migrate(data) {
       delete j.reserveSince;
     }
     if (record(j) && j.cashCents === undefined) j.cashCents = 0;
-    // Old XP overlaps scores already awarded. Preserve levels without paying those scores twice.
+    // Old XP overlaps scores already awarded. Preserve lifetime earnings without paying those scores twice.
     if (record(j) && j.lifetimePoints === undefined) j.lifetimePoints = Math.max(j.points, data.xp);
     for (const { field, offset } of gymExtensions) {
       if (!record(j) || !Object.hasOwn(j, field)) continue;

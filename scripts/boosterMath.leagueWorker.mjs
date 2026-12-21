@@ -56,6 +56,19 @@ else try {
   assert.equal((await api('/me',b,entry)).error,'taken');
   assert.equal((await api('/me',a,entry)).error,'conflict');
   assert.equal((await api('/me',b)).version,0);
+  const pack={pack:'sv03',size:10};
+  assert.equal((await api('/draw',null,pack)).code,401);
+  assert.equal((await api('/draw',b,pack)).code,401);
+  assert.equal((await api('/draw',a)).code,404);
+  assert.equal((await api('/draw',a,pack,{origin:'https://example.org'})).code,403);
+  for(const invalid of [{size:9,pack:'sv03'},{size:5,pack:'__proto__'}, {}, {size:10,pack:'fake'}])
+    assert.equal((await api('/draw',a,invalid)).code,400);
+  const deal=await api('/draw',a,{...pack,rank:15,value:0,player:saved.id});
+  assert.deepEqual(Object.keys(deal).sort(),['cards','code']);
+  assert.equal(deal.code,200);
+  assert.equal(new Set(deal.cards).size,10);
+  assert.ok(deal.cards.every(id=>id.startsWith('sv03-')));
+  assert.equal((await api('/me',a)).version,1);
   assert.equal((await api('/player/'+saved.id,b,entry)).code,404);
   assert.equal((await api('/player/'+saved.id)).player,undefined);
   assert.deepEqual((await api('/player/'+saved.id)).slots,player.slots);
@@ -73,6 +86,9 @@ else try {
   const progress={version:1,revision:7,private:'never-public'};
   const signed=await api('/me','XiO '+login.token,{progress,player:{...player,tag:2},version:0});
   assert.equal(signed.code,200);
+  const practice=await api('/draw','XiO '+login.token,{pack:'sv08',size:5});
+  assert.equal(practice.cards.length,5);
+  assert.deepEqual(Object.keys(practice).sort(),['cards','code']);
   const restored=await api('/me','XiO '+(await session('tester1')).token);
   assert.deepEqual(restored.progress,progress);
   assert.equal((await api('/me','XiO '+(await session('tester2')).token)).version,0);
