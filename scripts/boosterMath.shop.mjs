@@ -108,7 +108,7 @@ for (const engine of [chromium,webkit]) {
       if(id==='squirtle') await desk('luck');
     }
     await luck(14);
-    await act('play');
+    await act('jobs');
     await p.locator('#shell[data-page=jobs]').waitFor();
     assert.equal(await energy(), '12/12');
     await act('energy');

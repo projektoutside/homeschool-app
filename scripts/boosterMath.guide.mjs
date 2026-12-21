@@ -30,7 +30,7 @@ for (const engine of [chromium, webkit]) {
       await page.locator('#nav [data-act=home]').tap();
       await page.locator('.desk-controls').waitFor();
     }
-    await page.locator('[data-piece=play]').tap();
+    await page.locator('[data-piece=jobs]').tap();
     await page.locator('#shell[data-page=jobs] .job-offer').first().waitFor();
     assert.equal(await page.locator('[data-subject=math], .guide-invite').count(),0);
     assert.deepEqual(requests, []);
