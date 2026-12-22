@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
-import { exchange, requestedCards, tradeList } from './trades.mjs';
+import { exchange, playerRequest, requestedCards, tradeList } from './trades.mjs';
+import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
@@ -66,6 +67,7 @@ export default {
 function hasPlayed(summary) {
   return summary.ranked===true || summary.points>0 || summary.cash>0 || summary.value>0 || !!summary.trophy;
 }
+const eligible = row => row?.account && hasPlayed(JSON.parse(row.summary));
 
 export class League extends DurableObject {
   constructor(ctx,env) {
@@ -74,6 +76,8 @@ export class League extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, maker TEXT NOT NULL UNIQUE, give TEXT NOT NULL, want TEXT NOT NULL, filled INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS nudges (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, sent INTEGER NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE(sender,recipient))');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS nudges_inbox ON nudges(recipient,dismissed,sent)');
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
   }
   *rankedPlayers() {
@@ -115,7 +119,8 @@ export class League extends DurableObject {
     }
     const draw=path==='/draw' && request.method==='POST';
     const trades=path==='/trades';
-    if(!draw && ((!trades && path!=='/me')||(!get && request.method!=='POST')))return json({},404);
+    const nudges=path==='/nudges';
+    if(!draw && ((!trades && !nudges && path!=='/me')||(!get && request.method!=='POST')))return json({},404);
     const key=/^(Guest|XiO) ([0-9a-f-]{72})$/.exec(request.headers.get('Authorization')||'');
     if(!key)return denied();
     const account=key[1]==='XiO';
@@ -133,12 +138,34 @@ export class League extends DurableObject {
       return json({cards:dealPack(payload.pack,payload.size,policy)});
     }
     // No awaits between checking the current revision and committing the new save.
-    const row=this.sql.exec(trades && get ? 'SELECT id FROM players WHERE owner=?' : 'SELECT * FROM players WHERE owner=?',owner).toArray()[0];
+    const row=this.sql.exec((trades && get) || nudges
+      ? 'SELECT id,summary,progress IS NOT NULL AS account FROM players WHERE owner=?'
+      : 'SELECT * FROM players WHERE owner=?',owner).toArray()[0];
+    if((trades || nudges) && (!account || !row)) return denied();
+    if(nudges) {
+      if(get) return json({items:inbox(this.sql,row.id)});
+      const result=updateNudges(this.sql,row,payload,eligible);
+      if(result.error) return json({error:result.error},result.status);
+      // Only a change notice travels on the public socket. The inbox requires a ticket.
+      if(result.changed)this.notify('nudges');
+      return json({ok:true});
+    }
     if(trades){
-      if(!account || !row) return denied();
-      if(get && new URL(request.url).searchParams.get('requested')==='1')
+      const params=new URL(request.url).searchParams;
+      if(get && params.has('player')){
+        const id=params.get('player');
+        if(!playerId(id)) return json({error:'invalid'},400);
+        const target=this.sql.exec('SELECT id,summary,progress IS NOT NULL AS account FROM players WHERE id=?',id).toArray()[0];
+        const profile=target && JSON.parse(target.summary);
+        if(!profile || !hasPlayed(profile)) return json({},404);
+        const name=nickname(profile);
+        const nudge=id!==row.id && eligible(row) && eligible(target)
+          ? alreadyNudged(this.sql,row.id,id) ? 'sent' : 'ready' : null;
+        return json({id,name,nudge,offer:playerRequest(this.sql,id,name)});
+      }
+      if(get && params.get('requested')==='1')
         return json(requestedCards(this.sql,row.id));
-      const result=get ? tradeList(this.sql,row.id,Number(new URL(request.url).searchParams.get('offset')))
+      const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')))
         : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit));
       if(result.error) return json({error:result.error},result.status);
       if(!get){this.notify(row.id);this.notify('trades')}

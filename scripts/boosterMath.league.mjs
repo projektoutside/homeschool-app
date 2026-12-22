@@ -70,6 +70,7 @@ for(const engine of [chromium,webkit]){
  const errors=[];
  const page=async(options={})=>{
    const context=await b.newContext({viewport:{width:384,height:824},hasTouch:true,isMobile:true,reducedMotion:'reduce',serviceWorkers:'block',...options});
+   await context.route(/^https?:\/\/(?!(?:127\.0\.0\.1|localhost):\d+\/)/,route=>route.abort());
    const p=await context.newPage();
    p.setDefaultTimeout(10000);
    p.on('pageerror',e=>errors.push(e.message));
@@ -174,6 +175,11 @@ for(const engine of [chromium,webkit]){
    await newcomer.close();
    await fit(p,'.league-row');await p.click('[data-l=find]');await p.fill('.ls-search input',name);
    assert.ok(Number(await row.getAttribute('data-place'))>1,'Filtering does not renumber the matching player');
+   await row.locator('.league-identity').click();
+   await p.getByText('Sign in to trade').waitFor();
+   assert.equal(await p.locator('[data-t=nudge]').count(),0);
+   await p.click('[data-l=back]');
+   assert.equal(await p.locator('.ls-search input').inputValue(),name);
    await row.locator('.league-visit').click();await p.waitForSelector('.guest-book');await shot(p,'Room');
    assert.equal(await p.locator('.league-room button').count(),2);
    await fit(p,'.guest-book');

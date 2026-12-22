@@ -25,10 +25,14 @@ function playerRow(p,rank,you){
   const name=esc(nickname(p));
   return `<div class="league-row" data-place="${rank}" ${you?'data-self':''}>
     <div class="league-place"><span>${rank}</span></div>
-    <button class="league-visit" data-l="visit" data-id="${p.id}" aria-label="Visit ${name}, ${title}${p.trophy?', '+price(p):''}">
-      <span class="league-avatar">${p.trophy?image(p.trophy):'<img src="art/cup.svg" alt="">'}</span>
-      <span class="league-identity"><b>${name}</b><small>${title}</small><em>${p.trophy?price(p):'—'}</em></span>
-    </button>
+    <div class="league-person">
+      <button class="league-visit" data-l="visit" data-id="${p.id}" aria-label="Visit ${name}, ${title}${p.trophy?', '+price(p):''}">
+        <span class="league-avatar">${p.trophy?image(p.trophy):'<img src="art/cup.svg" alt="">'}</span>
+      </button>
+      <button class="league-identity" data-l="wanted" data-player="${p.id}" aria-label="See ${name}’s trade request">
+        <b>${name}</b><small>${title}</small><em>${p.trophy?price(p):'—'}</em>
+      </button>
+    </div>
     ${columns.map(([k])=>`<span class="ls-${k}" title="${full(k,p[k])}">${short(k,p[k])}</span>`).join('')}
   </div>`;
 }
@@ -71,7 +75,8 @@ function board(){
       ${tool('find','Find a player')}
     </header>
     <div class="ls-search" hidden><input type="search" maxlength="24" aria-label="Find a nickname" placeholder="Find a nickname">${tool('clear','Close search')}</div>
-    <div class="ls-profile"><span>You</span><strong class="ls-me"></strong>${tool('rename','Edit nickname')}<small>Tap a card to visit</small></div>
+    <div class="ls-profile"><span>You</span><strong class="ls-me"></strong>${tool('rename','Edit nickname')}<small>Name for trades<br>Card to visit</small></div>
+    <div class="ls-invites" role="status" hidden></div>
     <button class="trade-entry" data-l="trades"><span aria-hidden="true">⇄</span> Trade cards</button>
     <div class="league-columns"><span>#</span><span>Player</span>
       ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
@@ -99,6 +104,27 @@ export function openLeague(dialog,me) {
   let poll,debounce,connected=false,closed=false,received=false;
   let refreshing=false,queued=false,offline=false,visitId=0,scroll=0;
   const el=selector=>dialog.querySelector(selector);
+  function invites(){
+    const box=el('.ls-invites');
+    if(!box || !me.nudges)return;
+    const {items}=me.nudges;
+    const first=items[0];
+    box.hidden=!first;
+    if(!first){box.replaceChildren();return}
+    const note=`<div><strong>${esc(first.name)}</strong> · Check out my cards!${items.length>1?' (+'+(items.length-1)+' more)':''}</div>
+      <button data-l="invite" data-notice="${first.id}">Visit</button>
+      <button data-l="dismiss" data-notice="${first.id}">Dismiss</button>`;
+    if(box.innerHTML!==note)box.innerHTML=note;
+  }
+  async function handleInvite(button){
+    const item=me.nudges.items.find(n=>n.id===button.dataset.notice);
+    if(!item)return;
+    if(button.dataset.l==='invite' && !await loadDesk(item.sender))return;
+    try {await me.nudges.dismiss(item.id)}
+    catch {
+      if(!closed && view==='board')el('.ls-note').textContent='Couldn’t dismiss this invite. Please try again.';
+    }
+  }
   function status(){
     const live=el('.ls-live');
     if(!live)return;
@@ -124,20 +150,22 @@ export function openLeague(dialog,me) {
         (active?direction===-1?', highest first':', lowest first':'')+'. Sort '+(active && direction===-1?'lowest':'highest')+' first');
     }
     const list=el('.league-list');
-    const focus=document.activeElement?.dataset.id;
+    const focus=document.activeElement?.dataset;
     const pos=list.scrollTop;
     const html=matched.slice(0,shown).map(({p,rank})=>playerRow(p,rank,p.id===me.id)).join('');
     const retry=offline?'<div class="ls-empty">Can’t refresh the leaderboard.<button data-l="retry">Try again</button></div>':'';
     list.innerHTML=retry+(html || (offline?'':`<div class="ls-empty">${!received?'Finding players…':query?'No matching nicknames.':'Waiting for the first score…'}</div>`))+
       (matched.length>shown?'<button class="ls-more" data-l="more">Show more</button>':'');
     list.scrollTop=pos;
-    if(focus && playerId(focus))el('[data-id="'+focus+'"]')?.focus({preventScroll:true});
+    const key=focus?.player?'player':'id';
+    if(playerId(focus?.[key]))el('[data-'+key+'="'+focus[key]+'"]')?.focus({preventScroll:true});
     status();
   }
   function render(){
     if(closed)return;
     if(view==='board'){
       dialog.innerHTML=board();
+      invites();
       if(query){el('.ls-search').hidden=false;el('input').value=query}
       rows();el('.league-list').scrollTop=scroll;
     }else if(view==='room'){
@@ -176,6 +204,7 @@ export function openLeague(dialog,me) {
       if(!live){page=0;view='room'}
       page=Math.min(page,pageCount(person)-1);
       if(view!=='card')render();
+      return true;
     }catch{
       if(!closed && seq===visitId && !live)el('.ls-note').textContent='Couldn’t open this desk. Tap again to retry.';
     }
@@ -193,6 +222,7 @@ export function openLeague(dialog,me) {
     }
     if(data==='trades'){trades?.refresh();return}
     if(!playerId(data))return;
+    if(trades?.playerId===data)trades.refresh();
     if(!trades && view!=='board' && data===person.id)loadDesk(data,true);
     debounce??=setTimeout(()=>{debounce=null;refresh()},200);
   }
@@ -206,6 +236,7 @@ export function openLeague(dialog,me) {
   dialog.oncancel=e=>{e.preventDefault();leave()};
   function disconnect(){
     trades?.close();
+    if(me.nudges)me.nudges.onchange=null;
     closed=true;clearTimeout(debounce);clearInterval(poll);
     unwatch();
     dialog.onclick=dialog.oninput=dialog.oncancel=dialog.onclose=null;dialog.replaceChildren();
@@ -220,14 +251,22 @@ export function openLeague(dialog,me) {
     const b=e.target.closest('[data-l]');if(!b||b.disabled)return;
     switch(b.dataset.l){
       case 'back':leave();break;
-      case 'trades':
+      case 'wanted':
+      case 'trades': {
+        const id=b.dataset.player;
+        const target=id && entries.find(({p})=>p.id===id)?.p;
+        if(id && !target)return;
         visitId++;
         scroll=el('.league-list').scrollTop;
         view='trades';
-        trades=openTrades(dialog,me,header,()=>{
-          trades.close();trades=null;view='board';render();el('[data-l=trades]').focus();
-        });
+        trades=openTrades(dialog,me,header,(visitDesk=false)=>{
+          trades.close();trades=null;view='board';render();
+          el(id?'[data-player="'+id+'"]':'[data-l=trades]')?.focus({preventScroll:true});
+          if(visitDesk)loadDesk(id);
+        },target);
         break;
+      }
+      case 'invite':case 'dismiss':void handleInvite(b);break;
       case 'rename':me.rename(()=>openLeague(dialog,me));break;
       case 'find':el('.ls-search').hidden=false;el('input').focus();break;
       case 'clear':query='';el('input').value='';el('.ls-search').hidden=true;rows();el('[data-l=find]').focus();break;
@@ -240,6 +279,7 @@ export function openLeague(dialog,me) {
       case 'inspect':card=person.slots[Number(b.dataset.i)];view='card';render();break;
     }
   };
+  if(me.nudges)me.nudges.onchange=invites;
   render();if(!dialog.open)dialog.showModal();
   const unwatch=watchLeague(live);
   if(!connected) refresh();

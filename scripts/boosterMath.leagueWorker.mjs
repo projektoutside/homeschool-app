@@ -10,7 +10,7 @@ const local = new Miniflare(convertV4MiniflareOptions({
   bindings:{LOCAL_TEST:'1'},host:'127.0.0.1',port:process.argv.includes('--ui')?8796:0,
   outboundService: async req => {
     assert.equal(req.url,'https://ypjdkukyarigolncctef.supabase.co/auth/v1/user');
-    const account = /^Bearer (tester[1-6])$/.exec(req.headers.get('Authorization'));
+    const account = /^Bearer (tester[1-7])$/.exec(req.headers.get('Authorization'));
     return account ? Response.json({id:account[1],aud:'authenticated'}) : new Response('',{status:401});
   }
 }));

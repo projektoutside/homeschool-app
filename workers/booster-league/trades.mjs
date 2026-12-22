@@ -11,6 +11,11 @@ export function requestedCards(sql, viewer) {
     WHERE t.filled=0 AND t.maker<>?`, viewer).toArray().map(row=>row.id);
 }
 
+export function playerRequest(sql, id, name) {
+  const open=sql.exec('SELECT id,give,want FROM trades WHERE maker=? AND filled=0',id).toArray()[0];
+  return open ? {...unpack(open),name} : null;
+}
+
 export function tradeList(sql, maker, offset) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1e7) return invalid;
   const mine = sql.exec('SELECT id,give,want,filled FROM trades WHERE maker=?', maker).toArray()[0];

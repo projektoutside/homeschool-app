@@ -16,6 +16,7 @@ export async function testTrades(api,session,guest,blank) {
     return Object.values(ids).sort();
   };
   const read=key=>api('/me',key);
+  const profile=(key,id)=>api('/trades?player='+id,key);
   const trade=(key,action,version,id,overrides={})=>
     api('/trades',key,{action,version,id,give:[give],want:[want],value:200,...overrides});
   assert.equal((await list(null)).code,401);
@@ -38,10 +39,11 @@ export async function testTrades(api,session,guest,blank) {
   assert.ok(valid(progress));
   const saved=await api('/me',maker,{version:0,player,progress});
   assert.equal(saved.code,200);
+  assert.equal((await profile(maker,saved.id)).code,404,'Unranked players have no public player view');
   for(const [i,key] of [b,c].entries()) {
     const other=fresh();
     other.owned[want]=stack(2);
-    const result=await api('/me',key,{version:0,player:{...player,alias:'Sun '+i},progress:other});
+    const result=await api('/me',key,{version:0,player:{...player,alias:'Sun '+i,points:10},progress:other});
     assert.equal(result.code,200);
   }
   for(const bad of [{give:[want]},{want:['__proto__']},{give:['fake']},{want:[]},{give:[]},
@@ -61,6 +63,13 @@ export async function testTrades(api,session,guest,blank) {
   assert.deepEqual(await requested(maker),[]);
   assert.deepEqual(await requested(b),[want]);
   assert.deepEqual((await list(b)).offers,[{id,give:[give],want:[want],name:'Pine'}]);
+  assert.equal((await profile(guest,saved.id)).code,401);
+  assert.equal((await profile(null,saved.id)).code,401);
+  assert.equal((await profile(b,'invalid')).code,400);
+  assert.deepEqual(await profile(b,saved.id),{code:200,id:saved.id,name:'Pine',nudge:'ready',
+    offer:{id,give:[give],want:[want],name:'Pine'}});
+  assert.equal((await profile(maker,saved.id)).nudge,null);
+  assert.equal((await profile(b,(await read(c)).id)).offer,null);
   assert.equal((await trade(maker,'post',2)).error,'closed');
   assert.equal((await trade(maker,'accept',2,id)).error,'closed');
   assert.equal((await trade(b,'cancel',1,id)).error,'closed');
@@ -68,6 +77,7 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await trade(b,'accept',1,id,{want:['base1-1']})).error,'closed');
   assert.equal((await trade(b,'accept',0,id)).error,'conflict');
   const canceled=await trade(maker,'cancel',2,id);
+  assert.equal((await profile(b,saved.id)).offer,null);
   assert.deepEqual(await requested(b),[]);
   assert.equal(canceled.progress.owned[give].count,2);
   assert.equal((await trade(maker,'cancel',3,id)).error,'closed');
@@ -89,6 +99,7 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await trade(winner,'collect',2,next)).error,'closed');
   assert.equal((await list(loser)).offers.length,0);
   assert.equal((await list(maker)).mine.filled,true);
+  assert.equal((await profile(loser,saved.id)).offer,null);
   assert.deepEqual(await requested(loser),[]);
   assert.equal((await trade(maker,'cancel',4,next)).error,'closed');
   assert.deepEqual((await read(maker)).progress,reopened.progress);
@@ -147,9 +158,54 @@ export async function testTrades(api,session,guest,blank) {
   assert.deepEqual(await requested(maker),second.want);
   assert.deepEqual(await requested(loser),first.want);
   const pending=(await list(maker)).mine;
+  assert.deepEqual((await profile(winner,saved.id)).offer.want,first.want);
+  assert.deepEqual((await profile(winner,(await read(loser)).id)).offer.want,second.want);
   assert.equal((await trade(maker,'cancel',10,pending.id,first)).code,200);
   assert.deepEqual(await requested(winner),second.want);
   console.log('PASS requested prints exclude self, guests, canceled and filled offers and retain other matching requests');
+  console.log('PASS player requests isolate open offers by ID and exclude guests, unranked, canceled and filled requests');
+
+  const inbox=key=>api('/nudges',key);
+  const nudge=(key,id,action='send',extra={})=>api('/nudges',key,{action,id,...extra});
+  const sender=(await read(b)).id, guestId=(await read(guest)).id;
+  assert.equal((await inbox(null)).code,401);
+  assert.equal((await inbox(guest)).code,401);
+  assert.equal((await nudge(guest,saved.id)).code,401);
+  assert.equal((await nudge(b,sender)).code,400);
+  assert.equal((await nudge(b,guestId)).code,403);
+  assert.equal((await profile(b,guestId)).nudge,null);
+  assert.equal((await nudge(b,saved.id,'send',{message:'custom'})).code,400);
+  assert.equal((await nudge(b,saved.id,'send',{sender:guestId})).code,400);
+  const before=await read(maker);
+  const replies=await Promise.all([nudge(b,saved.id),nudge(b,saved.id)]);
+  assert.deepEqual(replies.map(r=>r.code).sort(),[200,409]);
+  assert.equal((await profile(b,saved.id)).nudge,'sent');
+  const {items}=await inbox(maker);
+  assert.equal(items.length,1);
+  assert.deepEqual(items[0],{id:items[0].id,name:'Sun 0',sender});
+  assert.deepEqual((await inbox(c)).items,[]);
+  assert.deepEqual((await inbox(b)).items,[]);
+  assert.doesNotMatch(JSON.stringify(await api('/board')),/nudges|sender|recipient/);
+  assert.doesNotMatch(JSON.stringify(await api('/player/'+saved.id)),/nudges|sender|recipient/);
+  await nudge(c,items[0].id,'dismiss');
+  assert.deepEqual((await inbox(maker)).items,items);
+  assert.equal((await nudge(maker,items[0].id,'dismiss')).code,200);
+  assert.deepEqual((await inbox(maker)).items,[]);
+  assert.equal((await nudge(b,saved.id)).error,'sent');
+  assert.deepEqual(await read(maker),before);
+  for(const n of [2,6,7]) {
+    const key='XiO '+(await session('tester'+n)).token;
+    const candidate={...blank,alias:'Invite '+n};
+    const joined=await api('/me',key,{version:0,player:candidate,progress:fresh()});
+    assert.equal((await nudge(b,joined.id)).code,403);
+    assert.equal((await nudge(key,sender)).code,403);
+    await api('/me',key,{version:1,player:{...candidate,points:1},progress:fresh()});
+    assert.equal((await nudge(b,joined.id)).code,200);
+  }
+  assert.equal((await nudge(b,(await read(c)).id)).code,200);
+  const sixth=await read('XiO '+(await session('tester1')).token);
+  assert.equal((await nudge(b,sixth.id)).code,429);
+  console.log('PASS private invitations, duplicate sends, eligibility, recipient-only dismissal and hourly cap');
 }
 
 export async function testTradeUI({page,launch,join,shot,url,engine}) {
@@ -159,7 +215,6 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   const difference=cashText(offeredValue-cardCents(prices,want));
   const a=await page(), b=await page();
   for(const p of [a,b]) {
-    await p.route(/^https:\/\//,route=>route.abort());
     await p.setViewportSize(engine==='webkit'?{width:390,height:844}:{width:393,height:852});
   }
   const press=(f,action)=>f.locator('[data-t="'+action+'"]').tap();
@@ -179,7 +234,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
       await f.waitForFunction(w=>Math.abs(innerWidth-w)<=1,width);
       await p.waitForTimeout(100);
       const overflow=await f.evaluate(()=>{
-        const nodes=document.querySelectorAll('#league,.trade-board,.trade-feed,.trade-review,.trade-row,.trade-pair,.trade-pick,.trade-tools,.trade-basket,.trade-item,.trade-picked');
+        const nodes=document.querySelectorAll('#league,.league-board,.league-list,.league-row,.league-person,.ls-invites,.trade-board,.trade-feed,.trade-review,.trade-row,.trade-pair,.trade-pick,.trade-tools,.trade-basket,.trade-item,.trade-picked');
         return Array.from(nodes).filter(el=>el.scrollWidth>el.clientWidth+2 ||
           (el.matches('.trade-pick,.trade-item') && el.scrollHeight>el.clientHeight+2)).map(el=>el.className);
       });
@@ -202,7 +257,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   const tokens=engine==='chromium'?['tester3','tester4']:['tester5','tester6'];
   const one=await launch(a,tokens[0]), two=await launch(b,tokens[1]);
   async function seed(p,f,id) {
-    await join(f);
+    const name=await join(f);
     const saved=p.waitForResponse(r=>r.url().endsWith('/me') && r.request().method()==='POST' &&
       r.status()===200 && r.request().postDataJSON().progress.owned[id]?.count===2);
     await f.evaluate(async card=>{
@@ -227,10 +282,11 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     await saved;
     await enter(f);
     await f.getByText('No open trades here yet').waitFor();
+    return name;
   }
-  await Promise.all([seed(a,one,give),seed(b,two,want)]);
+  const [oneName,twoName]=await Promise.all([seed(a,one,give),seed(b,two,want)]);
+  const identity=(f,name)=>f.locator('.league-identity').filter({hasText:name});
   const viewer=await page({isMobile:false,hasTouch:false,viewport:{width:1440,height:900}});
-  await viewer.route(/^https:\/\//,route=>route.abort());
   const binder=await launch(viewer,tokens[1]);
   await binder.click('[data-act=my-binder]');
   await binder.click('[data-act="binder-tab/all"]');
@@ -308,7 +364,64 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await press(two,'confirm');
   await two.getByText(/request has changed/).waitFor();
   assert.deepEqual(await counts(two),[0,0,0,0,2]);
+  await back(one);
+  await back(one);
+  await back(two);
+  await identity(two,twoName).tap();
+  await two.getByText('No open request right now').waitFor();
+  assert.equal(await two.locator('[data-t=nudge]:visible').count(),0);
+  await back(two);
+  await two.locator('[data-l=find]').tap();
+  await two.locator('.ls-search input').fill(oneName);
+  await b.route('**/trades?player=*',route=>route.abort());
+  await identity(two,oneName).tap();
+  await two.getByText(/Could not load trades/).waitFor();
+  await b.unroute('**/trades?player=*');
+  await press(two,'refresh');
+  await two.getByText('No open request right now').waitFor();
+  await press(two,'desk');
+  await two.locator('.league-room').waitFor();
+  assert.equal(await two.locator('#league-title').innerText(),oneName);
+  await back(two);
+  assert.equal(await two.locator('.ls-search input').inputValue(),oneName);
+  await identity(two,oneName).tap();
+  await press(two,'nudge');
+  await two.getByText('Send nudge').waitFor();
+  await layout(b,two,'Invite');
+  await back(two);
+  assert.equal(await one.locator('[data-nudges]').count(),0);
+  await b.route('**/nudges',r=>r.request().method()==='POST'?r.abort():r.continue());
+  await press(two,'nudge');
+  await press(two,'confirm');
+  await two.getByText(/Could not confirm the nudge/).waitFor();
+  await two.locator('[data-t=nudge]:enabled').waitFor();
+  assert.match(await two.locator('.trade-board [role=status]').innerText(),/Could not confirm the nudge/);
+  assert.equal(await one.locator('[data-nudges]').count(),0);
+  await b.unroute('**/nudges');
+  await press(two,'nudge');
+  await press(two,'confirm');
+  await two.getByText('Nudge sent').waitFor();
+  assert.ok(await two.locator('[data-t=nudge]').isDisabled());
+  const badge=one.locator('[data-act=league][data-nudges="1"]');
+  await badge.waitFor();
+  await shot(a,engine+'Badge');
+  await badge.tap();
+  await one.locator('.ls-invites').getByText(/Check out my cards/).waitFor();
+  assert.equal(await one.locator('.ls-invites strong').innerText(),twoName);
+  await layout(a,one,'Notice');
+  await one.locator('[data-l=invite]').tap();
+  await one.locator('.league-room').waitFor();
+  assert.equal(await one.locator('#league-title').innerText(),twoName);
+  await badge.waitFor({state:'detached'});
+  await back(one);
+  assert.ok(await one.locator('.ls-invites').isHidden());
+  await one.locator('[data-l=trades]').tap();
+  await one.getByText('No open trades here yet').waitFor();
+  console.log(engine,'PASS player lookup, retry, search, visit, nudge confirmation, badge, cooldown and invitation to the right desk');
   await post(false);
+  assert.equal(await two.locator('#league-title').innerText(),oneName);
+  assert.equal(await two.locator('.trade-row').count(),1);
+  assert.deepEqual(await two.locator('.trade-side>span').allTextContents(),['Looking for · 1','Offering · 4']);
   await layout(b,two,'Offers');
   await press(two,'review');
   // Drop only the successful response. Reloading must not submit the trade again.
@@ -327,7 +440,10 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
       two.getByText('Reload cards').click(),
     ]);
     await two.waitForSelector('collector-desk');
-  } else await two.getByText('Trade complete!').waitFor();
+  } else {
+    await two.getByText('Trade complete!').waitFor();
+    await two.getByText('No open request right now').waitFor();
+  }
   assert.deepEqual(await counts(two),[1,1,1,1,1]);
   await glow.waitFor({state:'detached'});
   assert.equal(await binder.locator(exact).getAttribute('aria-label'),original);
@@ -351,11 +467,30 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await press(restored,'refresh');
   await restored.getByText('No open trades here yet').waitFor();
   const desktop=await page({isMobile:false,hasTouch:false,viewport:{width:1440,height:900}});
-  await desktop.route(/^https:\/\//,route=>route.abort());
   const third=await launch(desktop,tokens[1]);
   await third.waitForSelector('collector-desk');
   assert.deepEqual(await counts(third),[1,1,1,1,1]);
   await third.click('[data-act=league]');
+  await identity(third,oneName).press('Enter');
+  await third.getByText('No open request right now').waitFor();
+  assert.ok(await third.locator('[data-t=nudge]').isDisabled());
+  await desktop.keyboard.press('Escape');
+  assert.ok(await identity(third,oneName).evaluate(el=>document.activeElement===el));
+  const pauseDesk=phase=>desktop.evaluate(phase=>document.querySelector('iframe').contentWindow.postMessage(
+    {type:'LAHS_HOST_LIFECYCLE',phase},location.origin),phase);
+  await pauseDesk('pause');
+  await third.locator('.ls-live:not(.online)').waitFor();
+  await back(restored);
+  await identity(restored,twoName).tap();
+  await press(restored,'nudge');
+  await press(restored,'confirm');
+  await restored.getByText('Nudge sent').waitFor();
+  assert.ok(await third.locator('.ls-invites').isHidden());
+  await pauseDesk('resume');
+  await third.locator('[data-l=dismiss]').click();
+  await third.locator('.ls-invites').waitFor({state:'hidden'});
+  assert.equal(await third.locator('.league-room').count(),0);
+  console.log(engine,'PASS keyboard navigation, four-for-one from player view, reloaded cooldown, delivery on resume and dismissal');
   await third.click('[data-l=trades]');
   await third.click('[data-t=new]');
   await third.getByRole('searchbox').fill('Charizard #4');

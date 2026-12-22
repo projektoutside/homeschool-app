@@ -18,13 +18,21 @@ The signed-in `/trades` endpoint uses the existing XiO ticket, league database a
 
 Only bundled prints can be traded. A stack's holo finish stays with the player keeping the last copy. Trades use the game's estimated starting prices and grant no cash or points. Local quotes may differ between devices. The service checks copies against the saved game, which can still come from local play or a save import. These are game collectibles only.
 
+The player view uses `/trades?player=<id>` with the same ticket. It shows only that player’s open request, even when the offer is outside the first page of the trade list. The usual review and acceptance checks still apply.
+
+## Desk invitations
+
+Both players must be signed in and ranked. The Worker accepts a recipient ID and a fixed action at `/nudges`. The sender comes from the ticket. A public socket update announces an inbox change without player details. Only the recipient can retrieve or dismiss their invitations. Visiting opens the existing public desk. There is no free text or device push notification.
+
+An invitation expires after 24 hours. Dismissal leaves the 24-hour repeat limit in place. Each sender can send five invitations in a rolling hour. Expired entries are cleared on the next send. The desk shows the newest invitation first and fetches up to 20 at a time.
+
 ## Local checks
 
 Run Wrangler with `deploy --dry-run -c workers/booster-league/wrangler.jsonc --outdir <temporary-folder>` and set `LEAGUE_JS` to the bundled worker.js. Use Wrangler's Miniflare package via `MINIFLARE` if unavailable at the project root.
 
 - `node scripts/boosterMath.leagueWorker.mjs` checks the Worker and rejects invalid requests.
 - With the game running on loopback at port 5196, run `node scripts/boosterMath.leagueWorker.mjs --ui`. This starts a temporary Worker on port 8796 with two synthetic identities. It exercises account restore, device separation, conflicts, read-only visits and real-time sorting in Chromium and WebKit.
-- With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks a four-for-one swap, both price comparisons, cancellation, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
+- With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks the name and trophy buttons, invitations, a four-for-one swap from the player view, both price comparisons, cancellation, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
 - The other single-player browser suites supply a local profile fixture to avoid writing to the shared leaderboard.
 
 Run the Worker separately from the Pages build. Keep the production service URL in the Hub and the game in sync. Never enable the local fixture binding on Cloudflare.

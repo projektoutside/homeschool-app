@@ -2,6 +2,7 @@ import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
 import { signedIn, pauseLeague } from './league-connection.mjs';
 import { setupTradeGlow } from './trade-glow.mjs';
+import { createNudges } from './nudges.mjs';
 import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
 import { mountGuide, toggleGuide } from './visual-guide.mjs';
@@ -253,6 +254,7 @@ function draw(releaseLink = false) {
   root.dataset.contrast = state.settings.contrast;
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  player?.nudges?.attach(main.querySelector('[data-piece=league]'));
   if (guidePlan) {
     const toggle = main.querySelector('[data-guide]');
     if (toggle?.dataset.guide === guidePlan.token) mountGuide(toggle, guidePlan);
@@ -1788,7 +1790,10 @@ try {
     channel?.postMessage('updated');
     draw();
   });
-  if(signedIn) setupTradeGlow(()=>state?.owned);
+  if(signedIn) {
+    setupTradeGlow(()=>state?.owned);
+    player.nudges=createNudges(notify);
+  }
   if(gate.open)gate.close();
   setUpRoom();
   await refreshPhotos().catch(() =>

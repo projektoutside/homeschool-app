@@ -73,6 +73,8 @@ trade-signal::before {
 .trade-tools,.trade-caption {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .trade-tools button {flex:1}
 #league .trade-tools [data-t=refresh] {flex:none;margin-left:auto;color:var(--sky)}
+#league .trade-tools:has([data-t=desk]) button {flex:1 0 auto;font-size:clamp(14px,3.9cqw,16px);padding-inline:8px}
+#league [data-t=nudge]:disabled {opacity:1;color:var(--mint);background:#232850;border-color:#54ad99}
 .trade-feed {
   flex:1 0 100px;
   overflow:auto;

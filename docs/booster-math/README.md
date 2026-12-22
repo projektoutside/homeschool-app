@@ -4,6 +4,10 @@ Open **Games → Booster Math** in Homeschool Hub. Choose **Jobs** for math chal
 
 The leaderboard ranks players by the current total value of their cards. Equal values share a rank. Sorting by Cash or Points, reversing the order and searching change only which rows you see and how they are ordered.
 
+Tap a **player’s name** to see what they want, what they’re offering and the difference in value. Tap their **trophy card** to visit their desk.
+
+Signed-in players on the leaderboard can tap **Nudge** and confirm “Check out my cards!” The other player gets an invitation on their Booster Math desk. They can open the leaderboard to visit or dismiss it. Invitations last 24 hours. You can send one to the same player every 24 hours and up to five in an hour.
+
 ## Trading cards
 
 Sign in to XiO and open **Booster Math → Leaderboard → Trade cards**. Choose **Request a card**, search by name, set or number, and pick one to four cards. Then choose one to four spare copies to offer. For example, you can offer four cards for one. Tap a card again for another copy or use × to remove it. Your last copy, favorites, Binder cards, trophy and cards still being opened stay with you.

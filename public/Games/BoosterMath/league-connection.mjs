@@ -26,7 +26,7 @@ let ticket=signedIn?await askHub():null;
 export const accountScope=ticket?.scope;
 export async function request(path, {method='GET', body, guest, keepalive=false, timeout=9000}={}) {
   const headers={};
-  if(path==='/me'||path==='/draw'||path==='/trades'||path.startsWith('/trades?')){
+  if(path==='/me'||path==='/draw'||path==='/nudges'||path==='/trades'||path.startsWith('/trades?')){
     if(signedIn){
       if(!ticket || ticket.expires<Date.now()+30000){
         // Optional pack draws must not pause gameplay waiting for a new sign-in ticket.
