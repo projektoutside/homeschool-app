@@ -43,6 +43,7 @@ import {
   collectionValue,
   toggleBinderCard,
   placeBinderCard,
+  sortBinder,
   undoBinderMove,
   newBinderPage,
   removeEmptyPage,
@@ -67,6 +68,7 @@ import {
   albumGrid,
   binderGrid,
   bindCollection,
+  binderSortOptions,
   pagePicker,
   cardFacts,
   btn,
@@ -803,6 +805,7 @@ async function act(action, button) {
       if (dialog.open) dialog.close();
       const page = await change(newBinderPage);
       if (page === undefined) return notify('Your binder is full.');
+      if (u.lastMove?.before) u.lastMove = null;
       u.binderPage = page;
       draw();
       break;
@@ -815,6 +818,25 @@ async function act(action, button) {
       u.lastMove = null;
       draw();
       notify('Empty page removed');
+      break;
+    }
+    case 'sort-binder': {
+      if (u.page !== 'my-binder' || u.binderTab !== 'saved' || u.arranging) break;
+      const revision = state.revision;
+      modal(binderSortOptions(), async () => {
+        const order = dialog.querySelector('[name=binder-order]:checked').value;
+        const byPrice = order.startsWith('price-');
+        const prices = byPrice ? await loadMarket().catch(() => null) : null;
+        if (byPrice && !prices) return notify('Prices unavailable. Your binder stayed the same.');
+        if (state.revision !== revision) return notify('Your binder changed. Please sort again.');
+        const move = await change(s => sortBinder(s, order, prices));
+        if (move === undefined) return notify(byPrice ? 'No prices for these cards yet.' : 'No rarities for these cards yet.');
+        if (move) u.lastMove = {...move, page:u.binderPage};
+        u.binderPage = 0;
+        draw();
+        main.querySelector('[data-act=sort-binder]')?.focus({preventScroll:true});
+        notify(move ? (byPrice ? 'Sorted by price' : 'Sorted by rarity') : 'Already in that order');
+      }, 'Sort cards', 'Cancel');
       break;
     }
     case 'arrange-binder':
@@ -884,7 +906,7 @@ async function act(action, button) {
     case 'undo-move': {
       if (!u.lastMove) break;
       const undone = await change(s => undoBinderMove(s, u.lastMove));
-      if (undone) u.binderPage = Math.floor((u.lastMove.source < 0 ? u.lastMove.target : u.lastMove.source) / pocketsPerPage);
+      if (undone) u.binderPage = u.lastMove.page ?? Math.floor((u.lastMove.source < 0 ? u.lastMove.target : u.lastMove.source) / pocketsPerPage);
       u.moving = null;
       u.lastMove = null;
       draw();

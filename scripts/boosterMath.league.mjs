@@ -204,8 +204,20 @@ for(const engine of [chromium,webkit]){
    const points=500+Math.floor(Math.random()*800);
    const upload=a.waitForResponse(r=>r.url().endsWith('/me')&&r.request().method()==='POST'&&r.status()===200&&r.request().postDataJSON().player.points===points);
    await award(one,points);await upload;
+   await one.click('[data-act=my-binder]');
+   await one.click('[data-act=sort-binder]');
+   await one.locator('[name=binder-order][value=rarest]').check();
+   const sorted=a.waitForResponse(r=>r.url().endsWith('/me') && r.request().method()==='POST' &&
+     r.status()===200 && r.request().postDataJSON().player.slots[1]==='base1-1');
+   await one.click('[data-act=confirm]');
+   const saved=(await sorted).request().postDataJSON();
+   assert.deepEqual(saved.player.slots,['base1-4','base1-1',...Array(8).fill(null)]);
+   assert.deepEqual(saved.progress.settings.binderCards,saved.player.slots);
+   await one.click('[data-act=home]');
    const two=await launch(p,token);await two.waitForSelector('collector-desk');
    assert.deepEqual(await stats(two),await stats(one));
+   assert.deepEqual((await stats(two))[3],saved.player.slots);
+   console.log(engine.name(),'PASS saved Binder order on the public desk and a second signed-in session');
    const secondUpload=p.waitForResponse(r=>r.url().endsWith('/me')&&r.request().method()==='POST'&&r.status()===200&&r.request().postDataJSON().player.points===points+1);
    await award(two,points+1);await secondUpload;
    await one.click('[data-act=league]');

@@ -365,8 +365,31 @@ export function placeBinderCard(s, id, target, { replace = false } = {}) {
   return { source, target, id, swapped };
 }
 
+const binderRanks = { common:1, uncommon:2, rare:3, ultra:4 };
+export function sortBinder(s, order, prices) {
+  const before = s.settings.binderCards;
+  const byPrice = order === 'price-high' || order === 'price-low';
+  if (!byPrice && order !== 'rarest' && order !== 'common') return;
+  const direction = order === 'price-high' || order === 'rarest' ? -1 : 1;
+  const cards = before.filter(Boolean).map(id => ({
+    id, rank: byPrice ? cardCents(prices,id) : binderRanks[rarityInfo(id)?.tier] || 0,
+  }));
+  if (!cards.some(card => card.rank)) return;
+  // Ties keep the player's order. Unpriced or unclassified prints always go last.
+  cards.sort((a,b) => a.rank && b.rank ? direction * (a.rank - b.rank) : b.rank - a.rank);
+  const after = before.map((_,i) => cards[i]?.id ?? null);
+  if (after.every((id,i) => before[i] === id)) return false;
+  s.settings.binderCards = after;
+  return { before, after:after.slice() };
+}
+
 export function undoBinderMove(s, move) {
   const slots = s.settings.binderCards;
+  if (move?.before) {
+    if (slots.length !== move.after.length || slots.some((id,i) => id !== move.after[i])) return false;
+    s.settings.binderCards = move.before;
+    return true;
+  }
   if (!move || slots[move.target] !== move.id) return false;
   if (move.source === -1) {
     if (move.swapped && (!Object.hasOwn(s.owned, move.swapped) || slots.includes(move.swapped))) return false;

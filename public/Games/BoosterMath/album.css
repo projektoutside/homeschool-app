@@ -258,6 +258,27 @@
   border: 0;
 }
 .binder-actions button { min-height: 38px; }
+#shell .binder-actions .sort-binder { color: #d0faff; background: linear-gradient(#28557d,#152a51); border-color: #76dcff; }
+.binder-sort { display: grid; gap: 10px; text-align: left; }
+.binder-sort h2 { margin: 0; color: #ffe198; }
+.binder-sort p { margin: 0; font-size: 15px; }
+.binder-sort small { color: #c4d6f5; }
+.binder-sort [role=radiogroup] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.binder-sort strong { grid-column: 1 / -1; color: #a0f3ed; }
+.binder-sort label { position: relative; display: grid; }
+.binder-sort input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.binder-sort span { display: grid; place-items: center; min-height: 44px; padding: 4px; text-align: center;
+  border: 1px solid #6c86b7; border-radius: 12px; background: #161e40; font: 800 15px var(--body); }
+.binder-sort input:checked + span { color: #291600; background: linear-gradient(#ffefae,#ffbd50); border-color: #fff2b5; }
+.binder-sort input:focus-visible + span { outline: 3px solid #81ffff; }
+@media (max-height: 480px) {
+  #dialog:has(.binder-sort) { padding-block: 8px 12px; }
+  #dialog:has(.binder-sort) form { grid-template-columns: 1fr 1fr; gap: 6px; }
+  #dialog-body:has(.binder-sort) { display: contents; }
+  .binder-sort { grid-column: 1 / -1; gap: 5px; }
+  .binder-sort [role=radiogroup] { grid-template-columns: auto 1fr 1fr; align-items: center; gap: 4px; }
+  .binder-sort strong { grid-column: 1; }
+}
 .auto-sell span {
   display: inline-block;
   padding: 4px 6px;

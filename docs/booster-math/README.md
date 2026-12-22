@@ -8,6 +8,12 @@ Tap a **player’s name** to see what they want, what they’re offering and the
 
 Signed-in players on the leaderboard can tap **Nudge** and confirm “Check out my cards!” The other player gets an invitation on their Booster Math desk. They can open the leaderboard to visit or dismiss it. Invitations last 24 hours. You can send one to the same player every 24 hours and up to five in an hour.
 
+## Sorting your Binder
+
+Open **Binder → Saved → Sort**. Choose the highest or lowest starting price first, or sort by rarity from rarest or most common. Tap **Sort cards** to fill pockets from page one. The Binder keeps all pages, moves empty pockets to the end and leaves cards with matching values in their previous order. Cards missing the selected information come last.
+
+**Undo** restores your previous layout while you’re still in the Binder. Sorting once keeps that order until you change it. Price updates and newly saved cards won’t rearrange your pages.
+
 ## Trading cards
 
 Sign in to XiO and open **Booster Math → Leaderboard → Trade cards**. Choose **Request a card**, search by name, set or number, and pick one to four cards. Then choose one to four spare copies to offer. For example, you can offer four cards for one. Tap a card again for another copy or use × to remove it. Your last copy, favorites, Binder cards, trophy and cards still being opened stay with you.

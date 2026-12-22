@@ -655,6 +655,7 @@ function myBinder(s, u) {
   const autoButton = btn('Auto Sell <span>' + (auto ? 'On' : 'Off') + '</span>', 'auto-sell', 'auto-sell',
     'aria-haspopup="dialog" data-enabled="' + auto + '" aria-label="Auto Sell · ' + (auto ? 'On' : 'Off') + '"');
   const addPage = btn('+ Page', 'new-page', 'new-page', 'aria-label="Add a new binder page"');
+  const sort = saved.length ? btn('Sort', 'sort-binder', 'sort-binder', 'aria-haspopup="dialog" aria-label="Sort saved cards"') : '';
   const packs = tab === 'packs';
   const packsButton = btn('Packs', 'binder-tab/packs', 'binder-packs',
     `aria-pressed="${packs}" aria-controls="grid"`);
@@ -680,7 +681,7 @@ function myBinder(s, u) {
       ${btn('Cancel', 'cancel-pick')}</div>`;
   } else {
     const help = !ids.length && (tab === 'all' || !saved.length) ? btn('Find jobs', 'jobs', 'gold')
-      : tab === 'saved' && (saved.length || u.lastMove) ? (u.lastMove ? btn('Undo', 'undo-move') : btn('Arrange', 'arrange-binder')) + addPage
+      : tab === 'saved' && (saved.length || u.lastMove) ? (u.lastMove ? btn('Undo', 'undo-move') : btn('Arrange', 'arrange-binder')) + sort + addPage
       : tab === 'extras' && count ? btn('Sell ' + count + ' extra Common' + (count === 1 ? '' : 's') + ' · +' + count, 'review-extras', 'gold')
       : tab === 'all' ? btn(icon('settings') + ' Sell matches', 'sell-many/matches', 'sell-matches',
           'aria-haspopup="dialog" title="Use your Auto Sell settings"') +
@@ -706,6 +707,22 @@ function myBinder(s, u) {
     <div id="grid" data-size="large" ${packs ? 'class="pack-stream" role="region" aria-label="Unopened packs" tabindex="0"'
       : tab === 'all' && data.shown.length
       ? 'class="card-stream" role="region" aria-label="All cards" tabindex="0"' : ''}>${binderGrid(s, u, data)}</div>`;
+}
+
+export function binderSortOptions() {
+  return `<section class="binder-sort">
+    <h2>Sort saved cards</h2>
+    <p>Fill pockets from page 1 and move gaps to the end. You can undo this sort.</p>
+    <div role="radiogroup" aria-label="Sort order">
+      <strong>Price</strong>
+      <label><input type="radio" name="binder-order" value="price-high" checked><span>Highest first</span></label>
+      <label><input type="radio" name="binder-order" value="price-low"><span>Lowest first</span></label>
+      <strong>Rarity</strong>
+      <label><input type="radio" name="binder-order" value="rarest"><span>Rarest first</span></label>
+      <label><input type="radio" name="binder-order" value="common"><span>Common first</span></label>
+    </div>
+    <small>Unknown values go last. Ties keep their order.</small>
+  </section>`;
 }
 
 export function pagePicker(s, u) {

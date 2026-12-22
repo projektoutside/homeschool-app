@@ -10,7 +10,7 @@ import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
 import {
   fresh, migrate, valid, openPack, openSummon, commonExtras, tossCopies, sellCard,
   cardCents, collectionValue, reviewSale, confirmSale,
-  newBinderPage, removeEmptyPage, toggleBinderCard, placeBinderCard, undoBinderMove,
+  newBinderPage, removeEmptyPage, toggleBinderCard, placeBinderCard, sortBinder, undoBinderMove,
 } from '../public/Games/BoosterMath/progress.mjs';
 
 test('every set uses the same loose wrapper and exact outer product across all views', () => {
@@ -177,6 +177,48 @@ test('auto-toss pays for new extras once even when one print repeats within a pa
   openSummon(s, 0, () => 0, new Set([id]));
   assert.equal(s.owned[id].count, 3);
   assert.equal(s.journey.points, 15 + 10);
+  assert.ok(valid(s));
+});
+
+test('Binder price sort uses each print’s starting value, keeps ties stable and restores every pocket', () => {
+  const s=fresh();
+  const [a,b,c,d,e]=['base1-1','base1-2','base1-3','base1-4','base1-5'];
+  s.owned={[a]:copies(10),[b]:copies(1),[c]:copies(2),[d]:copies(1),[e]:copies(1)};
+  s.favorites=[a];
+  s.settings.trophyCard=c;
+  s.settings.binderCards=[null,b,d,null,a,...Array(12).fill(null),c];
+  newBinderPage(s);
+  const prices=new Map([[a,{low:1,high:100}],[b,{low:1}],[c,{low:3}],[e,{low:20}]]);
+  const original=structuredClone(s);
+  for(const [order,expected] of [['price-high',[c,b,a,d]],['price-low',[b,a,c,d]]]) {
+    const move=sortBinder(s,order,prices);
+    const sorted=[...expected,...Array(23).fill(null)];
+    assert.deepEqual(s.settings.binderCards,sorted);
+    assert.deepEqual(migrate(structuredClone(s)).settings.binderCards,sorted);
+    assert.equal(sortBinder(s,order,prices),false);
+    assert.ok(undoBinderMove(s,move));
+    assert.deepEqual(s,original);
+    assert.ok(!undoBinderMove(s,move));
+  }
+  assert.ok(!sortBinder(s,'price-high',new Map()));
+  assert.ok(!sortBinder(s,'invalid',prices));
+  assert.deepEqual(s,original);
+  const move=sortBinder(s,'price-high',prices);
+  toggleBinderCard(s,d);
+  assert.ok(!undoBinderMove(s,move),'Undo must not overwrite newer changes');
+  assert.ok(!s.settings.binderCards.includes(d));
+});
+
+test('Binder rarity sort uses the game tiers in either direction and puts missing rarities last', () => {
+  const s=fresh();
+  const common='base1-43', uncommon='base1-27', rare='base1-1', ultra='me06-011', missing='30th-c-001';
+  assert.ok(!sortBinder(s,'rarest'));
+  s.settings.binderCards=[missing,uncommon,rare,common,ultra];
+  s.owned=Object.fromEntries(s.settings.binderCards.map(id=>[id,copies(1)]));
+  sortBinder(s,'rarest');
+  assert.deepEqual(s.settings.binderCards,[ultra,rare,uncommon,common,missing]);
+  sortBinder(s,'common');
+  assert.deepEqual(s.settings.binderCards,[common,uncommon,rare,ultra,missing]);
   assert.ok(valid(s));
 });
 
