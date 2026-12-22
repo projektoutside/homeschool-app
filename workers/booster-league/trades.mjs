@@ -5,6 +5,12 @@ const unpack = ({id,give,want}) => ({id,give:JSON.parse(give),want:JSON.parse(wa
 const invalid = { error: 'invalid', status: 400 };
 const closed = { error: 'closed', status: 409 };
 
+// An owner can have matches beyond the first page of the trade board.
+export function requestedCards(sql, viewer) {
+  return sql.exec(`SELECT DISTINCT card.value AS id FROM trades t, json_each(t.want) card
+    WHERE t.filled=0 AND t.maker<>?`, viewer).toArray().map(row=>row.id);
+}
+
 export function tradeList(sql, maker, offset) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1e7) return invalid;
   const mine = sql.exec('SELECT id,give,want,filled FROM trades WHERE maker=?', maker).toArray()[0];

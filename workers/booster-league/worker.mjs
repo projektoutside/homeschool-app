@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
-import { exchange, tradeList } from './trades.mjs';
+import { exchange, requestedCards, tradeList } from './trades.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
@@ -133,9 +133,11 @@ export class League extends DurableObject {
       return json({cards:dealPack(payload.pack,payload.size,policy)});
     }
     // No awaits between checking the current revision and committing the new save.
-    const row=this.sql.exec('SELECT * FROM players WHERE owner=?',owner).toArray()[0];
+    const row=this.sql.exec(trades && get ? 'SELECT id FROM players WHERE owner=?' : 'SELECT * FROM players WHERE owner=?',owner).toArray()[0];
     if(trades){
       if(!account || !row) return denied();
+      if(get && new URL(request.url).searchParams.get('requested')==='1')
+        return json(requestedCards(this.sql,row.id));
       const result=get ? tradeList(this.sql,row.id,Number(new URL(request.url).searchParams.get('offset')))
         : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit));
       if(result.error) return json({error:result.error},result.status);

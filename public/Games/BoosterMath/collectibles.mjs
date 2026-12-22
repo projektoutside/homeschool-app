@@ -57,7 +57,7 @@ function theme(set, offset = 0) {
   const [foil, hot, ink] = schemes[(hash + offset) % schemes.length];
   return '--foil:' + foil + ';--hot:' + hot + ';--ink:' + ink;
 }
-export function cardFace(c, big = false, back = false, {catalogOnly = false, holo = false} = {}) {
+export function cardFace(c, big = false, back = false, {catalogOnly = false, holo = false, trackTrade = !catalogOnly} = {}) {
   const set = setById[c.series];
   const photo = !catalogOnly && photoIds.has(c.id);
   const remote = photo ? null : cardImageUrls(c);
@@ -68,7 +68,8 @@ export function cardFace(c, big = false, back = false, {catalogOnly = false, hol
   return `<div class="card-face ${big ? 'big ' : ''}${photo ? 'has-photo ' : ''}${remote ? 'has-tcgdex ' : ''}${art === 'missing' ? 'missing-art' : ''}" style="${theme(set)}" data-art="${art}"${back ? ' data-back' : holo ? ' data-foil="holo"' : ''}${rarity ? ' data-rarity="' + escapeText(rarity.label) + '"' : ''}>
     <div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${lang}</b><span class="offline-name">${escapeText(c.name)}</span><strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>
     ${photo ? '<local-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></local-photo>' : remote ? '<catalog-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></catalog-photo>' : ''}
-    <div class="card-foil"></div>${rarity ? `<span class="rarity-chip rarity-${rarity.tier}" title="Rarity: ${escapeText(rarity.label)}" aria-label="Rarity: ${escapeText(rarity.label)}"><i aria-hidden="true">${rarity.short}</i><b>${escapeText(rarity.label)}</b></span>` : ''}</div>`;
+    <div class="card-foil"></div>${rarity ? `<span class="rarity-chip rarity-${rarity.tier}" title="Rarity: ${escapeText(rarity.label)}" aria-label="Rarity: ${escapeText(rarity.label)}"><i aria-hidden="true">${rarity.short}</i><b>${escapeText(rarity.label)}</b></span>` : ''}
+    ${trackTrade && globalThis.customElements?.get('trade-signal') ? '<trade-signal data-print="'+escapeText(c.id)+'"></trade-signal>' : ''}</div>`;
 }
 export function rarityLabel(cardOrId) {
   return rarityInfo(cardOrId)?.label || '';

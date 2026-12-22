@@ -1,3 +1,49 @@
+/* Trace the print itself. The inset edge stays visible in tightly clipped pockets. */
+:is(#shell,#dialog,#league) .card-face[data-requested][data-art] {
+  outline:2px solid #edbdff;
+  outline-offset:-1px;
+  box-shadow:0 0 0 3px #9824ff,0 0 8px 3px #d15dff,0 0 18px 4px #811bffbd;
+}
+#shell .kept .card-face[data-requested] {outline-color:white}
+trade-signal {display:none}
+.card-face[data-requested] > trade-signal {
+  display:block;
+  position:absolute;
+  inset:0;
+  z-index:4;
+  border-radius:inherit;
+  pointer-events:none;
+  box-shadow:inset 0 0 0 max(2px,1.5cqw) #bd64ff,inset 0 0 9cqw 1cqw #7e12e6cb;
+}
+trade-signal::before {
+  content:'⇄';
+  position:absolute;
+  bottom:4%;
+  left:5%;
+  padding:1cqw 4cqw;
+  color:white;
+  background:linear-gradient(120deg,#5c0dbc,#9229db);
+  border:1px solid #e6bdff;
+  border-radius:10cqw;
+  font:900 12cqw/1.1 var(--body);
+  text-shadow:0 1px 2px #350260;
+  box-shadow:0 1px 4px #190138c9;
+}
+@container (min-width:100px) {
+  trade-signal::before {content:'⇄ Wanted';font-size:min(9cqw,16px)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #shell:not([data-motion=reduced],[data-quality=light],.host-paused) .card-face[data-requested] > trade-signal::after {
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    box-shadow:inset 0 0 4cqw 1cqw #f6baff;
+    animation:trade-shimmer 2s ease-in-out infinite alternate;
+  }
+}
+@keyframes trade-shimmer {from {opacity:.15} to {opacity:.95}}
+
 #league .trade-entry, #league .trade-primary {
   color:#302148;
   font:650 19px/1.15 var(--display);

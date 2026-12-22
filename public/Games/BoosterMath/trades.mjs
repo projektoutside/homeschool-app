@@ -39,7 +39,7 @@ function pair({give,want}, mine, prices, large = false) {
   function side(ids, label, sum) {
     const single=ids.length===1 && Math.max(give.length,want.length)>=3;
     const cards=Array.from(countsOf(ids),([id,count])=>`<div class="trade-item">
-      ${cardFace(cardById[id],large && (!multiple || single),false,{catalogOnly:true})}${printInfo(id,prices,count)}</div>`);
+      ${cardFace(cardById[id],large && (!multiple || single),false,{catalogOnly:true,trackTrade:true})}${printInfo(id,prices,count)}</div>`);
     return `<div class="trade-side ${single?'single':''}"><span>${label} · ${ids.length}</span>
       <strong>${total(sum)}</strong>${cards.join('')}</div>`;
   }
@@ -144,7 +144,7 @@ export function openTrades(dialog, me, header, exit) {
       const disabled=selected.length>=tradeLimit || (view==='give' && picked>=spares);
       const own=view==='want' ? count ? count+' owned' : 'Missing' : spares+' spare';
       return `<button class="trade-pick" data-t="pick" data-card="${esc(c.id)}" ${disabled?'disabled':''}>
-        ${cardFace(c,false,false,{catalogOnly:true})}${printInfo(c.id,prices)}
+        ${cardFace(c,false,false,{catalogOnly:true,trackTrade:true})}${printInfo(c.id,prices)}
         <span>${picked?picked+' picked':own}</span></button>`;
     }).join('') + (matches.length>shown ? '<button data-t="more">Show more</button>' : '') ||
       `<p>${pool.length?'No matches. Try another name or set.':'No eligible spares. Open more packs or change which cards you want.'}</p>`;

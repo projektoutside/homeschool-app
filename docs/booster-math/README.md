@@ -8,6 +8,8 @@ The leaderboard ranks players by the current total value of their cards. Equal v
 
 Sign in to XiO and open **Booster Math → Leaderboard → Trade cards**. Choose **Request a card**, search by name, set or number, and pick one to four cards. Then choose one to four spare copies to offer. For example, you can offer four cards for one. Tap a card again for another copy or use × to remove it. Your last copy, favorites, Binder cards, trophy and cards still being opened stay with you.
 
+A purple glow and ⇄ badge mean another player wants that exact card, including the set, number and language. Open **Leaderboard → Trade cards** to see the offer. Your last copy and protected cards can glow but stay protected. The glow clears when the last matching request closes.
+
 Review both totals before posting or accepting. The difference compares the cards you get with the cards you give using your game's current estimated prices. A question mark means some prices are missing. No cash changes hands.
 
 You can post one request at a time. Other signed-in players see your nickname and both lists. Your offer leaves your collection while it is on hold. **Cancel request** returns it before acceptance. Once another player accepts, the swap is final. They receive your cards right away. Return to **Trade cards → Collect cards** for yours, even if you were offline. Guest saves stay on the device.

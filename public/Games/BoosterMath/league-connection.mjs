@@ -49,3 +49,74 @@ export async function request(path, {method='GET', body, guest, keepalive=false,
     return await response.json();
   }finally{clearTimeout(timer)}
 }
+
+// The leaderboard and visible collection share one read-only connection.
+const listeners = new Set();
+let socket, reconnect, heartbeat, paused=false, away=false;
+export const leagueActive = () => !paused && !away && !document.hidden && navigator.onLine;
+function broadcast(type, data) {
+  for(const listener of listeners) listener(type,data);
+}
+function disconnect() {
+  clearTimeout(reconnect);
+  clearInterval(heartbeat);
+  const current=socket;
+  socket=null;
+  current?.close();
+}
+function connect() {
+  if(!listeners.size || !leagueActive() || socket) return;
+  clearTimeout(reconnect);
+  let current, alive=true;
+  try {
+    current=socket=new WebSocket(endpoint.replace(/^http/,'ws')+'/live');
+  } catch {
+    reconnect=setTimeout(connect,5000);
+    return;
+  }
+  current.onopen=()=>{
+    if(socket!==current) return;
+    heartbeat=setInterval(()=>{
+      if(!alive){current.close();return}
+      if(current.readyState===1){alive=false;current.send('ping')}
+    },25000);
+    broadcast('open');
+  };
+  current.onmessage=({data})=>{
+    if(socket!==current) return;
+    alive=true;
+    if(data!=='pong') broadcast('message',data);
+  };
+  current.onclose=()=>{
+    if(socket!==current) return;
+    clearInterval(heartbeat);
+    socket=null;
+    broadcast('close');
+    if(listeners.size && leagueActive()) reconnect=setTimeout(connect,4000);
+  };
+}
+function resume() {
+  if(!listeners.size) return;
+  if(leagueActive()) connect();
+  else {disconnect();broadcast('close')}
+}
+export function pauseLeague(value) {
+  paused=value;
+  resume();
+}
+if(typeof window!=='undefined') {
+  document.addEventListener('visibilitychange',resume);
+  addEventListener('offline',resume);
+  addEventListener('online',resume);
+  addEventListener('pagehide',()=>{away=true;resume()});
+  addEventListener('pageshow',()=>{away=false;resume()});
+}
+export function watchLeague(listener) {
+  listeners.add(listener);
+  if(socket?.readyState===1) listener('open');
+  else connect();
+  return ()=>{
+    listeners.delete(listener);
+    if(!listeners.size) disconnect();
+  };
+}

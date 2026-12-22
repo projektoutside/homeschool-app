@@ -1,6 +1,7 @@
 import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
-import { signedIn } from './league-connection.mjs';
+import { signedIn, pauseLeague } from './league-connection.mjs';
+import { setupTradeGlow } from './trade-glow.mjs';
 import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
 import { mountGuide, toggleGuide } from './visual-guide.mjs';
@@ -1748,6 +1749,7 @@ window.addEventListener('message', (e) => {
   )
     return;
   hostPaused = e.data.phase !== 'resume';
+  pauseLeague(hostPaused);
   $('shell').classList.toggle('host-paused', hostPaused);
   if (!hostPaused) retryCardImages();
   refreshEnergy();
@@ -1786,6 +1788,7 @@ try {
     channel?.postMessage('updated');
     draw();
   });
+  if(signedIn) setupTradeGlow(()=>state?.owned);
   if(gate.open)gate.close();
   setUpRoom();
   await refreshPhotos().catch(() =>

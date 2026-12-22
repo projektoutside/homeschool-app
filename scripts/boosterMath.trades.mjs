@@ -10,11 +10,18 @@ export async function testTrades(api,session,guest,blank) {
   const keys=await Promise.all([3,4,5].map(async n=>'XiO '+(await session('tester'+n)).token));
   const [maker,b,c]=keys;
   const list=key=>api('/trades',key);
+  const requested=async key=>{
+    const {code,...ids}=await api('/trades?requested=1',key);
+    assert.equal(code,200);
+    return Object.values(ids).sort();
+  };
   const read=key=>api('/me',key);
   const trade=(key,action,version,id,overrides={})=>
     api('/trades',key,{action,version,id,give:[give],want:[want],value:200,...overrides});
   assert.equal((await list(null)).code,401);
   assert.equal((await list(guest)).code,401);
+  assert.equal((await api('/trades?requested=1',guest)).code,401);
+  assert.equal((await api('/trades?requested=1')).code,401);
   assert.equal((await list(maker)).code,401);
   assert.equal((await trade(guest,'post',1)).code,401);
   const player={...blank,alias:'Pine'};
@@ -51,6 +58,8 @@ export async function testTrades(api,session,guest,blank) {
   assert.deepEqual(posted.progress.owned[give],{...stack(1),holo:true});
   assert.equal((await list(maker)).offers.length,0);
   const {id}= (await list(maker)).mine;
+  assert.deepEqual(await requested(maker),[]);
+  assert.deepEqual(await requested(b),[want]);
   assert.deepEqual((await list(b)).offers,[{id,give:[give],want:[want],name:'Pine'}]);
   assert.equal((await trade(maker,'post',2)).error,'closed');
   assert.equal((await trade(maker,'accept',2,id)).error,'closed');
@@ -59,6 +68,7 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await trade(b,'accept',1,id,{want:['base1-1']})).error,'closed');
   assert.equal((await trade(b,'accept',0,id)).error,'conflict');
   const canceled=await trade(maker,'cancel',2,id);
+  assert.deepEqual(await requested(b),[]);
   assert.equal(canceled.progress.owned[give].count,2);
   assert.equal((await trade(maker,'cancel',3,id)).error,'closed');
   assert.equal((await trade(b,'accept',1,id)).error,'closed');
@@ -79,6 +89,7 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await trade(winner,'collect',2,next)).error,'closed');
   assert.equal((await list(loser)).offers.length,0);
   assert.equal((await list(maker)).mine.filled,true);
+  assert.deepEqual(await requested(loser),[]);
   assert.equal((await trade(maker,'cancel',4,next)).error,'closed');
   assert.deepEqual((await read(maker)).progress,reopened.progress);
   // The maker can save unrelated gameplay between acceptance and collection.
@@ -107,6 +118,7 @@ export async function testTrades(api,session,guest,blank) {
   const bundlePosted=await trade(maker,'post',7,null,bundle);
   assert.equal(bundlePosted.code,200);
   const offer=(await list(maker)).mine;
+  assert.deepEqual(await requested(loser),[want]);
   assert.deepEqual(offer.give,bundle.give);
   assert.equal((await trade(loser,'accept',1,offer.id,bundle)).error,'protected');
   assert.equal((await trade(loser,'accept',1,offer.id,{...bundle,want:[want]})).error,'closed');
@@ -126,6 +138,18 @@ export async function testTrades(api,session,guest,blank) {
     assert.equal(collected.progress.owned[id].count+accepted.progress.owned[id].count,inventory.owned[id].count);
   }
   console.log('PASS four-for-four, duplicate copies, partial inventory rejection and card totals');
+
+  const first={give:[want],want:['base1-6','base1-7']};
+  const second={give:[give],want:['base1-6']};
+  assert.equal((await trade(maker,'post',9,null,first)).code,200);
+  assert.equal((await trade(loser,'post',3,null,second)).code,200);
+  assert.deepEqual(await requested(winner),first.want);
+  assert.deepEqual(await requested(maker),second.want);
+  assert.deepEqual(await requested(loser),first.want);
+  const pending=(await list(maker)).mine;
+  assert.equal((await trade(maker,'cancel',10,pending.id,first)).code,200);
+  assert.deepEqual(await requested(winner),second.want);
+  console.log('PASS requested prints exclude self, guests, canceled and filled offers and retain other matching requests');
 }
 
 export async function testTradeUI({page,launch,join,shot,url,engine}) {
@@ -160,7 +184,12 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
           (el.matches('.trade-pick,.trade-item') && el.scrollHeight>el.clientHeight+2)).map(el=>el.className);
       });
       assert.deepEqual(overflow,[],engine+' '+stage+' '+width+'x'+height);
-      if(width===original.width || (width===1440 && stage==='Offers') || (width===320 && stage==='Selection')) await shot(p,engine+stage+width);
+      if(stage==='Requested') {
+        assert.equal(await f.locator('#grid [data-requested]').count(),1);
+        assert.ok(await f.locator('#grid').evaluate(grid=>grid.scrollWidth<=grid.clientWidth+1));
+      }
+      if(width===original.width || (width===1440 && stage==='Offers') || (width===320 && stage==='Selection') ||
+         (width===393 && stage==='Requested')) await shot(p,engine+stage+width);
     }
     await p.setViewportSize(original);
   }
@@ -180,8 +209,14 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
       const {transaction}=await import('./store.mjs');
       await transaction(s=>{
         s.owned[card]={count:2,date:'2026-12-16'};
-        if(card==='base1-4') for(const id of ['base1-6','base1-7','base1-9','mep-111'])
-          s.owned[id]={count:2,date:'2026-12-16'};
+        if(card==='base1-4') {
+          for(const id of ['base1-6','base1-7','base1-9','mep-111']) s.owned[id]={count:2,date:'2026-12-16'};
+          s.owned['ja_S12a-001']={count:1,date:'2026-12-16'};
+        } else {
+          s.owned[card].holo=true;
+          s.owned['ja_S12a-207']={count:1,date:'2026-12-16'};
+          s.owned['ja_S10a-001']={count:1,date:'2026-12-16'};
+        }
         s.owned['base1-1']={count:3,date:'2026-12-16'};
         s.favorites=['base1-1'];
       });
@@ -194,6 +229,18 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     await f.getByText('No open trades here yet').waitFor();
   }
   await Promise.all([seed(a,one,give),seed(b,two,want)]);
+  const viewer=await page({isMobile:false,hasTouch:false,viewport:{width:1440,height:900}});
+  await viewer.route(/^https:\/\//,route=>route.abort());
+  const binder=await launch(viewer,tokens[1]);
+  await binder.click('[data-act=my-binder]');
+  await binder.click('[data-act="binder-tab/all"]');
+  const exact='[data-act="card/'+want+'"]';
+  const glow=binder.locator(exact+' .card-face[data-requested]');
+  await binder.locator(exact).waitFor();
+  assert.equal(await glow.count(),0);
+  const original=await binder.locator(exact).getAttribute('aria-label');
+  await binder.locator(exact).focus();
+  const before=await binder.locator(exact).boundingBox();
   async function post(checkLayout) {
     await press(one,'new');
     assert.ok(await one.locator('[data-t=continue]').isDisabled());
@@ -216,19 +263,48 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     assert.equal(await one.locator('.trade-difference').innerText(),'You give '+difference+' more in card value');
     assert.equal(await one.locator('.trade-side>strong').first().innerText(),cashText(offeredValue));
     if(checkLayout) await layout(a,one,'Review');
-    assert.deepEqual(await counts(one),[2,2,2,2,0]);
+    assert.deepEqual(await counts(one),[2,2,2,2,1]);
     await press(one,'confirm');
     await one.getByText('Cancel request',{exact:true}).waitFor();
     await two.getByText('Review trade').waitFor();
-    assert.deepEqual(await counts(one),[1,1,1,1,0]);
+    assert.deepEqual(await counts(one),[1,1,1,1,1]);
+    await glow.waitFor();
+    await two.locator('.trade-row [data-requested] trade-signal[data-print="'+want+'"]').waitFor();
+    assert.equal(await one.locator('.trade-row.own [data-requested]').count(),0);
     assert.equal(await two.locator('.trade-difference').innerText(),'You get '+difference+' more in card value');
   }
   await post(true);
+  assert.equal(await binder.locator('#grid [data-requested]').count(),1,'Other numbers and sets with the same name stay dark');
+  assert.equal(await glow.getAttribute('data-foil'),'holo');
+  assert.match(await glow.evaluate(el=>getComputedStyle(el).boxShadow),/152, 36, 255/);
+  assert.match(await binder.locator(exact).getAttribute('aria-label'),/Requested for trade/);
+  assert.deepEqual(await binder.locator(exact).boundingBox(),before);
+  assert.ok(await binder.locator(exact).evaluate(el=>el===document.activeElement));
+  const signal=glow.locator('trade-signal');
+  assert.equal(await signal.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  assert.equal(await signal.evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
+  await viewer.emulateMedia({reducedMotion:'no-preference'});
+  await binder.waitForFunction(()=>getComputedStyle(document.querySelector('[data-requested] trade-signal'),'::after').animationName==='trade-shimmer');
+  await viewer.emulateMedia({reducedMotion:'reduce'});
+  const host=phase=>viewer.evaluate(phase=>document.querySelector('iframe').contentWindow.postMessage(
+    {type:'LAHS_HOST_LIFECYCLE',phase},location.origin),phase);
+  await host('pause');
+  await glow.waitFor({state:'detached'});
+  await host('resume');
+  await glow.waitFor();
+  await layout(viewer,binder,'Requested');
+  await binder.click(exact);
+  await binder.locator('.detail-art .card-face[data-requested]').waitFor();
+  await shot(viewer,engine+'RequestedDetail');
+  await binder.click('[data-act=binder-return]');
+  await glow.waitFor();
   await press(two,'review');
   await press(one,'review');
   await press(one,'confirm');
   await one.getByText(/Request canceled/).waitFor();
-  assert.deepEqual(await counts(one),[2,2,2,2,0]);
+  assert.deepEqual(await counts(one),[2,2,2,2,1]);
+  await glow.waitFor({state:'detached'});
+  assert.equal(await binder.locator(exact).getAttribute('aria-label'),original);
   await press(two,'confirm');
   await two.getByText(/request has changed/).waitFor();
   assert.deepEqual(await counts(two),[0,0,0,0,2]);
@@ -253,17 +329,21 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     await two.waitForSelector('collector-desk');
   } else await two.getByText('Trade complete!').waitFor();
   assert.deepEqual(await counts(two),[1,1,1,1,1]);
+  await glow.waitFor({state:'detached'});
+  assert.equal(await binder.locator(exact).getAttribute('aria-label'),original);
+  await viewer.close();
+  console.log(engine,'PASS live exact-print glow, self exclusion, focus, detail, cancellation and acceptance');
   await one.getByText('Collect cards',{exact:true}).waitFor();
   await press(one,'review');
   await press(one,'confirm');
   await one.getByText('Cards collected!').waitFor();
-  assert.deepEqual(await counts(one),[1,1,1,1,1]);
+  assert.deepEqual(await counts(one),[1,1,1,1,2]);
   await back(one);
   await back(one);
   await one.waitForSelector('collector-desk');
   const restored=await launch(b,tokens[0]);
   await restored.waitForSelector('collector-desk');
-  assert.deepEqual(await counts(restored),[1,1,1,1,1]);
+  assert.deepEqual(await counts(restored),[1,1,1,1,2]);
   await b.route('**/trades*',route=>route.abort());
   await enter(restored);
   await restored.getByText(/Could not load trades/).waitFor();

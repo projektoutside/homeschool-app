@@ -1,4 +1,4 @@
-import { endpoint, request } from './league-connection.mjs';
+import { leagueActive, request, watchLeague } from './league-connection.mjs';
 import { cardStandings } from './standings.mjs';
 import { nickname, playerId, summaryOf, publicPlayer } from './league-rules.mjs';
 import { isCard } from './league-player.mjs';
@@ -96,7 +96,7 @@ async function fetchStandings() {
 export function openLeague(dialog,me) {
   let trades;
   let entries=[],sort='value',direction=-1,query='',shown=40,view='board',person,page=0,card;
-  let socket,reconnect,heartbeat,poll,debounce,connected=false,closed=false,received=false;
+  let poll,debounce,connected=false,closed=false,received=false;
   let refreshing=false,queued=false,offline=false,visitId=0,scroll=0;
   const el=selector=>dialog.querySelector(selector);
   function status(){
@@ -184,34 +184,17 @@ export function openLeague(dialog,me) {
     if(trades) trades.refresh();
     else if(view!=='board') loadDesk(person.id,true);
   }
-  function connect(){
-    if(closed||document.hidden)return;
-    clearTimeout(reconnect);
-    try{socket=new WebSocket(endpoint.replace(/^http/,'ws')+'/live')}catch{reconnect=setTimeout(connect,5000);return}
-    let alive=true;
-    socket.onopen=()=>{
-      connected=true;status();refresh();
-      refreshVisit();
-      heartbeat=setInterval(()=>{
-        if(!alive){socket.close();return}
-        if(socket.readyState===1){alive=false;socket.send('ping')}
-      },25000);
-    };
-    socket.onmessage=({data})=>{
-      alive=true;
-      if(data==='trades'){trades?.refresh();return}
-      if(!playerId(data))return;
-      if(!trades && view!=='board' && data===person.id)loadDesk(data,true);
-      debounce??=setTimeout(()=>{debounce=null;refresh()},200);
-    };
-    socket.onclose=()=>{
-      clearInterval(heartbeat);connected=false;status();
-      if(!closed)reconnect=setTimeout(connect,4000);
-    };
-  }
-  function resume(){
-    if(document.hidden)socket?.close();
-    else if(!closed){refresh();if(!socket || socket.readyState===3)connect()}
+  function live(type,data) {
+    if(type!=='message'){
+      connected=type==='open';
+      status();
+      if(connected){refresh();refreshVisit()}
+      return;
+    }
+    if(data==='trades'){trades?.refresh();return}
+    if(!playerId(data))return;
+    if(!trades && view!=='board' && data===person.id)loadDesk(data,true);
+    debounce??=setTimeout(()=>{debounce=null;refresh()},200);
   }
   function leave(){
     visitId++;
@@ -223,8 +206,8 @@ export function openLeague(dialog,me) {
   dialog.oncancel=e=>{e.preventDefault();leave()};
   function disconnect(){
     trades?.close();
-    closed=true;clearTimeout(debounce);clearInterval(poll);clearInterval(heartbeat);clearTimeout(reconnect);
-    socket?.close();document.removeEventListener('visibilitychange',resume);
+    closed=true;clearTimeout(debounce);clearInterval(poll);
+    unwatch();
     dialog.onclick=dialog.oninput=dialog.oncancel=dialog.onclose=null;dialog.replaceChildren();
   }
   dialog.onclose=disconnect;
@@ -257,7 +240,8 @@ export function openLeague(dialog,me) {
       case 'inspect':card=person.slots[Number(b.dataset.i)];view='card';render();break;
     }
   };
-  render();if(!dialog.open)dialog.showModal();refresh();connect();
-  document.addEventListener('visibilitychange',resume);
-  poll=setInterval(()=>{if(!closed && !document.hidden && (!connected || offline)){refresh();refreshVisit()}},15000);
+  render();if(!dialog.open)dialog.showModal();
+  const unwatch=watchLeague(live);
+  if(!connected) refresh();
+  poll=setInterval(()=>{if(!closed && leagueActive() && (!connected || offline)){refresh();refreshVisit()}},15000);
 }
