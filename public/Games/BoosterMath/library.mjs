@@ -43,6 +43,8 @@ async function loadSets() {
 }
 export const sets = await loadSets();
 export const cards = sets.flatMap((set) => set.cards);
+// Live updates append prints that the league's bundled catalog may not know yet.
+export const bundledCardCount = cards.length;
 export const setById = Object.fromEntries(sets.map((set) => [set.id, set]));
 export const cardById = Object.fromEntries(
   cards.map((card) => [card.id, card]),

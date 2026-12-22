@@ -56,25 +56,32 @@ const hub=root+'Games/BoosterMath/league.css?synthetic-hub';
 async function launch(p,token) {
   await p.goto(hub);
   await p.setContent(`
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <script>addEventListener('message',async e=>{
       if(e.data.type!=='BOOSTER_LOGIN')return;
       const response=await fetch('http://127.0.0.1:8796/session',{method:'POST',body:'{}',
         headers:{apikey:'sb_publishable_test',Authorization:'Bearer ${token}','Content-Type':'application/json'}});
       e.source.postMessage({type:'BOOSTER_TICKET',nonce:e.data.nonce,ticket:await response.json()},location.origin);
-    })</script><iframe style="position:fixed;inset:0;width:100%;height:100%" src="/Games/BoosterMath/index.html#xio"></iframe>`);
+    })</script><iframe style="position:fixed;inset:0;width:100%;height:100%;border:0" src="/Games/BoosterMath/index.html#xio"></iframe>`);
   return p.frames().find(f=>f.url().endsWith('#xio'));
 }
 for(const engine of [chromium,webkit]){
  const b=await engine.launch();
  const errors=[];
- const page=async()=>{
-   const context=await b.newContext({viewport:{width:384,height:824},hasTouch:true,isMobile:true,reducedMotion:'reduce',serviceWorkers:'block'});
+ const page=async(options={})=>{
+   const context=await b.newContext({viewport:{width:384,height:824},hasTouch:true,isMobile:true,reducedMotion:'reduce',serviceWorkers:'block',...options});
    const p=await context.newPage();
    p.setDefaultTimeout(10000);
    p.on('pageerror',e=>errors.push(e.message));
    return p;
  };
  try{
+   if(process.argv.includes('--trades')) {
+     const { testTradeUI }=await import('./boosterMath.trades.mjs');
+     await testTradeUI({page,launch,join,shot,url,engine:engine.name()});
+     assert.deepEqual(errors,[]);
+     continue;
+   }
    const a=await page(),p=await page();
    await a.goto(url); await a.waitForSelector('.league-form');await a.keyboard.press('Escape');
    assert.equal(await a.locator('#league[open]').count(),1);

@@ -3,6 +3,7 @@ import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, public
 import { cardById } from './library.mjs';
 import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate } from './progress.mjs';
+import { canTrade, tradeCards, tradeValues } from './trade-rules.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
 
@@ -87,18 +88,21 @@ function pickName(dialog, onPick, taken=false, previous=null, edit=null) {
   };
   if(!dialog.open)dialog.showModal();
 }
-export function accountError(dialog, conflict=false) {
+export function accountError(dialog, conflict=false, checkTrade=false) {
   lockScreen(dialog);
-  dialog.innerHTML=`<div class="league-form"><h1 id="league-title">${conflict?'Newer XiO save':'XiO save unavailable'}</h1>
-    <p>${conflict?'Another device has saved a newer game. Reload to use that save.':'Reconnect to XiO to load your game. Your guest game is separate.'}</p>
-    <button class="league-go">Try again</button>
+  const title=checkTrade?'Check your trade':conflict?'Newer XiO save':'XiO save unavailable';
+  const note=checkTrade?'We couldn’t confirm the result. Reconnect and reload your cards, then check Trade cards before trying again.'
+    :conflict?'Another device has saved a newer game. Reload to use that save.':'Reconnect to XiO to load your game. Your guest game is separate.';
+  dialog.innerHTML=`<div class="league-form"><h1 id="league-title">${title}</h1>
+    <p>${note}</p>
+    <button class="league-go">${checkTrade?'Reload cards':'Try again'}</button>
     <a href="./index.html">Play as guest instead</a></div>`;
   dialog.querySelector('button').onclick=()=>location.reload();
   if(!dialog.open)dialog.showModal();
 }
 
 // One writer per save. Revisions protect a cloud game from a stale second device.
-export async function connectPlayer(dialog,getState,notify) {
+export async function connectPlayer(dialog,getState,notify,onTrade) {
   if(signedIn && !accountScope)throw Error('Account not available');
   let me=profile(), latest='', lastVersion=-1, running=false, timer, dirty=false, blocked=false;
   const save=()=>localStorage.setItem(key,JSON.stringify(me));
@@ -174,6 +178,7 @@ export async function connectPlayer(dialog,getState,notify) {
       if(Object.keys(getState().owned).length)await loadMarket();
       const state=getState(), player=snapshot(state,me);
       if(!player)throw Error('invalid');
+      if(signedIn && state.revision < me.revision) return;
       const current=JSON.stringify(player);
       if(latest===current && (!signedIn || lastVersion===state.revision))return;
       const body=JSON.stringify({version:me.version,player,progress:accountSave(state)});
@@ -238,5 +243,48 @@ export async function connectPlayer(dialog,getState,notify) {
     const result = await request('/draw', {method:'POST', guest:me.guest, body, timeout:1500});
     return result.cards;
   }
-  return {schedule, rename, draw, get id(){return me.id},get name(){return nickname(me)}};
+  async function trade(action, offer) {
+    if(!signedIn || blocked || !navigator.onLine) throw Error('offline');
+    if(dirty) await flush();
+    const state=getState();
+    if(running || blocked || state.revision!==me.revision || state.revision!==lastVersion)
+      throw Error('busy');
+    const {send,receive}=tradeCards(action,offer);
+    if(!canTrade(state,send)) throw Error('protected');
+    running=true;
+    let submitted=false;
+    try {
+      const prices=await loadMarket();
+      const totals=tradeValues(send,receive,id=>cardCents(prices,id));
+      const value=collectionValue(state.owned,prices).cents - totals.send.cents + totals.receive.cents;
+      if(state!==getState() || me.revision!==state.revision) throw Error('busy');
+      const {id,give,want}=offer;
+      const body=JSON.stringify({version:me.version,action,id,give,want,value});
+      submitted=true;
+      const result=await request('/trades',{method:'POST',body});
+      const saved=migrate(result.progress);
+      const data=await transaction(s=>{
+        s.owned=saved.owned;
+        s.settings.dexHistory=saved.settings.dexHistory;
+        s.settings.completedSets=saved.settings.completedSets;
+      },state.revision);
+      if(data.conflict) throw Error('conflict');
+      me.version=result.version;
+      me.revision=lastVersion=data.state.revision;
+      save();
+      latest=JSON.stringify(snapshot(data.state,me));
+      onTrade(data.state);
+    } catch(error) {
+      // A dropped response can hide a committed swap. Never replay or write the old collection over it.
+      if(submitted && !['closed','protected','invalid','full'].includes(error.message)) {
+        blocked=true;
+        accountError(dialog,error.message==='conflict',error.message!=='conflict');
+      }
+      throw error;
+    } finally {
+      running=false;
+      if(dirty && !timer)schedule();
+    }
+  }
+  return {schedule, rename, draw, trade, getState, get id(){return me.id},get name(){return nickname(me)}};
 }

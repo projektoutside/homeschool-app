@@ -1781,7 +1781,11 @@ try {
   gate.showModal();
   if (useOfflineLibrary())
     navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});
-  player=await connectPlayer(gate,()=>state,notify);
+  player=await connectPlayer(gate,()=>state,notify,updated=>{
+    state=updated;
+    channel?.postMessage('updated');
+    draw();
+  });
   if(gate.open)gate.close();
   setUpRoom();
   await refreshPhotos().catch(() =>

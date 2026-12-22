@@ -1,12 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
+import { exchange, tradeList } from './trades.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
 
-const ids = new Set();
+const ids = new Map();
 for (const [catalog,prefix] of [[en,''],[ja,'ja_']])
-  for (const set of catalog.sets) for (const [num] of set.cards) ids.add(prefix + set.id + '-' + num);
+  for (const set of catalog.sets) {
+    const id = prefix + set.id;
+    const group = {id, cards:set.cards.map(([num]) => id + '-' + num)};
+    for (const card of group.cards) ids.set(card, group);
+  }
 const json = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const denied = () => json({error:'unauthorized'},401);
 const digest = async value => {
@@ -68,6 +73,7 @@ export class League extends DurableObject {
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, maker TEXT NOT NULL UNIQUE, give TEXT NOT NULL, want TEXT NOT NULL, filled INTEGER NOT NULL)');
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
   }
   *rankedPlayers() {
@@ -86,6 +92,11 @@ export class League extends DurableObject {
   }
   webSocketMessage(socket) { socket.close(1008,'Read only'); }
   webSocketError(socket) { socket.close(1011,'Reconnect'); }
+  notify(id) {
+    for(const socket of this.ctx.getWebSockets()) {
+      try {socket.send(id)}catch {socket.close(1011,'Reconnect')}
+    }
+  }
   async fetch(request) {
     const path=new URL(request.url).pathname;
     const get=request.method==='GET';
@@ -103,7 +114,8 @@ export class League extends DurableObject {
       return row && hasPlayed(JSON.parse(row.summary)) ? json({id,...JSON.parse(row.details)}) : json({},404);
     }
     const draw=path==='/draw' && request.method==='POST';
-    if(!draw && (path!=='/me'||(!get && request.method!=='POST')))return json({},404);
+    const trades=path==='/trades';
+    if(!draw && ((!trades && path!=='/me')||(!get && request.method!=='POST')))return json({},404);
     const key=/^(Guest|XiO) ([0-9a-f-]{72})$/.exec(request.headers.get('Authorization')||'');
     if(!key)return denied();
     const account=key[1]==='XiO';
@@ -122,6 +134,14 @@ export class League extends DurableObject {
     }
     // No awaits between checking the current revision and committing the new save.
     const row=this.sql.exec('SELECT * FROM players WHERE owner=?',owner).toArray()[0];
+    if(trades){
+      if(!account || !row) return denied();
+      const result=get ? tradeList(this.sql,row.id,Number(new URL(request.url).searchParams.get('offset')))
+        : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit));
+      if(result.error) return json({error:result.error},result.status);
+      if(!get){this.notify(row.id);this.notify('trades')}
+      return json(result);
+    }
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
       progress:account?JSON.parse(row.progress):null}:{version:0});
     const player=publicPlayer(payload?.player,id=>ids.has(id));
@@ -141,11 +161,7 @@ export class League extends DurableObject {
     const version=payload.version+1;
     this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
       publicId,owner,name,JSON.stringify(summary),details,progress,version);
-    if(summary.ranked && (!wasRanked || row.details!==details)) {
-      for(const socket of this.ctx.getWebSockets()) {
-        try {socket.send(publicId)}catch {socket.close(1011,'Reconnect')}
-      }
-    }
+    if(summary.ranked && (!wasRanked || row.details!==details)) this.notify(publicId);
     return json({id:publicId,version});
   }
 }

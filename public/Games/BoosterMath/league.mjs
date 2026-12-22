@@ -8,6 +8,7 @@ import { cardFace } from './collectibles.mjs';
 import { roomBackground, walls, ornaments, shortcuts, pieceArt } from './desk-art.mjs';
 import { portrait } from './companion.mjs';
 import { trophyCase } from './trophy-case.mjs';
+import { openTrades } from './trades.mjs';
 
 const columns=[['cash','Cash'],['value','Cards'],['points','Points']];
 const icons={rename:'M4 16L16 4l4 4L8 20l-5 1zM13 7l4 4',back:'M15 5l-7 7 7 7',find:'M18 10A8 8 0 1 1 2 10a8 8 0 1 1 16 0M16 16l6 6',clear:'M5 5l14 14M5 19L19 5'};
@@ -71,6 +72,7 @@ function board(){
     </header>
     <div class="ls-search" hidden><input type="search" maxlength="24" aria-label="Find a nickname" placeholder="Find a nickname">${tool('clear','Close search')}</div>
     <div class="ls-profile"><span>You</span><strong class="ls-me"></strong>${tool('rename','Edit nickname')}<small>Tap a card to visit</small></div>
+    <button class="trade-entry" data-l="trades"><span aria-hidden="true">⇄</span> Trade cards</button>
     <div class="league-columns"><span>#</span><span>Player</span>
       ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
     </div>
@@ -92,6 +94,7 @@ async function fetchStandings() {
 }
 
 export function openLeague(dialog,me) {
+  let trades;
   let entries=[],sort='value',direction=-1,query='',shown=40,view='board',person,page=0,card;
   let socket,reconnect,heartbeat,poll,debounce,connected=false,closed=false,received=false;
   let refreshing=false,queued=false,offline=false,visitId=0,scroll=0;
@@ -177,6 +180,10 @@ export function openLeague(dialog,me) {
       if(!closed && seq===visitId && !live)el('.ls-note').textContent='Couldn’t open this desk. Tap again to retry.';
     }
   }
+  function refreshVisit(){
+    if(trades) trades.refresh();
+    else if(view!=='board') loadDesk(person.id,true);
+  }
   function connect(){
     if(closed||document.hidden)return;
     clearTimeout(reconnect);
@@ -184,7 +191,7 @@ export function openLeague(dialog,me) {
     let alive=true;
     socket.onopen=()=>{
       connected=true;status();refresh();
-      if(view!=='board')loadDesk(person.id,true);
+      refreshVisit();
       heartbeat=setInterval(()=>{
         if(!alive){socket.close();return}
         if(socket.readyState===1){alive=false;socket.send('ping')}
@@ -192,8 +199,9 @@ export function openLeague(dialog,me) {
     };
     socket.onmessage=({data})=>{
       alive=true;
+      if(data==='trades'){trades?.refresh();return}
       if(!playerId(data))return;
-      if(view!=='board' && data===person.id)loadDesk(data,true);
+      if(!trades && view!=='board' && data===person.id)loadDesk(data,true);
       debounce??=setTimeout(()=>{debounce=null;refresh()},200);
     };
     socket.onclose=()=>{
@@ -207,22 +215,36 @@ export function openLeague(dialog,me) {
   }
   function leave(){
     visitId++;
+    if(trades){trades.back();return}
     if(view==='board'){dialog.close();return}
     view=({room:'board',binder:'room',card:'binder'})[view];render();
   }
   dialog.className='league-screen';
   dialog.oncancel=e=>{e.preventDefault();leave()};
   function disconnect(){
+    trades?.close();
     closed=true;clearTimeout(debounce);clearInterval(poll);clearInterval(heartbeat);clearTimeout(reconnect);
     socket?.close();document.removeEventListener('visibilitychange',resume);
     dialog.onclick=dialog.oninput=dialog.oncancel=dialog.onclose=null;dialog.replaceChildren();
   }
   dialog.onclose=disconnect;
-  dialog.oninput=e=>{query=e.target.value;shown=40;el('.league-list').scrollTop=0;rows()};
+  dialog.oninput=e=>{
+    if(trades){trades.search(e.target.value);return}
+    query=e.target.value;shown=40;el('.league-list').scrollTop=0;rows();
+  };
   dialog.onclick=e=>{
+    if(trades){trades.click(e);return}
     const b=e.target.closest('[data-l]');if(!b||b.disabled)return;
     switch(b.dataset.l){
       case 'back':leave();break;
+      case 'trades':
+        visitId++;
+        scroll=el('.league-list').scrollTop;
+        view='trades';
+        trades=openTrades(dialog,me,header,()=>{
+          trades.close();trades=null;view='board';render();el('[data-l=trades]').focus();
+        });
+        break;
       case 'rename':me.rename(()=>openLeague(dialog,me));break;
       case 'find':el('.ls-search').hidden=false;el('input').focus();break;
       case 'clear':query='';el('input').value='';el('.ls-search').hidden=true;rows();el('[data-l=find]').focus();break;
@@ -237,5 +259,5 @@ export function openLeague(dialog,me) {
   };
   render();if(!dialog.open)dialog.showModal();refresh();connect();
   document.addEventListener('visibilitychange',resume);
-  poll=setInterval(()=>{if(!closed && !document.hidden && (!connected || offline)){refresh();if(view!=='board')loadDesk(person.id,true)}},15000);
+  poll=setInterval(()=>{if(!closed && !document.hidden && (!connected || offline)){refresh();refreshVisit()}},15000);
 }

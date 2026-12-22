@@ -4,6 +4,14 @@ Open **Games → Booster Math** in Homeschool Hub. Choose **Jobs** for math chal
 
 The leaderboard ranks players by the current total value of their cards. Equal values share a rank. Sorting by Cash or Points, reversing the order and searching change only which rows you see and how they are ordered.
 
+## Trading cards
+
+Sign in to XiO and open **Booster Math → Leaderboard → Trade cards**. Choose **Request a card**, search by name, set or number, and pick one to four cards. Then choose one to four spare copies to offer. For example, you can offer four cards for one. Tap a card again for another copy or use × to remove it. Your last copy, favorites, Binder cards, trophy and cards still being opened stay with you.
+
+Review both totals before posting or accepting. The difference compares the cards you get with the cards you give using your game's current estimated prices. A question mark means some prices are missing. No cash changes hands.
+
+You can post one request at a time. Other signed-in players see your nickname and both lists. Your offer leaves your collection while it is on hold. **Cancel request** returns it before acceptance. Once another player accepts, the swap is final. They receive your cards right away. Return to **Trade cards → Collect cards** for yours, even if you were offline. Guest saves stay on the device.
+
 ## Saved gym maps (currently hidden)
 
 In the gym test configuration, choose **Math**. Clear the first six levels with at least four correct answers out of five on each. At level 7, beat the Gym Master by answering at least eight of ten questions correctly. Gym levels have no time limit.

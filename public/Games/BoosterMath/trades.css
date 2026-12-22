@@ -1,0 +1,103 @@
+#league .trade-entry, #league .trade-primary {
+  color:#302148;
+  font:650 19px/1.15 var(--display);
+  border:1px solid #fff2b4;
+  background:linear-gradient(#fff3ae,#ffc24a 78%,#efa034);
+  box-shadow:inset 0 -2px #ba681452,0 3px 6px #0508294d;
+  min-height:44px;
+}
+#league .trade-entry span {font:900 24px/1 var(--body);vertical-align:middle;margin-right:4px}
+#league .trade-board {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  color:var(--frost);
+}
+#league .trade-board header {padding:2px 44px 2px 0;flex:none}
+#league .trade-board header small {overflow-wrap:anywhere}
+#league .trade-board h1 {font-size:clamp(21px,5.9cqw,32px)}
+#league .trade-board h2 {margin:8px 0;color:white;font:650 21px/1.2 var(--display)}
+#league .trade-board p {font-size:15px;line-height:1.35}
+#league .trade-board [role=status] {color:var(--gold)}
+#league .trade-board [role=status]:empty {display:none}
+#league .trade-board input {border-radius:13px;border-color:#a59fe8;padding:8px 12px;flex:none}
+#league .trade-board button {min-height:44px;padding:7px 12px;overflow-wrap:anywhere}
+.trade-tools,.trade-caption {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trade-tools button {flex:1}
+#league .trade-tools [data-t=refresh] {flex:none;margin-left:auto;color:var(--sky)}
+.trade-feed {
+  flex:1 0 100px;
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#888ad7 transparent;
+  padding:2px clamp(2px,1cqw,10px) 12px;
+}
+.trade-feed .trade-tools {margin-top:12px}
+.trade-empty {display:grid;gap:14px;justify-items:center;margin:auto;max-width:360px;padding:24px 8px}
+.trade-empty img {width:clamp(60px,20cqw,100px);transform:rotate(-8deg);filter:drop-shadow(0 6px 6px #06062290)}
+.trade-empty strong {font:650 22px/1.2 var(--display);color:white}
+.trade-row {border:1px solid #68699f;border-radius:18px;padding:10px;margin-bottom:10px;background:linear-gradient(135deg,#373964,#191e41)}
+.trade-row.own {border-color:var(--gold);background:linear-gradient(125deg,#534065,#1d2043)}
+.trade-caption {justify-content:space-between;border-bottom:1px solid #ffffff25;padding-bottom:8px;margin-bottom:10px;text-align:left}
+.trade-caption strong {flex:1;min-width:80px;overflow-wrap:anywhere;color:white}
+.trade-row.own .trade-caption strong {color:var(--gold)}
+#league .trade-caption button {background:#204868;border-color:#6ac7f3;color:#c6f3ff}
+#league .trade-caption button:disabled {opacity:.85;background:none;border-color:#797aaa;color:#d7dcff;font-size:14px}
+.trade-summary {width:100%;min-width:0}
+.trade-pair {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1cqw;align-items:start}
+.trade-pair>span {padding-top:6px;color:var(--gold);font:900 clamp(21px,5cqw,34px)/1 var(--body)}
+.trade-side,.trade-item {min-width:0;display:grid;justify-items:center;gap:6px}
+.trade-item {width:100%}
+.trade-side>strong {font:650 clamp(18px,5cqw,26px)/1 var(--display);color:white;overflow-wrap:anywhere}
+.trade-side>span {font:650 18px/1 var(--display);color:var(--gold)}
+.trade-side:last-child>span {color:var(--mint)}
+.trade-side .card-face {width:min(100%,20cqw,105px)}
+.trade-print {display:grid;gap:3px;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.trade-print strong {font:650 clamp(16px,4.2cqw,21px)/1.1 var(--display);color:white}
+.trade-print small {color:var(--frost);font-size:13px}
+.trade-print>b {color:var(--sky);font-size:14px}
+.trade-review {display:grid;gap:12px;margin:auto;width:min(100%,650px);padding:6px;justify-items:center}
+.trade-review .trade-summary {padding:14px 6px;border-radius:18px;border:1px solid #7771b8;background:#0b0d345c}
+.trade-review .card-face {width:min(100%,34cqw,31dvh,206px)}
+#league .trade-review .trade-primary {width:min(100%,360px);min-height:50px}
+.trade-picker {display:grid;grid-auto-rows:max-content;align-content:start;gap:8px}
+#league .trade-pick {display:flex;align-items:center;gap:12px;min-width:0;text-align:left;background:linear-gradient(120deg,#343963,#171d40)}
+.trade-pick .card-face {width:clamp(44px,12cqw,64px)}
+.trade-pick .trade-print {flex:1}
+.trade-pick>span {font-size:13px;max-width:24%;color:var(--mint);text-align:right}
+#league .trade-pick:disabled {opacity:.75}
+.trade-pick .rarity-chip {display:none}
+.trade-difference {padding:7px 5px;margin-top:9px;background:#181d3d;border-radius:10px;font-size:15px;color:white}
+.trade-difference.gain {background:#173e48;color:var(--mint)}
+.trade-difference.loss {background:#49304a;color:var(--gold)}
+.multi .trade-item {grid-template-columns:clamp(32px,9cqw,60px) 1fr;align-items:center;justify-items:start;text-align:left;border-top:1px solid #ffffff23;padding-top:6px}
+.multi .trade-item .card-face {width:100%}
+.multi .single .trade-item {grid-template-columns:100%;justify-items:center;text-align:center}
+.multi .single .card-face {width:min(94%,178px)}
+.multi .trade-item .rarity-chip {display:none}
+.multi .trade-print strong {font-size:clamp(14px,3.6cqw,19px)}
+.multi .trade-print small {font-size:clamp(12px,3cqw,14px)}
+.trade-basket {display:grid;gap:6px;font-size:15px;color:white;border-top:1px solid #858fc4;padding-top:6px}
+.trade-basket .trade-difference {margin:4px 0 0;padding:4px}
+.trade-picked {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.trade-picked:empty {display:none}
+#league .trade-picked button {display:flex;gap:4px;align-items:center;justify-content:space-between;font-size:13px;padding:4px 7px;background:#293660;line-height:1.18}
+.trade-picked b {color:var(--gold);font-size:17px}
+@container (min-width:570px) {
+  .trade-picker {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trade-picker>:is(p,[data-t=more]) {grid-column:1/-1}
+  .trade-row .trade-summary:not(.multi) .trade-item {grid-template-columns:74px 1fr;text-align:left;justify-items:start;align-items:center}
+  .trade-row .card-face {width:100%}
+}
+@media(max-height:540px) {
+  #league .trade-board {gap:5px}
+  #league .trade-board header small {display:none}
+  #league .trade-entry {min-height:40px}
+  .trade-review {gap:8px}
+  .trade-review .trade-summary {padding:8px 4px}
+  .trade-picked {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .trade-basket {grid-template-columns:1fr auto;align-items:center}
+  .trade-basket .trade-picked {grid-column:1/-1}
+}

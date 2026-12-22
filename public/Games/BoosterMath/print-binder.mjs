@@ -32,7 +32,7 @@ let savedPhotos = new Set();
 let choicesLoaded = false;
 const pageSize = 24;
 const choiceKey = saveKey('design-choice');
-function loadCatalog() {
+export function loadCatalog() {
   if (!catalog || catalog.entries.length !== cards.length) {
     const entries = cards.map((c) => {
       const set = setById[c.series];
@@ -53,6 +53,11 @@ function loadCatalog() {
     };
   }
   return catalog;
+}
+export function matchesPrint(card, terms) {
+  return terms.every(term => term.startsWith('#')
+    ? card.search.split(' ').includes(term)
+    : card.search.includes(term));
 }
 function loadChoices() {
   if (choicesLoaded) return;
@@ -564,11 +569,7 @@ class PrintBinder extends HTMLElement {
           (view.filter === 'home' && this.atHome.has(c.id)) ||
           (view.filter === 'owned' && this.collection[c.id]) ||
           (view.filter === 'missing' && !this.collection[c.id])) &&
-        terms.every((term) =>
-          term.startsWith('#')
-            ? c.search.split(' ').includes(term)
-            : c.search.includes(term),
-        ),
+        matchesPrint(c, terms),
     );
     const sorted = view.order !== 'default';
     if (sorted) sortByPrice(list, view.order, priceBook.index);

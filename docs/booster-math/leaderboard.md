@@ -12,12 +12,19 @@ Players can type or edit a public nickname of up to 20 characters. The service s
 
 The board receives change notices over a WebSocket and refreshes by polling during reconnection. The Worker limits writes and checks ownership, versions and public fields. Points, prices and collections originate in local gameplay, so these rankings are for fun. Do not award real prizes from them.
 
+## Trading
+
+The signed-in `/trades` endpoint uses the existing XiO ticket, league database and save version. Posting moves the offered copies into a single open request. Acceptance swaps the acceptor's spares with those held cards and marks the request ready to collect. Only the requester can cancel an open request or collect a filled one. Each action commits the request and the acting player's save together. This keeps an offline requester's game intact. After an uncertain response, reload the account save before trying again.
+
+Only bundled prints can be traded. A stack's holo finish stays with the player keeping the last copy. Trades use the game's estimated starting prices and grant no cash or points. Local quotes may differ between devices. The service checks copies against the saved game, which can still come from local play or a save import. These are game collectibles only.
+
 ## Local checks
 
 Run Wrangler with `deploy --dry-run -c workers/booster-league/wrangler.jsonc --outdir <temporary-folder>` and set `LEAGUE_JS` to the bundled worker.js. Use Wrangler's Miniflare package via `MINIFLARE` if unavailable at the project root.
 
 - `node scripts/boosterMath.leagueWorker.mjs` checks the Worker and rejects invalid requests.
 - With the game running on loopback at port 5196, run `node scripts/boosterMath.leagueWorker.mjs --ui`. This starts a temporary Worker on port 8796 with two synthetic identities. It exercises account restore, device separation, conflicts, read-only visits and real-time sorting in Chromium and WebKit.
+- With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks a four-for-one swap, both price comparisons, cancellation, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
 - The other single-player browser suites supply a local profile fixture to avoid writing to the shared leaderboard.
 
 Run the Worker separately from the Pages build. Keep the production service URL in the Hub and the game in sync. Never enable the local fixture binding on Cloudflare.

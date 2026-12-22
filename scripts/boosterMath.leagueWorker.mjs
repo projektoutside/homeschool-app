@@ -10,7 +10,7 @@ const local = new Miniflare(convertV4MiniflareOptions({
   bindings:{LOCAL_TEST:'1'},host:'127.0.0.1',port:process.argv.includes('--ui')?8796:0,
   outboundService: async req => {
     assert.equal(req.url,'https://ypjdkukyarigolncctef.supabase.co/auth/v1/user');
-    const account = /^Bearer (tester[12])$/.exec(req.headers.get('Authorization'));
+    const account = /^Bearer (tester[1-6])$/.exec(req.headers.get('Authorization'));
     return account ? Response.json({id:account[1],aud:'authenticated'}) : new Response('',{status:401});
   }
 }));
@@ -97,4 +97,6 @@ else try {
   assert.doesNotMatch(JSON.stringify(await api('/board')),/never-public|owner|progress|slots|token/);
   assert.doesNotMatch(JSON.stringify(await api('/player/'+signed.id)),/never-public|owner|progress|token/);
   console.log('PASS anonymous, verified accounts, isolation, invalid profiles, read-only visits, conflicts, socket updates');
+  const { testTrades }=await import('./boosterMath.trades.mjs');
+  await testTrades(api,session,a,blank);
 } finally {await local.dispose()}

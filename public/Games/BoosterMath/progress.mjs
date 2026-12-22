@@ -1,4 +1,6 @@
 import { modes, levels, rules, challenges, productFor, ballStyles, prizeAt } from './catalog.mjs';
+import { extraCopies, protectedCard } from './trade-rules.mjs';
+export { extraCopies };
 import {
   cardById,
   setById,
@@ -388,10 +390,6 @@ export function toggleBinderCard(s, id) {
   return index === -1;
 }
 
-function protectedCard(s, id) {
-  return s.favorites.includes(id) || s.settings.binderCards.includes(id);
-}
-
 function validBinder(slots, owned) {
   if (!Array.isArray(slots)) return false;
   const seen = new Set();
@@ -401,11 +399,6 @@ function validBinder(slots, owned) {
     seen.add(id);
   }
   return true;
-}
-
-export function extraCopies(s, id) {
-  if (!Object.hasOwn(s.owned, id) || protectedCard(s, id)) return 0;
-  return s.owned[id].count - 1;
 }
 
 // Changing the rule affects future pulls only. Existing copies need a separate review.
