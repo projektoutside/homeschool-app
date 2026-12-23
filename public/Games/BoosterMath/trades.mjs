@@ -53,11 +53,14 @@ export function openTrades(dialog, me, header, exit, target) {
   const el = selector => dialog.querySelector(selector);
   let view='list', data, draft, action, query='', shown=16, offset=0, message='';
   let closed=false, busy=false, sequence=0, timer;
+  let confirmation='', confirmationTimer;
   function screen(title, note, body) {
+    clearTimeout(confirmationTimer);
+    confirmation='';
     dialog.innerHTML=`<section class="trade-board">${header(title,note)}${body}</section>`;
     el('[data-l=back]').focus({preventScroll:true});
   }
-  function list() {
+  function list(receipt='') {
     view='list';
     if(!signedIn) {
       screen('Trade cards','LEADERBOARD',`<div class="trade-empty"><img src="art/cup.svg" alt="">
@@ -71,14 +74,27 @@ export function openTrades(dialog, me, header, exit, target) {
       ${actions}
       <button data-t="refresh">Refresh</button></div>
       <p role="status"></p><div class="trade-feed"></div>`);
+    // The live refresh after a trade must not dismiss or restart its confirmation.
+    if(receipt) {
+      confirmation=receipt;
+      confirmationTimer=setTimeout(()=>{
+        confirmation='';
+        renderStatus();
+      },5000);
+    }
     renderList();
     refresh();
+  }
+  function renderStatus() {
+    const status=el('[role=status]');
+    const text=[confirmation,message].filter(Boolean).join(' ') || (data ? '' : 'Finding trades…');
+    if(status.textContent!==text) status.textContent=text;
   }
   function renderList() {
     const feed=el('.trade-feed');
     const pos=feed.scrollTop;
     const focus=document.activeElement?.dataset.offer;
-    el('[role=status]').textContent=message || (data ? '' : 'Finding trades…');
+    renderStatus();
     if(target) {
       const nudge=el('[data-t=nudge]');
       nudge.hidden=!data?.nudge;
@@ -217,10 +233,10 @@ export function openTrades(dialog, me, header, exit, target) {
       if(sending) await request('/nudges',{method:'POST',body:JSON.stringify({action:'send',id:target.id})});
       else await me.trade(action,draft);
       if(closed) return;
-      message=sending?'Invitation sent!':success[action];
+      message=sending?'Invitation sent!':'';
       data=null;
       offset=0;
-      list();
+      list(sending?'':success[action]);
     } catch(error) {
       if(closed) return;
       if(sending) {
@@ -292,6 +308,6 @@ export function openTrades(dialog, me, header, exit, target) {
   return {click,back,playerId:target?.id,
     search(value){query=value;shown=16;results();el('.trade-feed').scrollTop=0},
     refresh(){clearTimeout(timer);timer=setTimeout(refresh,200)},
-    close(){closed=true;clearTimeout(timer)}
+    close(){closed=true;clearTimeout(timer);clearTimeout(confirmationTimer)}
   };
 }

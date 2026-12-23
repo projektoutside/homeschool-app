@@ -218,6 +218,19 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     await p.setViewportSize(engine==='webkit'?{width:390,height:844}:{width:393,height:852});
   }
   const press=(f,action)=>f.locator('[data-t="'+action+'"]').tap();
+  async function checkConfirmation(f,text) {
+    const status=f.locator('.trade-board [role=status]');
+    await status.filter({hasText:text}).waitFor();
+    await Promise.all([
+      f.page().waitForResponse(r=>/\/trades\?(offset|player)=/.test(r.url()) && r.ok()),
+      press(f,'refresh'),
+    ]);
+    // The live trade notice also refreshes the list shortly after the save.
+    await f.waitForTimeout(3000);
+    assert.equal(await status.innerText(),text);
+    assert.ok(await status.isVisible());
+    await status.waitFor({state:'hidden',timeout:4000});
+  }
   const enter=async f=>{
     await f.locator('[data-act=league]').tap();
     await f.locator('[data-l=trades]').tap();
@@ -322,6 +335,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     assert.deepEqual(await counts(one),[2,2,2,2,1]);
     await press(one,'confirm');
     await one.getByText('Cancel request',{exact:true}).waitFor();
+    if(checkLayout) await checkConfirmation(one,'Request posted! Your offer is on hold.');
     await two.getByText('Review trade').waitFor();
     assert.deepEqual(await counts(one),[1,1,1,1,1]);
     await glow.waitFor();
@@ -357,7 +371,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await press(two,'review');
   await press(one,'review');
   await press(one,'confirm');
-  await one.getByText(/Request canceled/).waitFor();
+  await checkConfirmation(one,'Request canceled. Your cards are back.');
   assert.deepEqual(await counts(one),[2,2,2,2,1]);
   await glow.waitFor({state:'detached'});
   assert.equal(await binder.locator(exact).getAttribute('aria-label'),original);
@@ -441,7 +455,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     ]);
     await two.waitForSelector('collector-desk');
   } else {
-    await two.getByText('Trade complete!').waitFor();
+    await checkConfirmation(two,'Trade complete!');
     await two.getByText('No open request right now').waitFor();
   }
   assert.deepEqual(await counts(two),[1,1,1,1,1]);
@@ -452,7 +466,8 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await one.getByText('Collect cards',{exact:true}).waitFor();
   await press(one,'review');
   await press(one,'confirm');
-  await one.getByText('Cards collected!').waitFor();
+  await checkConfirmation(one,'Cards collected!');
+  console.log(engine,'PASS trade confirmations survive refresh and clear after reading');
   assert.deepEqual(await counts(one),[1,1,1,1,2]);
   await back(one);
   await back(one);
