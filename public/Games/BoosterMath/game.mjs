@@ -1,6 +1,7 @@
 import { shopOnly, availablePacks } from './base-first.mjs';
 import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
+import { playerId } from './league-rules.mjs';
 import { signedIn, pauseLeague } from './league-connection.mjs';
 import { setupTradeGlow } from './trade-glow.mjs';
 import { createNudges } from './nudges.mjs';
@@ -126,10 +127,18 @@ const channel =
   typeof BroadcastChannel === 'function'
     ? new BroadcastChannel(saveKey('changes'))
     : null;
-function notify(text) {
+function notify(text, visitId) {
   clearTimeout(noticeTimer);
-  $('notice').textContent = text;
-  noticeTimer = setTimeout(() => ($('notice').textContent = ''), 3200);
+  const notice=$('notice');
+  if (playerId(visitId)) {
+    const visit=document.createElement('button');
+    visit.type='button';
+    visit.dataset.act='visit-player';
+    visit.dataset.player=visitId;
+    visit.textContent=text;
+    notice.replaceChildren(visit);
+  } else notice.textContent=text;
+  noticeTimer = setTimeout(() => notice.replaceChildren(), notice.firstElementChild ? 6000 : 3200);
 }
 let ballTimer;
 function refreshBalls() {
@@ -606,6 +615,10 @@ async function act(action, button) {
   }
   if (action === 'unlock-pikachu') return act('shop-offer/lightning', button);
   if (action === 'league' && u.page==='home') return openLeague($('league'),player);
+  if (action === 'visit-player' && u.page==='home') {
+    $('notice').replaceChildren();
+    return openLeague($('league'),player,button.dataset.player);
+  }
   if (action === 'energy') return showEnergy();
   if (action === 'retry-images') return retryCardImages();
   const [key, arg] = action.split('/');

@@ -73,13 +73,13 @@ export async function testTrades(api,session,guest,blank) {
   assert.deepEqual(await requested(c),[]);
   assert.deepEqual(await requested(b),[want]);
   assert.deepEqual((await list(c)).offers,[]);
-  assert.deepEqual((await list(b)).offers,[{id,give:[give],want:[want],name:'Pine'}]);
+  assert.deepEqual((await list(b)).offers,[{id,give:[give],want:[want],sender:saved.id,name:'Pine'}]);
   assert.equal((await profile(c,saved.id)).offer,null);
   assert.equal((await profile(c,saved.id)).mine,null);
   assert.equal((await profile(b,saved.id)).offer.id,id);
   assert.equal((await profile(maker,recipient)).mine.id,id);
   const notices=async key=>(await api('/nudges',key)).trades;
-  assert.deepEqual(await notices(b),{count:1,first:{name:'Pine',id},reply:null});
+  assert.deepEqual(await notices(b),{count:1,first:{name:'Pine',sender:saved.id,id},reply:null});
   assert.equal((await notices(c)).count,0);
   for(const path of ['/board','/player/'+saved.id,'/player/'+recipient])
     assert.doesNotMatch(JSON.stringify(await api(path)),new RegExp(id+'|recipient|offers|pending'));
@@ -99,6 +99,7 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await trade(b,'accept',1,id)).error,'closed');
   assert.equal((await trade(b,'decline',1,id)).error,'closed');
   assert.equal((await notices(maker)).reply.declined,true);
+  assert.equal((await notices(maker)).reply.recipient,recipient);
   assert.deepEqual(await requested(b),[want]);
   assert.equal((await trade(b,'decline',1,pending.id)).code,200);
   assert.deepEqual(await requested(b),[]);
@@ -274,6 +275,8 @@ async function testGuestTrades({api,session,guest,unnamed,blank,profile,trade,li
   const pending=(await list(bob)).offers[0];
   assert.deepEqual(await requested(bob),[want]);
   assert.equal((await api('/trades?inbox=1',bob)).trades.first.name,'Guest Sky');
+  assert.equal((await api('/trades?inbox=1',bob)).trades.first.sender,aId);
+  assert.equal(pending.sender,aId);
   assert.deepEqual((await list(guest)).offers,[]);
   assert.equal((await trade(guest,'accept',1,pending.id)).error,'closed');
   assert.equal((await trade(alice,'cancel',offer.version,pending.id)).error,'closed');
@@ -320,6 +323,8 @@ async function testGuestTrades({api,session,guest,unnamed,blank,profile,trade,li
 
 export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   const mixed=engine==='webkit';
+  const extras=['base1-6','base1-7','mep-111','base1-9'];
+  const prices=buildPriceIndex(JSON.parse(readFileSync(new URL('../public/Games/BoosterMath/market-prices.json',import.meta.url))));
   const a=await page({viewport:{width:mixed?390:393,height:mixed?844:852}});
   const b=await page({isMobile:mixed,viewport:mixed?{width:1024,height:1366}:{width:1440,height:900}});
   await a.goto(url);
@@ -329,20 +334,21 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     const name=await join(f);
     const upload=p.waitForResponse(r=>r.url().endsWith('/me') && r.request().method()==='POST' &&
       r.ok() && r.request().postDataJSON().player.slots.includes(card));
-    await f.evaluate(async card=>{
+    const added=card===give?extras:[];
+    await f.evaluate(async ({card,added})=>{
       const {transaction}=await import('./store.mjs');
       await transaction(s=>{
-        for(const id of [card,'base1-1','base1-2']) s.owned[id]={count:2,date:'2026-12-22'};
+        for(const id of [card,'base1-1','base1-2',...added]) s.owned[id]={count:2,date:'2026-12-22'};
         s.favorites=['base1-1'];
-        s.settings.binderCards=[card,'base1-1'];
+        s.settings.binderCards=[card,'base1-1',...added];
       });
       const channel=new BroadcastChannel((await import('./save-slot.mjs')).saveKey('changes'));
       channel.postMessage('updated');
       channel.close();
-    },card);
+    },{card,added});
     const body=(await upload).request().postDataJSON();
     if(guest) {
-      assert.deepEqual(body.spares,[[card,1]]);
+      assert.deepEqual(body.spares,[card,...added].map(id=>[id,1]));
       assert.equal(body.progress,undefined);
       assert.doesNotMatch(JSON.stringify(body),/guest|owned|favorites|base1-2/);
     }
@@ -350,16 +356,67 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   };
   const [first,second]=await Promise.all([seed(a,a,give,true),seed(b,other,want,!mixed)]);
   const click=(f,key)=>f.locator('[data-t="'+key+'"]').click();
-  const counts=(f,x,y)=>f.waitForFunction(async ([x,y])=>{
-    const s=(await (await import('./store.mjs')).transaction()).state;
-    return (s.owned['base1-4']?.count??0)===x && (s.owned['ja_S12a-001']?.count??0)===y;
-  },[x,y]);
+  async function counts(f,x,y) {
+    const deadline=Date.now()+10000;
+    for(;;) {
+      const actual=await f.evaluate(async ids=>{
+        const s=(await (await import('./store.mjs')).transaction()).state;
+        return ids.map(id=>s.owned[id]?.count??0);
+      },[give,want]);
+      if(actual[0]===x && actual[1]===y)return;
+      if(Date.now()>=deadline)assert.deepEqual(actual,[x,y]);
+      await f.waitForTimeout(100);
+    }
+  }
   async function post(f,target,outgoing,incoming) {
     await f.locator('[data-act=league]').click();
-    await f.getByRole('button',{name:'Trade with '+target,exact:true}).click();
-    await click(f,'new');
-    assert.deepEqual(await f.locator('.trade-pick').evaluateAll(ns=>ns.map(n=>n.dataset.card)),[incoming]);
-    await f.locator('[data-card="'+incoming+'"]').click();
+    await f.getByRole('button',{name:'Visit '+target,exact:true}).click();
+    await f.getByRole('button',{name:'View '+target+'’s Binder'}).click();
+    const price=cashText(cardCents(prices,incoming));
+    await f.locator('.guest-pockets [data-price="'+incoming+'"]').filter({hasText:price}).waitFor();
+    await f.click('[data-l=inspect][data-i="1"]');
+    await f.getByText(/No spare available/).waitFor();
+    assert.ok(await f.locator('[data-l=trade-card]').isDisabled());
+    await f.click('[data-l=back]');
+    if(incoming===give) {
+      assert.equal(await f.locator('.guest-pockets [data-price="mep-111"]').innerText(),'No price');
+      await shot(b,engine+'GuestPrices');
+    }
+    await f.click('[data-l=inspect][data-i="0"]');
+    await f.locator('.guest-inspect .guest-price').filter({hasText:price}).waitFor();
+    const trade=f.getByRole('button',{name:'Trade',exact:true});
+    await f.getByText(/1 spare available/).waitFor();
+    // Protecting a spare changes availability without moving a single public slot.
+    if(!mixed && f===a) {
+      for(const protect of [true,false]) {
+        await other.evaluate(async ({incoming,protect})=>{
+          const {transaction}=await import('./store.mjs');
+          await transaction(s=>{s.favorites=protect?['base1-1',incoming]:['base1-1']});
+          const channel=new BroadcastChannel((await import('./save-slot.mjs')).saveKey('changes'));
+          channel.postMessage('updated');
+          channel.close();
+        },{incoming,protect});
+        await f.getByText(protect?/No spare available/:/1 spare available/).waitFor();
+        assert.equal(await trade.isDisabled(),protect);
+      }
+    }
+    await shot(f===a?a:b,engine+'GuestCard'+(f===a?'Phone':'Large'));
+    await trade.click();
+    await f.getByText('1 of 4 requested · '+price).waitFor();
+    assert.ok(await f.locator('[data-card="'+incoming+'"]').isDisabled());
+    assert.equal(await f.locator('.trade-picked button').count(),1);
+    assert.equal(await f.locator('[data-card="base1-1"]').count(),0);
+    if(incoming===give) {
+      await f.click('[data-l=back]');
+      await trade.click();
+      for(const id of extras.slice(0,3))await f.locator('[data-card="'+id+'"]').click();
+      assert.equal(await f.locator('.trade-pick:enabled').count(),0);
+      assert.equal(await f.locator('.trade-picked button').count(),4);
+      await f.locator('[data-t=remove]').last().click();
+      await f.locator('[data-card="mep-111"]').click();
+      await f.getByText(/4 of 4 requested/).waitFor();
+      await shot(b,engine+'GuestFour');
+    }
     await click(f,'continue');
     await f.locator('[data-card="'+outgoing+'"]').click();
     await click(f,'continue');
@@ -375,7 +432,16 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   }
   await post(a,second,give,want);
   await counts(a,1,0);
+  await a.locator('.trade-caption .player-link').click();
+  assert.equal(await a.locator('#league-title').innerText(),second);
+  await a.click('.guest-book');
+  await a.click('[data-l=inspect][data-i="0"]');
+  await a.getByText(/already have a request/).waitFor();
+  assert.ok(await a.locator('[data-l=trade-card]').isDisabled());
   await inbox(other,first);
+  await other.locator('.trade-caption .player-link').click();
+  await other.locator('.league-room #league-title').filter({hasText:first}).waitFor();
+  await other.click('[data-l=back]');
   await click(other,'decline');
   await click(other,'confirm');
   await counts(a,2,0);
@@ -418,7 +484,10 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   if(mixed) {
     await a.getByRole('heading',{name:'Check your trade'}).waitFor();
     assert.equal(await a.getByText('Play as guest instead').count(),0);
-    await a.getByText('Reload cards').click();
+    await Promise.all([
+      a.waitForEvent('framenavigated',{predicate:f=>f===a.mainFrame()}),
+      a.getByText('Reload cards').click(),
+    ]);
     await a.waitForSelector('collector-desk');
   } else await a.getByText('Trade complete!',{exact:true}).waitFor();
   await counts(a,1,1);
@@ -430,7 +499,14 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   const returned=mixed?await launch(b,'tester7'):b;
   await returned.waitForSelector('collector-desk');
   await counts(returned,1,1);
-  console.log(engine,'PASS',mixed?'guest and XiO with lost acceptance response':'two guests','decline, return, trade glow, offline sender and reload');
+  for(const [f,expected] of [[a,[1,1,1,2]],[returned,[1,1,1,0]]]) {
+    const copies=await f.evaluate(async ids=>{
+      const s=(await (await import('./store.mjs')).transaction()).state;
+      return ids.map(id=>s.owned[id]?.count??0);
+    },extras);
+    assert.deepEqual(copies,expected);
+  }
+  console.log(engine,'PASS',mixed?'guest and XiO with lost acceptance response':'two guests','player links, Binder prices, full card, four-for-one, decline, return, trade glow, offline sender and reload');
 }
 
 export async function testTradeUI({page,launch,join,shot,url,engine}) {
@@ -456,14 +532,16 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
       function finish(ms){clearTimeout(timer);watch.disconnect();resolve(ms)}
       watch.observe(document.querySelector('#league'),{subtree:true,childList:true,characterData:true});
     }),text);
-    await press(f,'confirm');
     const status=f.locator('.trade-board [role=status]');
-    await status.filter({hasText:text}).waitFor();
-    await Promise.all([
-      f.page().waitForResponse(r=>/\/trades\?(offset|player)=/.test(r.url()) && r.ok()),
-      press(f,'refresh'),
-    ]);
-    const ms=await duration;
+    async function confirmAndRefresh() {
+      await press(f,'confirm');
+      await status.filter({hasText:text}).waitFor();
+      await Promise.all([
+        f.page().waitForResponse(r=>/\/trades\?(offset|player)=/.test(r.url()) && r.ok()),
+        press(f,'refresh'),
+      ]);
+    }
+    const [ms]=await Promise.all([duration,confirmAndRefresh()]);
     console.log(engine,text,Math.round(ms)+'ms');
     assert.ok(ms>=4800 && ms<7000,'Expected a five-second confirmation');
     await status.waitFor({state:'hidden'});
@@ -539,8 +617,12 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   }
   const [oneName,twoName]=await Promise.all([seed(a,one,give),seed(b,two,want)]);
   const identity=(f,name)=>f.locator('.league-identity').filter({hasText:name});
+  async function player(f,name) {
+    await identity(f,name).tap();
+    await f.locator('[data-l=wanted]').tap();
+  }
   await press(one,'find');
-  await identity(one,twoName).tap();
+  await player(one,twoName);
   const viewer=await page({isMobile:false,hasTouch:false,viewport:{width:1440,height:900}});
   const binder=await launch(viewer,tokens[1]);
   await binder.click('[data-act=my-binder]');
@@ -579,7 +661,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     if(checkLayout) await confirmAndCheck(one,'Request sent! Your offer is on hold.');
     else await press(one,'confirm');
     await one.getByText('Waiting for '+twoName,{exact:true}).waitFor();
-    assert.equal(await one.locator('.trade-row.own button').count(),0);
+    assert.equal(await one.locator('.trade-row.own [data-t]').count(),0);
     await two.getByText('Review trade').waitFor();
     assert.deepEqual(await counts(one),[1,1,1,1,1]);
     await glow.waitFor();
@@ -590,7 +672,11 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await post(true);
   const returning=await page();
   const inbox=await launch(returning,tokens[1]);
-  await inbox.locator('[data-act=league][data-nudges="1"]').tap();
+  await inbox.locator('[data-act=league][data-nudges="1"]').waitFor();
+  await inbox.locator('#notice [data-act=visit-player]').filter({hasText:oneName}).tap();
+  await inbox.locator('.league-room').waitFor();
+  assert.equal(await inbox.locator('#league-title').innerText(),oneName);
+  await back(inbox);
   await inbox.locator('.trade-entry small').filter({hasText:oneName}).waitFor();
   await inbox.locator('[data-l=trades]').tap();
   await inbox.getByText('From '+oneName,{exact:true}).waitFor();
@@ -629,7 +715,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await press(two,'decline');
   await confirmAndCheck(two,'Request declined.');
   await one.getByText('Cards returned · 4',{exact:true}).waitFor();
-  assert.equal(await one.locator('.trade-row.own button').count(),0);
+  assert.equal(await one.locator('.trade-row.own [data-t]').count(),0);
   await one.waitForFunction(async id=>(await (await import('./store.mjs')).transaction()).state.owned[id].count===2,give);
   assert.deepEqual(await counts(one),[2,2,2,2,1]);
   await shot(a,engine+'AutoReturn');
@@ -639,15 +725,17 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   console.log(engine,'PASS private inbox, saved spares, automatic return on decline and protected last copies');
   await back(one);
   await back(one);
+  await back(one);
   await back(two);
-  await identity(two,twoName).tap();
+  await player(two,twoName);
   await two.getByText('No open request right now').waitFor();
   assert.equal(await two.locator('[data-t=nudge]:visible').count(),0);
+  await back(two);
   await back(two);
   await two.locator('[data-l=find]').tap();
   await two.locator('.ls-search input').fill(oneName);
   await b.route('**/trades?player=*',route=>route.abort());
-  await identity(two,oneName).tap();
+  await player(two,oneName);
   await two.getByText(/Could not load trades/).waitFor();
   await b.unroute('**/trades?player=*');
   await press(two,'refresh');
@@ -657,7 +745,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   assert.equal(await two.locator('#league-title').innerText(),oneName);
   await back(two);
   assert.equal(await two.locator('.ls-search input').inputValue(),oneName);
-  await identity(two,oneName).tap();
+  await player(two,oneName);
   await press(two,'nudge');
   await two.getByText('Send nudge').waitFor();
   await layout(b,two,'Invite');
@@ -688,7 +776,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await badge.waitFor({state:'detached'});
   await back(one);
   assert.ok(await one.locator('.ls-invites').isHidden());
-  await identity(one,twoName).tap();
+  await player(one,twoName);
   await one.getByText('Cards returned · 4',{exact:true}).waitFor();
   console.log(engine,'PASS player lookup, retry, search, visit, nudge confirmation, badge, cooldown and invitation to the right desk');
   await post(false);
@@ -724,12 +812,13 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   console.log(engine,'PASS live exact-print glow, self exclusion, focus, detail, decline and acceptance');
   await one.getByText('Cards received · 1',{exact:true}).waitFor();
   assert.doesNotMatch(await one.locator('.trade-board [role=status]').innerText(),/on hold/);
-  assert.equal(await one.locator('.trade-row.own button').count(),0);
+  assert.equal(await one.locator('.trade-row.own [data-t]').count(),0);
   await one.waitForFunction(async id=>(await (await import('./store.mjs')).transaction()).state.owned[id].count===2,want);
   await shot(a,engine+'AutoDelivery');
   await press(one,'refresh');
   assert.deepEqual(await counts(one),[1,1,1,1,2]);
   console.log(engine,'PASS automatic sender delivery with no collection action, confirmations survive refresh');
+  await back(one);
   await back(one);
   await back(one);
   await one.waitForSelector('collector-desk');
@@ -749,16 +838,20 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   assert.deepEqual(await counts(third),[1,1,1,1,1]);
   await third.click('[data-act=league]');
   await identity(third,oneName).press('Enter');
+  await third.locator('[data-l=wanted]').press('Enter');
   await third.getByText('No open request right now').waitFor();
   assert.ok(await third.locator('[data-t=nudge]').isDisabled());
   await desktop.keyboard.press('Escape');
+  await third.locator('.guest-book').waitFor();
+  await desktop.keyboard.press('Escape');
+  await identity(third,oneName).waitFor();
   assert.ok(await identity(third,oneName).evaluate(el=>document.activeElement===el));
   const pauseDesk=phase=>desktop.evaluate(phase=>document.querySelector('iframe').contentWindow.postMessage(
     {type:'LAHS_HOST_LIFECYCLE',phase},location.origin),phase);
   await pauseDesk('pause');
   await third.locator('.ls-live:not(.online)').waitFor();
   await back(restored);
-  await identity(restored,twoName).tap();
+  await player(restored,twoName);
   await press(restored,'nudge');
   await press(restored,'confirm');
   await restored.getByText('Nudge sent').waitFor();
@@ -769,6 +862,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   assert.equal(await third.locator('.league-room').count(),0);
   console.log(engine,'PASS keyboard navigation, four-for-one from player view, reloaded cooldown, delivery on resume and dismissal');
   await identity(third,oneName).click();
+  await third.click('[data-l=wanted]');
   await third.click('[data-t=new]');
   await third.getByRole('searchbox').fill('Masquerain');
   await third.click('[data-card="mep-111"]');

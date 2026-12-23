@@ -16,6 +16,20 @@ const actionLabel = { post:'Send request', accept:'Accept trade', decline:'Decli
 const success = { post:'Request sent! Your offer is on hold.', accept:'Trade complete!', decline:'Request declined.',
   cancel:'Request canceled. Your cards are back.' };
 
+// Older inbox responses have names only. Never guess an identity from a nickname.
+export function playerLink(id, name) {
+  return playerId(id) ? `<button class="player-link" data-l="visit" data-player="${id}">${esc(name)}</button>` : esc(name);
+}
+
+export async function playerTrades(me, player) {
+  const result=await me.privateRequest('/trades?player='+player);
+  const {id,name,nudge,offer,cards,busy}=result;
+  if(id!==player || !validAlias(name) || ![null,'ready','sent'].includes(nudge) || typeof busy!=='boolean' ||
+    !Array.isArray(cards) || !cards.every(([id,n])=>known(id) && Number.isInteger(n) && n>=1 && n<=tradeLimit) ||
+    (offer!==null && (!validOffer(offer) || offer.name!==name))) throw Error('invalid');
+  return {...result,offers:offer?[offer]:[]};
+}
+
 function printInfo(id, prices, count=1) {
   const c = cardById[id], set = setById[c.series];
   const price = cardCents(prices,id), rarity=rarityLabel(c);
@@ -53,7 +67,7 @@ function pair({give,want,declined,filled}, mine, prices, large = false) {
     ${side(receive,'You get',values.receive)}</div>${comparison(values)}</div>`;
 }
 
-export function openTrades(dialog, me, header, exit, target) {
+export function openTrades(dialog, me, header, exit, target, start) {
   const el = selector => dialog.querySelector(selector);
   let view='list', data, draft, action, query='', shown=16, offset=0, message='';
   let closed=false, busy=false, sequence=0, timer;
@@ -65,11 +79,12 @@ export function openTrades(dialog, me, header, exit, target) {
     el('[data-l=back]').focus({preventScroll:true});
   }
   function list(receipt='') {
+    start=null;
     view='list';
     const actions=target ? `<button data-t="desk">Visit desk</button>
       <button class="trade-primary" data-t="nudge" hidden>Nudge</button>`
       : '<button class="trade-primary" data-t="find">Find a player</button>';
-    screen(target?esc(nickname(target)):'Trade inbox',target?'PLAYER':'LEADERBOARD',`<div class="trade-tools">
+    screen(target?playerLink(target.id,nickname(target)):'Trade inbox',target?'PLAYER':'LEADERBOARD',`<div class="trade-tools">
       ${actions}
       <button data-t="refresh">Refresh</button>
       ${target?'<button class="trade-primary" data-t="new" hidden>Request Binder cards</button>':''}</div>
@@ -102,14 +117,14 @@ export function openTrades(dialog, me, header, exit, target) {
       nudge.disabled=data?.nudge!=='ready';
       nudge.textContent=data?.nudge==='sent'?'Nudge sent':'Nudge';
       el('[data-t=new]').hidden=!data?.cards.length;
-      if(data)el('#league-title').textContent=data.name;
+      if(data)el('#league-title .player-link').textContent=data.name;
     }
     if(!data) return;
     const {mine,offers,more}=data;
     const spares=binderSpares(me.getState()), prices=availablePrices();
     const offerRow=(offer,own)=>{
       const available=own || hasSpares(spares,offer.want);
-      const name=esc(offer.name || 'Player');
+      const name=playerLink(own?offer.recipient:target?.id ?? offer.sender,offer.name || 'Player');
       let label='From '+name, button=available?'Review trade':'Need Binder spares';
       if(own) {
         if((offer.declined || offer.filled) && !offer.delivery)
@@ -139,7 +154,7 @@ export function openTrades(dialog, me, header, exit, target) {
         <button data-t="next" ${more?'':'disabled'}>Next</button></div>` : '')+
       (mine?(!target?'<h2>'+(mine.delivery?'Latest trade':'Sent')+'</h2>':'')+offerRow(mine,true):'')+
       (empty?`<div class="trade-empty"><img src="art/card-back.png" alt=""><strong>${target?'No open request right now':'No trade requests yet'}</strong>
-        ${target?'':'<p>Choose a player’s name on the leaderboard to request cards from their Saved Binder.</p>'}</div>`:'')+
+        ${target?'':'<p>Tap a player’s name, open their Binder and choose a card to trade.</p>'}</div>`:'')+
       (hint?'<p>'+hint+'</p>':'')+((offers.length || data.cards?.length)?'<p>'+spareNote+'</p>':'')+
       (!signedIn && !target?'<p>Guest trades stay with this game. Return on this device and keep your game data to receive cards.</p>':'');
     feed.scrollTop=pos;
@@ -153,15 +168,8 @@ export function openTrades(dialog, me, header, exit, target) {
     if(closed || view!=='list' || busy) return;
     const seq=++sequence;
     try {
-      const path=target ? '/trades?player='+target.id : '/trades?offset='+offset;
-      const [result]=await Promise.all([me.privateRequest(path),loadMarket()]);
-      if(target) {
-        const {id,name,nudge,offer,cards}=result;
-        if(id!==target.id || !validAlias(name) || ![null,'ready','sent'].includes(nudge) ||
-          !Array.isArray(cards) || !cards.every(([id,n])=>known(id) && Number.isInteger(n) && n>=1 && n<=tradeLimit) ||
-          (offer!==null && (!validOffer(offer) || offer.name!==name))) throw Error('invalid');
-        result.offers=offer?[offer]:[];
-      }
+      const request=target ? playerTrades(me,target.id) : me.privateRequest('/trades?offset='+offset);
+      const [result]=await Promise.all([request,loadMarket()]);
       if((result.mine && (!validOffer(result.mine) || (result.mine.recipient!==null &&
           (!playerId(result.mine.recipient) || !validAlias(result.mine.name))))) || !Array.isArray(result.offers) ||
           !result.offers.every(o=>validOffer(o) && validAlias(o.name))) throw Error('invalid');
@@ -181,6 +189,11 @@ export function openTrades(dialog, me, header, exit, target) {
     renderList();
   }
   let pool, limits;
+  function begin(card) {
+    draft={want:card?[card]:[],give:[],recipient:target.id,name:data.name};
+    message='';
+    choose('want');
+  }
   function choose(step) {
     view=step;
     query='';
@@ -189,12 +202,12 @@ export function openTrades(dialog, me, header, exit, target) {
     const catalog=loadCatalog().entries.slice(0,bundledCardCount);
     limits=want?new Map(data.cards):binderSpares(state);
     pool=catalog.filter(c=>limits.has(c.id) && (want || !draft.want.includes(c.id)));
-    screen(want?esc(data.name)+'’s Binder':'Your Saved Binder',want?'1 OF 3 · REQUEST':'2 OF 3 · OFFER',
-      `<p>${want?'Pick up to four spares. Tap again to add another copy.':spareNote}</p>
+    screen(want?esc(data.name)+'’s Binder':'Your Saved Binder',want?'1 OF 3 · TRADE REQUEST':'2 OF 3 · OFFER',
+      `<p>${want?'Tap to add up to '+tradeLimit+' cards. Tap again for another copy.':spareNote}</p>
       <input type="search" maxlength="64" aria-label="Search cards" placeholder="Name, set or #number" autocomplete="off">
       <div class="trade-feed trade-picker"></div>
       <div class="trade-basket"><div class="trade-picked"></div><div aria-live="polite"></div>
-        <button class="trade-primary" data-t="continue">${want?'Choose spares':'Review trade'}</button></div>`);
+        <button class="trade-primary" data-t="continue">${want?'Choose my cards':'Review trade'}</button></div>`);
     results();
   }
   function results() {
@@ -210,7 +223,7 @@ export function openTrades(dialog, me, header, exit, target) {
       const own=spares+' spare'+(spares===1?'':'s');
       return `<button class="trade-pick" data-t="pick" data-card="${esc(c.id)}" ${disabled?'disabled':''}>
         ${cardFace(c,false,false,{catalogOnly:true,trackTrade:true})}${printInfo(c.id,prices)}
-        <span>${picked?picked+' picked':own}</span></button>`;
+        <span>${picked?picked+' picked':own}${disabled?'':'<b>+ Add</b>'}</span></button>`;
     }).join('') + (matches.length>shown ? '<button data-t="more">Show more</button>' : '') ||
       `<p>${pool.length?'No matches. Try another name or set.':'No eligible spares. Save a different card with extra copies in your Binder.'}</p>`;
     feed.scrollTop=pos;
@@ -295,6 +308,7 @@ export function openTrades(dialog, me, header, exit, target) {
   function back() {
     if(busy) return;
     if(view==='list') exit();
+    else if(view==='want' && start) exit('card');
     else if(view==='give') choose('want');
     else if(view==='review' && action==='post') choose('give');
     else list();
@@ -303,20 +317,17 @@ export function openTrades(dialog, me, header, exit, target) {
     const b=event.target.closest('button');
     if(!b || b.disabled || busy) return;
     if(b.dataset.l==='back') return back();
+    if(b.dataset.l==='visit') return exit('desk',b.dataset.player);
     switch(b.dataset.t) {
-      case 'desk': exit(true); break;
+      case 'desk': exit('desk',target.id); break;
       case 'nudge': if(data?.nudge==='ready') invite(); break;
       case 'refresh': message=''; refresh(); break;
       case 'prev': case 'next':
         offset=Math.max(0,offset+(b.dataset.t==='next'?tradePageSize:-tradePageSize));
         data=null; list(); break;
-      case 'find': exit(false,true); break;
+      case 'find': exit('find'); break;
       case 'new':
-        if(target && data?.cards.length) {
-          draft={want:[],give:[],recipient:target.id,name:data.name};
-          message='';
-          choose('want');
-        }
+        if(target && data?.cards.length) begin();
         break;
       case 'more': shown+=16; results(); break;
       case 'pick':
@@ -342,7 +353,10 @@ export function openTrades(dialog, me, header, exit, target) {
       case 'confirm': void confirm(); break;
     }
   }
-  list();
+  if(start) {
+    data=start.data;
+    begin(start.card);
+  } else list();
   return {click,back,playerId:target?.id,
     search(value){query=value;shown=16;results();el('.trade-feed').scrollTop=0},
     refresh(){clearTimeout(timer);timer=setTimeout(refresh,200)},

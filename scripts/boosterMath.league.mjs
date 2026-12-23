@@ -39,14 +39,16 @@ async function join(p){
   await p.waitForSelector('collector-desk');
   return name;
 }
-const sizes=[[384,824],[320,568],[844,390],[1024,1366],[1440,900]];
+const sizes=[[384,824],[320,480],[320,568],[393,852],[390,844],[844,390],[1024,1366],[1366,1024],[1440,900]];
 async function fit(p,selector){
   for(const [width,height] of sizes){
     await p.setViewportSize({width,height});
     await p.waitForTimeout(100);
     assert.ok(await p.locator(selector).first().evaluate(el=>{
       const r=el.getBoundingClientRect();
-      return r.left>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.top>=-1&&
+      const layout=document.querySelectorAll('.guest-pockets,.guest-inspect,.guest-album,.guest-price,.guest-book,.league-room header,.league-room h1');
+      return Array.from(layout).every(node=>node.scrollWidth<=node.clientWidth+2) &&
+        r.left>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.top>=-1&&
         document.documentElement.scrollWidth<=innerWidth+1;
     }),selector+' '+width+'x'+height);
   }
@@ -65,7 +67,7 @@ async function launch(p,token) {
     })</script><iframe style="position:fixed;inset:0;width:100%;height:100%;border:0" src="/Games/BoosterMath/index.html#xio"></iframe>`);
   return p.frames().find(f=>f.url().endsWith('#xio'));
 }
-for(const engine of [chromium,webkit]){
+for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,webkit]){
  const b=await engine.launch();
  const errors=[];
  const page=async(options={})=>{
@@ -182,18 +184,33 @@ for(const engine of [chromium,webkit]){
    await fit(p,'.league-row');await p.click('[data-l=find]');await p.fill('.ls-search input',name);
    assert.ok(Number(await row.getAttribute('data-place'))>1,'Filtering does not renumber the matching player');
    await row.locator('.league-identity').click();
+   await p.locator('.league-room #league-title').filter({hasText:'Sky '+name}).waitFor();
+   await p.click('[data-l=wanted]');
    await p.getByText(/No spare cards available/).waitFor();
    assert.ok(await p.locator('[data-t=nudge]').isHidden());
    await p.click('[data-l=back]');
+   await p.click('[data-l=back]');
    assert.equal(await p.locator('.ls-search input').inputValue(),name);
    await row.locator('.league-visit').click();await p.waitForSelector('.guest-book');await shot(p,'Room');
-   assert.equal(await p.locator('.league-room button').count(),2);
+   assert.equal(await p.locator('.league-room button').count(),3);
    await fit(p,'.guest-book');
    await p.click('.guest-book');await shot(p,'Book');
    assert.equal(await p.locator('.guest-album [data-act]').count(),0);
    await fit(p,'.guest-pockets');
    await p.click('[data-l=inspect]');await p.waitForSelector('.guest-inspect');await shot(p,'Inspect');
+   await p.getByText(/Trophies are protected/).waitFor();
+   assert.ok(await p.locator('[data-l=trade-card]').isDisabled());
+   await fit(p,'.guest-inspect footer');
    await p.click('[data-l=back]');await p.click('[data-l=next]');
+   await p.locator('[data-l=inspect][data-i="9"]').waitFor();
+   await p.route('**/trades?player=*',route=>route.abort());
+   await p.click('[data-l=inspect]');
+   await p.getByText(/Couldn’t check this trade/).waitFor();
+   await p.unroute('**/trades?player=*');
+   await p.click('[data-l=trade-card]');
+   await p.getByText(/keep their last copy/).waitFor();
+   assert.ok(await p.locator('[data-l=trade-card]').isDisabled());
+   await p.click('[data-l=back]');
    await p.locator('[data-l=inspect][data-i="9"]').waitFor();
    for(let i=0;i<3;i++)await p.click('[data-l=back]');
    assert.deepEqual(await stats(p),original);

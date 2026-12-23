@@ -63,12 +63,12 @@ export function latestDelivery(sql, viewer) {
 
 export function tradeInbox(sql, viewer) {
   const {count}=sql.exec('SELECT count(*) AS count FROM trades WHERE recipient=? AND filled=0',viewer).one();
-  const first=count && sql.exec(`SELECT t.id,p.summary FROM trades t JOIN players p ON p.id=t.maker
+  const first=count && sql.exec(`SELECT t.id,t.maker,p.summary FROM trades t JOIN players p ON p.id=t.maker
     WHERE t.recipient=? AND t.filled=0 ORDER BY t.rowid DESC LIMIT 1`,viewer).one();
   const mine=sentRequest(sql,viewer);
-  return {count,first:first?{id:first.id,name:nickname(JSON.parse(first.summary))}:null,
+  return {count,first:first?{id:first.id,sender:first.maker,name:nickname(JSON.parse(first.summary))}:null,
     deliveryVersion:mine?.delivery?.version,
-    reply:mine?.delivery && !mine.delivery.seen?{id:mine.id,name:mine.name,declined:mine.declined}:null};
+    reply:mine?.delivery && !mine.delivery.seen?{id:mine.id,recipient:mine.recipient,name:mine.name,declined:mine.declined}:null};
 }
 
 export function requestedCards(sql, viewer) {
@@ -98,10 +98,10 @@ export function playerRequest(sql, viewer, target, name, nudge) {
 
 export function tradeList(sql, viewer, offset) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1e7) return invalid;
-  const rows=sql.exec(`SELECT t.id,t.give,t.want,p.summary FROM trades t JOIN players p ON p.id=t.maker
+  const rows=sql.exec(`SELECT t.id,t.maker,t.give,t.want,p.summary FROM trades t JOIN players p ON p.id=t.maker
     WHERE t.filled=0 AND t.recipient=? ORDER BY t.rowid DESC LIMIT ? OFFSET ?`,
     viewer,tradePageSize+1,offset).toArray();
-  return {mine:sentRequest(sql,viewer),offers:rows.slice(0,tradePageSize).map(o=>({...unpack(o),name:nickname(JSON.parse(o.summary))})),
+  return {mine:sentRequest(sql,viewer),offers:rows.slice(0,tradePageSize).map(o=>({...unpack(o),sender:o.maker,name:nickname(JSON.parse(o.summary))})),
     more:rows.length>tradePageSize};
 }
 

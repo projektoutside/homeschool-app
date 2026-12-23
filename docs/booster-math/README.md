@@ -4,9 +4,9 @@ Open **Games → Booster Math** in Homeschool Hub. Choose **Jobs** for math chal
 
 The leaderboard ranks players by the current total value of their cards. Equal values share a rank. Sorting by Cash or Points, reversing the order and searching change only which rows you see and how they are ordered.
 
-Tap a **player’s name** to see what they want, what they’re offering and the difference in value. Tap their **trophy card** to visit their desk.
+Tap a **player’s name** or **trophy card** on the leaderboard to visit their desk. Tap **Binder** to browse their saved cards, or **Trades** to see requests between you. You can also visit from the trade inbox or by tapping a trade request or invitation on your home screen.
 
-Signed-in players on the leaderboard can tap **Nudge** and confirm “Check out my cards!” The other player gets an invitation on their Booster Math desk. They can open the leaderboard to visit or dismiss it. Invitations last 24 hours. You can send one to the same player every 24 hours and up to five in an hour.
+Signed-in players can open **Trades → Nudge** and confirm “Check out my cards!” The other player gets an invitation on their Booster Math desk. They can open the leaderboard to visit or dismiss it. Invitations last 24 hours. You can send one to the same player every 24 hours and up to five in an hour.
 
 ## Sorting your Binder
 
@@ -20,7 +20,9 @@ Pick a Booster Math nickname and connect to the internet. Guests and XiO players
 
 **Playing as a guest?** Come back in the same browser profile or app to get your cards. Keep your game data. Clearing it can permanently disconnect you from your trades. A nickname or an exported game alone cannot restore access.
 
-Tap a player's **name** on the leaderboard, then **Request Binder cards**. Choose one to four spares from their Saved Binder, then one to four of yours. Tap a card again to add another copy, or × to remove it. Review the estimated values before sending. A question mark means some prices are missing. No cash changes hands.
+Open a player’s **Binder** to see estimated dollar values. Tap any card for a closer look. **Trade** starts a request with that exact card selected. If it’s unavailable, the card view explains the restriction. You can also start with an empty request from **Trades → Request Binder cards**.
+
+Tap **+ Add** to request up to four cards, then **Choose my cards** to offer up to four of yours. Tap again to add another spare copy, or × to remove one. Review both sides before sending. **No price** means there’s no estimate for that card. A question mark means the total is incomplete. No cash changes hands.
 
 You can have one outgoing request at a time. Your offer goes on hold until that player answers. You can’t cancel after sending. The request stays private and has no time limit.
 

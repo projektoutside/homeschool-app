@@ -26,8 +26,8 @@
 #league .league-nickname input {width:100%;min-width:0;padding:12px 8px;border-radius:14px;background:#141731;border:1px solid #ffd478;box-shadow:inset 0 4px 14px #05021896;color:#fff;font:650 21px/1.2 var(--display);text-align:center}
 #league .league-nickname input::placeholder {color:#b1bad6}
 #league .league-nickname input:focus {outline:3px solid #77d7ff;outline-offset:1px}
-#league .ls-profile button {flex-shrink:0;color:var(--gold);min-width:36px;width:36px;height:36px;min-height:36px;border-radius:10px}
-#league .ls-profile strong, #league header h1 {overflow-wrap:anywhere;white-space:normal}
+#league .ls-profile .league-square {flex-shrink:0;color:var(--gold);min-width:36px;width:36px;height:36px;min-height:36px;border-radius:10px}
+#league header h1 {overflow-wrap:anywhere;white-space:normal}
 @media(max-height:540px){#league .league-mark {width:64px} #league .league-form {gap:8px;padding:12px}}
 #league .league-form .league-hint {font-size:13px;line-height:1.45;color:#cfdcf7}
 #league .league-form [role=status] {color:var(--gold);font-size:14px}
@@ -54,8 +54,15 @@
 #league .ls-search input {flex:1;min-width:0;background:#0f142d;color:white;border-radius:12px;border:1px solid #8794dc}
 .ls-profile {display:flex;gap:6px;align-items:center;background:linear-gradient(112deg,#403272,#283564);border:1px solid #8080e5;border-radius:14px;padding:7px 9px;font-size:clamp(12px,3.6cqw,16px)}
 .ls-profile span {color:#3a1d0d;background:var(--gold);padding:2px 6px;border-radius:8px;font-size:12px}
-.ls-profile strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ls-profile small {margin-left:auto;color:#d1ddff;font-size:clamp(10px,3.1cqw,14px)}
+#shell:not([data-page="home"]) ~ #notice:has([data-act=visit-player]) {display:none}
+#notice [data-act=visit-player] {
+  pointer-events:auto;color:inherit;background:none;border:none;font:inherit;min-height:40px;
+  text-decoration:underline;text-underline-offset:3px;white-space:normal;overflow-wrap:anywhere
+}
+#league .player-link {color:inherit;font:inherit;font-weight:900;border:0;border-radius:6px;background:none;padding:0 2px;min-height:32px;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+#league .ls-me {min-width:0;text-align:left}
+#league .ls-me:disabled {text-decoration:none;opacity:1}
+.ls-profile small {margin-left:auto;flex-shrink:0;color:#d1ddff;font-size:clamp(10px,3.1cqw,14px)}
 .ls-invites:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;text-align:left;
   background:linear-gradient(115deg,#5a3282,#292359);border:1px solid #c898ff;border-radius:14px;font-size:14px}
 .ls-invites div {flex:1 1 120px;overflow-wrap:anywhere}
@@ -99,18 +106,27 @@
 #league .league-room {isolation:isolate;position:relative;container-type:size}
 #league :is(.league-room,.guest-album,.guest-inspect) header {position:relative;z-index:2003;border:1px solid #b58152;border-radius:18px;background:#13152ee8;padding:6px 50px 6px 6px}
 #league :is(.league-room,.guest-album,.guest-inspect) h1 {font-size:clamp(18px,5.7cqw,27px)}
+#league .league-room header {padding-right:6px}
+#league .league-room [data-l=wanted] {padding:6px 13px;font-size:17px}
 #league .league-totals {background:#121b34db;width:96%;margin:8px auto;display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #ffffff39;border-radius:14px;padding:6px;font-size:clamp(12px,3.65cqw,20px);overflow-wrap:anywhere}
 .league-totals small {display:block;color:#e0e7ff}
 #league .desk-trophy {position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(42cqw,22cqh);aspect-ratio:220/324;perspective:680px;container-type:inline-size;z-index:1100}
 #league .guest-prop {position:absolute;translate:-50% -50%;width:calc(min(25cqw,14cqh)*var(--scale));aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 5px 4px #0e060391)}
 #league .guest-book {position:absolute;container-type:inline-size;left:50%;bottom:6%;translate:-50% 0;width:min(37cqw,20cqh);aspect-ratio:230/223;background:none;border:0;filter:drop-shadow(0 0 4px #ff9e18);z-index:1600}
-#league :is(.guest-album,.guest-inspect){display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;container-type:size}
-.guest-pockets {display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:min(100%,64cqh);aspect-ratio:.746;margin:auto;align-self:center;border-radius:16px;background:repeating-linear-gradient(110deg,#363556 0,#2f2f53 2px,#393956 4px);border:2px solid #988da7;gap:1%;padding:2.2%;box-shadow:inset 5px 0 10px #101128,0 12px 17px #05051180}
-#league .guest-pockets>* {min-height:0;min-width:0;display:grid;place-items:center;border-radius:6px;border:1px solid #666780;background:linear-gradient(135deg,#ffffff15,#141428 55%);box-shadow:inset 0 3px 4px #0f1036;padding:2px}
-#league .guest-pockets .card-face {width:100%;height:auto;max-width:100%;max-height:100%}
+#league :is(.guest-album,.guest-inspect){display:grid;grid-template: auto minmax(220px,1fr) auto / minmax(0,1fr);gap:10px;container-type:size;overflow:auto}
+.guest-pockets {display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));width:min(100%,max(275px,70cqh - 112px));height:100%;max-height:calc(137cqw + 88px);place-self:center;border-radius:16px;background:repeating-linear-gradient(110deg,#363556 0,#2f2f53 2px,#393956 4px);border:2px solid #988da7;gap:6px;padding:8px;box-shadow:inset 5px 0 10px #101128,0 12px 17px #05051180}
+#league .guest-pockets>* {min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3px;border-radius:8px;border:1px solid #666780;background:linear-gradient(135deg,#ffffff15,#141428 55%);box-shadow:inset 0 3px 4px #0f1036;padding:3px}
+#league .guest-pockets button:enabled {border-color:#a8a1ed;background:linear-gradient(#514e8d,#191938)}
+.pocket-art,.inspect-art {display:grid;place-items:center;container-type:size;min-height:0;min-width:0}
+#league :is(.pocket-art,.inspect-art) .card-face {width:min(100cqw,71.4cqh)}
+.guest-price {color:var(--mint);font:900 clamp(12px,3.5cqw,17px)/1.25 var(--body);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #league .guest-album footer {display:flex;align-items:center;justify-content:space-between}
 #league .guest-album footer button {width:28%}
-#league .guest-inspect .card-face {margin:auto;width:min(90%,55cqh)}
+.guest-inspect footer {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px;width:min(100%,480px);justify-self:center;background:#161937;border:1px solid #68699f;border-radius:18px;padding:12px}
+.guest-inspect footer small {color:var(--frost);font-weight:800}
+.guest-inspect .guest-price {display:block;font:650 clamp(20px,5.5cqw,27px)/1.1 var(--display)}
+#league .guest-inspect footer button {min-height:50px;font-size:22px}
+#league .guest-inspect footer p {grid-column:1/-1;font-size:14px;line-height:1.3;color:var(--frost);overflow-wrap:anywhere}
 .empty-book {place-self:center;color:#fff2c9}
 @media(max-width:780px),(max-height:600px){
  #league.league-screen {border:0;border-radius:0}
@@ -124,11 +140,27 @@
  #league .league-board .league-avatar {width:32px}
  #league .league-form {gap:9px}
  #league .league-form .league-mark {width:72px}
- #league .league-room header {width:50%;margin:0}
- #league .league-totals {position:absolute;right:2%;width:45%;top:4px;font-size:12px}
+ #league :is(.guest-album,.guest-inspect) {gap:6px;grid-template-rows:auto minmax(182px,1fr) auto}
+ #league .guest-pockets {gap:3px;padding:4px}
+}
+@media(max-width:559px) and (max-height:540px) {
+ #league:has(.league-room) {overflow:auto}
+ #league .league-room {min-height:460px}
+ #league .league-room .desk-trophy {top:55%}
+}
+@media(max-height:540px) and (min-width:560px) {
+ #league .league-room header {width:55%;margin:0}
+ #league .league-room h1 {font-size:19px}
+ #league .league-totals {position:absolute;right:2%;width:40%;top:4px;font-size:12px}
  #league .league-room .desk-trophy {width:31cqh;top:57%}
  #league .guest-book {left:80%;width:28cqh;bottom:2%}
  #league .guest-prop:has([data-actor=zapdos]) {left:23%!important;top:30%!important}
- #league .guest-pockets {width:46cqh}
- #league .guest-inspect .card-face {width:46cqh}
+ #league .guest-pockets {width:100%}
+ #league .guest-pockets button {grid-template:100% / minmax(0,1fr) minmax(0,1fr);align-items:center}
+ #league .pocket-art {height:100%}
+ #league .guest-price {font-size:15px}
+ #league .guest-inspect {grid-template:auto minmax(180px,1fr)/1fr 1fr}
+ #league .guest-inspect header {grid-column:1/-1}
+ #league .guest-inspect footer {align-self:center;grid-template-columns:1fr}
+ #league .guest-inspect .guest-price {font-size:23px}
 }

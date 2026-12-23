@@ -3,17 +3,18 @@ import { cardStandings } from './standings.mjs';
 import { nickname, playerId, summaryOf, publicPlayer } from './league-rules.mjs';
 import { isCard } from './league-player.mjs';
 import { cardById, setById, escapeText as esc } from './library.mjs';
-import { cashText } from './card-market.mjs';
+import { availablePrices, cashText, loadMarket, marketReady, marketUpdates } from './card-market.mjs';
+import { binderPages, cardCents, pocketsPerPage } from './progress.mjs';
 import { cardFace } from './collectibles.mjs';
 import { roomBackground, walls, ornaments, shortcuts, pieceArt } from './desk-art.mjs';
 import { portrait } from './companion.mjs';
 import { trophyCase } from './trophy-case.mjs';
-import { openTrades } from './trades.mjs';
+import { openTrades, playerLink, playerTrades } from './trades.mjs';
 
 const columns=[['cash','Cash'],['value','Cards'],['points','Points']];
 const icons={rename:'M4 16L16 4l4 4L8 20l-5 1zM13 7l4 4',back:'M15 5l-7 7 7 7',find:'M18 10A8 8 0 1 1 2 10a8 8 0 1 1 16 0M16 16l6 6',clear:'M5 5l14 14M5 19L19 5'};
 const tool=(action,label)=>`<button class="league-square" data-l="${action}" aria-label="${label}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[action]}"/></svg></button>`;
-const header=(title,note)=>`<header>${tool('back','Back')}<div><small>${note}</small><h1 id="league-title">${title}</h1></div></header>`;
+const header=(title,note,action='')=>`<header>${tool('back','Back')}<div><small>${note}</small><h1 id="league-title">${title}</h1></div>${action}</header>`;
 const count=n=>n.toLocaleString('en-US');
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
 const full=(k,n)=>k==='points'?count(n):cashText(n);
@@ -29,7 +30,7 @@ function playerRow(p,rank,you){
       <button class="league-visit" data-l="visit" data-id="${p.id}" aria-label="Visit ${name}, ${title}${p.trophy?', '+price(p):''}">
         <span class="league-avatar">${p.trophy?image(p.trophy):'<img src="art/cup.svg" alt="">'}</span>
       </button>
-      <button class="league-identity" data-l="wanted" data-player="${p.id}" aria-label="Trade with ${name}">
+      <button class="league-identity" data-l="visit" data-player="${p.id}" aria-label="Visit ${name}">
         <b>${name}</b><small>${title}</small><em>${p.trophy?price(p):'—'}</em>
       </button>
     </div>
@@ -39,7 +40,7 @@ function playerRow(p,rank,you){
 function visit(p) {
   const name=esc(nickname(p)), binder=shortcuts.find(s=>s.id==='binder');
   return `<section class="league-room">
-    ${roomBackground()}${header(name,'VISITING')}
+    ${roomBackground()}${header(name,'PLAYER HOME','<button class="trade-primary" data-l="wanted">Trades</button>')}
     <div class="league-totals">${columns.map(([k,label])=>`<div class="ls-${k}"><small>${label}</small>${full(k,p[k])}</div>`).join('')}</div>
     ${trophyCase({settings:{trophyCard:p.trophy}},price(p))}
     ${ornaments.map(item=>{
@@ -52,21 +53,27 @@ function visit(p) {
     <button class="guest-book" data-l="binder" data-piece="binder" aria-label="View ${name}’s Binder">${pieceArt(binder,'visit')}</button>
   </section>`;
 }
-const pageCount=p=>Math.max(1,Math.ceil(p.slots.length/9));
 function pages(p,page) {
-  const total=pageCount(p), size=p.slots.filter(Boolean).length;
+  const total=binderPages(p.slots), size=p.slots.filter(Boolean).length;
   return `<section class="guest-album">
-    ${header(esc(nickname(p))+'’s Binder',count(size)+' SAVED '+(size===1?'CARD':'CARDS'))}
-    ${size?`<div class="guest-pockets">${Array.from({length:9},(_,i)=>{
-      const id=p.slots[page*9+i];
-      return id?`<button data-l="inspect" data-i="${page*9+i}" aria-label="View ${esc(cardById[id].name)}">${image(id)}</button>`:'<span></span>';
+    ${header(esc(nickname(p))+'’s Binder',count(size)+' SAVED '+(size===1?'CARD':'CARDS')+' · EST. VALUE')}
+    ${size?`<div class="guest-pockets">${Array.from({length:pocketsPerPage},(_,i)=>{
+      const index=page*pocketsPerPage+i, id=p.slots[index];
+      return id?`<button data-l="inspect" data-i="${index}"><span class="pocket-art" aria-hidden="true">${image(id)}</span>
+        <span class="guest-price" data-price="${esc(id)}"></span></button>`:'<span></span>';
     }).join('')}</div>`:'<div class="empty-book">No cards saved yet</div>'}
     <footer><button data-l="prev" ${page?'':'disabled'}>‹ Back</button><b>${page+1} / ${total}</b><button data-l="next" ${page+1<total?'':'disabled'}>Next ›</button></footer>
   </section>`;
 }
 function inspect(id) {
-  const c=cardById[id];
-  return `<section class="guest-inspect">${header(esc(c.name),esc(setById[c.series].name)+' · #'+esc(c.num))}${image(id,true)}</section>`;
+  const c=cardById[id], set=setById[c.series];
+  return `<section class="guest-inspect">
+    ${header(esc(c.name),esc(set.name)+' · '+(set.lang==='ja'?'JP':'EN')+' #'+esc(c.num))}
+    <div class="inspect-art">${image(id,true)}</div>
+    <footer><div><small>Est. value</small><strong class="guest-price" data-price="${esc(id)}"></strong></div>
+      <button class="trade-primary" data-l="trade-card" disabled>Trade</button>
+      <p role="status">Checking availability…</p></footer>
+  </section>`;
 }
 function board(){
   return `<section class="league-board">
@@ -75,9 +82,9 @@ function board(){
       ${tool('find','Find a player')}
     </header>
     <div class="ls-search" hidden><input type="search" maxlength="24" aria-label="Find a nickname" placeholder="Find a nickname">${tool('clear','Close search')}</div>
-    <div class="ls-profile"><span>You</span><strong class="ls-me"></strong>${tool('rename','Edit nickname')}<small>Name for trades<br>Card to visit</small></div>
+    <div class="ls-profile"><span>You</span><button class="ls-me player-link" data-l="visit"></button>${tool('rename','Edit nickname')}<small>Tap a name<br>to visit</small></div>
     <div class="ls-invites" role="status" hidden></div>
-    <button class="trade-entry" data-l="trades"><span aria-hidden="true">⇄</span> Trade inbox<small aria-live="polite"></small></button>
+    <div class="trade-entry"><button data-l="trades"><span aria-hidden="true">⇄</span> Trade inbox</button><small aria-live="polite"></small></div>
     <div class="league-columns"><span>#</span><span>Player</span>
       ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
     </div>
@@ -98,8 +105,9 @@ async function fetchStandings() {
   return cardStandings(players);
 }
 
-export function openLeague(dialog,me) {
-  let trades;
+export function openLeague(dialog,me,visitPlayer) {
+  let trades, availability, visitFocus, fromInbox=false;
+  let tradeCheck=0;
   let entries=[],sort='value',direction=-1,query='',shown=40,view='board',person,page=0,card;
   let poll,debounce,connected=false,closed=false,received=false;
   let refreshing=false,queued=false,offline=false,visitId=0,scroll=0;
@@ -109,16 +117,16 @@ export function openLeague(dialog,me) {
     if(!box || !me.nudges)return;
     const {items,trades}=me.nudges;
     const preview=el('.trade-entry small');
-    const {count,first:sender,reply}=trades;
+    const {count,first:latest,reply}=trades;
     const text=[
-      count && (count===1?'Request from '+sender.name:count+' requests · Latest from '+sender.name),
-      reply && (reply.name?reply.name+(reply.declined?' declined':' accepted'):'Cards added')
+      count && ((count===1?'Request from ':count+' requests · Latest from ')+playerLink(latest.sender,latest.name)),
+      reply && (reply.name?playerLink(reply.recipient,reply.name)+(reply.declined?' declined':' accepted'):'Cards added')
     ].filter(Boolean).join(' · ');
-    if(preview.textContent!==text) preview.textContent=text;
+    if(preview.innerHTML!==text) preview.innerHTML=text;
     const first=items[0];
     box.hidden=!first;
     if(!first){box.replaceChildren();return}
-    const note=`<div><strong>${esc(first.name)}</strong> · Check out my cards!${items.length>1?' (+'+(items.length-1)+' more)':''}</div>
+    const note=`<div><strong>${playerLink(first.sender,first.name)}</strong> · Check out my cards!${items.length>1?' (+'+(items.length-1)+' more)':''}</div>
       <button data-l="invite" data-notice="${first.id}">Visit</button>
       <button data-l="dismiss" data-notice="${first.id}">Dismiss</button>`;
     if(box.innerHTML!==note)box.innerHTML=note;
@@ -145,6 +153,8 @@ export function openLeague(dialog,me) {
     const matched=entries.filter(({p})=>nickname(p).toLowerCase().includes(term));
     matched.sort((a,b)=>direction*(a.p[sort]-b.p[sort]) || a.rank-b.rank);
     el('.ls-me').textContent=(rank?'#'+rank+'  ·  ':'')+me.name;
+    el('.ls-me').disabled=!rank;
+    el('.ls-me').dataset.player=me.id;
     el('.ls-note').textContent=received && !rank && !offline
       ? 'Earn points or collect a card to join!'
       : 'Rank is by card value · Tap a heading to sort';
@@ -157,7 +167,7 @@ export function openLeague(dialog,me) {
         (active?direction===-1?', highest first':', lowest first':'')+'. Sort '+(active && direction===-1?'lowest':'highest')+' first');
     }
     const list=el('.league-list');
-    const focus=document.activeElement?.dataset;
+    const focus=list.contains(document.activeElement)?document.activeElement.dataset:null;
     const pos=list.scrollTop;
     const html=matched.slice(0,shown).map(({p,rank})=>playerRow(p,rank,p.id===me.id)).join('');
     const retry=offline?'<div class="ls-empty">Can’t refresh the leaderboard.<button data-l="retry">Try again</button></div>':'';
@@ -165,8 +175,53 @@ export function openLeague(dialog,me) {
       (matched.length>shown?'<button class="ls-more" data-l="more">Show more</button>':'');
     list.scrollTop=pos;
     const key=focus?.player?'player':'id';
-    if(playerId(focus?.[key]))el('[data-'+key+'="'+focus[key]+'"]')?.focus({preventScroll:true});
+    if(playerId(focus?.[key]))list.querySelector('[data-'+key+'="'+focus[key]+'"]')?.focus({preventScroll:true});
     status();
+  }
+  function updatePrices(failed=false) {
+    if(closed || (view!=='binder' && view!=='card'))return;
+    const prices=availablePrices();
+    for(const label of dialog.querySelectorAll('[data-price]')) {
+      const id=label.dataset.price, cents=cardCents(prices,id);
+      const text=cents?cashText(cents):marketReady()?'No price':failed?'Unavailable':'Loading…';
+      label.textContent=text;
+      label.closest('button')?.setAttribute('aria-label','View '+cardById[id].name+' · '+text);
+    }
+  }
+  function showPrices() {
+    if(closed || (view!=='binder' && view!=='card'))return;
+    updatePrices();
+    if(!marketReady())loadMarket().then(()=>updatePrices(),()=>updatePrices(true));
+  }
+  async function checkCard() {
+    const seq=++tradeCheck, button=el('[data-l=trade-card]'), note=el('.guest-inspect [role=status]');
+    availability=null;
+    button.disabled=true;
+    button.textContent='Trade';
+    if(person.id===me.id) {
+      note.textContent='This is your card. Visit another player to trade.';
+      return;
+    }
+    note.textContent='Checking availability…';
+    try {
+      const [data]=await Promise.all([playerTrades(me,person.id),loadMarket()]);
+      if(closed || seq!==tradeCheck || !button.isConnected)return;
+      const spare=data.cards.find(([id])=>id===card)?.[1];
+      if(data.busy)note.textContent='You already have a request waiting for a reply. Check your trade inbox.';
+      else if(!person.slots.includes(card))note.textContent='This card is no longer in their Saved Binder.';
+      else if(person.trophy===card)note.textContent='This is their trophy card. Trophies are protected.';
+      else if(!spare)note.textContent='No spare available. Players keep their last copy. Starred cards and cards being opened are protected.';
+      else {
+        availability=data;
+        button.disabled=false;
+        note.textContent=spare+(spare===1?' spare':' spares')+' available · They keep one copy.';
+      }
+    } catch {
+      if(closed || seq!==tradeCheck || !button.isConnected)return;
+      note.textContent='Couldn’t check this trade. Check your connection and try again.';
+      button.textContent='Retry';
+      button.disabled=false;
+    }
   }
   function render(){
     if(closed)return;
@@ -180,7 +235,11 @@ export function openLeague(dialog,me) {
       const backdrop=el('.room-backdrop');
       backdrop.dataset.wall=person.wall;
       backdrop.style.setProperty('--paint',walls.find(w=>w.id===person.wall).paint);
-    }else dialog.innerHTML=view==='binder'?pages(person,page):inspect(card);
+    }else {
+      dialog.innerHTML=view==='binder'?pages(person,page):inspect(card);
+      showPrices();
+      if(view==='card')void checkCard();
+    }
     el('[data-l=back]').focus({preventScroll:true});
   }
   async function refresh(){
@@ -200,17 +259,21 @@ export function openLeague(dialog,me) {
     }
   }
   async function loadDesk(id,live=false) {
+    if(!playerId(id))return;
     const seq=++visitId;
     if(!live)scroll=el('.league-list').scrollTop;
     try{
-      const result=publicPlayer(await request('/player/'+id),isCard);
-      if(!result)throw Error('Invalid desk');
+      const desk=await request('/player/'+id);
+      const result=publicPlayer(desk,isCard);
+      if(!result || desk.id!==id)throw Error('Invalid desk');
       if(closed||seq!==visitId)return;
-      if(live && JSON.stringify({...result,id})===JSON.stringify(person))return;
+      // A change to spare counts alone leaves the public desk unchanged.
+      if(live && view!=='card' && JSON.stringify({...result,id})===JSON.stringify(person))return;
       person={...result,id};
       if(!live){page=0;view='room'}
-      page=Math.min(page,pageCount(person)-1);
+      page=Math.min(page,binderPages(person.slots)-1);
       if(view!=='card')render();
+      else void checkCard();
       return true;
     }catch{
       if(!closed && seq===visitId && !live)el('.ls-note').textContent='Couldn’t open this desk. Tap again to retry.';
@@ -218,7 +281,7 @@ export function openLeague(dialog,me) {
   }
   function refreshVisit(){
     if(trades) trades.refresh();
-    else if(view!=='board') loadDesk(person.id,true);
+    else if(view!=='board')loadDesk(person.id,true);
   }
   function live(type,data) {
     if(type!=='message'){
@@ -230,22 +293,66 @@ export function openLeague(dialog,me) {
     if(data!=='trades' && !playerId(data))return;
     if(data==='trades' || trades?.playerId===data)trades?.refresh();
     if(!trades && view!=='board' && data===person.id)loadDesk(data,true);
+    if(view==='card' && data==='trades')void checkCard();
     debounce??=setTimeout(()=>{debounce=null;refresh()},200);
+  }
+  function showTrades(target, start) {
+    visitId++;
+    if(view==='board')scroll=el('.league-list').scrollTop;
+    view='trades';
+    trades=openTrades(dialog,me,header,(go,id)=>{
+      trades.close();
+      trades=null;
+      if(target) {
+        view=go==='card'?'card':'room';
+        render();
+        if(view==='room') {
+          el('[data-l=wanted]').focus({preventScroll:true});
+          void loadDesk(target.id,true);
+        }
+        return;
+      }
+      view='board';
+      render();
+      el('[data-l=trades]').focus({preventScroll:true});
+      if(go==='desk') {
+        fromInbox=true;
+        void loadDesk(id);
+      } else if(go==='find') {
+        el('.ls-search').hidden=false;el('input').value=query='';rows();el('input').focus();
+      }
+    },target,start);
   }
   function leave(){
     visitId++;
     if(trades){trades.back();return}
     if(view==='board'){dialog.close();return}
+    if(view==='room' && fromInbox) {
+      fromInbox=false;
+      showTrades();
+      return;
+    }
     view=({room:'board',binder:'room',card:'binder'})[view];render();
+    if(view==='board' && visitFocus)el(visitFocus)?.focus({preventScroll:true});
+    if(view==='room')el('.guest-book').focus({preventScroll:true});
+    if(view==='binder')el('[data-i="'+person.slots.indexOf(card)+'"]')?.focus({preventScroll:true});
   }
   dialog.className='league-screen';
+  // WebKit can send a non-cancelable dialog close after repeated Escape presses.
+  dialog.onkeydown=e=>{
+    if(e.key!=='Escape' || e.isComposing || e.defaultPrevented)return;
+    if(e.target.matches('input[type=search]') && e.target.value)return;
+    e.preventDefault();
+    if(!e.repeat)leave();
+  };
   dialog.oncancel=e=>{e.preventDefault();leave()};
   function disconnect(){
     trades?.close();
     if(me.nudges)me.nudges.onchange=null;
     closed=true;clearTimeout(debounce);clearInterval(poll);
+    marketUpdates.removeEventListener('change',showPrices);
     unwatch();
-    dialog.onclick=dialog.oninput=dialog.oncancel=dialog.onclose=null;dialog.replaceChildren();
+    dialog.onclick=dialog.oninput=dialog.onkeydown=dialog.oncancel=dialog.onclose=null;dialog.replaceChildren();
   }
   dialog.onclose=disconnect;
   dialog.oninput=e=>{
@@ -257,22 +364,12 @@ export function openLeague(dialog,me) {
     const b=e.target.closest('[data-l]');if(!b||b.disabled)return;
     switch(b.dataset.l){
       case 'back':leave();break;
-      case 'wanted':
-      case 'trades': {
-        const id=b.dataset.player;
-        const target=id && entries.find(({p})=>p.id===id)?.p;
-        if(id && !target)return;
-        visitId++;
-        scroll=el('.league-list').scrollTop;
-        view='trades';
-        trades=openTrades(dialog,me,header,(visitDesk=false,find=false)=>{
-          trades.close();trades=null;view='board';render();
-          el(id?'[data-player="'+id+'"]':'[data-l=trades]')?.focus({preventScroll:true});
-          if(visitDesk)loadDesk(id);
-          if(find){el('.ls-search').hidden=false;el('input').value=query='';rows();el('input').focus()}
-        },target);
+      case 'trades':showTrades();break;
+      case 'wanted':showTrades(person);break;
+      case 'trade-card':
+        if(availability)showTrades(person,{data:availability,card});
+        else {showPrices();void checkCard()}
         break;
-      }
       case 'invite':case 'dismiss':void handleInvite(b);break;
       case 'rename':me.rename(()=>openLeague(dialog,me));break;
       case 'find':el('.ls-search').hidden=false;el('input').focus();break;
@@ -280,15 +377,23 @@ export function openLeague(dialog,me) {
       case 'sort':direction=b.dataset.sort===sort?-direction:-1;sort=b.dataset.sort;el('.league-list').scrollTop=0;rows();break;
       case 'more':shown+=40;rows();break;
       case 'retry':refresh();break;
-      case 'visit':loadDesk(b.dataset.id);break;
+      case 'visit': {
+        const id=b.dataset.player ?? b.dataset.id;
+        if(!playerId(id))return;
+        fromInbox=false;
+        visitFocus=b.matches('.ls-me')?'.ls-me':b.dataset.id?'[data-id="'+id+'"]':'.league-identity[data-player="'+id+'"]';
+        loadDesk(id);break;
+      }
       case 'binder':view='binder';render();break;
       case 'prev':case 'next':page+=b.dataset.l==='prev'?-1:1;render();break;
       case 'inspect':card=person.slots[Number(b.dataset.i)];view='card';render();break;
     }
   };
+  marketUpdates.addEventListener('change',showPrices);
   if(me.nudges)me.nudges.onchange=invites;
   render();if(!dialog.open)dialog.showModal();
   const unwatch=watchLeague(live);
   if(!connected) refresh();
+  if(playerId(visitPlayer))void loadDesk(visitPlayer);
   poll=setInterval(()=>{if(!closed && leagueActive() && (!connected || offline)){refresh();refreshVisit()}},15000);
 }

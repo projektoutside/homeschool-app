@@ -46,11 +46,11 @@ export function createNudges(notify,receiveDelivery,request) {
     const first=items[0];
     if(button && !document.querySelector('dialog[open]')) {
       if(trades.first && trades.first.id!==inbox.trades.first?.id)
-        notify(trades.first.name+' sent a trade request. Open the leaderboard.');
+        notify(trades.first.name+' sent a trade request. '+(playerId(trades.first.sender)?'Visit player':'Open the leaderboard.'),trades.first.sender);
       else if(trades.reply && trades.reply.id!==inbox.trades.reply?.id)
         notify(trades.reply.declined?'Trade declined. Your cards are back.':'Trade accepted! Cards added to your collection.');
       else if(first && !inbox.items.some(n=>n.id===first.id))
-        notify(first.name+' invited you to see their cards. Open the leaderboard.');
+        notify(first.name+' invited you to see their cards. Visit player',first.sender);
     }
     inbox.items=items;
     inbox.trades=trades;

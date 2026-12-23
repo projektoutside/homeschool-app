@@ -28,6 +28,8 @@ The XiO desk inbox at `/nudges` and guest trade inbox at `/trades?inbox=1` inclu
 
 Only bundled prints can be traded. A stack's holo finish stays with the player keeping the last copy. Trades use the game's estimated starting prices and grant no cash or points. Local quotes may differ between devices. The service checks copies against the saved game, which can still come from local play or a save import. These are game collectibles only.
 
+Visiting a Binder uses the same estimated USD prices as trade review. The full-card view checks the player's current trade list before enabling Trade. A missing spare can mean the owner has one copy or the card is protected. The private inbox includes the other player's public ID so links keep working across nickname changes. Older responses without an ID show plain text. No guest key or personal photo is shared.
+
 ## Desk invitations
 
 Both players must be signed in and ranked. The Worker accepts a recipient ID and a fixed action at `/nudges`. The sender comes from the ticket. A public socket update announces an inbox change without player details. Only the recipient can retrieve or dismiss their invitations. Visiting opens the existing public desk. There is no free text or device push notification.
@@ -40,8 +42,8 @@ Run Wrangler with `deploy --dry-run -c workers/booster-league/wrangler.jsonc --o
 
 - `node scripts/boosterMath.leagueWorker.mjs` checks the Worker and rejects invalid requests.
 - With the game running on loopback at port 5196, run `node scripts/boosterMath.leagueWorker.mjs --ui`. This starts a temporary Worker on port 8796 with two synthetic identities. It exercises account restore, device separation, conflicts, read-only visits and real-time sorting in Chromium and WebKit.
-- With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks the name and trophy buttons, invitations, the private inbox, a four-for-one swap, both price comparisons, automatic return and delivery, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
+- With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks player visits, invitations, the private inbox, a four-for-one swap, both price comparisons, automatic return and delivery, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
 - The other single-player browser suites supply a local profile fixture to avoid writing to the shared leaderboard.
-- `node scripts/boosterMath.leagueWorker.mjs --ui --guests` covers two guests and a guest paired with an XiO player, including offline return and recovery from a dropped trade response.
+- `node scripts/boosterMath.leagueWorker.mjs --ui --guests` covers two guests and a guest paired with an XiO player. It follows a name through the desk, prices and full card to a prefilled request, checks the four-card limit and verifies delivery after reconnecting or losing a trade response.
 
 Run the Worker separately from the Pages build. Keep the production service URL in the Hub and the game in sync. Never enable the local fixture binding on Cloudflare.
