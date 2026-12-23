@@ -143,7 +143,8 @@ for (const engine of [chromium, webkit]) {
     await page.reload();
     await packsTab();
     await check('rewards');
-    assert.equal(await rewards.locator('button').count(), 4);
+    assert.equal(await rewards.locator('.pack-option').count(), 4);
+    assert.match(await rewards.locator('.set-box').innerText(), /1999 1st Edition Booster Box/);
     assert.match(await sel('open-earned/base1').innerText(), /×2/);
     assert.doesNotMatch(await rewards.innerText(), /Opened|points|My balls|Card display/i);
     assert.equal(await sel('open-earned/sv03.5').count(), 1);

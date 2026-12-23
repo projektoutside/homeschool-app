@@ -126,7 +126,9 @@ for (const engine of [chromium, webkit]) {
     assert.match(await p.locator('#dialog h2').innerText(), new RegExp(title));
     assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack', 'Cancel']);
     await p.locator('#dialog [value=close]').tap();
-    assert.equal(await rewards.locator('button').count(), 1);
+    assert.equal(await rewards.locator('.pack-option').count(), 1);
+    assert.match(await rewards.locator('.pack-option').innerText(), /Master Ball · \$30\+/);
+    assert.equal(await rewards.locator('.set-box').count(), 1);
     await act('open-summon/0');
     await act('confirm');
     await p.locator('.opening').waitFor();
