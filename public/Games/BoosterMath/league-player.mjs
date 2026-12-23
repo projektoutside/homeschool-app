@@ -91,7 +91,7 @@ function pickName(dialog, onPick, taken=false, previous=null, edit=null) {
 export function accountError(dialog, conflict=false, checkTrade=false) {
   lockScreen(dialog);
   const title=checkTrade?'Check your trade':conflict?'Newer XiO save':'XiO save unavailable';
-  const note=checkTrade?'We couldn’t confirm the result. Reconnect and reload your cards, then check Trade cards before trying again.'
+  const note=checkTrade?'We couldn’t confirm the result. Reconnect and reload your cards, then check your Trade inbox before trying again.'
     :conflict?'Another device has saved a newer game. Reload to use that save.':'Reconnect to XiO to load your game. Your guest game is separate.';
   dialog.innerHTML=`<div class="league-form"><h1 id="league-title">${title}</h1>
     <p>${note}</p>
@@ -245,6 +245,10 @@ export async function connectPlayer(dialog,getState,notify,onTrade) {
   }
   async function trade(action, offer) {
     if(!signedIn || blocked || !navigator.onLine) throw Error('offline');
+    if(action==='decline') {
+      const {id,give,want}=offer;
+      return request('/trades',{method:'POST',body:JSON.stringify({action,id,give,want})});
+    }
     if(dirty) await flush();
     const state=getState();
     if(running || blocked || state.revision!==me.revision || state.revision!==lastVersion)
@@ -258,8 +262,8 @@ export async function connectPlayer(dialog,getState,notify,onTrade) {
       const totals=tradeValues(send,receive,id=>cardCents(prices,id));
       const value=collectionValue(state.owned,prices).cents - totals.send.cents + totals.receive.cents;
       if(state!==getState() || me.revision!==state.revision) throw Error('busy');
-      const {id,give,want}=offer;
-      const body=JSON.stringify({version:me.version,action,id,give,want,value});
+      const {id,give,want,recipient}=offer;
+      const body=JSON.stringify({version:me.version,action,id,give,want,value,recipient});
       submitted=true;
       const result=await request('/trades',{method:'POST',body});
       const saved=migrate(result.progress);
@@ -276,7 +280,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade) {
       onTrade(data.state);
     } catch(error) {
       // A dropped response can hide a committed swap. Never replay or write the old collection over it.
-      if(submitted && !['closed','protected','invalid','full'].includes(error.message)) {
+      if(submitted && !['closed','protected','binder','invalid','full'].includes(error.message)) {
         blocked=true;
         accountError(dialog,error.message==='conflict',error.message!=='conflict');
       }

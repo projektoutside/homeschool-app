@@ -5,7 +5,7 @@ import { playerId, validAlias } from './league-rules.mjs';
 export function createNudges(notify) {
   let button, stop, timer, version=0, connected=false;
   const inbox={
-    items:[], onchange:null,
+    items:[], trades:{count:0,first:null,reply:null}, onchange:null,
     attach(node) {
       button=node;
       if(!node) {
@@ -28,20 +28,32 @@ export function createNudges(notify) {
   };
   function badge() {
     if(!button)return;
-    const count=inbox.items.length;
+    const {trades,items}=inbox;
+    const count=items.length+trades.count+Number(!!trades.reply);
     if(count) {
       button.dataset.nudges=count;
-      button.setAttribute('aria-description',count+(count===1?' desk invitation':' desk invitations'));
+      button.setAttribute('aria-description',[
+        trades.count && (trades.count===1?'1 trade request':trades.count+' trade requests'),
+        trades.reply && 'Trade reply',
+        items.length && (items.length===1?'1 desk invitation':items.length+' desk invitations'),
+      ].filter(Boolean).join(', '));
     } else {
       delete button.dataset.nudges;
       button.removeAttribute('aria-description');
     }
   }
-  function update(items) {
+  function update(items,trades=inbox.trades) {
     const first=items[0];
-    if(first && !inbox.items.some(n=>n.id===first.id) && button && !document.querySelector('dialog[open]'))
-      notify(first.name+' invited you to see their cards. Open the leaderboard.');
+    if(button && !document.querySelector('dialog[open]')) {
+      if(trades.first && trades.first.id!==inbox.trades.first?.id)
+        notify(trades.first.name+' sent a trade request. Open the leaderboard.');
+      else if(trades.reply && trades.reply.id!==inbox.trades.reply?.id)
+        notify('Your trade has a reply. Open the leaderboard.');
+      else if(first && !inbox.items.some(n=>n.id===first.id))
+        notify(first.name+' invited you to see their cards. Open the leaderboard.');
+    }
     inbox.items=items;
+    inbox.trades=trades;
     badge();
     inbox.onchange?.();
   }
@@ -53,11 +65,15 @@ export function createNudges(notify) {
   async function refresh() {
     const seq=version;
     try {
-      const {items}=await request('/nudges');
+      const {items,trades}=await request('/nudges');
       if(seq!==version)return;
       if(!Array.isArray(items) || !items.every(n=>playerId(n.id) && playerId(n.sender) && validAlias(n.name)))
         throw Error('Invalid invitations');
-      update(items);
+      if(trades && (!Number.isSafeInteger(trades.count) || trades.count<0 ||
+        (trades.count && (!playerId(trades.first?.id) || !validAlias(trades.first.name))) ||
+        (trades.reply && (!playerId(trades.reply.id) || (trades.reply.name!==null && !validAlias(trades.reply.name))))))
+        throw Error('Invalid trade inbox');
+      update(items,trades);
       // Check for expiration even when the socket stays connected.
       if(!connected || items.length)schedule(connected?60000:15000);
     } catch {
@@ -66,7 +82,7 @@ export function createNudges(notify) {
   }
   function live(type,data) {
     if(type==='message') {
-      if(data==='nudges' || inbox.items.some(n=>n.sender===data))schedule(120);
+      if(data==='nudges' || data==='trades' || inbox.items.some(n=>n.sender===data))schedule(120);
       return;
     }
     connected=type==='open';

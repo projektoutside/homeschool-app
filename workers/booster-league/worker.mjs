@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
-import { exchange, playerRequest, requestedCards, tradeList } from './trades.mjs';
+import { exchange, playerRequest, prepareTrades, requestedCards, tradeInbox, tradeList } from './trades.mjs';
 import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
@@ -75,7 +75,7 @@ export class League extends DurableObject {
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, maker TEXT NOT NULL UNIQUE, give TEXT NOT NULL, want TEXT NOT NULL, filled INTEGER NOT NULL)');
+    prepareTrades(this.sql);
     this.sql.exec('CREATE TABLE IF NOT EXISTS nudges (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, sent INTEGER NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE(sender,recipient))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS nudges_inbox ON nudges(recipient,dismissed,sent)');
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
@@ -143,7 +143,7 @@ export class League extends DurableObject {
       : 'SELECT * FROM players WHERE owner=?',owner).toArray()[0];
     if((trades || nudges) && (!account || !row)) return denied();
     if(nudges) {
-      if(get) return json({items:inbox(this.sql,row.id)});
+      if(get) return json({items:inbox(this.sql,row.id),trades:tradeInbox(this.sql,row.id)});
       const result=updateNudges(this.sql,row,payload,eligible);
       if(result.error) return json({error:result.error},result.status);
       // Only a change notice travels on the public socket. The inbox requires a ticket.
@@ -155,13 +155,13 @@ export class League extends DurableObject {
       if(get && params.has('player')){
         const id=params.get('player');
         if(!playerId(id)) return json({error:'invalid'},400);
-        const target=this.sql.exec('SELECT id,summary,progress IS NOT NULL AS account FROM players WHERE id=?',id).toArray()[0];
+        const target=this.sql.exec('SELECT id,summary,details,progress,progress IS NOT NULL AS account FROM players WHERE id=?',id).toArray()[0];
         const profile=target && JSON.parse(target.summary);
         if(!profile || !hasPlayed(profile)) return json({},404);
         const name=nickname(profile);
         const nudge=id!==row.id && eligible(row) && eligible(target)
           ? alreadyNudged(this.sql,row.id,id) ? 'sent' : 'ready' : null;
-        return json({id,name,nudge,offer:playerRequest(this.sql,id,name)});
+        return json(playerRequest(this.sql,row.id,target,name,nudge));
       }
       if(get && params.get('requested')==='1')
         return json(requestedCards(this.sql,row.id));

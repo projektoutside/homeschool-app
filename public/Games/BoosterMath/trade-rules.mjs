@@ -17,10 +17,17 @@ export function validTrade({give, want}, known) {
   return valid(give) && valid(want) && !give.some(id => want.includes(id));
 }
 
-export function tradeSpares(s, id) {
-  if (!Number.isSafeInteger(s.owned[id]?.count) || s.settings.trophyCard === id ||
-      s.reveal?.items.some(item => item.id === id && !item.tossed)) return 0;
-  return Math.max(0, extraCopies(s, id));
+// Saved stacks stay protected from sales. Only their spare copies can be traded.
+export function binderSpares(s) {
+  const spares = new Map();
+  const protectedIds = new Set([...s.favorites, s.settings.trophyCard]);
+  for (const item of s.reveal?.items ?? []) if (!item.tossed) protectedIds.add(item.id);
+  for (const id of s.settings.binderCards) {
+    const count = s.owned[id]?.count;
+    if (id && Number.isSafeInteger(count) && count > 1 && !protectedIds.has(id))
+      spares.set(id, Math.min(tradeLimit, count - 1));
+  }
+  return spares;
 }
 
 export function countsOf(cards) {
@@ -29,10 +36,12 @@ export function countsOf(cards) {
   return counts;
 }
 
-export function canTrade(s, cards) {
-  for (const [id, count] of countsOf(cards)) if (count > tradeSpares(s, id)) return false;
+export function hasSpares(spares, cards) {
+  for (const [id, count] of countsOf(cards)) if (count > (spares.get(id) ?? 0)) return false;
   return true;
 }
+
+export const canTrade = (s, cards) => !cards.length || hasSpares(binderSpares(s), cards);
 
 // All prices are integer cents. An unpriced print makes the comparison incomplete.
 export function tradeValues(give, want, priceOf) {
@@ -55,6 +64,7 @@ export function tradeCards(action, { give, want }) {
   switch (action) {
     case 'post': return { send: give, receive: [] };
     case 'accept': return { send: want, receive: give };
+    case 'return':
     case 'cancel': return { send: [], receive: give };
     case 'collect': return { send: [], receive: want };
     default: throw Error('Invalid trade');

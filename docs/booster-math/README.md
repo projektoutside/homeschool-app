@@ -16,13 +16,15 @@ Open **Binder → Saved → Sort**. Choose the highest or lowest starting price 
 
 ## Trading cards
 
-Sign in to XiO and open **Booster Math → Leaderboard → Trade cards**. Choose **Request a card**, search by name, set or number, and pick one to four cards. Then choose one to four spare copies to offer. For example, you can offer four cards for one. Tap a card again for another copy or use × to remove it. Your last copy, favorites, Binder cards, trophy and cards still being opened stay with you.
+Both players need signed-in XiO accounts on the leaderboard. Add cards with extra copies to **Binder → Saved**. One copy of every print stays with its owner. Stars, trophies, cards still being opened and cards outside Saved are unavailable. Saving a card still protects it from automatic and bulk sales.
 
-A purple glow and ⇄ badge mean another player wants that exact card, including the set, number and language. Open **Leaderboard → Trade cards** to see the offer. Your last copy and protected cards can glow but stay protected. The glow clears when the last matching request closes.
+Tap a player's **name** on the leaderboard, then **Request Binder cards**. Choose one to four spares from their Saved Binder, then one to four of yours. Tap a card again to add another copy, or × to remove it. Review the estimated values before sending. A question mark means some prices are missing. No cash changes hands.
 
-Review both totals before posting or accepting. The difference compares the cards you get with the cards you give using your game's current estimated prices. A question mark means some prices are missing. No cash changes hands.
+You can have one outgoing request at a time. Your offer goes on hold until that player answers. You can’t cancel after sending. The request stays private and has no time limit.
 
-You can post one request at a time. Other signed-in players see your nickname and both lists. Your offer leaves your collection while it is on hold. **Cancel request** returns it before acceptance. Once another player accepts, the swap is final. They receive your cards right away. Return to **Trade cards → Collect cards** for yours, even if you were offline. Guest saves stay on the device.
+When you sign in, look for the badge on the leaderboard and open **Trade inbox**. A purple glow marks the exact print someone has requested from you. **Review trade** lets you check both sides before accepting. **Decline** also asks you to confirm. Reading or leaving a request keeps it pending. If you remove the card from Saved, you can still decline. Save the spare again to accept.
+
+After a reply, the sender opens **Trade inbox** and chooses **Collect cards** for an accepted trade or **Get cards back** for a declined one. The accepting player receives the offered cards immediately.
 
 ## Saved gym maps (currently hidden)
 

@@ -29,7 +29,7 @@ function playerRow(p,rank,you){
       <button class="league-visit" data-l="visit" data-id="${p.id}" aria-label="Visit ${name}, ${title}${p.trophy?', '+price(p):''}">
         <span class="league-avatar">${p.trophy?image(p.trophy):'<img src="art/cup.svg" alt="">'}</span>
       </button>
-      <button class="league-identity" data-l="wanted" data-player="${p.id}" aria-label="See ${name}’s trade request">
+      <button class="league-identity" data-l="wanted" data-player="${p.id}" aria-label="Trade with ${name}">
         <b>${name}</b><small>${title}</small><em>${p.trophy?price(p):'—'}</em>
       </button>
     </div>
@@ -77,7 +77,7 @@ function board(){
     <div class="ls-search" hidden><input type="search" maxlength="24" aria-label="Find a nickname" placeholder="Find a nickname">${tool('clear','Close search')}</div>
     <div class="ls-profile"><span>You</span><strong class="ls-me"></strong>${tool('rename','Edit nickname')}<small>Name for trades<br>Card to visit</small></div>
     <div class="ls-invites" role="status" hidden></div>
-    <button class="trade-entry" data-l="trades"><span aria-hidden="true">⇄</span> Trade cards</button>
+    <button class="trade-entry" data-l="trades"><span aria-hidden="true">⇄</span> Trade inbox<small aria-live="polite"></small></button>
     <div class="league-columns"><span>#</span><span>Player</span>
       ${columns.map(([k,label])=>`<button data-l="sort" class="ls-${k}" data-sort="${k}">${label}<i></i></button>`).join('')}
     </div>
@@ -107,7 +107,14 @@ export function openLeague(dialog,me) {
   function invites(){
     const box=el('.ls-invites');
     if(!box || !me.nudges)return;
-    const {items}=me.nudges;
+    const {items,trades}=me.nudges;
+    const preview=el('.trade-entry small');
+    const {count,first:sender,reply}=trades;
+    const text=[
+      count && (count===1?'Request from '+sender.name:count+' requests · Latest from '+sender.name),
+      reply && (reply.name?reply.name+(reply.declined?' declined':' accepted'):'Cards ready to collect')
+    ].filter(Boolean).join(' · ');
+    if(preview.textContent!==text) preview.textContent=text;
     const first=items[0];
     box.hidden=!first;
     if(!first){box.replaceChildren();return}
@@ -259,10 +266,11 @@ export function openLeague(dialog,me) {
         visitId++;
         scroll=el('.league-list').scrollTop;
         view='trades';
-        trades=openTrades(dialog,me,header,(visitDesk=false)=>{
+        trades=openTrades(dialog,me,header,(visitDesk=false,find=false)=>{
           trades.close();trades=null;view='board';render();
           el(id?'[data-player="'+id+'"]':'[data-l=trades]')?.focus({preventScroll:true});
           if(visitDesk)loadDesk(id);
+          if(find){el('.ls-search').hidden=false;el('input').value=query='';rows();el('input').focus()}
         },target);
         break;
       }

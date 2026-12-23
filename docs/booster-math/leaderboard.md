@@ -14,11 +14,15 @@ The board receives change notices over a WebSocket and refreshes by polling duri
 
 ## Trading
 
-The signed-in `/trades` endpoint uses the existing XiO ticket, league database and save version. Posting moves the offered copies into a single open request. Acceptance swaps the acceptor's spares with those held cards and marks the request ready to collect. Only the requester can cancel an open request or collect a filled one. Each action commits the request and the acting player's save together. This keeps an offline requester's game intact. After an uncertain response, reload the account save before trying again.
+The signed-in `/trades` endpoint uses the XiO ticket, league database and save version. The picker shows only the selected player's publicly saved, eligible prints with spare counts capped at four. The Worker checks both Binder lists and ownership when a request is posted. It holds the sender's spares outside their inventory and checks the recipient's current saved spares again at acceptance. The last copy, stars, trophies and unfinished openings are protected.
+
+Only the recipient can accept or decline. Requests never expire and cannot be withdrawn. A decline leaves the recipient's save alone. Acceptance exchanges their spares for the held cards. The sender collects the requested cards after acceptance or reclaims their original offer after a decline. This keeps an offline sender's save intact. Each inventory change commits with the request in a single transaction. Reload after an uncertain result.
+
+The trade table keeps one row per sender. The recipient column is nullable for older public trades. Only their owners can cancel unfilled legacy offers or collect filled ones. The existing filled field uses 0 for pending, 1 for accepted and 2 for declined.
+
+The authenticated desk inbox at `/nudges` includes an incoming count, newest sender and any reply to the player's outgoing request. The trade list, exact-print glow and player views are scoped to the signed-in player. The public socket sends change notices without trade details. Nudge cooldowns and expiration do not apply to trades.
 
 Only bundled prints can be traded. A stack's holo finish stays with the player keeping the last copy. Trades use the game's estimated starting prices and grant no cash or points. Local quotes may differ between devices. The service checks copies against the saved game, which can still come from local play or a save import. These are game collectibles only.
-
-The player view uses `/trades?player=<id>` with the same ticket. It shows only that player’s open request, even when the offer is outside the first page of the trade list. The usual review and acceptance checks still apply.
 
 ## Desk invitations
 
@@ -32,7 +36,7 @@ Run Wrangler with `deploy --dry-run -c workers/booster-league/wrangler.jsonc --o
 
 - `node scripts/boosterMath.leagueWorker.mjs` checks the Worker and rejects invalid requests.
 - With the game running on loopback at port 5196, run `node scripts/boosterMath.leagueWorker.mjs --ui`. This starts a temporary Worker on port 8796 with two synthetic identities. It exercises account restore, device separation, conflicts, read-only visits and real-time sorting in Chromium and WebKit.
-- With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks the name and trophy buttons, invitations, a four-for-one swap from the player view, both price comparisons, cancellation, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
+- With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks the name and trophy buttons, invitations, the private inbox, a four-for-one swap, both price comparisons, decline, return, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
 - The other single-player browser suites supply a local profile fixture to avoid writing to the shared leaderboard.
 
 Run the Worker separately from the Pages build. Keep the production service URL in the Hub and the game in sync. Never enable the local fixture binding on Cloudflare.

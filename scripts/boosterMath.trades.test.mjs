@@ -29,11 +29,19 @@ test('offers need one to four known cards per side, without overlap', () => {
     assert.equal(valid(bad,['c']),false);
 });
 
-test('only unprotected spare copies can change hands', () => {
+test('only spare copies from Saved Binder can change hands', () => {
   const s={owned:{a:{count:3},b:{count:2}},favorites:[],settings:{binderCards:[]}};
+  assert.equal(canTrade(s,['a']),false);
+  s.settings.binderCards=['a',null,'b'];
   assert.ok(canTrade(s,['a','a','b']));
   assert.equal(canTrade(s,['a','a','a']),false);
   assert.equal(canTrade(s,['b','b']),false);
+  s.favorites=['a'];
+  assert.equal(canTrade(s,['a']),false);
+  s.favorites=[];
+  s.settings.trophyCard='b';
+  assert.equal(canTrade(s,['b']),false);
+  s.settings.trophyCard=null;
   s.reveal={items:[{id:'a'}]};
   assert.equal(canTrade(s,['b','a']),false);
   assert.ok(canTrade(s,['b']));
