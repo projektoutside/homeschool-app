@@ -16,7 +16,7 @@ import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
-import { badges, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage } from './progress.mjs';
+import { badges, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage, sealedBoxes, boxPackCount } from './progress.mjs';
 import {bonusDesign} from './adventure-view.mjs';
 import { cardBalances, cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
@@ -75,7 +75,10 @@ const unique = (s) => Object.keys(s.owned).length;
 const mastery = (s, k) => s.stats[k].solved;
 export function navigation(page, binderTab, state) {
   const packs = state.summons.reduce((total, item) => total + item.left, state.packs.length);
-  const badge = packs ? ` data-count="${packs}" aria-label="Packs" aria-description="${packs} unopened pack${packs === 1 ? '' : 's'}"` : '';
+  const boxes = sealedBoxes(state).length;
+  const description = [packs && packs+' unopened pack'+(packs===1?'':'s'),
+    boxes && boxes+' sealed '+(boxes===1?'box':'boxes')].filter(Boolean).join(', ');
+  const badge = description ? ` data-count="${packs+boxes}" aria-label="Packs" aria-description="${description}"` : '';
   if (page === 'my-binder') page = binderTab === 'packs' ? 'packs' : 'collection';
   if (page === 'prints') page = 'collection';
   return [
@@ -218,6 +221,7 @@ export function inspectBooster(id) {
   return `<div class="package-viewer pack-preview" data-tilt>
     <h2>${packLabel(id)}</h2>
     ${productArt(productFor('booster'), id, true)}
+    ${variantButton('pack:'+id,'Pack design')}
     <small>${tier.name} · US market · ${packPriceDate}</small>
   </div>`;
 }
@@ -231,7 +235,7 @@ function cardBack(setId, style = 'card-back') {
 function suppliedDesignCount(id) {
   return bundledAssets.get(id)?.length || 0;
 }
-function variantButton(id, label) {
+export function variantButton(id, label) {
   const count = suppliedDesignCount(id);
   if (count < 2) return '';
   const chosen = Math.min(bundledChoice.get(id) ?? 0, count - 1) + 1;
@@ -353,7 +357,7 @@ function packResults(v, set) {
   const sold = v.items.filter(i => i.tossed).length;
   const count = v.items.length;
   const summary = [sold ? `${count - sold} kept · ${sold} sold · +${sold} pts` : count + ' cards',
-    v.completed && 'Set complete! +' + rules.completionPoints + ' points'].filter(Boolean);
+    v.completed && 'Set complete! +' + rules.completionPoints + ' points · 1999 box earned'].filter(Boolean);
   return `<section class="pack-board" data-count="${count}">
     <header><div><small>Pack results</small><h1>${packLabel(set.id)}</h1></div>
       <strong>${summary.join(' · ')}</strong></header>
@@ -373,7 +377,7 @@ function packResults(v, set) {
     </div>
     <footer>
       ${btn(icon('collection') + 'Binder', 'results-album', 'gold')}
-      ${btn(icon('packs') + 'More Packs', 'results-packs', 'more-packs')}
+      ${btn(icon('packs') + (v.completed ? 'View box' : 'More Packs'), 'results-packs', 'more-packs')}
       ${btn(icon('home') + 'Home', 'results-home')}
     </footer>
   </section>`;
@@ -601,11 +605,31 @@ export function bindCollection(grid, s, u) {
   loadMore();
 }
 
+const boxViews = [['sealed','Sealed box'],['side','Side view'],['lid','Top view'],['case','Display case']];
+function boxPhoto(view) {
+  return `<span class="box-photo"><img src="art/box-1999-${view}.png" class="box-${view}" alt=""></span>`;
+}
+export function boxPreview(earnedFor) {
+  return `<section class="box-preview">
+    <small>Set complete · ${escapeText(setById[earnedFor].name)}</small>
+    <h2>1999 1st Edition Booster Box</h2>
+    <div class="box-stage">${boxPhoto('sealed')}</div>
+    <div class="box-angles" role="group" aria-label="Box views">${boxViews.map(([key,label],i)=>
+      btn(boxPhoto(key),'box-view/'+i,'',`aria-label="${label}" aria-pressed="${i===0}"`)).join('')}</div>
+    <strong>Factory sealed · ${boxPackCount} packs</strong>
+    <p>Break the seal to add ${boxPackCount} 1st Edition packs to your Binder. You can’t reseal the box.</p>
+  </section>`;
+}
 function sealedPacks(s) {
   const stacks = binderPacks(s);
-  if (!stacks.length) return `<div class="binder-empty">${icon('packs')}
+  const boxes=sealedBoxes(s);
+  const prize=boxes.length ? btn(`${boxPhoto('sealed')}<span class="box-caption">
+      <small>Set reward · Factory sealed</small><b>1999 1st Edition Booster Box</b>
+      <span>${boxes.length===1?'1 box':boxes.length+' boxes'} · ${boxPackCount} packs${boxes.length>1?' each':''}</span>
+    </span><span aria-hidden="true">›</span>`, 'set-box', 'set-box', 'aria-haspopup="dialog"') : '';
+  if (!boxes.length && !stacks.length) return `<div class="binder-empty">${icon('packs')}
     <p>No unopened packs yet.</p>${btn('Find a job', 'jobs', 'gold')}</div>`;
-  return stacks.map(({pack, count, cards, action}) => {
+  return prize + stacks.map(({pack, count, cards, action}) => {
     const accent = boosterTier(pack)?.color || '#ffe19b';
     const label = escapeText(setById[pack].name) + ' · ' + cards + ' cards · ' + count + (count === 1 ? ' pack' : ' packs');
     const stack = count > 1 ? `<span class="pack-quantity">×${count}</span>` : '';
@@ -618,6 +642,7 @@ export function confirmPack(pack, cards, pair = false) {
   return `<div class="package-viewer pack-preview binder-preview">
     <h2>Open ${packLabel(pack)}?</h2>
     ${productArt(productFor('booster'), pack, true)}
+    ${variantButton('pack:'+pack,'Pack design')}
     <small>${pair ? 'Open one now and keep the other in Binder.' : `1 pack · ${cards} cards`}</small>
   </div>`;
 }
@@ -657,7 +682,7 @@ function myBinder(s, u) {
   const addPage = btn('+ Page', 'new-page', 'new-page', 'aria-label="Add a new binder page"');
   const sort = saved.length ? btn('Sort', 'sort-binder', 'sort-binder', 'aria-haspopup="dialog" aria-label="Sort saved cards"') : '';
   const packs = tab === 'packs';
-  const packsButton = btn('Packs', 'binder-tab/packs', 'binder-packs',
+  const packsButton = btn(sealedBoxes(s).length?'Packs ★':'Packs', 'binder-tab/packs', 'binder-packs',
     `aria-pressed="${packs}" aria-controls="grid"`);
   let tools;
   if (packs) {

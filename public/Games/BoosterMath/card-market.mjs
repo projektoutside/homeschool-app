@@ -1,6 +1,7 @@
 import { saveKey } from './save-slot.mjs';
 import { escapeText } from './library.mjs';
 import { cardLanguage, rarityInfo } from './tcgdex.mjs';
+import { firstQuotes } from './base-first-prices.mjs';
 
 const day = 86400000;
 const storageKey = saveKey('market');
@@ -66,14 +67,18 @@ function indexedQuote(quote, usdPerEuro) {
   return { quote, high: Math.max(...values), low: Math.min(...values) };
 }
 
+// The provider's base1 rows mix printings. Keep stamped USD quotes separate even offline.
+const editionPrices = new Map([...firstQuotes].map(([id, quote]) => [id, indexedQuote(quote, 1)]));
+
 // Compare ranges in one currency, but keep the original quotes for display.
 export function buildPriceIndex({ date, usdPerEuro, quotes }, recent = prices) {
   const asOf = Date.parse(date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(asOf) ||
       !money(usdPerEuro) || !quotes || !Object.keys(quotes).length)
     throw Error('Invalid price list');
-  const index = new Map();
+  const index = new Map(editionPrices);
   for (const [id, row] of Object.entries(quotes)) {
+    if (editionPrices.has(id)) continue;
     const saved = recent.get(id);
     let quote;
     if (saved && saved.time > asOf) quote = saved.quote;
@@ -120,9 +125,9 @@ export function loadMarket() {
 // Without the local exchange rate only USD quotes can contribute to a cash total.
 export function availablePrices() {
   if (priceList) return priceList.index;
-  const cached = new Map();
+  const cached = new Map(editionPrices);
   for (const [id, { quote }] of prices)
-    if (quote?.unit === 'USD') cached.set(id, indexedQuote(quote, 1));
+    if (quote?.unit === 'USD' && !editionPrices.has(id)) cached.set(id, indexedQuote(quote, 1));
   return cached;
 }
 
@@ -188,6 +193,7 @@ function remember(id, quote) {
 }
 
 export function priceRequest(id) {
+  if (firstQuotes.has(id)) return null;
   const lang = cardLanguage(id);
   // Some provider IDs contain a literal escape sequence, such as exu-%3F.
   const code = id.replace(/^ja_/, '');
@@ -250,6 +256,8 @@ function pump() {
 }
 
 function requestPrice(el) {
+  const edition = firstQuotes.get(el.dataset.card);
+  if (edition) return el.show(edition);
   const row = prices.get(el.dataset.card);
   if (row || priceList) el.show(priceList ? priceList.index.get(el.dataset.card)?.quote : row.quote);
   if (!row || Date.now() - row.time >= day) {
@@ -310,10 +318,9 @@ if (typeof customElements !== 'undefined') {
         const value = this.querySelector('.quote');
         const missing = failed ? 'Unavailable' : 'No price';
         const text = quote ? priceText(quote) : missing;
-        const source =
-          quote?.unit === 'USD'
-            ? 'TCGplayer market · USD'
-            : 'Cardmarket trend · EUR';
+        const source = quote?.source ?? (quote?.unit === 'USD'
+          ? 'TCGplayer market · USD'
+          : 'Cardmarket trend · EUR');
         const date = quote?.listDate
           ? 'Price list ' + quote.listDate
           : quote?.updated?.match?.(/^\d{4}-\d{2}-\d{2}/)?.[0];
@@ -340,8 +347,8 @@ if (typeof customElements !== 'undefined') {
                   )
                   .join('') +
                 '<small>' +
-                note +
-                '</small><small>Via TCGdex. Prices vary by printing and condition.</small>'
+                escapeText(note) +
+                '</small><small>' + (quote.source ? '' : 'Via TCGdex. ') + 'Prices vary by printing and condition.</small>'
               : failed
                 ? '<span>Price unavailable. Check your connection.</span>'
                 : '<span>No market price listed.</span>');

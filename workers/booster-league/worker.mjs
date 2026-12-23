@@ -5,10 +5,12 @@ import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
+import { firstSet } from '../../public/Games/BoosterMath/base-first.mjs';
 
 const ids = new Map();
-for (const [catalog,prefix] of [[en,''],[ja,'ja_']])
-  for (const set of catalog.sets) {
+const english = [...en.sets, firstSet(en.sets.find(set => set.id === 'base1'))];
+for (const [catalog,prefix] of [[english,''],[ja.sets,'ja_']])
+  for (const set of catalog) {
     const id = prefix + set.id;
     const group = {id, cards:set.cards.map(([num]) => id + '-' + num)};
     for (const card of group.cards) ids.set(card, group);

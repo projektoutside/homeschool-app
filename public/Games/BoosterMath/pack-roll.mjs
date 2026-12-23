@@ -8,6 +8,7 @@ function modern(double, illustration, ultra, special, gold, ace, attack) {
 }
 const standard = modern(6, 13, 15, 86, 150, 20, 45);
 const profiles = {
+  base1st: [{}, { holo: 3 }],
   sv02: modern(7, 13, 15, 32, 57),
   sv03: modern(7, 13, 15, 32, 52),
   'sv03.5': modern(8, 12, 16, 32, 51),

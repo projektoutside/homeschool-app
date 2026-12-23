@@ -23,6 +23,7 @@ import {
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
 import { rules, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
+import { firstId } from './base-first.mjs';
 import { validCharms, offer, canBuy } from './luck.mjs';
 import { starterProps } from './desk-art.mjs';
 
@@ -250,7 +251,9 @@ export function addReward(s, pack, product, quantity = 1) {
 }
 export function awardGymPrize(s, random = randomBelow) {
   const { product } = prizeAt(gymPrizes, random(100));
-  const pack = boosterSets[random(boosterSets.length)];
+  // The sealed 1999 booster box is exclusive to set completion.
+  const pool = product.id === 'display' ? boosterSets.filter(id => id !== firstId) : boosterSets;
+  const pack = pool[random(pool.length)];
   addReward(s, pack, product);
   return { product: product.id, pack };
 }

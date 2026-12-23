@@ -403,6 +403,44 @@
   max-width: 92%;
   color: #b9c9ef;
 }
+.card-face[data-art=edition] {
+  background: linear-gradient(120deg,#9d5914,#ffe485 25%,#fff8cf 39%,#b36910 56%,#ffdc74 80%,#843d05);
+}
+.sleeve.first-print {
+  border: 1.1cqw solid #573319;
+  background:
+    radial-gradient(ellipse at 50% 36%,transparent 12%,#070e27e6 64%,#070d21 92%),
+    repeating-conic-gradient(from 8deg at 50% 36%,#ffffff1f 0deg 8deg,transparent 8deg 16deg),
+    linear-gradient(#081833,var(--type-color) 37%,#050d26 82%);
+  box-shadow: inset 0 0 0 .7cqw #f3c66c;
+}
+.first-print b { color:#fff2c3; font-size:6cqw; margin-top:6cqw; }
+.edition-seal {
+  position:relative;
+  width:43cqw;
+  aspect-ratio:1;
+  margin:5cqw 0 1cqw;
+  border:1.4cqw double #ffdf82;
+  border-radius:50%;
+  color:#ffe29c;
+  font:900 26cqw/1.14 var(--display);
+  background:radial-gradient(circle at 45% 25%,#384772,#0e1532 70%);
+  box-shadow:0 0 0 1cqw #532b00,0 0 0 2cqw #ffc562,0 2cqw 7cqw #0009;
+}
+.edition-seal sup { font-size:11cqw; }
+.edition-seal span {
+  position:absolute;
+  inset:auto -4cqw 3cqw;
+  background:linear-gradient(110deg,#c98625,#fff1b1,#da9d41);
+  color:#291606;
+  text-shadow:none;
+  font:900 7cqw/1.3 var(--body);
+  letter-spacing:.08em;
+  border-radius:1cqw;
+}
+.first-print .offline-name { font-size:10cqw; margin:5cqw 2cqw 0; }
+.first-print small { color:#d4e7ff; font-size:6.5cqw; }
+.first-print strong { color:#ffdf93; margin-top:4cqw; font:900 7cqw/1 var(--body); }
 .card-face.has-photo .card-foil {
   opacity: 0.3;
 }

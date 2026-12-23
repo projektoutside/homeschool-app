@@ -127,7 +127,7 @@ export const boosterTiers = [
   { name: 'Rare', color: '#62bcff', sets: ['sv07', 'sv09', 'sv06'], odds: { red: 20, blue: 50 } },
   { name: 'Elite', color: '#c28aff', sets: ['sv08', 'swsh11', 'me02'], odds: { red: 7, blue: 30, yellow: 50 } },
   { name: 'Legendary', color: '#ffad51', sets: ['sv10', 'me02.5', 'sv03.5', 'me06'], odds: { red: 3, blue: 15, yellow: 35 } },
-  { name: 'Mythical', color: '#ff667b', sets: ['swsh7', 'sv08.5', '30th'], odds: { blue: 5, yellow: 15, purple: 100 } },
+  { name: 'Mythical', color: '#ff667b', sets: ['swsh7', 'sv08.5', '30th', 'base1st'], odds: { blue: 5, yellow: 15, purple: 100 } },
 ];
 export const boosterTier = (id) => boosterTiers.find(tier => tier.sets.includes(id));
 export const boosterSets = boosterTiers.flatMap(tier => tier.sets);

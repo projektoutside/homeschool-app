@@ -1,3 +1,5 @@
+import { firstSet } from './base-first.mjs';
+
 // The offline catalogs contain print identifiers and names only.
 async function load(language) {
   const url = new URL('tcg-' + language + '.json', import.meta.url);
@@ -7,6 +9,7 @@ async function load(language) {
           await (await import('node:fs/promises')).readFile(url, 'utf8'),
         )
       : await (await fetch(url)).json();
+  if (language === 'en') data.sets.push(firstSet(data.sets.find(set => set.id === 'base1')));
   return data.sets.map(({ id, name, cards }) => {
     const key = language === 'ja' ? 'ja_' + id : id;
     const entries = cards.map(([number, title]) => ({

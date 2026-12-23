@@ -1,9 +1,11 @@
 import { modes, levels, rules, challenges, productFor, ballStyles, prizeAt } from './catalog.mjs';
+import { firstId } from './base-first.mjs';
 import { extraCopies, protectedCard } from './trade-rules.mjs';
 export { extraCopies };
 import {
   cardById,
   setById,
+  sets,
   oldPacks,
   defaultSet,
   unlocked, unlockedCount,
@@ -80,6 +82,7 @@ export function fresh() {
       autoSellTiers: [],
       autoSellCents: 0,
       completedSets: [],
+      openedSetBoxes: [],
       dexHistory: {},
       binderCards: [],
       trophyCard: null,
@@ -285,6 +288,20 @@ export function summon(s, color, random = Math.random, now = Date.now()) {
   const item = addReward(s, pack, productFor('booster'));
   s.journey.ballCooldowns[color] = now;
   return item;
+}
+// A completed set is the receipt. Only breaking its seal needs a separate save entry.
+export const boxPackCount = 36;
+export function sealedBoxes(s) {
+  const opened = new Set(s.settings.openedSetBoxes);
+  return s.settings.completedSets.filter(id => packOk(id) && !opened.has(id));
+}
+export function openSetBox(s, earnedFor) {
+  if (!sealedBoxes(s).includes(earnedFor) || !setById[firstId]) return false;
+  const stack = s.summons.find(p => p.pack === firstId && p.product === 'booster');
+  if (stack && stack.left > 1e9 - boxPackCount) return false;
+  (s.settings.openedSetBoxes ??= []).push(earnedFor);
+  addReward(s, firstId, productFor('booster'), boxPackCount);
+  return true;
 }
 export function openSummon(s, index, random = Math.random, photos = new Set(), prices, deal) {
   if (s.reveal || !Number.isSafeInteger(index) || index < 0) return;
@@ -709,6 +726,9 @@ export function valid(s) {
     !Object.entries(t.dexHistory).every(([id, seen]) => has(cardById, id) && seen === true) ||
     !Array.isArray(t.completedSets) || t.completedSets.some(id => !has(setById, id)) ||
     t.completedSets.length !== new Set(t.completedSets).size ||
+    (t.openedSetBoxes !== undefined && (!Array.isArray(t.openedSetBoxes) ||
+      t.openedSetBoxes.some(id => !packOk(id) || !t.completedSets.includes(id)) ||
+      new Set(t.openedSetBoxes).size !== t.openedSetBoxes.length)) ||
     (t.autoToss && (t.autoSellTiers.length > 0 || t.autoSellCents > 0)) ||
     t.autoSellTiers.length !== new Set(t.autoSellTiers).size ||
     !t.autoSellTiers.every(tier => has(saleTiers, tier)) ||
@@ -968,6 +988,13 @@ export function migrate(data) {
     }
     for (const {id} of data.reveal?.items ?? [])
       if (!data.owned[id]) data.settings.dexHistory[id] = true;
+  }
+  // Older collections can prove completion even if the game did not record the final pull.
+  if (data.settings.openedSetBoxes === undefined) {
+    data.settings.openedSetBoxes = [];
+    for (const set of sets)
+      if (set.cards.length && !data.settings.completedSets.includes(set.id) &&
+          set.cards.every(card => unlocked(data, card.id))) data.settings.completedSets.push(set.id);
   }
   // Consume each old gem once. Saving a zero prevents repeat credits after reload.
   if (data.gems > 0) {

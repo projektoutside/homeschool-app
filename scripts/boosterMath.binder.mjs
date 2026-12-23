@@ -377,7 +377,7 @@ for (const engine of [chromium, webkit]) {
     await closeRewards();
     await tap('shop');
     await tap('products');
-    assert.equal(await page.locator('.pack-option').count(), 16);
+    assert.equal(await page.locator('.pack-option').count(), boosterSets.length);
     assert.doesNotMatch(await page.locator('main').innerText(), /Collector Shelf|rewards unlocked/i);
     const before = await progress();
     // Even stale controls from the previous build must not grant anything.

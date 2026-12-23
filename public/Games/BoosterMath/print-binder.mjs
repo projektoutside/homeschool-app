@@ -248,7 +248,10 @@ class LocalPhoto extends HTMLElement {
   }
   show(url, revoke, bundled) {
     const img = new Image();
-    if (bundled?.kind === 'pack') frameBooster(img, bundled.file);
+    if (bundled?.kind === 'pack') {
+      // Generated thumbnails retain the original crop. Standalone photos have their own framing.
+      frameBooster(img, url.endsWith('.thumb.webp') ? bundled.file : url, bundled.variant);
+    }
     img.alt = this.dataset.label || '';
     const featured = this.closest('.summon-prize, .opening, .display-card');
     img.loading = featured ? 'eager' : 'lazy';

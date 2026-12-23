@@ -38,6 +38,9 @@ import {
   openPack,
   summon,
   openSummon,
+  sealedBoxes,
+  openSetBox,
+  boxPackCount,
   commonExtras,
   cardCents,
   collectionValue,
@@ -74,6 +77,8 @@ import {
   btn,
   inspectBooster,
   confirmPack,
+  boxPreview,
+  variantButton,
   packPrice,
   packCheckout,
   tossPreview,
@@ -764,7 +769,7 @@ async function act(action, button) {
       if (u.page !== 'home') break;
       button?.closest('dialog')?.close();
       if (!Object.keys(state.owned).length) {
-        const hasPacks = state.packs.length || state.summons.length;
+        const hasPacks = state.packs.length || state.summons.length || sealedBoxes(state).length;
         modal('<h2>Trophy case</h2><p>Open a pack to find your first card. Then pick one to show here!</p>',
           () => act(hasPacks ? 'my-binder/packs' : 'jobs'), hasPacks ? 'My packs' : 'Find a job');
         break;
@@ -993,6 +998,27 @@ async function act(action, button) {
       });
       break;
     }
+    case 'set-box': {
+      if(u.page!=='my-binder' || u.binderTab!=='packs') break;
+      const earnedFor=sealedBoxes(state).at(-1);
+      if(!earnedFor) break;
+      modal(boxPreview(earnedFor),async()=>{
+        const opened=await change(s=>openSetBox(s,earnedFor));
+        draw();
+        if(!opened) return notify('Check your boxes and try again.');
+        cue('badge');
+        notify(boxPackCount+' 1st Edition packs added to your Binder!');
+      },'Open box · '+boxPackCount+' packs','Keep sealed');
+      dialog.querySelector('[value=close]').focus({preventScroll:true});
+      break;
+    }
+    case 'box-view': {
+      if(!dialog.open || !button?.closest('.box-angles')) break;
+      const preview=dialog.querySelector('.box-preview');
+      preview.querySelector('.box-stage').replaceChildren(button.firstElementChild.cloneNode(true));
+      for(const b of preview.querySelectorAll('.box-angles button')) b.setAttribute('aria-pressed',String(b===button));
+      break;
+    }
     case 'open-earned':
     case 'open-summon': {
       if (state.reveal && state.reveal.phase !== 'results') {
@@ -1116,7 +1142,14 @@ async function act(action, button) {
     case 'variant': {
       if (!/^(pack|sleeve|product):/.test(arg)) break;
       const chosen = cycleBundledVariant(arg);
-      draw();
+      const preview = button?.closest('.pack-preview');
+      if (preview) {
+        // Keep the scroll position in the shop or Binder while changing the wrapper.
+        for (const photo of document.querySelectorAll('local-photo'))
+          if (photo.dataset.id === arg) photo.replaceWith(photo.cloneNode(false));
+        button.outerHTML = variantButton(arg, 'Pack design');
+        preview.querySelector('[data-act^="variant/"]')?.focus({preventScroll:true});
+      } else draw();
       notify('Design ' + (chosen + 1) + ' selected');
       break;
     }
@@ -1244,7 +1277,7 @@ async function act(action, button) {
          <p>Packs from Jobs, summons and the shop have ten cards. Five-card packs have half the chance for each special pull.</p>
          <p>Odds vary by set and are estimates. Desk Luck helps you summon better packs.</p>
          <p>Photos only uses your photos when available. Small photo sets can repeat cards and change the odds.</p>
-         <p>Complete a set for ${rules.completionPoints} points.</p>`,
+         <p>Complete a set for ${rules.completionPoints} points and a sealed 1999 1st Edition Booster Box.</p>`,
       );
       break;
     case 'answer': {
@@ -1364,6 +1397,7 @@ async function act(action, button) {
     case 'results-home':
     case 'results-album': {
       if (state.reveal?.phase !== 'results') break;
+      const earnedBox=state.reveal.completed && sealedBoxes(state).includes(state.reveal.pack);
       const picks = await change(s => {
         const { pack, items } = s.reveal;
         if (key === 'results-album' && pack !== 'archive') s.selected = pack;
@@ -1371,7 +1405,10 @@ async function act(action, button) {
         return items.filter(i => !i.tossed).map(i => i.id);
       });
       if (key === 'results-home') route('home');
-      else if (key === 'results-packs') openBinder('packs');
+      else if (key === 'results-packs') {
+        openBinder('packs');
+        if(earnedBox) await act('set-box');
+      }
       else openBinder(picks.some(id => !state.settings.binderCards.includes(id)) ? 'all' : 'saved', 0, picks);
       break;
     }

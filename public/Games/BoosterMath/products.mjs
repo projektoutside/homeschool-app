@@ -42,13 +42,24 @@ const wrappers = {
   'swsh7.jpg': [26.3, 6.3, 73.7, 93.8],
   'sv08.5.png': [22.7, 0, 77.2, 100],
   '30th.jpg': [23.9, 0.8, 76, 96.8],
+  'base1st.jpg': [0, 0, 100, 100],
 };
-export function boosterFrame(file) {
-  return wrappers[file.split('/').at(-1)];
+// Match Charizard, Blastoise and Venusaur in both photos, despite their different order.
+const sheets = {
+  'base1st-wrappers.png': { width:1600, height:911, frames:[[36,36,524,876],[554,35,1038,875],[1068,35,1564,876]] },
+  'base1-wrappers.png': { width:1600, height:1508, frames:[[573,441,1006,1197],[1042,430,1481,1189],[102,437,536,1198]] },
+};
+export function boosterFrame(file, variant = 1) {
+  const name=file.split('/').at(-1);
+  const sheet=sheets[name];
+  if(!sheet) return wrappers[name];
+  const [l,t,r,b]=sheet.frames[variant-1] ?? sheet.frames[0];
+  return [100*l/sheet.width,100*t/sheet.height,100*r/sheet.width,100*b/sheet.height];
 }
-export function frameBooster(img, file) {
-  const bounds = boosterFrame(file);
+export function frameBooster(img, file, variant) {
+  const bounds = boosterFrame(file,variant);
   if (!bounds) return;
+  if (variant) img.dataset.design = variant;
   const [left, top, right, bottom] = bounds;
   const height = bottom - top;
   const inset = (right - left) * 0.022;

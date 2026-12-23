@@ -447,7 +447,7 @@ test('each ball spends once for a single photographed booster from its own tier'
     ['blue', .499999, ['sv07', 'sv09', 'sv06']],
     ['yellow', .499999, ['sv08', 'swsh11', 'me02']],
     ['yellow', .50, ['sv10', 'me02.5', 'sv03.5', 'me06']],
-    ['purple', 0, ['swsh7', 'sv08.5', '30th']],
+    ['purple', 0, ['swsh7', 'sv08.5', '30th', 'base1st']],
   ];
   for (const [color, roll, ids] of pools) {
     for (const [i, id] of ids.entries()) {

@@ -1,5 +1,6 @@
 import { productKey, packageLayers } from './products.mjs';
 import { productFor, rules } from './catalog.mjs';
+import { firstId } from './base-first.mjs';
 import {
   cardById,
   setById,
@@ -9,6 +10,7 @@ import {
 } from './library.mjs';
 import {
   cardImageUrls,
+  cardMeta,
   rarityInfo,
   setMeta,
   setImageCoverage,
@@ -57,6 +59,23 @@ function theme(set, offset = 0) {
   const [foil, hot, ink] = schemes[(hash + offset) % schemes.length];
   return '--foil:' + foil + ';--hot:' + hot + ';--ink:' + ink;
 }
+// Edition-specific display until the player supplies a scan for this exact print.
+const typeColors = {
+  Fire: '#ff642e', Water: '#2396ff', Lightning: '#ffbe24', Grass: '#38be78',
+  Psychic: '#be70fd', Fighting: '#dd6944', Trainer: '#5e83ed', Colorless: '#90a4c3',
+};
+function firstSleeve(card) {
+  const info = cardMeta(card);
+  const type = info?.types?.[0] ?? (info?.category === 'Energy'
+    ? card.name.split(' ').at(-2) : info?.category);
+  return `<div class="sleeve first-print" style="--type-color:${typeColors[type] ?? '#5483db'}">
+    <b>BASE SET · 1999</b>
+    <div class="edition-seal">1<sup>st</sup><span>EDITION</span></div>
+    <span class="offline-name">${escapeText(card.name)}</span>
+    <small>${escapeText(type ?? 'EN')}${info?.hp ? ' · ' + Number(info.hp) + ' HP' : ''}</small>
+    <strong>${escapeText(card.num)} / 102</strong>
+  </div>`;
+}
 export function cardFace(c, big = false, back = false, {catalogOnly = false, holo = false, trackTrade = !catalogOnly} = {}) {
   const set = setById[c.series];
   const photo = !catalogOnly && photoIds.has(c.id);
@@ -64,9 +83,9 @@ export function cardFace(c, big = false, back = false, {catalogOnly = false, hol
   const rarity = rarityInfo(c);
   const lang =
     set.lang === 'ja' ? 'JP' : set.lang ? set.lang.toUpperCase() : 'LEGACY';
-  const art = photo ? 'photo' : remote ? 'tcgdex' : 'missing';
+  const art = photo ? 'photo' : remote ? 'tcgdex' : c.series === firstId ? 'edition' : 'missing';
   return `<div class="card-face ${big ? 'big ' : ''}${photo ? 'has-photo ' : ''}${remote ? 'has-tcgdex ' : ''}${art === 'missing' ? 'missing-art' : ''}" style="${theme(set)}" data-art="${art}"${back ? ' data-back' : holo ? ' data-foil="holo"' : ''}${rarity ? ' data-rarity="' + escapeText(rarity.label) + '"' : ''}>
-    <div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${lang}</b><span class="offline-name">${escapeText(c.name)}</span><strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>
+    ${c.series === firstId ? firstSleeve(c) : `<div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${lang}</b><span class="offline-name">${escapeText(c.name)}</span><strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>`}
     ${photo ? '<local-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></local-photo>' : remote ? '<catalog-photo data-id="' + escapeText(c.id) + '" data-size="' + (big ? 'full' : 'thumb') + '" data-label="' + escapeText(set.name + ' #' + c.num) + '"></catalog-photo>' : ''}
     <div class="card-foil"></div>${rarity ? `<span class="rarity-chip rarity-${rarity.tier}" title="Rarity: ${escapeText(rarity.label)}" aria-label="Rarity: ${escapeText(rarity.label)}"><i aria-hidden="true">${rarity.short}</i><b>${escapeText(rarity.label)}</b></span>` : ''}
     ${trackTrade && globalThis.customElements?.get('trade-signal') ? '<trade-signal data-print="'+escapeText(c.id)+'"></trade-signal>' : ''}</div>`;

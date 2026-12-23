@@ -16,6 +16,7 @@ const packCash = {
   sv08: 873, swsh11: 1947, me02: 1103,
   sv10: 817, 'me02.5': 1039, 'sv03.5': 2979, me06: 640,
   swsh7: 4489, 'sv08.5': 1287, '30th': 812,
+  base1st: 425000, // Unweighed English single, TCGCharts, Dec 17, 2026.
 };
 export function offer(id) {
   if (id === 'lightning') return {id, kind:'power', name:'Unlock Pikachu', cost:1000};

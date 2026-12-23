@@ -23,6 +23,36 @@ function checkPull(s, id, size) {
   }
 }
 
+test('1999 1st Edition has one stamped print per number and never mixes regular Base Set copies', () => {
+  const set = setById.base1st;
+  assert.deepEqual(set.cards.map(c => c.num), Array.from({length:102}, (_, i) => String(i + 1)));
+  for (const card of set.cards) {
+    const regular = cardMeta('base1-' + card.num);
+    const edition = cardMeta(card);
+    const finish = Number(card.num) <= 16 ? 'holo' : 'normal';
+    const stamp = finish + '|shadowless|stamp:1st-edition';
+    assert.equal(edition.name, regular.name);
+    assert.ok(regular.prints.includes(stamp));
+    assert.deepEqual(edition.prints, [stamp]);
+    assert.deepEqual(edition.variants, ['firstEdition', finish]);
+  }
+  const ordinary = set.cards.slice(0, 10).map(c => 'base1-' + c.num);
+  const mixed = dealPack(set.id, 10, null, () => .5);
+  mixed[0] = 'base1-4';
+  for (const deal of [ordinary, mixed, undefined]) {
+    const s = fresh();
+    const original = {count: 1, date: '2026-12-20'};
+    s.owned['base1-4'] = {...original};
+    s.settings.photosOnly = true;
+    s.summons = [{product: 'booster', pack: set.id, left: 1}];
+    openSummon(s, 0, () => .99, new Set(['base1-4']), undefined, deal);
+    checkPull(s, set.id, 10);
+    assert.deepEqual(s.owned['base1-4'], original);
+    assert.ok(valid(s));
+    assert.deepEqual(migrate(structuredClone(s)).owned, s.owned);
+  }
+});
+
 test('every featured pack has a catalog holo without adding premium pulls or replacing rares', () => {
   for (const pack of boosterSets) {
     const profile = packPools(setById[pack]);
@@ -121,7 +151,8 @@ test('every featured print is reachable and has its own matching set, number and
       assert.equal(meta.name, card.name);
       assert.equal(meta.localId, card.num);
       const image = 'https://assets.tcgdex.net/en/' + info.serie.id + '/' + id + '/' + card.num;
-      assert.deepEqual(cardImageUrls(card), { image, low: image + '/low.webp', high: image + '/high.webp' });
+      if (id === 'base1st') assert.equal(cardImageUrls(card), null, 'never substitute the regular scan');
+      else assert.deepEqual(cardImageUrls(card), { image, low: image + '/low.webp', high: image + '/high.webp' });
       assert.ok(reachable.has(card.id), card.id);
     }
   }
@@ -260,7 +291,7 @@ test('hidden Ultra protection only swaps an ordinary slot for a modest same-set 
       let calls = 0;
       const normal = drawPrints(profile, 10, () => { calls++; return .99; }, new Set());
       const ids = drawWithLuck(settings, profile, 10, () => calls-- > 0 ? .99 : n / 100, new Set());
-      if (pack === '30th') {
+      if (pack === '30th' || pack === 'base1st') {
         assert.deepEqual(ids, normal);
         assert.equal(settings.pullLuck.left, 0);
       } else {

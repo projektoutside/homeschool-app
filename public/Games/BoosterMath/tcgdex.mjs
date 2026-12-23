@@ -1,3 +1,5 @@
+import { firstId, firstName, firstNumbers, firstPrint } from './base-first.mjs';
+
 // Official TCGdex catalog metadata and image URLs.
 // Snapshots are produced incrementally by scripts/boosterMath.sync.mjs; the
 // runtime falls back to neutral sleeve placeholders when metadata or images
@@ -35,6 +37,25 @@ export const tcgdex = {
   en: await loadMeta('en'),
   ja: await loadMeta('ja'),
 };
+
+function addFirstEdition(meta) {
+  const base = meta.sets.base1;
+  if (!base) return;
+  const prints = firstNumbers.map(num => firstPrint(meta.cards['base1-' + num]));
+  if (prints.some((print, i) => print?.localId !== firstNumbers[i])) return;
+  const total = prints.length;
+  const holo = prints.filter(c => c.variants.includes('holo')).length;
+  meta.sets[firstId] = {
+    id: firstId, name: firstName, releaseDate: base.releaseDate, serie: base.serie,
+    total, official: total, cardCount: {firstEd: total, normal: total - holo, holo, reverse: 0, total, official: total},
+  };
+  for (const print of prints) meta.cards[firstId + '-' + print.localId] = print;
+  meta.setCount++;
+  meta.cardCount += total;
+  meta.detailsCount += total;
+  meta.imageMissing += total;
+}
+addFirstEdition(tcgdex.en);
 
 const languageOf = (id) => (String(id).startsWith('ja_') ? 'ja' : 'en');
 export function cardIdOf(cardOrId) {

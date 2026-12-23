@@ -123,12 +123,13 @@ async function catalogJourney() {
         ...document.querySelectorAll('.showcase .card-face catalog-photo img'),
       ];
       return (
-        images.length === 3 && images.every((img) => img.naturalWidth === 300)
+        images.length === 2 && images.every((img) => img.naturalWidth === 300)
       );
     });
-    assert.equal(await p.locator('.showcase .card-face[data-art="tcgdex"]').count(), 3);
+    await p.locator('.showcase .pack img[src$="/base1-wrappers.png"]').waitFor();
+    assert.equal(await p.locator('.showcase .card-face[data-art="tcgdex"]').count(), 2);
     assert.equal(await p.locator('.showcase .card-face.missing-art').count(), 0);
-    assert.equal(await p.locator('.showcase .rarity-chip').count(), 3);
+    assert.equal(await p.locator('.showcase .rarity-chip').count(), 2);
     assert.match(
       await p.locator('.showcase .card-face').first().getAttribute('data-rarity'),
       /Rare/,
@@ -144,8 +145,10 @@ async function catalogJourney() {
     await roundSetup(p);
     await pageIs(p, 'round-setup');
     assert.equal(await p.locator('.carousel > .pack').count(), 1);
-    assert.equal(await p.locator('.pack.has-photo').count(), 0);
-    assert.equal(await p.locator('[data-act^="variant/"]').count(), 0);
+    await p.locator('.pack.has-photo img[src$="/base1-wrappers.png"]').waitFor();
+    assert.equal(await p.locator('[data-act="variant/pack:base1"]').innerText(), 'Pack design 1 / 3');
+    await click(p, 'variant/pack:base1');
+    await p.locator('.pack.has-photo img[data-design="2"]').waitFor();
     assert.match(await p.locator('.set-pct').first().innerText(), /^\d+%$/);
     assert.match(await p.locator('.set-meta').first().innerText(), /1999-01-09/);
     assert.match(await p.locator('.set-meta').first().innerText(), /Base/);
@@ -162,7 +165,14 @@ async function catalogJourney() {
     await click(p, 'shop');
     await click(p, 'products');
     await pageIs(p, 'products');
-    assert.equal(await p.locator('.pack-option').count(), 16);
+    assert.equal(await p.locator('.pack-option').count(), 17);
+    await click(p, 'preview-booster/base1st');
+    await p.locator('#dialog img[src$="/base1st-wrappers.png"]').waitFor();
+    await click(p, 'variant/pack:base1st');
+    await p.locator('#dialog img[data-design="2"]').waitFor();
+    await click(p, 'shop-offer/base1st');
+    await p.locator('#dialog .pack-preview img[data-design="2"]').waitFor();
+    await p.locator('#dialog [value=close]').click();
     await click(p, 'preview-booster/sv03');
     await p.locator('#dialog .package-viewer .product-art').waitFor();
     assert.ok(await p.locator('#dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
@@ -178,7 +188,7 @@ async function catalogJourney() {
     await p.locator('.album-options summary').click();
     assert.match(
       await p.locator('[data-tcgdex-status]').first().innerText(),
-      /34,800 cards synced/,
+      /34,902 cards synced/,
     );
     assert.match(
       await p.locator('[data-tcgdex-status]').first().innerText(),
@@ -788,7 +798,8 @@ async function serviceWorkerJourney() {
     await p.locator('[data-desk="showcase"]').click();
     await p.waitForFunction(() => {
       const images = [...document.querySelectorAll('.showcase catalog-photo img')];
-      return images.length === 3 && images.every((img) => img.naturalWidth > 0);
+      return images.length === 2 && images.every((img) => img.naturalWidth > 0)
+        && document.querySelector('.showcase .pack local-photo img')?.naturalWidth > 0;
     });
     await sleep(400);
     const state = await p.evaluate(
@@ -821,7 +832,7 @@ async function serviceWorkerJourney() {
     await click(p, 'shop');
     await click(p, 'products');
     await pageIs(p, 'products');
-    assert.equal(await p.locator('.pack-option').count(), 16);
+    assert.equal(await p.locator('.pack-option').count(), 17);
     assert.equal(await p.locator('[data-act=show-shelf], .product-tile').count(), 0);
     await click(p, 'preview-booster/sv03');
     await p.locator('.package-viewer .product-art').waitFor();
@@ -832,11 +843,12 @@ async function serviceWorkerJourney() {
     await p.locator('[data-desk="showcase"]').click();
     await p.waitForFunction(() => {
       const images = [...document.querySelectorAll('.showcase catalog-photo img')];
-      return images.length === 3 && images.every((img) => img.naturalWidth > 0);
+      return images.length === 2 && images.every((img) => img.naturalWidth > 0)
+        && document.querySelector('.showcase .pack local-photo img')?.naturalWidth > 0;
     });
     assert.equal(
       await p.locator('.showcase .card-face[data-art="tcgdex"]').count(),
-      3,
+      2,
     );
     await ctx.setOffline(false);
     assert.deepEqual(errors, []);

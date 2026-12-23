@@ -1093,7 +1093,7 @@ export function renderReport(result, applyStats = null) {
     '',
     '## Set coverage',
     '',
-    'All 326 sets. Matched counts are genuine supplied card images only; every remaining card shows a neutral missing-image sleeve.',
+    `All ${cardCoverage.sets.length} sets. Matched counts include supplied card images only. Cards without photos use catalog art or a labeled sleeve.`,
     '',
     '| Language | Set | Code | Matched | Total | Missing | Percent |',
     '| --- | --- | --- | ---: | ---: | ---: | ---: |',

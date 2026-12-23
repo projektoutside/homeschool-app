@@ -251,7 +251,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await visible('buy/pack').count(), 0);
     await tap('products');
     await page('products');
-    assert.equal(await p.locator('.pack-price').count(), 16);
+    assert.equal(await p.locator('.pack-price').count(), 17);
     const earned = await p.evaluate(async () => (await (await import('./store.mjs')).transaction()).state.journey.points);
     assert.ok(earned > 305);
     // Add test funds to the same player without skipping the earned reward checks.

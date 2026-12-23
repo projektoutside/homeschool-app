@@ -188,7 +188,7 @@ for (const engine of [chromium,webkit]) {
       const overflow=await p.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth);
       assert.ok(overflow<=1,'pack list overflow '+overflow+'px at '+width);
     }
-    assert.equal(await p.locator('.pack-price').count(),16);
+    assert.equal(await p.locator('.pack-price').count(),boosterSets.length);
     for (const id of boosterSets) {
       const label = p.locator('[data-act="preview-booster/' + id + '"]');
       assert.doesNotMatch(await label.getAttribute('aria-label'),/points/i);

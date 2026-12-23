@@ -177,7 +177,7 @@ for (const engine of [chromium, webkit]) {
     await desk('shop-back');
     await category('Card Packs');
     await p.locator('#shell[data-page=products]').waitFor();
-    assert.equal(await p.locator('.pack-option').count(), 16);
+    assert.equal(await p.locator('.pack-option').count(), 17);
     await p.locator('[data-act=pack-odds]').tap();
     assert.deepEqual(await p.locator('.pack-odds tbody tr td:last-child').allTextContents(),
       ['—', '—', '—', '—', '100%']);

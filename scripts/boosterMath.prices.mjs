@@ -1,9 +1,10 @@
 // Build one offline price list. Never request thousands of quotes on a player's device.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fetchJsonWithRetry } from './boosterMath.sync.mjs';
-import { cards } from '../public/Games/BoosterMath/library.mjs';
+import { cards as catalog } from '../public/Games/BoosterMath/library.mjs';
 import { marketQuote, priceRequest } from '../public/Games/BoosterMath/card-market.mjs';
 
+const cards = catalog.filter(c => priceRequest(c.id));
 const cache = new URL('../output/tcgdex-cache/', import.meta.url);
 const target = new URL('../public/Games/BoosterMath/market-prices.json', import.meta.url);
 const date = new Date().toISOString().slice(0, 10);

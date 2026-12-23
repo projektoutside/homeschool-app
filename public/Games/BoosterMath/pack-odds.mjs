@@ -1,8 +1,10 @@
 import { cardMeta, rarityInfo } from './tcgdex.mjs';
+import { firstId } from './base-first.mjs';
 import { drawPrints, slotsFor } from './pack-roll.mjs';
 export { drawPrints };
 
 function group(card) {
+  if (card.series === firstId && cardMeta(card)?.variants?.includes('holo')) return 'holo';
   const info = rarityInfo(card);
   if (!info) return 'common';
   const label = info.label.toLowerCase();

@@ -68,8 +68,10 @@ test('price order compares ranges numerically, converts euros and puts missing p
   assert.throws(() => buildPriceIndex({ date, usdPerEuro: 0, quotes: { a: null } }));
 });
 test('every card can request its own language and print, including encoded IDs', () => {
-  const urls = new Set(cards.map((c) => priceRequest(c.id).url));
-  assert.equal(urls.size, cards.length);
+  const synced = cards.filter(c => c.series !== 'base1st');
+  const urls = new Set(synced.map((c) => priceRequest(c.id).url));
+  assert.equal(urls.size, synced.length);
+  assert.equal(priceRequest('base1st-4'), null);
   assert.ok(urls.has('https://api.tcgdex.net/v2/en/cards/base1-4'));
   assert.ok(urls.has('https://api.tcgdex.net/v2/ja/cards/SV1S-001'));
   assert.ok(urls.has('https://api.tcgdex.net/v2/en/cards/exu-%253F'));
@@ -77,9 +79,14 @@ test('every card can request its own language and print, including encoded IDs',
 test('offline price list covers the entire catalog before pagination', async () => {
   const url = new URL('../public/Games/BoosterMath/market-prices.json', import.meta.url);
   const data = JSON.parse(await readFile(url, 'utf8'));
-  assert.equal(Object.keys(data.quotes).length, cards.length);
-  assert.ok(cards.every(c => Object.hasOwn(data.quotes, c.id)));
+  const synced = cards.filter(c => c.series !== 'base1st');
+  assert.equal(Object.keys(data.quotes).length, synced.length);
+  assert.ok(synced.every(c => Object.hasOwn(data.quotes, c.id)));
   const index = buildPriceIndex(data);
+  assert.ok(setById.base1st.cards.every(c => index.get(c.id)?.low > 0));
+  assert.equal(index.get('base1st-4').low, 7125.25);
+  assert.ok(setById.base1st.cards.every(c => index.get(c.id).quote.entries.length === 1 &&
+    index.get(c.id).quote.entries[0][0].startsWith('1st Edition')));
   for (const japanese of [true, false]) {
     const group = cards.filter(c => c.id.startsWith('ja_') === japanese);
     const priced = group.filter(c => index.has(c.id)).length;
@@ -97,11 +104,11 @@ test('offline price list covers the entire catalog before pagination', async () 
   }
 });
 test('runtime metadata covers every catalog record with synced facts', () => {
-  assert.equal(cards.length, 34800);
-  assert.equal(sets.length, 326);
+  assert.equal(cards.length, 34902);
+  assert.equal(sets.length, 327);
   assert.ok(setById.archive);
   const catalogSets = sets.filter((set) => set.id !== 'archive');
-  assert.equal(catalogSets.length, 326);
+  assert.equal(catalogSets.length, 327);
   const ids = new Set();
   let detailed = 0;
   let withImages = 0;
@@ -123,13 +130,13 @@ test('runtime metadata covers every catalog record with synced facts', () => {
       assert.equal(cardImageUrls(card), null);
     }
   }
-  assert.equal(detailed, 34800);
+  assert.equal(detailed, 34902);
   assert.equal(withImages, 23820);
   const status = catalogStatus();
-  assert.equal(status.cardCount, 34800);
-  assert.equal(status.detailsCount, 34800);
+  assert.equal(status.cardCount, 34902);
+  assert.equal(status.detailsCount, 34902);
   assert.equal(status.imageCount, 23820);
-  assert.equal(status.imageMissing, 10980);
+  assert.equal(status.imageMissing, 11082);
   assert.ok(status.syncedAt);
   for (const set of catalogSets) {
     const meta = setMeta(set);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { fresh, valid, cardCents } from '../public/Games/BoosterMath/progress.mjs';
+import { fresh, valid, cardCents, openSetBox, sealedBoxes } from '../public/Games/BoosterMath/progress.mjs';
+import { setById } from '../public/Games/BoosterMath/library.mjs';
 import { buildPriceIndex, cashText } from '../public/Games/BoosterMath/card-market.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -163,6 +164,42 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await api('/me',maker,{version:5,player,progress})).error,'conflict');
   assert.equal((await api('/player/'+saved.id)).value,235);
   console.log('PASS Saved Binder, last copy, changed stacks, duplicate accepts, stale writes and automatic four-for-four delivery');
+  // Swap the same collector number across editions, completing a different set on each side.
+  const stamped = 'base1st-4';
+  async function oneShort(key, spare, missing, set) {
+    const {version, player} = await read(key);
+    const progress = fresh();
+    progress.owned[spare] = stack(2);
+    progress.settings.binderCards = player.slots = [spare];
+    for (const card of setById[set].cards)
+      if (card.id !== missing) progress.settings.dexHistory[card.id] = true;
+    assert.ok(valid(progress));
+    const update = await api('/me',key,{version, player, progress});
+    assert.equal(update.code,200);
+    return update.version;
+  }
+  const left = await oneShort(maker,give,stamped,'base1st');
+  const right = await oneShort(b,stamped,give,'base1');
+  const swap = {give:[give],want:[stamped]};
+  assert.equal((await post(left,swap)).code,200);
+  assert.deepEqual(await requested(b),[stamped]);
+  const receipt = (await list(maker)).mine.id;
+  assert.equal((await trade(b,'accept',right,receipt,swap)).code,200);
+  assert.equal((await trade(b,'accept',right,receipt,swap)).error,'closed');
+  for (const [key,set] of [[maker,'base1st'],[b,'base1']]) {
+    const {progress,version,player} = await read(key);
+    assert.equal(progress.owned[give].count,1);
+    assert.equal(progress.owned[stamped].count,1);
+    assert.deepEqual(sealedBoxes(progress),[set]);
+    assert.ok(openSetBox(progress,set));
+    assert.equal((await api('/me',key,{progress,version,player})).code,200);
+    const restored = (await read(key)).progress;
+    assert.ok(valid(restored));
+    assert.equal(openSetBox(restored,set),false);
+    assert.deepEqual(restored.summons,[{pack:'base1st',product:'booster',left:36}]);
+  }
+  console.log('PASS separate Base Set prints, two completed sets, one box each after retry and reload');
+
   const inbox=key=>api('/nudges',key);
   const nudge=(key,id,action='send',extra={})=>api('/nudges',key,{action,id,...extra});
   const sender=(await read(b)).id, guestId=(await read(guest)).id;
@@ -345,6 +382,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     await one.locator('.trade-review').waitFor();
     assert.equal(await one.locator('.trade-difference').innerText(),'You give '+difference+' more in card value');
     assert.equal(await one.locator('.trade-side>strong').first().innerText(),cashText(offeredValue));
+    assert.match(await one.locator('.trade-review').innerText(),/on hold until .* replies.*no time limit.*can’t cancel/);
     if(checkLayout) await layout(a,one,'Review');
     assert.deepEqual(await counts(one),[2,2,2,2,1]);
     if(checkLayout) await confirmAndCheck(one,'Request sent! Your offer is on hold.');

@@ -68,6 +68,10 @@ else try {
   assert.equal(deal.code,200);
   assert.equal(new Set(deal.cards).size,10);
   assert.ok(deal.cards.every(id=>id.startsWith('sv03-')));
+  const stamped = await api('/draw', a, {pack:'base1st', size:10});
+  assert.equal(stamped.code, 200);
+  assert.equal(new Set(stamped.cards).size, 10);
+  assert.ok(stamped.cards.every(id => /^base1st-([1-9]\d?|10[0-2])$/.test(id)));
   assert.equal((await api('/me',a)).version,1);
   assert.equal((await api('/player/'+saved.id,b,entry)).code,404);
   assert.equal((await api('/player/'+saved.id)).player,undefined);

@@ -5,6 +5,7 @@ import { saveKey } from './save-slot.mjs';
 // network is unavailable.
 import { sets, cards, setById, cardById } from './library.mjs';
 import { tcgdex } from './tcgdex.mjs';
+import { firstId } from './base-first.mjs';
 
 const storageKey = saveKey('catalog');
 const defaultBase = 'https://api.tcgdex.net/v2';
@@ -200,6 +201,7 @@ function matchesPrint(lang, apiId, detail) {
 // the card to the playable set after its details pass validation.
 const pendingPrints = new Set();
 function mergeCard(target, card) {
+  if (target?.id === firstId) return;
   if (!target || typeof card?.id !== 'string' || card.series !== target.id) return;
   const id = card.id;
   const split = id.lastIndexOf('-');
@@ -223,11 +225,12 @@ function mergeOverlay(overlay) {
     const meta = tcgdex[lang];
     if (!meta) continue;
     for (const [id, detail] of Object.entries(overlay.meta[lang].cards)) {
-      if (id.startsWith('ja_') !== (lang === 'ja')) continue;
+      if (id.startsWith('ja_') !== (lang === 'ja') || id.startsWith(firstId + '-')) continue;
       const apiId = lang === 'ja' ? id.slice(3) : id;
       if (!meta.cards[id] && matchesPrint(lang, apiId, detail)) meta.cards[id] = detail;
     }
-    Object.assign(meta.sets, overlay.meta[lang].sets || {});
+    for (const [code, details] of Object.entries(overlay.meta[lang].sets || {}))
+      if (code !== firstId) meta.sets[code] = details;
     recount(lang);
   }
   for (const item of overlay.addedSets || []) {

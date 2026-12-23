@@ -47,22 +47,22 @@ test('reports honest zero-coverage when no genuine images are supplied', async (
   const empty = await mkdtemp(path.join(tmpdir(), 'booster-empty-'));
   try {
     const result = await scanAssetLibrary({ sources: [empty] });
-    assert.equal(result.cardCoverage.total, 34800);
-    assert.equal(result.cardCoverage.byLanguage.en.total, 21439);
+    assert.equal(result.cardCoverage.total, 34902);
+    assert.equal(result.cardCoverage.byLanguage.en.total, 21541);
     assert.equal(result.cardCoverage.byLanguage.ja.total, 13361);
-    assert.equal(result.cardCoverage.byLanguage.en.sets, 202);
+    assert.equal(result.cardCoverage.byLanguage.en.sets, 203);
     assert.equal(result.cardCoverage.byLanguage.ja.sets, 124);
     assert.equal(result.cardCoverage.matched, 0);
-    assert.equal(result.cardCoverage.missing, 34800);
-    assert.equal(result.cardCoverage.sets.length, 326);
+    assert.equal(result.cardCoverage.missing, 34902);
+    assert.equal(result.cardCoverage.sets.length, 327);
     assert.equal(result.packaging.products.length, 11);
     assert.ok(result.packaging.products.every((p) => p.status === 'placeholder'));
     assert.equal(result.manifest.version, 2);
     assert.equal(result.manifest.assets.length, 0);
-    assert.equal(result.manifest.coverage.cards.missing, 34800);
+    assert.equal(result.manifest.coverage.cards.missing, 34902);
     const report = renderReport(result);
     assert.match(report, /Genuine card images installed \(distinct cards\) \| 0 \|/);
-    assert.match(report, /Missing card images \(neutral sleeves shown\) \| 34800 \|/);
+    assert.match(report, /Missing card images \(neutral sleeves shown\) \| 34902 \|/);
     assert.doesNotMatch(report, /Creature illustrations|art\/original/);
   } finally {
     await rm(empty, { recursive: true, force: true });
@@ -167,7 +167,7 @@ test('matches nested folders, printing variants, packaging designs and ZIP archi
     assert.equal(result.assets.find((a) => a.id === 'base1-1').name, 'Alakazam');
     assert.equal(result.assets.find((a) => a.id === 'base1-1').width, 480);
     assert.equal(result.cardCoverage.matched, 6);
-    assert.equal(result.cardCoverage.missing, 34794);
+    assert.equal(result.cardCoverage.missing, 34896);
     assert.equal(result.counts.englishCards, 4);
     assert.equal(result.counts.japaneseCards, 2);
     assert.equal(result.counts.matchedCardFiles, 8);
@@ -269,12 +269,12 @@ test('matches nested folders, printing variants, packaging designs and ZIP archi
       failed: 0,
     });
     assert.match(report, /Genuine card images installed \(distinct cards\) \| 6 \|/);
-    assert.match(report, /Missing card images \(neutral sleeves shown\) \| 34794 \|/);
+    assert.match(report, /Missing card images \(neutral sleeves shown\) \| 34896 \|/);
     assert.match(report, /Packaging photographs installed \| 11 \|/);
     assert.match(report, /Products with genuine packaging \| 2 \/ 11 \|/);
     assert.match(report, /Source files still needed/);
     assert.doesNotMatch(report, /Creature illustrations|art\/original/);
-    assert.equal((report.match(/^\| (EN|JA) \|/gm) || []).length, 326);
+    assert.equal((report.match(/^\| (EN|JA) \|/gm) || []).length, 327);
     const reportDir = await mkdtemp(path.join(tmpdir(), 'booster-report-'));
     try {
       const written = await writeAssetReports(result, reportDir);
@@ -297,7 +297,7 @@ test('matches nested folders, printing variants, packaging designs and ZIP archi
 
 test('catalog index covers every listing id used by the importer', () => {
   const byId = catalogIndex();
-  assert.equal(byId.size, 34800);
+  assert.equal(byId.size, 34902);
   assert.equal(byId.get('base1-4').name, 'Charizard');
   assert.equal(byId.get('ja_s12a-001').set.lang, 'ja');
 });

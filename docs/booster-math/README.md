@@ -102,7 +102,17 @@ For example, 10% Luck moves a tenth of each eligible pack group up one step. The
 
 ## Booster packs and Gym prizes
 
-**Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group. Tap any of the 16 wrapper photos to enlarge it. Selecting a set for practice leaves these odds unchanged.
+Completing any card set earns one factory-sealed **1999 1st Edition Booster Box**. A final pull or a completed trade counts. The game uses the existing set history, so past completions count too. Selling or trading cards and finding them again cannot earn another box for that set.
+
+Choose **View box** on the pack results screen or go to **Binder → Packs**. Tap the box to inspect four photos. **Keep sealed** saves it for later. **Open box** permanently adds 36 loose 1st Edition boosters, opened individually. The save tracks which set rewards have been opened in `settings.openedSetBoxes`. The 1999 box is exclusive to set completion. Gym prizes can still award other sets’ booster boxes.
+
+Use **Pack design** in the pack preview to cycle through Charizard, Blastoise and Venusaur. Regular Base Set and 1st Edition each use their own supplied wrapper photo and remember their design separately on this device.
+
+**Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group. Tap any wrapper photo to enlarge it. Selecting a set for practice leaves these odds unchanged.
+
+The 17th booster is the English 1999 1st Edition Base Set. The $4,250 cash price uses [TCGCharts](https://tcgcharts.com/pokemon/base/1st-edition-booster-pack) unweighed pack sales on December 1 and 17, 2026. It is a set estimate across wrapper designs. The Charizard shop thumbnail is the supplied PriceCharting photo. The physical wrapper says 11 cards. The game keeps its usual ten-card opening with a guaranteed holo.
+
+The separate `base1st` keys keep all 102 stamped prints apart from ordinary `base1` copies. Each number uses the first-edition shadowless print, with yellow cheeks for #58. Edition labels stand in for missing scans. The December 22, 2026 USD snapshot in `base-first-prices.mjs` uses [TCGplayer via TCGCSV](https://tcgcsv.com/tcgplayer/3/1663/prices) first-edition markets. Ungraded PriceCharting fills gaps for [#2](https://www.pricecharting.com/game/pokemon-base-set/blastoise-1st-edition-2), [#8](https://www.pricecharting.com/game/pokemon-base-set/machamp-shadowless-8) and [#10](https://www.pricecharting.com/game/pokemon-base-set/mewtwo-1st-edition-10) and replaces a $500 outlier for [#4](https://www.pricecharting.com/game/pokemon-base-set/charizard-1st-edition-4).
 
 | Ball | Common | Rare | Elite | Legendary | Mythical |
 | --- | ---: | ---: | ---: | ---: | ---: |

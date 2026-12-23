@@ -1,0 +1,26 @@
+// This printing needs its own inventory keys. Never relabel an older base1 copy.
+export const firstId = 'base1st';
+export const firstName = '1999 1st Edition Base Set';
+export const firstNumbers = Array.from({length: 102}, (_, i) => String(i + 1));
+
+export function firstSet(base) {
+  const names = new Map(base.cards);
+  return {
+    id: firstId,
+    name: firstName,
+    cards: firstNumbers.map(num => {
+      if (!names.get(num)) throw Error('Missing Base Set card ' + num);
+      return [num, names.get(num)];
+    }),
+  };
+}
+
+// Keep the normal shadowless print for #58, not an extra red-cheek entry.
+// The generic Base Set scan is not evidence of a stamped print.
+export function firstPrint(source) {
+  const print = source?.prints?.find(value =>
+    /^(normal|holo)\|shadowless\|stamp:1st-edition$/.test(value));
+  if (!print || !source.variants?.includes('firstEdition')) return null;
+  const {image, low, high, ...card} = source;
+  return {...card, variants: ['firstEdition', print.split('|')[0]], prints: [print]};
+}

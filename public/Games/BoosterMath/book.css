@@ -30,6 +30,60 @@
   padding: 5px 4px 12px;
 }
 .pack-stream .binder-empty { grid-column: 1 / -1; justify-self: center; }
+.pack-stream .set-box {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: clamp(76px, 21vw, 132px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(8px, 2vw, 20px);
+  padding: 6px 14px;
+  background: radial-gradient(ellipse at 12% 60%, #584364, #201c3b 52%, #141329);
+  border: 2px solid #e8b760;
+  border-radius: 12px;
+  color: #ffda89;
+  font-size: 26px;
+  text-align: left;
+}
+.box-caption { display: grid; gap: 5px; font: 800 14px/1.2 var(--body); }
+.box-caption b { color: white; font-size: clamp(16px, 3vw, 22px); }
+.box-caption small, .box-preview small { color: #ffdc8e; font-size: 13px; }
+.box-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden; }
+.box-photo img { display: block; width: 100%; pointer-events: none; }
+.box-photo .box-sealed { clip-path: polygon(.4% 22%, 62.9% .3%, 99.7% 33%, 96.4% 72.6%, 33% 99.5%, 3.2% 59.7%); }
+.box-photo .box-side { transform: scale(1.5); }
+.box-photo .box-lid { clip-path: inset(21.8% 19% 21.7%); transform: scale(1.52); }
+.box-photo .box-case { clip-path: inset(28% 25% 28% 26%); transform: scale(1.86); }
+#dialog:has(.box-preview) {
+  width: min(94vw, 480px);
+  max-width: 94vw;
+  max-height: 94dvh;
+  overflow: auto;
+  background: linear-gradient(#2c2142, #151630);
+  border-color: #edbe65;
+  border-radius: 14px;
+}
+.box-preview { display: grid; gap: 8px; text-align: center; }
+.box-preview h2, .box-preview p { margin: 0; }
+.box-preview strong { color: #ffdc8e; }
+.box-preview p { line-height: 1.35; font-size: 15px; }
+.box-stage {
+  width: min(90%, 33dvh, 300px);
+  margin: auto;
+  background: radial-gradient(closest-side, #f9cb7955, transparent);
+}
+.box-angles { display: flex; justify-content: center; gap: 7px; }
+.box-angles button { width: clamp(45px, 13vw, 60px); padding: 3px; border: 2px solid #665985; background: #17162b; }
+.box-angles button[aria-pressed=true] { border-color: #ffdc8e; background: #52415b; }
+@media (max-height: 640px) {
+  #dialog:has(.box-preview) :is(form, #dialog-body, .box-preview) { gap: 6px; }
+  .box-stage { width: min(90%, 30dvh); }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  #dialog:has(.box-preview) { width: min(94vw, 700px); padding: 10px; }
+  .box-preview { grid-template-columns: 35% 1fr; gap: 4px 10px; align-items: center; }
+  .box-stage { grid-area: 1 / 1 / 6; width: min(100%, 56dvh); }
+  .box-angles button { width: 45px; }
+}
 #grid.pack-stream .pack-option {
   position: relative;
   padding: 14px 6px 10px;

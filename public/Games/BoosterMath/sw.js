@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '141';
+const cacheName = prefix + '144';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -106,6 +106,8 @@ const files = [
   'market-prices.json',
   'tcgdex-live.mjs',
   'library.mjs',
+  'base-first.mjs',
+  'base-first-prices.mjs',
   'tcgdex-license.txt',
   'products.mjs',
   'packaging.mjs',
@@ -161,6 +163,10 @@ const files = [
   ].map((id) => 'audio/' + id + '.mp3'),
   'manifest.webmanifest',
   'art/badge.svg',
+  'art/box-1999-sealed.png',
+  'art/box-1999-side.png',
+  'art/box-1999-lid.png',
+  'art/box-1999-case.png',
 ];
 self.addEventListener('install', (e) =>
   e.waitUntil(

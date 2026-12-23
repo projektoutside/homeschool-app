@@ -19,7 +19,7 @@ function splitFoil(pack) {
   const wrapper = pack.querySelector('.wrapper');
   const photo = wrapper.querySelector('img');
   const img = photo?.naturalWidth ? photo : null;
-  const bounds = img?.classList.contains('framed-pack') && boosterFrame(img.src);
+  const bounds = img?.classList.contains('framed-pack') && boosterFrame(img.src, img.dataset.design);
   const [left, top, right, bottom] = bounds || [0, 0, 100, 100];
   const w = pack.offsetWidth, h = pack.offsetHeight;
   const sw = img && img.naturalWidth*(right-left)/100;

@@ -1,11 +1,21 @@
 {
   "version": 2,
   "generated": "2026-12-16T08:06:22.942Z",
-  "note": "Genuine supplied card and packaging images matched to TCGdex records. Cards without a supplied image use a neutral numbered sleeve with an image-missing indicator.",
+  "note": "Supplied card and packaging images matched to the game catalog. Cards without photos use catalog art or a labeled sleeve.",
   "sources": [
     {
       "kind": "directory",
       "files": 16
+    },
+    {
+      "kind": "attachment",
+      "files": 2,
+      "credit": "User-supplied Base Set and 1999 1st Edition wrappers, three designs per photo"
+    },
+    {
+      "kind": "attachment",
+      "files": 1,
+      "credit": "PriceCharting, English 1999 1st Edition Charizard wrapper photo supplied by the user"
     }
   ],
   "assets": [
@@ -14,6 +24,46 @@
       "kind": "pack",
       "file": "assets/library/packaging/pack/30th.jpg",
       "thumb": "assets/library/packaging/pack/30th.thumb.webp"
+    },
+    {
+      "id": "pack:base1",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/base1-wrappers.png",
+      "thumb": "assets/library/packaging/pack/base1-wrappers.png"
+    },
+    {
+      "id": "pack:base1",
+      "kind": "pack",
+      "variant": "2",
+      "file": "assets/library/packaging/pack/base1-wrappers.png",
+      "thumb": "assets/library/packaging/pack/base1-wrappers.png"
+    },
+    {
+      "id": "pack:base1",
+      "kind": "pack",
+      "variant": "3",
+      "file": "assets/library/packaging/pack/base1-wrappers.png",
+      "thumb": "assets/library/packaging/pack/base1-wrappers.png"
+    },
+    {
+      "id": "pack:base1st",
+      "kind": "pack",
+      "file": "assets/library/packaging/pack/base1st-wrappers.png",
+      "thumb": "assets/library/packaging/pack/base1st.jpg"
+    },
+    {
+      "id": "pack:base1st",
+      "kind": "pack",
+      "variant": "2",
+      "file": "assets/library/packaging/pack/base1st-wrappers.png",
+      "thumb": "assets/library/packaging/pack/base1st-wrappers.png"
+    },
+    {
+      "id": "pack:base1st",
+      "kind": "pack",
+      "variant": "3",
+      "file": "assets/library/packaging/pack/base1st-wrappers.png",
+      "thumb": "assets/library/packaging/pack/base1st-wrappers.png"
     },
     {
       "id": "pack:me02",
@@ -107,23 +157,23 @@
     }
   ],
   "counts": {
-    "assets": 16,
+    "assets": 22,
     "cards": 0,
-    "packaging": 16,
+    "packaging": 22,
     "englishCards": 0,
     "japaneseCards": 0,
-    "variants": 0
+    "variants": 4
   },
   "coverage": {
     "cards": {
-      "total": 34800,
+      "total": 34902,
       "matched": 0,
-      "missing": 34800,
+      "missing": 34902,
       "english": {
-        "sets": 202,
-        "total": 21439,
+        "sets": 203,
+        "total": 21541,
         "matched": 0,
-        "missing": 21439,
+        "missing": 21541,
         "percent": 0
       },
       "japanese": {
@@ -136,14 +186,14 @@
     },
     "packaging": {
       "productsWithPhotos": 0,
-      "packDesigns": 1,
+      "packDesigns": 3,
       "sleeveDesigns": 0
     }
   },
   "apply": {
-    "installed": 16,
+    "installed": 18,
     "reused": 0,
-    "thumbnails": 16,
+    "thumbnails": 17,
     "failed": 0
   }
 }

@@ -81,7 +81,8 @@ test('optional upgrades stay inside their set, protect hits and never inject jac
         assert.ok(hit.cents>old.cents && hit.cents>=50 && hit.cents<=250);
         changed++;
       }
-      assert.ok(changed>0,pack);
+      if (pack === 'base1st') assert.equal(changed, 0, 'no modern upgrades in the classic pool');
+      else assert.ok(changed>0,pack);
     }
   }
 });

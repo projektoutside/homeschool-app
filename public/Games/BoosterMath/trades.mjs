@@ -3,7 +3,7 @@ import { nickname, playerId, validAlias } from './league-rules.mjs';
 import { bundledCardCount, cardById, setById, normalize, escapeText as esc } from './library.mjs';
 import { cardFace, rarityLabel } from './collectibles.mjs';
 import { availablePrices, cashText, loadMarket } from './card-market.mjs';
-import { cardCents } from './progress.mjs';
+import { cardCents, sealedBoxes } from './progress.mjs';
 import { loadCatalog, matchesPrint } from './print-binder.mjs';
 import { binderSpares, countsOf, hasSpares, tradeLimit, tradePageSize, tradeValues, validTrade } from './trade-rules.mjs';
 
@@ -123,11 +123,15 @@ export function openTrades(dialog, me, header, exit, target) {
           :offer.recipient?'Waiting for '+name:'Previous public request';
         button=offer.recipient || offer.declined || offer.filled?'':actionLabel.cancel;
       }
+      const boxReady = own && offer.filled && !offer.declined &&
+        offer.want.some(id => sealedBoxes(me.getState()).includes(cardById[id].series));
       return `<article class="trade-row ${own?'own':''}"><div class="trade-caption">
         <strong>${label}</strong>
         ${own?'':'<button data-t="decline" data-offer="'+offer.id+'">Decline</button>'}
         ${button?'<button data-t="review" data-offer="'+offer.id+'" '+(available?'':'disabled')+'>'+button+'</button>':''}
-        </div>${pair(offer,own,prices)}</article>`;
+        </div>${pair(offer,own,prices)}
+        ${own && offer.recipient && !offer.delivery ? '<p>Your cards are on hold until they accept or decline.</p>' : ''}
+        ${boxReady ? '<p>Set complete! Your sealed 1999 box is in Binder → Packs.</p>' : ''}</article>`;
     };
     let hint='';
     if(target && target.id!==me.id) {
@@ -234,7 +238,7 @@ export function openTrades(dialog, me, header, exit, target) {
     pool=null;
     const answering=kind==='accept' || kind==='decline';
     const note={
-      post:'Only '+esc(offer.name)+' can answer. Cards arrive or return automatically when they reply. You can’t cancel after sending.',
+      post:'Your cards stay on hold until '+esc(offer.name)+' replies. There’s no time limit, and you can’t cancel. Cards move or return automatically.',
       decline:'Decline this request from '+esc(offer.name || '')+'? Your cards stay with you.',
       accept:'A completed trade is final. Only the cards shown will change hands.',
       cancel:'Take your spares back and remove this request.'
@@ -259,13 +263,15 @@ export function openTrades(dialog, me, header, exit, target) {
     status.textContent=sending?'Sending…':'Saving…';
     for(const b of dialog.querySelectorAll('button')) b.disabled=true;
     try {
+      const boxesBefore = sealedBoxes(me.getState()).length;
       if(sending) await request('/nudges',{method:'POST',body:JSON.stringify({action:'send',id:target.id})});
       else await me.trade(action,draft);
       if(closed) return;
       message=sending?'Invitation sent!':'';
       data=null;
       offset=0;
-      list(sending?'':success[action]);
+      const reward = !sending && action === 'accept' && sealedBoxes(me.getState()).length > boxesBefore;
+      list(sending ? '' : success[action] + (reward ? ' Sealed 1999 box earned! See Binder → Packs.' : ''));
     } catch(error) {
       if(closed) return;
       if(sending) {
