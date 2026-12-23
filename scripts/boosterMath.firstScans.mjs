@@ -28,6 +28,18 @@ for(const engine of [chromium,webkit]) {
       await p.tap('.print-help summary');
       await p.locator('[data-first-batch]').scrollIntoViewIfNeeded();
     }
+    async function checkPages(preview) {
+      const rows=[];
+      for(let i=0;i<5;i++) {
+        const tiles=p.locator('[data-entry]');
+        rows.push(...await tiles.evaluateAll(els=>els.map(el=>[
+          el.dataset.entry,el.querySelector('card-market').dataset.card,
+          el.querySelector('local-photo')?.dataset.id,!!el.querySelector('.edition-ribbon')
+        ])));
+        if(i<4)await p.tap('.print-tools [data-step="1"]');
+      }
+      assert.deepEqual(rows,firstNumbers.map(n=>['base1st-'+n,'base1st-'+n,(preview?'base1-':'base1st-')+n,preview]));
+    }
     await p.goto(root+'Games/BoosterMath/index.html');
     await openScans();
     assert.equal(await p.locator('[data-first-count]').textContent(),'0 of 102 scans');
@@ -42,6 +54,58 @@ for(const engine of [chromium,webkit]) {
     await input.setInputFiles([files[3],{...files[3],name:'4.png'},{...files[0],name:'base1-1.png'}]);
     await p.locator('.folder-review h2').filter({hasText:'0 matched'}).waitFor();
     await p.click('.folder-review [data-cancel]');
+    await p.locator('[data-base-input]').setInputFiles(files);
+    await p.locator('.folder-review h2').filter({hasText:'102 matched'}).waitFor();
+    assert.match(await p.locator('.folder-review').innerText(),/regular Base Set/);
+    await p.click('.folder-review [data-save]');
+    await p.locator('[data-previews]').filter({hasText:'102 previews'}).waitFor({timeout:60000});
+    await p.reload();
+    await openScans();
+    assert.equal(await p.locator('[data-first-count]').textContent(),'0 of 102 scans');
+    await p.tap('[data-options]');
+    const pack=await p.evaluate(async()=>{
+      const {photoIds}=await import('./library.mjs');
+      const {fresh,openSummon}=await import('./progress.mjs');
+      const {buyReward}=await import('./vault.mjs');
+      const {screen}=await import('./ui.mjs');
+      const s=fresh();
+      s.journey.points=15000;
+      s.owned['base1-4']={count:3,date:'2026-12-20'};
+      buyReward(s,'base1st');
+      const deal=Array.from({length:10},(_,i)=>'base1st-'+(i+1));
+      openSummon(s,0,()=>.5,photoIds,undefined,deal);
+      Object.assign(s.reveal,{phase:'reveal',flipped:true,index:3});
+      const root=document.createElement('template');
+      root.innerHTML=screen(s,{page:'reveal'});
+      const pull=root.content.querySelector('.display-card local-photo')?.dataset.id;
+      const price=root.content.querySelector('.pull card-market')?.dataset.card;
+      s.reveal.phase='results';
+      root.innerHTML=screen(s,{page:'reveal'});
+      return {pull,price,labels:root.content.querySelectorAll('.result-slot .edition-ribbon').length,
+        counts:['base1-4','base1st-4'].map(id=>s.owned[id]?.count),scanned:photoIds.has('base1st-4')};
+    });
+    assert.deepEqual(pack,{pull:'base1-4',price:'base1st-4',labels:10,counts:[3,1],scanned:false});
+    await p.click('[data-entry="base1st-4"]');
+    const viewer=p.locator('.gallery-dialog');
+    await viewer.locator('local-photo[data-id="base1-4"] img').waitFor();
+    await viewer.locator('card-market[data-card="base1st-4"] .quote-row').filter({hasText:'1st Edition'}).waitFor();
+    assert.equal(await viewer.locator('[data-remove]').count(),0);
+    assert.ok(await viewer.locator('.viewer-art').isEnabled());
+    await viewer.locator('.viewer-art').tap();
+    for(const [width,height] of [[393,852],[844,390],[1024,1366],[1366,1024],[1440,900],[390,844]]) {
+      await p.setViewportSize({width,height});
+      await p.waitForFunction(w=>innerWidth===w,width);
+      assert.ok(await viewer.locator('.edition-ribbon').evaluate(b=>{
+        const r=b.getBoundingClientRect(),c=b.closest('.card-face').getBoundingClientRect();
+        return r.width>0 && r.height>0 && r.left>=c.left-1 && r.right<=c.right+1 &&
+          r.top>=c.top && r.bottom<=c.bottom && document.documentElement.scrollWidth<=innerWidth+1;
+      }));
+    }
+    if(process.env.BOOSTER_QA)await p.screenshot({path:process.env.BOOSTER_QA+'/edition-'+engine.name()+'.png'});
+    await viewer.locator('[data-close]').click();
+    await checkPages(true);
+    await p.reload();
+    await openScans();
     await input.setInputFiles(files);
     await p.locator('.folder-review h2').filter({hasText:'102 matched'}).waitFor();
     await p.click('.folder-review [data-save]');
@@ -50,13 +114,7 @@ for(const engine of [chromium,webkit]) {
     await openScans();
     assert.equal(await p.locator('[data-first-count]').textContent(),'102 of 102 scans');
     await p.tap('[data-options]');
-    const ids=[];
-    for(let i=0;i<5;i++) {
-      const tiles=p.locator('[data-entry] local-photo');
-      ids.push(...await tiles.evaluateAll(els=>els.map(el=>el.dataset.id)));
-      if(i<4)await p.tap('.print-tools [data-step="1"]');
-    }
-    assert.deepEqual(ids,firstNumbers.map(n=>'base1st-'+n));
+    await checkPages(false);
     await p.click('[data-entry="base1st-102"]');
     await p.waitForFunction(()=>document.querySelector('.print-detail local-photo[data-size=full] img')?.naturalWidth===60);
     // Simulate an installed scan for the same number as a private override.
@@ -67,16 +125,20 @@ for(const engine of [chromium,webkit]) {
       const {cardFace}=await import('./collectibles.mjs');
       const publicFace=id=>cardFace(cardById[id],false,false,{catalogOnly:true});
       const hidden=publicFace('base1st-4');
+      bundledAssets.set('base1-4',[{kind:'card',file:'test-scan.png'}]);
+      const preview=publicFace('base1st-4');
       bundledAssets.set('base1st-4',[{kind:'card',file:'test-scan.png',thumb:'missing-thumb.png'}]);
       const fixture=document.createElement('div');
       fixture.id='public-scan';
-      fixture.innerHTML=publicFace('base1st-4');
+      fixture.innerHTML=preview+publicFace('base1st-4');
       document.querySelector('.print-detail').prepend(fixture);
-      return !hidden.includes('local-photo') && !publicFace('base1-4').includes('local-photo');
+      return !hidden.includes('local-photo') && preview.includes('data-bundled-only') &&
+        preview.includes('edition-ribbon') && !publicFace('base1st-4').includes('edition-ribbon') &&
+        !publicFace('base1-4').includes('edition-ribbon');
     });
     assert.ok(publicOnly);
-    await p.waitForFunction(()=>document.querySelector('#public-scan local-photo img')?.naturalWidth===100);
+    await p.waitForFunction(()=>[...document.querySelectorAll('#public-scan local-photo img')].filter(img=>img.naturalWidth===100).length===2);
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'PASS 102 scans, duplicate and wrong set rejection, reload, detail, private override isolation and thumbnail recovery');
+    console.log(engine.name(),'PASS 102 labeled previews, separate price IDs, exact scan priority, duplicate and wrong set rejection, reload, zoom, photo privacy and thumbnail recovery');
   } finally {await browser.close()}
 }

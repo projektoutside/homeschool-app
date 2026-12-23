@@ -3,6 +3,7 @@ import { fresh, valid, cardCents, openSetBox, sealedBoxes } from '../public/Game
 import { setById } from '../public/Games/BoosterMath/library.mjs';
 import { buildPriceIndex, cashText } from '../public/Games/BoosterMath/card-market.mjs';
 import { readFileSync } from 'node:fs';
+import { makePng } from './boosterMath.fixtures.mjs';
 
 const give='base1-4', want='ja_S12a-001';
 const stack=count=>({count,date:'2026-12-15'});
@@ -323,10 +324,17 @@ async function testGuestTrades({api,session,guest,unnamed,blank,profile,trade,li
 
 export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   const mixed=engine==='webkit';
+  // These two prints share one supplied photo but have independent prices and owners.
+  const stamped='base1st-4';
   const extras=['base1-6','base1-7','mep-111','base1-9'];
   const prices=buildPriceIndex(JSON.parse(readFileSync(new URL('../public/Games/BoosterMath/market-prices.json',import.meta.url))));
   const a=await page({viewport:{width:mixed?390:393,height:mixed?844:852}});
   const b=await page({isMobile:mixed,viewport:mixed?{width:1024,height:1366}:{width:1440,height:900}});
+  assert.notEqual(cardCents(prices,give),cardCents(prices,stamped));
+  for(const p of [a,b]) {
+    await p.route('**/asset-library.json',r=>r.fulfill({json:{assets:[{id:give,kind:'card',file:'test-base.png'}]}}));
+    await p.route('**/test-base.png',r=>r.fulfill({contentType:'image/png',body:makePng(90,126,[37,78,141])}));
+  }
   await a.goto(url);
   if(!mixed) await b.goto(url);
   const other=mixed?await launch(b,'tester7'):b;
@@ -354,7 +362,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     }
     return name;
   };
-  const [first,second]=await Promise.all([seed(a,a,give,true),seed(b,other,want,!mixed)]);
+  const [first,second]=await Promise.all([seed(a,a,give,true),seed(b,other,stamped,!mixed)]);
   const click=(f,key)=>f.locator('[data-t="'+key+'"]').click();
   async function counts(f,x,y) {
     const deadline=Date.now()+10000;
@@ -362,7 +370,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
       const actual=await f.evaluate(async ids=>{
         const s=(await (await import('./store.mjs')).transaction()).state;
         return ids.map(id=>s.owned[id]?.count??0);
-      },[give,want]);
+      },[give,stamped]);
       if(actual[0]===x && actual[1]===y)return;
       if(Date.now()>=deadline)assert.deepEqual(actual,[x,y]);
       await f.waitForTimeout(100);
@@ -384,6 +392,8 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     }
     await f.click('[data-l=inspect][data-i="0"]');
     await f.locator('.guest-inspect .guest-price').filter({hasText:price}).waitFor();
+    await f.locator('.guest-inspect local-photo[data-id="'+give+'"] img').waitFor();
+    assert.equal(await f.locator('.guest-inspect .edition-ribbon').isVisible(),incoming===stamped);
     const trade=f.getByRole('button',{name:'Trade',exact:true});
     await f.getByText(/1 spare available/).waitFor();
     // Protecting a spare changes availability without moving a single public slot.
@@ -404,6 +414,8 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     await trade.click();
     await f.getByText('1 of 4 requested · '+price).waitFor();
     assert.ok(await f.locator('[data-card="'+incoming+'"]').isDisabled());
+    assert.equal(await f.locator('[data-card="'+incoming+'"] .edition-ribbon').count(),Number(incoming===stamped));
+    assert.equal(await f.locator('[data-card="'+incoming+'"] trade-signal').getAttribute('data-print'),incoming);
     assert.equal(await f.locator('.trade-picked button').count(),1);
     assert.equal(await f.locator('[data-card="base1-1"]').count(),0);
     if(incoming===give) {
@@ -430,7 +442,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     await f.locator('[data-l=trades]').click();
     await f.getByText('From '+from,{exact:true}).waitFor();
   }
-  await post(a,second,give,want);
+  await post(a,second,give,stamped);
   await counts(a,1,0);
   await a.locator('.trade-caption .player-link').click();
   assert.equal(await a.locator('#league-title').innerText(),second);
@@ -461,7 +473,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   await a.click('[data-l=back]');
   await other.click('[data-l=back]');
   await other.click('[data-l=back]');
-  await post(other,first,want,give);
+  await post(other,first,stamped,give);
   await counts(other,0,1);
   await b.goto('about:blank');
   await a.click('[data-act=my-binder]');

@@ -77,17 +77,29 @@ function firstSleeve(card) {
     <strong>${escapeText(card.num)} / 102</strong>
   </div>`;
 }
+// Only the displayed photo can come from a different printing. Never alias a
+// collection key, market quote, pack pool, trade signal or saved photo.
+export function basePhotoPreview(c, catalogOnly = false) {
+  if (c.series !== firstId) return null;
+  const photos = catalogOnly ? bundledAssets : photoIds;
+  const regular = 'base1-' + c.num;
+  return !photos.has(c.id) && photos.has(regular) ? regular : null;
+}
 export function cardFace(c, big = false, back = false, {catalogOnly = false, holo = false, trackTrade = !catalogOnly} = {}) {
   const set = setById[c.series];
-  const photo = catalogOnly ? bundledAssets.has(c.id) : photoIds.has(c.id);
+  const preview = basePhotoPreview(c, catalogOnly);
+  const photo = !!preview || (catalogOnly ? bundledAssets : photoIds).has(c.id);
   const remote = photo ? null : cardImageUrls(c);
+  const tag = photo ? 'local-photo' : 'catalog-photo';
+  const label = set.name + ' #' + c.num + (preview ? ' · Base Set photo with an edition label' : '');
   const rarity = rarityInfo(c);
   const lang =
     set.lang === 'ja' ? 'JP' : set.lang ? set.lang.toUpperCase() : 'LEGACY';
   const art = photo ? 'photo' : remote ? 'tcgdex' : c.series === firstId ? 'edition' : 'missing';
   return `<div class="card-face ${big ? 'big ' : ''}${photo ? 'has-photo ' : ''}${remote ? 'has-tcgdex ' : ''}${art === 'missing' ? 'missing-art' : ''}" style="${theme(set)}" data-art="${art}"${back ? ' data-back' : holo ? ' data-foil="holo"' : ''}${rarity ? ' data-rarity="' + escapeText(rarity.label) + '"' : ''}>
     ${c.series === firstId ? firstSleeve(c) : `<div class="sleeve"><b>${escapeText(set.code.toUpperCase())} · ${lang}</b><span class="offline-name">${escapeText(c.name)}</span><strong>#${escapeText(c.num)}</strong><small>${escapeText(set.name)}</small></div>`}
-    ${photo || remote ? `<${photo?'local-photo':'catalog-photo'}${photo && catalogOnly?' data-bundled-only':''} data-id="${escapeText(c.id)}" data-size="${big?'full':'thumb'}" data-label="${escapeText(set.name+' #'+c.num)}"></${photo?'local-photo':'catalog-photo'}>` : ''}
+    ${photo || remote ? `<${tag}${photo && catalogOnly?' data-bundled-only':''} data-id="${escapeText(preview || c.id)}" data-size="${big?'full':'thumb'}" data-label="${escapeText(label)}"></${tag}>` : ''}
+    ${preview ? '<span class="edition-ribbon" aria-hidden="true">1st <span>Edition</span></span>' : ''}
     <div class="card-foil"></div>${rarity ? `<span class="rarity-chip rarity-${rarity.tier}" title="Rarity: ${escapeText(rarity.label)}" aria-label="Rarity: ${escapeText(rarity.label)}"><i aria-hidden="true">${rarity.short}</i><b>${escapeText(rarity.label)}</b></span>` : ''}
     ${trackTrade && globalThis.customElements?.get('trade-signal') ? '<trade-signal data-print="'+escapeText(c.id)+'"></trade-signal>' : ''}</div>`;
 }
@@ -96,6 +108,7 @@ export function rarityLabel(cardOrId) {
 }
 export function cardSourceText(c, big = false) {
   if (photoIds.has(c.id)) return big ? 'Supplied card image · full resolution' : 'Supplied card image';
+  if (basePhotoPreview(c)) return 'Base Set photo · 1st Edition label';
   const remote = cardImageUrls(c);
   if (remote)
     return big
@@ -124,7 +137,8 @@ export function setMetaLine(set) {
 export function setCoverageLine(set) {
   if (set.id === firstId) {
     const supplied = set.cards.filter(c => photoIds.has(c.id)).length;
-    return `<small class="set-coverage">${supplied} / ${set.cards.length} supplied scans</small>`;
+    const previews = set.cards.filter(c => basePhotoPreview(c)).length;
+    return `<small class="set-coverage">${supplied} / ${set.cards.length} supplied scans${previews ? ' · ' + previews + ' Base Set previews' : ''}</small>`;
   }
   const coverage = setImageCoverage(set);
   if (!coverage.total) return '';

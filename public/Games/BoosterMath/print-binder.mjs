@@ -1,7 +1,7 @@
 import { saveKey } from './save-slot.mjs';
 import { firstId, firstName } from './base-first.mjs';
 import { btn, escapeText, flipButton } from './ui.mjs';
-import { cardFace } from './collectibles.mjs';
+import { basePhotoPreview, cardFace, cardSourceText } from './collectibles.mjs';
 import { loadPriceIndex, marketLine, sortByPrice } from './card-market.mjs';
 import { cardSizes, glyph } from './card-views.mjs';
 
@@ -441,11 +441,14 @@ class PrintBinder extends HTMLElement {
     <details class="print-help"><summary>Add your own photos</summary>
       <div data-first-tools hidden>
         <p><b>${firstName}</b> · <span data-first-count></span></p>
-        <p>Choose your 1st Edition scans numbered 001 through 102. Use JPG, PNG or WebP. Check the edition before adding them.</p>
+        <p>Number your photos 001 through 102. Use JPG, PNG or WebP. Choose the edition shown in your photos.</p>
         <div class="folder-tools">
-          <button type="button" data-first-batch>Add numbered scans</button>
+          <button type="button" data-first-batch>Add 1st Edition scans</button>
           <input type="file" hidden multiple data-first-input ${accept}>
+          <button type="button" data-base-batch>Add Base Set photos</button>
+          <input type="file" hidden multiple data-base-input ${accept}>
         </div>
+        <p data-previews></p>
       </div>
       <div class="folder-tools">
         <button type="button" data-folder>Choose folder</button>
@@ -508,6 +511,9 @@ class PrintBinder extends HTMLElement {
     const scans = this.querySelector('[data-first-input]');
     this.querySelector('[data-first-batch]').onclick = () => scans.click();
     scans.onchange = () => this.chooseFolder(scans, firstId);
+    const base = this.querySelector('[data-base-input]');
+    this.querySelector('[data-base-batch]').onclick = () => base.click();
+    base.onchange = () => this.chooseFolder(base, 'base1');
     this.querySelector('[data-file-input]').onchange = (e) => {
       const input = e.target;
       const files = Array.from(input.files);
@@ -586,6 +592,10 @@ class PrintBinder extends HTMLElement {
       const cards = setById[firstId].cards;
       const present = cards.filter(card => this.photos.has(card.id)).length;
       firstTools.querySelector('[data-first-count]').textContent = present + ' of ' + cards.length + ' scans';
+      const previews = cards.filter(card => basePhotoPreview(card)).length;
+      firstTools.querySelector('[data-previews]').textContent =
+        (previews ? previews + (previews === 1 ? ' preview. ' : ' previews. ') : '') +
+        'Missing scans can show your Base Set photos with a 1st Edition label. Prices and collections stay separate.';
     }
     const terms = normalize(view.search).trim().split(/\s+/);
     // A pack checklist uses the same print IDs as the draw, even after a filter reset.
@@ -661,7 +671,8 @@ class PrintBinder extends HTMLElement {
     dialog.className = 'print-detail folder-review';
     const total = plan.matches.size;
     dialog.innerHTML = `<h2>${count(total)} matched</h2>
-    <p>${numberedSet ? firstName : count(plan.cards)+' cards · '+count(total - plan.cards)+' packaging photos'}</p>
+    <p>${numberedSet ? escapeText(setById[numberedSet].name) : count(plan.cards)+' cards · '+count(total - plan.cards)+' packaging photos'}</p>
+    ${numberedSet === 'base1' ? '<p>These photos go into the regular Base Set. Matching 1st Edition cards without scans will also show them with a label.</p>' : ''}
     <small>${count(plan.saved)} already added · ${count(plan.skipped - plan.saved)} unmatched, conflicting or too large</small>
     ${
       total
@@ -809,7 +820,8 @@ class PrintBinder extends HTMLElement {
       const rarity = rarityInfo(c);
       const meta = cardMeta(c);
       const setInfo = setMeta(c.set);
-      const hasArt = has || cardImageUrls(c);
+      const preview = basePhotoPreview(c);
+      const hasArt = has || preview || cardImageUrls(c);
       const stage = meta?.stage && String(meta.stage).replace(/^Stage(\d)$/, 'Stage $1');
       const mainFacts = facts([
         ['Rarity', rarity?.label || 'Unrated'],
@@ -852,7 +864,7 @@ class PrintBinder extends HTMLElement {
           <details class="viewer-extra">
             <summary>More details</summary>
             <dl class="print-facts">${extraFacts}</dl>
-            <small>${has ? source : hasArt ? 'Card image from TCGdex' : 'No image available'}</small>
+            <small>${has ? source : preview ? cardSourceText(c) : hasArt ? 'Card image from TCGdex' : 'No image available'}</small>
             <small>Photos and checkmarks stay on this device, separate from game rewards.</small>
             ${remove ? '<button type="button" data-remove>Remove photo</button>' : ''}
             ${add ? `<button type="button" data-photo>${has ? 'Replace with my photo' : 'Add my photo'}</button><input type="file" hidden ${accept}>` : ''}

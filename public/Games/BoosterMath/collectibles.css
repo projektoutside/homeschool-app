@@ -441,6 +441,39 @@
 .first-print .offline-name { font-size:10cqw; margin:5cqw 2cqw 0; }
 .first-print small { color:#d4e7ff; font-size:6.5cqw; }
 .first-print strong { color:#ffdf93; margin-top:4cqw; font:900 7cqw/1 var(--body); }
+.edition-ribbon { display:none; }
+local-photo:has(img) + .edition-ribbon {
+  position:absolute;
+  z-index:3;
+  left:0;
+  top:51%;
+  display:flex;
+  align-items:center;
+  gap:1.4cqw;
+  padding:1.2cqw 2.8cqw 1.2cqw 2cqw;
+  border:.55cqw solid #fff0b0;
+  border-left:0;
+  border-radius:0 1.8cqw 1.8cqw 0;
+  color:#291706;
+  background:linear-gradient(120deg,#fbc456,#fff0ac 50%,#eca038);
+  box-shadow:0 0 0 .65cqw #492805,0 1.4cqw 3cqw #0007;
+  font:900 7cqw/1 var(--body);
+  text-shadow:none;
+  white-space:nowrap;
+  pointer-events:none;
+}
+.edition-ribbon span { text-transform:uppercase; letter-spacing:.035em; font-size:.69em; }
+@container (min-width: 260px) {
+  local-photo:has(img) + .edition-ribbon {
+    font-size:5cqw;
+    padding:.8cqw 1.8cqw .8cqw 1.2cqw;
+    gap:.9cqw;
+  }
+}
+@container (max-width: 105px) {
+  local-photo:has(img) + .edition-ribbon { font-size:12cqw; }
+  .edition-ribbon span { display:none; }
+}
 .card-face.has-photo .card-foil {
   opacity: 0.3;
 }
