@@ -328,7 +328,9 @@ for (const engine of [chromium, webkit]) {
           const picker = p.waitForEvent('filechooser');
           await click('[data-folder]');
           await (await picker).setFiles(root);
-          await p.getByText('4 matched').waitFor();
+          // The supplied Base Set wrapper and the saved card are already present.
+          await p.getByText('3 matched').waitFor();
+          await p.getByText(/2 already added/).waitFor();
         };
         await choose();
         await check('folder');
@@ -340,15 +342,13 @@ for (const engine of [chromium, webkit]) {
         assert.ok(await p.evaluate(async () => (await import('./library.mjs')).photoIds.has('product:display:base1')));
         await p.reload();
         await roundSetup();
-        assert.equal(
-          await p.locator('.carousel > .pack local-photo').count(),
-          0,
-        );
+        assert.equal(await p.evaluate(async () => (await import('./library.mjs')).photoIds.has('product:display:base1')),false);
+        await p.locator('.carousel > .pack local-photo img:not([src^="blob:"])').waitFor();
         await act('home');
         await act('prints');
         await choose();
         await click('[data-save]');
-        await p.getByText(/4 added · 2 skipped/).waitFor();
+        await p.getByText(/3 added · 3 skipped/).waitFor();
         await click('[data-filter="photos"]');
         await click('[data-entry="base1-5"]');
         await click('.viewer-extra summary');
@@ -369,12 +369,12 @@ for (const engine of [chromium, webkit]) {
     await roundSetup();
     await act('cover/pack:base1');
     await p.locator('#cover-file').setInputFiles(sample);
-    await p.locator('.carousel > .pack local-photo img').waitFor();
+    await p.locator('.carousel > .pack local-photo img[src^="blob:"]').waitFor();
     assert.equal(await p.locator('[data-act=products]').count(), 0);
     await act('cover/pack:base1');
     await act('remove-cover/pack:base1');
     await act('confirm');
-    await p.locator('.carousel > .pack local-photo img').waitFor({state:'detached'});
+    await p.locator('.carousel > .pack local-photo img:not([src^="blob:"])').waitFor();
     await act('cover/pack:base1');
     await p.locator('#cover-file').setInputFiles(sample);
     await p.locator('.carousel > .pack local-photo img').waitFor();
@@ -432,7 +432,7 @@ for (const engine of [chromium, webkit]) {
     await act('cover/pack:base1');
     await act('remove-cover/pack:base1');
     await act('confirm');
-    assert.equal(await p.locator('.carousel .wrapper img').count(), 0);
+    await p.locator('.carousel > .pack local-photo img:not([src^="blob:"])').waitFor();
     assert.deepEqual(errors, []);
     await ctx.close();
     console.log(
