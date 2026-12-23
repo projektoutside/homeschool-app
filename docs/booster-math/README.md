@@ -24,7 +24,7 @@ You can have one outgoing request at a time. Your offer goes on hold until that 
 
 When you sign in, look for the badge on the leaderboard and open **Trade inbox**. A purple glow marks the exact print someone has requested from you. **Review trade** lets you check both sides before accepting. **Decline** also asks you to confirm. Reading or leaving a request keeps it pending. If you remove the card from Saved, you can still decline. Save the spare again to accept.
 
-After a reply, the sender opens **Trade inbox** and chooses **Collect cards** for an accepted trade or **Get cards back** for a declined one. The accepting player receives the offered cards immediately.
+When the other player accepts, both players get their cards automatically. If they decline, your offered cards come straight back. This works even when you’re signed out. **Trade inbox** shows the result of your latest trade until you send another request.
 
 ## Saved gym maps (currently hidden)
 

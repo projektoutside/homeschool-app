@@ -1,4 +1,4 @@
-import { binderSpares, hasSpares, tradeCards, validTrade, tradePageSize } from '../../public/Games/BoosterMath/trade-rules.mjs';
+import { addTradeCards, binderSpares, hasSpares, tradeCards, validTrade, tradePageSize } from '../../public/Games/BoosterMath/trade-rules.mjs';
 import { nickname, playerId } from '../../public/Games/BoosterMath/league-rules.mjs';
 
 const unpack = ({id,give,want}) => ({id,give:JSON.parse(give),want:JSON.parse(want)});
@@ -6,11 +6,12 @@ const invalid = { error: 'invalid', status: 400 };
 const closed = { error: 'closed', status: 409 };
 const unavailable = { error:'binder', status:409 };
 
-// Preserve older public holds for the maker to cancel or collect. New requests are private.
+// Preserve older public holds while adding automatic delivery to existing databases.
 export function prepareTrades(sql) {
   sql.exec('CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, maker TEXT NOT NULL UNIQUE, give TEXT NOT NULL, want TEXT NOT NULL, filled INTEGER NOT NULL, recipient TEXT)');
-  if (!sql.exec('PRAGMA table_info(trades)').toArray().some(column=>column.name==='recipient'))
-    sql.exec('ALTER TABLE trades ADD COLUMN recipient TEXT');
+  const fields=sql.exec('PRAGMA table_info(trades)').toArray().map(column=>column.name);
+  for(const field of ['recipient','prices','delivery'])
+    if(!fields.includes(field)) sql.exec('ALTER TABLE trades ADD COLUMN '+field+' TEXT');
   sql.exec('CREATE INDEX IF NOT EXISTS trade_inbox ON trades(recipient,filled)');
 }
 
@@ -19,7 +20,12 @@ function sentRequest(sql, maker) {
   const row=sql.exec(`SELECT t.*,p.summary FROM trades t LEFT JOIN players p ON p.id=t.recipient
     WHERE t.maker=?`,maker).toArray()[0];
   return row ? {...unpack(row),recipient:row.recipient,name:row.summary?nickname(JSON.parse(row.summary)):null,
-    filled:row.filled===1,declined:row.filled===2} : null;
+    filled:row.filled===1,declined:row.filled===2,delivery:JSON.parse(row.delivery)} : null;
+}
+
+export function latestDelivery(sql, viewer) {
+  const mine=sentRequest(sql,viewer);
+  return mine?.delivery ? {...mine.delivery,id:mine.id,cards:mine.declined?mine.give:mine.want} : null;
 }
 
 export function tradeInbox(sql, viewer) {
@@ -28,7 +34,8 @@ export function tradeInbox(sql, viewer) {
     WHERE t.recipient=? AND t.filled=0 ORDER BY t.rowid DESC LIMIT 1`,viewer).one();
   const mine=sentRequest(sql,viewer);
   return {count,first:first?{id:first.id,name:nickname(JSON.parse(first.summary))}:null,
-    reply:mine && (mine.filled || mine.declined)?{id:mine.id,name:mine.name,declined:mine.declined}:null};
+    deliveryVersion:mine?.delivery?.version,
+    reply:mine?.delivery && !mine.delivery.seen?{id:mine.id,name:mine.name,declined:mine.declined}:null};
 }
 
 export function requestedCards(sql, viewer) {
@@ -49,9 +56,10 @@ function selectable(row, s=JSON.parse(row.progress)) {
 export function playerRequest(sql, viewer, target, name, nudge) {
   const mine=sentRequest(sql,viewer);
   const row=sql.exec('SELECT * FROM trades WHERE maker=? AND recipient=? AND filled=0',target.id,viewer).toArray()[0];
+  const busy=!!mine && !mine.delivery;
   return {id:target.id,name,nudge,offer:row?{...unpack(row),name}:null,
     mine:mine && (mine.recipient===target.id || viewer===target.id)?mine:null,
-    busy:!!mine,cards:nudge && !mine?[...selectable(target)]:[]};
+    busy,cards:nudge && !busy?[...selectable(target)]:[]};
 }
 
 export function tradeList(sql, viewer, offset) {
@@ -63,68 +71,96 @@ export function tradeList(sql, viewer, offset) {
     more:rows.length>tradePageSize};
 }
 
-// Only the acting player writes their own save. Declined offers wait safely for the sender to reclaim.
-export function exchange(sql, row, payload, catalog, limit) {
-  if (!payload) return invalid;
-  const {action,give,want,value,recipient}=payload;
-  if (!validTrade(payload,id=>catalog.has(id))) return invalid;
-  const offered=JSON.stringify(give), requested=JSON.stringify(want);
-  let id=payload.id;
-  if(action==='post') {
-    if(!playerId(recipient) || recipient===row.id) return invalid;
-    if(sql.exec('SELECT 1 FROM trades WHERE maker=?',row.id).toArray().length) return closed;
-    const target=sql.exec('SELECT progress,details,summary FROM players WHERE id=? AND progress IS NOT NULL',recipient).toArray()[0];
-    if(!target || !JSON.parse(target.summary).ranked || !hasSpares(selectable(target),want)) return unavailable;
-    id=crypto.randomUUID().replaceAll('-','');
-  } else {
-    if(!playerId(id)) return invalid;
-    const offer=sql.exec('SELECT * FROM trades WHERE id=?',id).toArray()[0];
-    if(!offer || offer.give!==offered || offer.want!==requested) return closed;
-    if(action==='accept' || action==='decline') {
-      if(row.id!==offer.recipient || offer.filled!==0) return closed;
-      if(action==='decline') {
-        sql.exec('UPDATE trades SET filled=2 WHERE id=?',id);
-        return {ok:true};
-      }
-    } else {
-      if(row.id!==offer.maker) return closed;
-      if(action==='cancel' && (offer.recipient || offer.filled!==0)) return closed;
-      if(action==='collect' && offer.filled!==1) return closed;
-      if(action==='return' && offer.filled!==2) return closed;
-      if(!['cancel','collect','return'].includes(action)) return invalid;
-    }
-  }
-  if(payload.version!==row.version) return {error:'conflict',status:409};
-  if(!Number.isSafeInteger(value) || value<0) return invalid;
-  const progress = JSON.parse(row.progress);
-  const {send,receive} = tradeCards(action, payload);
-  if (!progress?.owned || !progress.settings?.dexHistory || !Array.isArray(progress.settings.completedSets) ||
-      !Array.isArray(progress.settings.binderCards) || !Array.isArray(progress.favorites) ||
-      !Number.isSafeInteger(progress.revision) || progress.revision >= 1e9) return invalid;
+// Prepare both saves before any writes. The caller commits the whole exchange in one transaction.
+function updatedSave(row, send, receive, value, day, catalog, limit, deliveryId) {
+  const progress=JSON.parse(row.progress);
+  if (!Number.isSafeInteger(value) || value<0 || !progress?.owned || !progress.settings?.dexHistory ||
+      !Array.isArray(progress.settings.completedSets) || !Array.isArray(progress.settings.binderCards) ||
+      !Array.isArray(progress.favorites) || !Number.isSafeInteger(progress.revision) || progress.revision>=1e9)
+    return invalid;
   if (send.length && !hasSpares(selectable(row,progress),send)) return {error:'protected',status:409};
   for (const card of send) progress.owned[card].count--;
-  for (const card of receive) {
-    const stack = progress.owned[card] ??= {count:0,date:new Date().toISOString().slice(0,10)};
-    if (!Number.isSafeInteger(stack.count) || stack.count < 0 || stack.count >= 1e9) return invalid;
-    stack.count++;
-    delete progress.settings.dexHistory[card];
-    const set = catalog.get(card);
-    if (!progress.settings.completedSets.includes(set.id) &&
-        set.cards.every(card => progress.owned[card] || progress.settings.dexHistory[card]))
-      progress.settings.completedSets.push(set.id);
-  }
+  try { addTradeCards(progress,receive,day,id=>catalog.get(id)); }
+  catch { return invalid }
+  if(deliveryId) progress.settings.lastTradeDelivery=deliveryId;
   progress.revision++;
-  // Like /me, the public value uses the player's local price list. It never buys a card.
-  const summary = {...JSON.parse(row.summary), value, ranked:true};
-  const player = {...JSON.parse(row.details), value};
-  const version = row.version + 1;
-  if (new TextEncoder().encode(JSON.stringify({version,player,progress})).length > limit)
+  const player={...JSON.parse(row.details),value};
+  const summary={...JSON.parse(row.summary),value,ranked:true};
+  const version=row.version+1;
+  if(new TextEncoder().encode(JSON.stringify({version,player,progress})).length>limit)
     return {error:'full',status:409};
+  return {version,progress,write(sql) {
+    sql.exec('UPDATE players SET summary=?,details=?,progress=?,version=? WHERE id=?',
+      JSON.stringify(summary),JSON.stringify(player),JSON.stringify(progress),version,row.id);
+  }};
+}
 
-  if (action === 'post') sql.exec('INSERT INTO trades(id,maker,give,want,filled,recipient) VALUES(?,?,?,?,0,?)',id,row.id,offered,requested,recipient);
-  else if (action === 'accept') sql.exec('UPDATE trades SET filled=1 WHERE id=?',id);
-  else sql.exec('DELETE FROM trades WHERE id=?',id);
-  sql.exec('UPDATE players SET summary=?,details=?,progress=?,version=? WHERE id=?',
-    JSON.stringify(summary),JSON.stringify(player),JSON.stringify(progress),version,row.id);
-  return {version,progress};
+function deliver(sql, maker, offer, declined, day, catalog, limit) {
+  const {give,want}=unpack(offer);
+  const prices=JSON.parse(offer.prices ?? '[0,0]');
+  // Use the sender's estimates from posting, never a price supplied by the recipient.
+  const value=JSON.parse(maker.details).value+prices[declined?0:1];
+  const save=updatedSave(maker,[],declined?give:want,value,day,catalog,limit,offer.id);
+  if(save.error) return save;
+  save.write(sql);
+  sql.exec('UPDATE trades SET filled=?,delivery=? WHERE id=?',
+    declined?2:1,JSON.stringify({version:save.version,day}),offer.id);
+  return {ok:true};
+}
+
+// Settle an unclaimed reply from the previous game on the owner's next login.
+export function restoreDelivery(sql, row, catalog, limit) {
+  const offer=sql.exec('SELECT * FROM trades WHERE maker=? AND filled IN (1,2) AND delivery IS NULL',row.id).toArray()[0];
+  if(!offer) return null;
+  return deliver(sql,row,offer,offer.filled===2,new Date().toISOString().slice(0,10),catalog,limit);
+}
+
+export function exchange(sql, row, payload, catalog, limit) {
+  if (!payload) return invalid;
+  const {action,give,want,value,recipient,id}=payload;
+  if(action==='seen') {
+    if(!playerId(id))return invalid;
+    const change=sql.exec("UPDATE trades SET delivery=json_set(delivery,'$.seen',1) WHERE id=? AND maker=? AND delivery IS NOT NULL",id,row.id);
+    return change.rowsWritten ? {ok:true} : closed;
+  }
+  if (!validTrade(payload,id=>catalog.has(id))) return invalid;
+  const offered=JSON.stringify(give), requested=JSON.stringify(want);
+  const day=new Date().toISOString().slice(0,10);
+  let offer;
+  if(action==='post') {
+    if(!playerId(recipient) || recipient===row.id) return invalid;
+    if(sql.exec('SELECT 1 FROM trades WHERE maker=? AND delivery IS NULL',row.id).toArray().length) return closed;
+    const target=sql.exec('SELECT progress,details,summary FROM players WHERE id=? AND progress IS NOT NULL',recipient).toArray()[0];
+    if(!target || !JSON.parse(target.summary).ranked || !hasSpares(selectable(target),want)) return unavailable;
+  } else {
+    if(!playerId(id)) return invalid;
+    offer=sql.exec('SELECT * FROM trades WHERE id=? AND filled=0',id).toArray()[0];
+    if(!offer || offer.give!==offered || offer.want!==requested) return closed;
+    if(action==='accept' || action==='decline') {
+      if(row.id!==offer.recipient) return closed;
+    } else if(action!=='cancel' || row.id!==offer.maker || offer.recipient) return closed;
+  }
+
+  let save;
+  if(action!=='decline') {
+    if(payload.version!==row.version) return {error:'conflict',status:409};
+    const {send,receive}=tradeCards(action,payload);
+    save=updatedSave(row,send,receive,value,day,catalog,limit);
+    if(save.error) return save;
+  }
+  if(action==='post') {
+    const prices=payload.prices ?? [0,0];
+    if(!Array.isArray(prices) || prices.length!==2 || !prices.every(n=>Number.isSafeInteger(n) && n>=0 && Number.isSafeInteger(value+n))) return invalid;
+    sql.exec('DELETE FROM trades WHERE maker=? AND delivery IS NOT NULL',row.id);
+    sql.exec('INSERT INTO trades(id,maker,give,want,filled,recipient,prices) VALUES(?,?,?,?,0,?,?)',
+      crypto.randomUUID().replaceAll('-',''),row.id,offered,requested,recipient,JSON.stringify(prices));
+  } else if(action==='cancel') {
+    sql.exec('DELETE FROM trades WHERE id=?',id);
+  } else {
+    const sender=sql.exec('SELECT * FROM players WHERE id=?',offer.maker).one();
+    const result=deliver(sql,sender,offer,action==='decline',day,catalog,limit);
+    if(result.error) return result;
+  }
+  save?.write(sql);
+  return save?{version:save.version,progress:save.progress}:{ok:true};
 }

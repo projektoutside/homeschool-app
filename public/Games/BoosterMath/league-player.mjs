@@ -1,9 +1,9 @@
 import { accountScope, request, signedIn } from './league-connection.mjs';
 import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer } from './league-rules.mjs';
-import { cardById } from './library.mjs';
+import { cardById, setById } from './library.mjs';
 import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate } from './progress.mjs';
-import { canTrade, tradeCards, tradeValues } from './trade-rules.mjs';
+import { addTradeCards, canTrade, tradeCards, tradeValues } from './trade-rules.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
 
@@ -102,10 +102,57 @@ export function accountError(dialog, conflict=false, checkTrade=false) {
 }
 
 // One writer per save. Revisions protect a cloud game from a stale second device.
-export async function connectPlayer(dialog,getState,notify,onTrade) {
+export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
   if(signedIn && !accountScope)throw Error('Account not available');
   let me=profile(), latest='', lastVersion=-1, running=false, timer, dirty=false, blocked=false;
   const save=()=>localStorage.setItem(key,JSON.stringify(me));
+
+  // Only merge a known delivery directly after our save. Other devices still use conflict protection.
+  async function mergeDelivery(remote,local) {
+    const d=remote.delivery;
+    if(!d || d.version!==remote.version || remote.id!==me?.id) return false;
+    return queueSave(async()=>{
+      const base=local ?? getState();
+      if(!base || d.version!==me.version+1 || base.revision<me.revision) return false;
+      const clean=base.revision===me.revision;
+      const data=await transaction(s=>{
+        if(s.settings.lastTradeDelivery===d.id) return;
+        addTradeCards(s,d.cards,d.day,id=>{
+          const set=setById[cardById[id].series];
+          return {id:set.id,cards:set.cards.map(card=>card.id)};
+        });
+        s.settings.lastTradeDelivery=d.id;
+      },base.revision);
+      if(data.conflict) return false;
+      me.version=remote.version;
+      if(clean) lastVersion=me.revision=data.state.revision;
+      latest=JSON.stringify(remote.player);
+      save();
+      if(!local) {
+        onTrade(data.state,true);
+        schedule();
+      }
+      return true;
+    });
+  }
+
+  async function receiveDelivery(version) {
+    if(blocked || !Number.isSafeInteger(version) || version<=me.version) return;
+    if(running) throw Error('busy');
+    running=true;
+    try {
+      const remote=await request('/me');
+      if(remote.version<=me.version || await mergeDelivery(remote)) return;
+      if(remote.version>me.version) {
+        blocked=true;
+        accountError(dialog,true);
+      }
+    } finally {
+      running=false;
+      if(dirty && !timer)schedule();
+    }
+  }
+
   if(signedIn){
     const remote=await request('/me');
     if(remote.version){
@@ -113,8 +160,10 @@ export async function connectPlayer(dialog,getState,notify,onTrade) {
       latest=JSON.stringify(remote.player);
       lastVersion=me?.revision??-1;
       const local=await transaction();
-      if(!validName(me) || me.id!==remote.id || remote.version!==me.version ||
-          local.recovered || local.state.revision<me.revision){
+      const merged=validName(me) && !local.recovered && local.state.revision>me.revision &&
+        await mergeDelivery(remote,local.state);
+      if(!merged && (!validName(me) || me.id!==remote.id || remote.version!==me.version ||
+          local.recovered || local.state.revision<me.revision)){
         const restored=migrate(remote.progress);
         const data=await transaction(s=>Object.assign(s,restored,{revision:s.revision}),local.state.revision);
         if(data.conflict)throw Error('Conflict');
@@ -196,6 +245,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade) {
         },true);
       }else if(error.message==='conflict'){
         const current=await request('/me',{guest:me.guest}).catch(()=>null);
+        if(signedIn && current && await mergeDelivery(current))return;
         if(signedIn && current && current.version!==profile()?.version){
           blocked=true;accountError(dialog,true);
         }else if(current){
@@ -259,11 +309,12 @@ export async function connectPlayer(dialog,getState,notify,onTrade) {
     let submitted=false;
     try {
       const prices=await loadMarket();
-      const totals=tradeValues(send,receive,id=>cardCents(prices,id));
-      const value=collectionValue(state.owned,prices).cents - totals.send.cents + totals.receive.cents;
+      const totals=tradeValues(send,action==='post'?offer.want:receive,id=>cardCents(prices,id));
+      const value=collectionValue(state.owned,prices).cents - totals.send.cents + (action==='post'?0:totals.receive.cents);
       if(state!==getState() || me.revision!==state.revision) throw Error('busy');
       const {id,give,want,recipient}=offer;
-      const body=JSON.stringify({version:me.version,action,id,give,want,value,recipient});
+      const pricesAtPost=action==='post'?[totals.send.cents,totals.receive.cents]:undefined;
+      const body=JSON.stringify({version:me.version,action,id,give,want,value,recipient,prices:pricesAtPost});
       submitted=true;
       const result=await request('/trades',{method:'POST',body});
       const saved=migrate(result.progress);
@@ -290,5 +341,5 @@ export async function connectPlayer(dialog,getState,notify,onTrade) {
       if(dirty && !timer)schedule();
     }
   }
-  return {schedule, rename, draw, trade, getState, get id(){return me.id},get name(){return nickname(me)}};
+  return {schedule, rename, draw, trade, receiveDelivery, getState, get id(){return me.id},get name(){return nickname(me)}};
 }

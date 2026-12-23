@@ -59,14 +59,26 @@ export function tradeValues(give, want, priceOf) {
   return { send, receive, difference };
 }
 
-// Posting moves the spare into the offer. Only one of cancel or collect can return a card.
+// Only old public offers can be cancelled. The recipient settles both sides of a private trade.
 export function tradeCards(action, { give, want }) {
   switch (action) {
     case 'post': return { send: give, receive: [] };
     case 'accept': return { send: want, receive: give };
-    case 'return':
     case 'cancel': return { send: [], receive: give };
-    case 'collect': return { send: [], receive: want };
     default: throw Error('Invalid trade');
+  }
+}
+
+// Apply the same additions on the server and to a sender who kept playing during delivery.
+export function addTradeCards(s, cards, day, setFor) {
+  for (const id of cards) {
+    const stack=s.owned[id] ??= {count:0,date:day};
+    if (!Number.isSafeInteger(stack.count) || stack.count<0 || stack.count>=1e9) throw Error('invalid');
+    stack.count++;
+    delete s.settings.dexHistory[id];
+    const set=setFor(id);
+    if (!s.settings.completedSets.includes(set.id) &&
+        set.cards.every(card=>s.owned[card] || s.settings.dexHistory[card]))
+      s.settings.completedSets.push(set.id);
   }
 }

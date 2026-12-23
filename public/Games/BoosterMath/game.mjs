@@ -322,10 +322,13 @@ async function sync() {
     );
 }
 let pendingSave = Promise.resolve();
-function change(edit) {
-  const result = pendingSave.then(() => persist(edit));
+function queueSave(save) {
+  const result = pendingSave.then(save);
   pendingSave = result.catch(() => {});
   return result;
+}
+function change(edit) {
+  return queueSave(() => persist(edit));
 }
 async function persist(edit) {
   const oldBadge = state.badges.length;
@@ -1807,14 +1810,14 @@ try {
   gate.showModal();
   if (useOfflineLibrary())
     navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});
-  player=await connectPlayer(gate,()=>state,notify,updated=>{
+  player=await connectPlayer(gate,()=>state,notify,(updated,delivery)=>{
     state=updated;
     channel?.postMessage('updated');
-    draw();
-  });
+    if(!delivery || (!busy && ['home','my-binder','prints'].includes(u.page))) draw();
+  },queueSave);
   if(signedIn) {
     setupTradeGlow(()=>state?.owned);
-    player.nudges=createNudges(notify);
+    player.nudges=createNudges(notify,player.receiveDelivery);
   }
   if(gate.open)gate.close();
   setUpRoom();

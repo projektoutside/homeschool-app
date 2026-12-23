@@ -12,9 +12,9 @@ const validOffer = o => o && playerId(o.id) && validTrade(o,known);
 const spareNote = 'Only spares in Saved Binder can trade. Keep one copy. Stars, trophies and cards being opened stay protected.';
 const loadError = 'Could not load trades. Check your connection and tap Refresh.';
 const actionLabel = { post:'Send request', accept:'Accept trade', decline:'Decline request',
-  return:'Get cards back', cancel:'Cancel request', collect:'Collect cards' };
+  cancel:'Cancel request' };
 const success = { post:'Request sent! Your offer is on hold.', accept:'Trade complete!', decline:'Request declined.',
-  return:'Your cards are back.', cancel:'Request canceled. Your cards are back.', collect:'Cards collected!' };
+  cancel:'Request canceled. Your cards are back.' };
 
 function printInfo(id, prices, count=1) {
   const c = cardById[id], set = setById[c.series];
@@ -35,7 +35,7 @@ function comparison({send,receive,difference}) {
     : `You give ${cashText(-difference)} more in card value`;
   return `<div class="trade-difference ${difference>0?'gain':difference<0?'loss':''}">${text}</div>`;
 }
-function pair({give,want,declined}, mine, prices, large = false) {
+function pair({give,want,declined,filled}, mine, prices, large = false) {
   const [send,receive]=mine?[give,want]:[want,give];
   const values=tradeValues(send,receive,id=>cardCents(prices,id));
   const multiple=give.length>1 || want.length>1;
@@ -46,7 +46,8 @@ function pair({give,want,declined}, mine, prices, large = false) {
     return `<div class="trade-side ${single?'single':''}"><span>${label} · ${ids.length}</span>
       <strong>${total(sum)}</strong>${cards.join('')}</div>`;
   }
-  if(declined) return `<div class="trade-summary ${multiple?'multi':''}">${side(give,'Back to you',values.send)}</div>`;
+  if(declined || filled) return `<div class="trade-summary ${multiple?'multi':''}">${declined
+    ?side(give,'Cards returned',values.send):side(want,'Cards received',values.receive)}</div>`;
   return `<div class="trade-summary ${multiple?'multi':''}"><div class="trade-pair">
     ${side(send,'You give',values.send)}<span aria-hidden="true">⇄</span>
     ${side(receive,'You get',values.receive)}</div>${comparison(values)}</div>`;
@@ -56,7 +57,7 @@ export function openTrades(dialog, me, header, exit, target) {
   const el = selector => dialog.querySelector(selector);
   let view='list', data, draft, action, query='', shown=16, offset=0, message='';
   let closed=false, busy=false, sequence=0, timer;
-  let confirmation='', confirmationTimer;
+  let confirmation='', confirmationTimer, seen;
   function screen(title, note, body) {
     clearTimeout(confirmationTimer);
     confirmation='';
@@ -78,16 +79,17 @@ export function openTrades(dialog, me, header, exit, target) {
       <button data-t="refresh">Refresh</button>
       ${target?'<button class="trade-primary" data-t="new" hidden>Request Binder cards</button>':''}</div>
       <p role="status"></p><div class="trade-feed"></div>`);
-    // The live refresh after a trade must not dismiss or restart its confirmation.
-    if(receipt) {
-      confirmation=receipt;
-      confirmationTimer=setTimeout(()=>{
-        confirmation='';
-        renderStatus();
-      },5000);
-    }
+    if(receipt) showConfirmation(receipt);
     renderList();
     refresh();
+  }
+  function showConfirmation(text) {
+    clearTimeout(confirmationTimer);
+    confirmation=text;
+    confirmationTimer=setTimeout(()=>{
+      confirmation='';
+      renderStatus();
+    },5000);
   }
   function renderStatus() {
     const status=el('[role=status]');
@@ -115,9 +117,11 @@ export function openTrades(dialog, me, header, exit, target) {
       const name=esc(offer.name || 'Player');
       let label='From '+name, button=available?'Review trade':'Need Binder spares';
       if(own) {
-        label=offer.declined?name+' declined':offer.filled?(offer.name?name+' accepted':'Ready to collect')
+        if((offer.declined || offer.filled) && !offer.delivery)
+          return '<p>Delivery pending. Check your save space and reopen the game to retry.</p>';
+        label=offer.declined?name+' declined':offer.filled?(offer.name?name+' accepted':'Trade complete')
           :offer.recipient?'Waiting for '+name:'Previous public request';
-        button=offer.declined?actionLabel.return:offer.filled?actionLabel.collect:offer.recipient?'':actionLabel.cancel;
+        button=offer.recipient || offer.declined || offer.filled?'':actionLabel.cancel;
       }
       return `<article class="trade-row ${own?'own':''}"><div class="trade-caption">
         <strong>${label}</strong>
@@ -135,11 +139,15 @@ export function openTrades(dialog, me, header, exit, target) {
     feed.innerHTML=(!target && offers.length?'<h2>Received</h2>':'')+offers.map(o=>offerRow(o,false)).join('')+
       (offset || more ? `<div class="trade-tools"><button data-t="prev" ${offset?'':'disabled'}>Previous</button>
         <button data-t="next" ${more?'':'disabled'}>Next</button></div>` : '')+
-      (mine?(!target?'<h2>Sent</h2>':'')+offerRow(mine,true):'')+
+      (mine?(!target?'<h2>'+(mine.delivery?'Latest trade':'Sent')+'</h2>':'')+offerRow(mine,true):'')+
       (empty?`<div class="trade-empty"><img src="art/card-back.png" alt=""><strong>${target?'No open request right now':'No trade requests yet'}</strong>
         ${target?'':'<p>Choose a player’s name on the leaderboard to request cards from their Saved Binder.</p>'}</div>`:'')+
       (hint?'<p>'+hint+'</p>':'')+((offers.length || data.cards?.length)?'<p>'+spareNote+'</p>':'');
     feed.scrollTop=pos;
+    if(mine?.delivery && !mine.delivery.seen && seen!==mine.id) {
+      seen=mine.id;
+      me.nudges.seen(seen).catch(()=>{seen=null});
+    }
     if(playerId(focus?.offer)) el('[data-t="'+focus.t+'"][data-offer="'+focus.offer+'"]')?.focus({preventScroll:true});
   }
   async function refresh() {
@@ -160,6 +168,10 @@ export function openTrades(dialog, me, header, exit, target) {
           !result.offers.every(o=>validOffer(o) && validAlias(o.name))) throw Error('invalid');
       if(seq!==sequence || closed || view!=='list') return;
       if(data || message===loadError) message='';
+      // A fast reply supersedes the hold notice. Ordinary refreshes leave the timer alone.
+      if(result.mine?.delivery && (confirmation===success.post ||
+          (data?.mine?.id===result.mine.id && !data.mine.delivery)))
+        showConfirmation(result.mine.declined?'Your cards are back.':'Trade complete! Cards added automatically.');
       data=result;
     } catch {
       if(seq!==sequence || closed || view!=='list') return;
@@ -222,12 +234,10 @@ export function openTrades(dialog, me, header, exit, target) {
     pool=null;
     const answering=kind==='accept' || kind==='decline';
     const note={
-      post:'Only '+esc(offer.name)+' can answer. Your cards stay on hold until they accept or decline. You can’t cancel after sending.',
+      post:'Only '+esc(offer.name)+' can answer. Cards arrive or return automatically when they reply. You can’t cancel after sending.',
       decline:'Decline this request from '+esc(offer.name || '')+'? Your cards stay with you.',
-      return:'Your request was declined. Take your offered cards back.',
       accept:'A completed trade is final. Only the cards shown will change hands.',
-      cancel:'Take your spares back and remove this request.',
-      collect:'Another player accepted! Add the requested cards to your collection.'
+      cancel:'Take your spares back and remove this request.'
     };
     screen(actionLabel[kind],kind==='post'?'3 OF 3 · REVIEW':answering?'WITH '+esc(offer.name):'YOUR REQUEST',
       `<div class="trade-review">${pair(offer,!answering,availablePrices(),true)}
@@ -324,7 +334,7 @@ export function openTrades(dialog, me, header, exit, target) {
       case 'decline':
       case 'review': {
         const id=b.dataset.offer;
-        if(data.mine?.id===id) review(data.mine.declined?'return':data.mine.filled?'collect':'cancel',data.mine);
+        if(data.mine?.id===id) review('cancel',data.mine);
         else review(b.dataset.t==='decline'?'decline':'accept',data.offers.find(o=>o.id===id));
         break;
       }

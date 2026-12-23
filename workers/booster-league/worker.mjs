@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
-import { exchange, playerRequest, prepareTrades, requestedCards, tradeInbox, tradeList } from './trades.mjs';
+import { exchange, latestDelivery, playerRequest, prepareTrades, requestedCards, restoreDelivery, tradeInbox, tradeList } from './trades.mjs';
 import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
@@ -138,7 +138,7 @@ export class League extends DurableObject {
       return json({cards:dealPack(payload.pack,payload.size,policy)});
     }
     // No awaits between checking the current revision and committing the new save.
-    const row=this.sql.exec((trades && get) || nudges
+    let row=this.sql.exec((trades && get) || nudges
       ? 'SELECT id,summary,progress IS NOT NULL AS account FROM players WHERE owner=?'
       : 'SELECT * FROM players WHERE owner=?',owner).toArray()[0];
     if((trades || nudges) && (!account || !row)) return denied();
@@ -168,10 +168,20 @@ export class League extends DurableObject {
       const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')))
         : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit));
       if(result.error) return json({error:result.error},result.status);
-      if(!get){this.notify(row.id);this.notify('trades')}
+      // Refresh both standings without broadcasting a pair of private trading partners.
+      if(!get) this.notify(payload.action==='seen'?'nudges':'trades');
       return json(result);
     }
+    if(get && account && row) {
+      const restored=this.ctx.storage.transactionSync(()=>restoreDelivery(this.sql,row,ids,limit));
+      // A full legacy save must remain accessible so the player can make space.
+      if(restored?.ok) {
+        row=this.sql.exec('SELECT * FROM players WHERE id=?',row.id).one();
+        this.notify('trades');
+      }
+    }
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
+      delivery:account?latestDelivery(this.sql,row.id)??undefined:undefined,
       progress:account?JSON.parse(row.progress):null}:{version:0});
     const player=publicPlayer(payload?.player,id=>ids.has(id));
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))

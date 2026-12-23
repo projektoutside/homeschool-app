@@ -112,7 +112,7 @@ export function openLeague(dialog,me) {
     const {count,first:sender,reply}=trades;
     const text=[
       count && (count===1?'Request from '+sender.name:count+' requests · Latest from '+sender.name),
-      reply && (reply.name?reply.name+(reply.declined?' declined':' accepted'):'Cards ready to collect')
+      reply && (reply.name?reply.name+(reply.declined?' declined':' accepted'):'Cards added')
     ].filter(Boolean).join(' · ');
     if(preview.textContent!==text) preview.textContent=text;
     const first=items[0];
@@ -227,9 +227,8 @@ export function openLeague(dialog,me) {
       if(connected){refresh();refreshVisit()}
       return;
     }
-    if(data==='trades'){trades?.refresh();return}
-    if(!playerId(data))return;
-    if(trades?.playerId===data)trades.refresh();
+    if(data!=='trades' && !playerId(data))return;
+    if(data==='trades' || trades?.playerId===data)trades?.refresh();
     if(!trades && view!=='board' && data===person.id)loadDesk(data,true);
     debounce??=setTimeout(()=>{debounce=null;refresh()},200);
   }

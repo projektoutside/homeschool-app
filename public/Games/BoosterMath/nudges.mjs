@@ -1,24 +1,24 @@
 import { leagueActive, request, watchLeague } from './league-connection.mjs';
 import { playerId, validAlias } from './league-rules.mjs';
 
-// Share the league connection while the desk is mounted. Never interrupt a round.
-export function createNudges(notify) {
-  let button, stop, timer, version=0, connected=false;
+// Keep deliveries in sync even while the player is away from the desk.
+export function createNudges(notify,receiveDelivery) {
+  let button, watching=false, timer, version=0, connected=false;
   const inbox={
     items:[], trades:{count:0,first:null,reply:null}, onchange:null,
     attach(node) {
+      const returning=node && !button;
       button=node;
-      if(!node) {
-        stop?.();
-        stop=null;
-        connected=false;
-        schedule(0);
-        return;
-      }
       badge();
-      if(stop)return;
-      stop=watchLeague(live);
-      if(!connected)schedule(100);
+      if(!watching) {
+        watching=true;
+        watchLeague(live);
+        if(!connected)schedule(100);
+      } else if(returning) schedule(0);
+    },
+    async seen(id) {
+      await request('/trades',{method:'POST',body:JSON.stringify({action:'seen',id})});
+      if(inbox.trades.reply?.id===id) update(inbox.items,{...inbox.trades,reply:null});
     },
     async dismiss(id) {
       await request('/nudges',{method:'POST',body:JSON.stringify({action:'dismiss',id})});
@@ -48,7 +48,7 @@ export function createNudges(notify) {
       if(trades.first && trades.first.id!==inbox.trades.first?.id)
         notify(trades.first.name+' sent a trade request. Open the leaderboard.');
       else if(trades.reply && trades.reply.id!==inbox.trades.reply?.id)
-        notify('Your trade has a reply. Open the leaderboard.');
+        notify(trades.reply.declined?'Trade declined. Your cards are back.':'Trade accepted! Cards added to your collection.');
       else if(first && !inbox.items.some(n=>n.id===first.id))
         notify(first.name+' invited you to see their cards. Open the leaderboard.');
     }
@@ -60,7 +60,7 @@ export function createNudges(notify) {
   function schedule(delay) {
     clearTimeout(timer);
     version++;
-    if(button && leagueActive())timer=setTimeout(refresh,delay);
+    if(leagueActive())timer=setTimeout(refresh,delay);
   }
   async function refresh() {
     const seq=version;
@@ -73,11 +73,13 @@ export function createNudges(notify) {
         (trades.count && (!playerId(trades.first?.id) || !validAlias(trades.first.name))) ||
         (trades.reply && (!playerId(trades.reply.id) || (trades.reply.name!==null && !validAlias(trades.reply.name))))))
         throw Error('Invalid trade inbox');
-      update(items,trades);
+      await receiveDelivery(trades?.deliveryVersion);
+      if(seq!==version)return;
+      if(button)update(items,trades);
       // Check for expiration even when the socket stays connected.
       if(!connected || items.length)schedule(connected?60000:15000);
-    } catch {
-      if(seq===version)schedule(15000);
+    } catch(error) {
+      if(seq===version)schedule(error.message==='busy'?500:15000);
     }
   }
   function live(type,data) {
