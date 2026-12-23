@@ -16,13 +16,15 @@ Open **Binder → Saved → Sort**. Choose the highest or lowest starting price 
 
 ## Trading cards
 
-Both players need signed-in XiO accounts on the leaderboard. Add cards with extra copies to **Binder → Saved**. One copy of every print stays with its owner. Stars, trophies, cards still being opened and cards outside Saved are unavailable. Saving a card still protects it from automatic and bulk sales.
+Pick a Booster Math nickname and connect to the internet. Guests and XiO players can trade with each other. Add cards with extra copies to **Binder → Saved**. One copy of every print stays with its owner. Stars, trophies, cards still being opened and cards outside Saved are unavailable. Saving a card still protects it from automatic and bulk sales.
+
+**Playing as a guest?** Come back in the same browser profile or app to get your cards. Keep your game data. Clearing it can permanently disconnect you from your trades. A nickname or an exported game alone cannot restore access.
 
 Tap a player's **name** on the leaderboard, then **Request Binder cards**. Choose one to four spares from their Saved Binder, then one to four of yours. Tap a card again to add another copy, or × to remove it. Review the estimated values before sending. A question mark means some prices are missing. No cash changes hands.
 
 You can have one outgoing request at a time. Your offer goes on hold until that player answers. You can’t cancel after sending. The request stays private and has no time limit.
 
-When you sign in, look for the badge on the leaderboard and open **Trade inbox**. A purple glow marks the exact print someone has requested from you. **Review trade** lets you check both sides before accepting. **Decline** also asks you to confirm. Reading or leaving a request keeps it pending. If you remove the card from Saved, you can still decline. Save the spare again to accept.
+Look for the badge on the leaderboard and open **Trade inbox**. A purple glow marks the exact print someone has requested from you. **Review trade** lets you check both sides before accepting. **Decline** also asks you to confirm. Reading or leaving a request keeps it pending. If you remove the card from Saved, you can still decline. Save the spare again to accept.
 
 When the other player accepts, both players get their cards automatically. If they decline, your offered cards come straight back. This works even when you’re signed out. **Trade inbox** shows the result of your latest trade until you send another request.
 

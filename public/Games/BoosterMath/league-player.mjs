@@ -1,9 +1,9 @@
 import { accountScope, request, signedIn } from './league-connection.mjs';
-import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer } from './league-rules.mjs';
+import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer, playerId } from './league-rules.mjs';
 import { cardById, setById } from './library.mjs';
 import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate } from './progress.mjs';
-import { addTradeCards, canTrade, tradeCards, tradeValues } from './trade-rules.mjs';
+import { addTradeCards, binderSpares, canTrade, tradeCards, tradeValues } from './trade-rules.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
 
@@ -12,7 +12,16 @@ const profile=()=>{
   try {return JSON.parse(localStorage.getItem(key)||'null')} catch {return null}
 };
 const validGuest=p=>validName(p) && /^[a-f0-9-]{72}$/.test(p?.guest);
-const accountSave=state=>signedIn?{...state,name:'Player'}:undefined;
+function saveFields(state) {
+  if(signedIn) return {progress:{...state,name:'Player'}};
+  const receipt=state.settings.lastGuestTrade;
+  return {spares:[...binderSpares(state)],receipt:playerId(receipt)?receipt:undefined};
+}
+const snapshotKey=(player,fields)=>JSON.stringify(signedIn?player:[player,fields.spares]);
+function tradeSet(id) {
+  const set=setById[cardById[id].series];
+  return {id:set.id,cards:set.cards.map(card=>card.id)};
+}
 export const isCard=id=>typeof id==='string' && Object.hasOwn(cardById,id);
 function wall(){
   let id;
@@ -49,11 +58,11 @@ function pickName(dialog, onPick, taken=false, previous=null, edit=null) {
         spellcheck="false" maxlength="20" required dir="auto" enterkeyhint="done" aria-describedby="name-error">
     </label>
     ${previous?'<label class="league-copy"><input type="checkbox"> Copy my game from this device<br><small>'+Object.keys(previous.owned).length+' cards · '+previous.journey.points+' points · Keeps the original here</small></label>':''}
-    <p class="league-hint">Other players can see your name, scores, trophy, desk and saved Binder cards. Personal photos stay private.</p>
+    <p class="league-hint">Players can see your name, scores, trophy, desk, Saved Binder and spare cards for trade. Photos stay private.</p>
     <div id="name-error" role="status">${taken?'Name taken. Try another one!':''}</div>
     <button class="league-go" type="submit">${edit?'Save name':'Let’s play ›'}</button>
     ${edit?'<button type="button">Cancel</button>':''}
-    <small>${signedIn?'Saves to your XiO account':'Guest · Saves on this device'}</small>
+    <small>${signedIn?'Saves to your XiO account':'Guest · Play and trade on this device'}</small>
   </form>`;
   const form=dialog.querySelector('form'), status=form.querySelector('[role=status]');
   const input=form.elements.alias;
@@ -90,13 +99,14 @@ function pickName(dialog, onPick, taken=false, previous=null, edit=null) {
 }
 export function accountError(dialog, conflict=false, checkTrade=false) {
   lockScreen(dialog);
-  const title=checkTrade?'Check your trade':conflict?'Newer XiO save':'XiO save unavailable';
+  const title=checkTrade?'Check your trade':!signedIn?'Guest game changed':conflict?'Newer XiO save':'XiO save unavailable';
   const note=checkTrade?'We couldn’t confirm the result. Reconnect and reload your cards, then check your Trade inbox before trying again.'
+    :!signedIn?'Reload this game to use the latest cards saved on this device.'
     :conflict?'Another device has saved a newer game. Reload to use that save.':'Reconnect to XiO to load your game. Your guest game is separate.';
   dialog.innerHTML=`<div class="league-form"><h1 id="league-title">${title}</h1>
     <p>${note}</p>
     <button class="league-go">${checkTrade?'Reload cards':'Try again'}</button>
-    <a href="./index.html">Play as guest instead</a></div>`;
+    ${signedIn?'<a href="./index.html">Play as guest instead</a>':''}</div>`;
   dialog.querySelector('button').onclick=()=>location.reload();
   if(!dialog.open)dialog.showModal();
 }
@@ -106,9 +116,39 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
   if(signedIn && !accountScope)throw Error('Account not available');
   let me=profile(), latest='', lastVersion=-1, running=false, timer, dirty=false, blocked=false;
   const save=()=>localStorage.setItem(key,JSON.stringify(me));
+  const privateRequest=(path,options)=>request(path,{...options,guest:me.guest});
+
+  // Save card moves and their receipt together. A lost reply or a second tab can safely read them again.
+  async function applyGuestMoves(remote,opening=false) {
+    const {changes,version}=remote;
+    if(!changes?.length || (remote.id && remote.id!==me.id)) return false;
+    return queueSave(async()=>{
+      if(me.version>version) return true;
+      const data=await transaction(s=>{
+        const applied=changes.findIndex(move=>move.id===s.settings.lastGuestTrade);
+        for(const {id,send,receive,day} of changes.slice(applied+1)) {
+          if(!canTrade(s,send)) throw Error('conflict');
+          for(const card of send) s.owned[card].count--;
+          addTradeCards(s,receive,day,tradeSet);
+          s.settings.lastGuestTrade=id;
+        }
+      });
+      me.version=version;
+      me.revision=data.state.revision;
+      delete me.pendingTrade;
+      save();
+      latest='';
+      if(!opening) {
+        onTrade(data.state,!!remote.id);
+        schedule(0);
+      }
+      return true;
+    });
+  }
 
   // Only merge a known delivery directly after our save. Other devices still use conflict protection.
   async function mergeDelivery(remote,local) {
+    if(!signedIn) return applyGuestMoves(remote);
     const d=remote.delivery;
     if(!d || d.version!==remote.version || remote.id!==me?.id) return false;
     return queueSave(async()=>{
@@ -117,10 +157,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       const clean=base.revision===me.revision;
       const data=await transaction(s=>{
         if(s.settings.lastTradeDelivery===d.id) return;
-        addTradeCards(s,d.cards,d.day,id=>{
-          const set=setById[cardById[id].series];
-          return {id:set.id,cards:set.cards.map(card=>card.id)};
-        });
+        addTradeCards(s,d.cards,d.day,tradeSet);
         s.settings.lastTradeDelivery=d.id;
       },base.revision);
       if(data.conflict) return false;
@@ -141,7 +178,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     if(running) throw Error('busy');
     running=true;
     try {
-      const remote=await request('/me');
+      const remote=await privateRequest('/me');
       if(remote.version<=me.version || await mergeDelivery(remote)) return;
       if(remote.version>me.version) {
         blocked=true;
@@ -153,6 +190,15 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     }
   }
 
+  if(!signedIn && validGuest(me) && me.pendingTrade) {
+    try {
+      const remote=await privateRequest('/me');
+      if(!await applyGuestMoves(remote,true)) {
+        delete me.pendingTrade;
+        save();
+      }
+    } catch {throw Error('pendingTrade')}
+  }
   if(signedIn){
     const remote=await request('/me');
     if(remote.version){
@@ -187,7 +233,8 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       const guest=signedIn?undefined:crypto.randomUUID()+crypto.randomUUID();
       const player=snapshot(state,name);
       if(!player)throw Error('invalid');
-      const body=JSON.stringify({version:0,player,progress:accountSave(state)});
+      const fields=saveFields(state);
+      const body=JSON.stringify({version:0,player,...fields});
       const result=await request('/me',{method:'POST',body,guest}).catch(e=>{
         if(signedIn && e.message==='conflict'){location.reload();throw e}
         if(signedIn || e.message==='taken' || e.message==='invalid')throw e;
@@ -200,7 +247,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       }
       me={...name,guest,...result,revision:state.revision};
       save();
-      if(result.id){latest=JSON.stringify(player);lastVersion=state.revision}
+      if(result.id){latest=snapshotKey(player,fields);lastVersion=state.revision}
     }
     await new Promise(resolve=>pickName(dialog,async (name,copy)=>{
       // Two windows can both prompt before either has saved the first nickname.
@@ -227,10 +274,14 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       if(Object.keys(getState().owned).length)await loadMarket();
       const state=getState(), player=snapshot(state,me);
       if(!player)throw Error('invalid');
-      if(signedIn && state.revision < me.revision) return;
-      const current=JSON.stringify(player);
-      if(latest===current && (!signedIn || lastVersion===state.revision))return;
-      const body=JSON.stringify({version:me.version,player,progress:accountSave(state)});
+      if(state.revision < me.revision) return;
+      const fields=saveFields(state);
+      const current=snapshotKey(player,fields);
+      if(latest===current && (!signedIn || lastVersion===state.revision)){
+        if(!signedIn) lastVersion=me.revision=state.revision;
+        return;
+      }
+      const body=JSON.stringify({version:me.version,player,...fields});
       const result=await request('/me',{method:'POST',body,guest:me.guest,keepalive:body.length<32000});
       Object.assign(me,result,{revision:state.revision});
       save();latest=current;lastVersion=state.revision;
@@ -239,13 +290,13 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
         blocked=true;
         pickName(dialog,async name=>{
           Object.assign(me,name);
-          await request('/me',{method:'POST',guest:me.guest,body:JSON.stringify({version:0,player:snapshot(getState(),me)})})
+          await request('/me',{method:'POST',guest:me.guest,body:JSON.stringify({version:0,player:snapshot(getState(),me),...saveFields(getState())})})
             .then(result=>Object.assign(me,result));
           save();blocked=false;dialog.close();schedule();
         },true);
       }else if(error.message==='conflict'){
         const current=await request('/me',{guest:me.guest}).catch(()=>null);
-        if(signedIn && current && await mergeDelivery(current))return;
+        if(current && await mergeDelivery(current))return;
         if(signedIn && current && current.version!==profile()?.version){
           blocked=true;accountError(dialog,true);
         }else if(current){
@@ -279,10 +330,11 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
         if(Object.keys(getState().owned).length)await loadMarket();
         const state=getState();
         const player=snapshot(state,name);
-        const body=JSON.stringify({version:me.version,player,rename:true,progress:accountSave(state)});
+        const fields=saveFields(state);
+        const body=JSON.stringify({version:me.version,player,rename:true,...fields});
         const result=await request('/me',{method:'POST',body,guest:me.guest});
         me={...name,...result,guest:me.guest,revision:state.revision};
-        save();latest=JSON.stringify(player);lastVersion=state.revision;
+        save();latest=snapshotKey(player,fields);lastVersion=state.revision;
         back();
       }finally{running=false;if(dirty && !timer)schedule()}
     },false,null,{name:nickname(me),back});
@@ -294,10 +346,10 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     return result.cards;
   }
   async function trade(action, offer) {
-    if(!signedIn || blocked || !navigator.onLine) throw Error('offline');
+    if(blocked || !navigator.onLine) throw Error('offline');
     if(action==='decline') {
       const {id,give,want}=offer;
-      return request('/trades',{method:'POST',body:JSON.stringify({action,id,give,want})});
+      return privateRequest('/trades',{method:'POST',body:JSON.stringify({action,id,give,want})});
     }
     if(dirty) await flush();
     const state=getState();
@@ -315,8 +367,13 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       const {id,give,want,recipient}=offer;
       const pricesAtPost=action==='post'?[totals.send.cents,totals.receive.cents]:undefined;
       const body=JSON.stringify({version:me.version,action,id,give,want,value,recipient,prices:pricesAtPost});
+      if(!signedIn) {me.pendingTrade=true;save()}
       submitted=true;
-      const result=await request('/trades',{method:'POST',body});
+      const result=await privateRequest('/trades',{method:'POST',body});
+      if(!signedIn) {
+        if(!await applyGuestMoves(result)) throw Error('conflict');
+        return;
+      }
       const saved=migrate(result.progress);
       const data=await transaction(s=>{
         s.owned=saved.owned;
@@ -334,6 +391,9 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       if(submitted && !['closed','protected','binder','invalid','full'].includes(error.message)) {
         blocked=true;
         accountError(dialog,error.message==='conflict',error.message!=='conflict');
+      } else if(!signedIn && submitted) {
+        delete me.pendingTrade;
+        save();
       }
       throw error;
     } finally {
@@ -341,5 +401,5 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       if(dirty && !timer)schedule();
     }
   }
-  return {schedule, rename, draw, trade, receiveDelivery, getState, get id(){return me.id},get name(){return nickname(me)}};
+  return {schedule, rename, draw, trade, privateRequest, receiveDelivery, getState, get id(){return me.id},get name(){return nickname(me)}};
 }

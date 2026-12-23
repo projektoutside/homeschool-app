@@ -1,4 +1,4 @@
-import { signedIn, request } from './league-connection.mjs';
+import { signedIn } from './league-connection.mjs';
 import { nickname, playerId, validAlias } from './league-rules.mjs';
 import { bundledCardCount, cardById, setById, normalize, escapeText as esc } from './library.mjs';
 import { cardFace, rarityLabel } from './collectibles.mjs';
@@ -66,11 +66,6 @@ export function openTrades(dialog, me, header, exit, target) {
   }
   function list(receipt='') {
     view='list';
-    if(!signedIn) {
-      screen('Trade cards','LEADERBOARD',`<div class="trade-empty"><img src="art/cup.svg" alt="">
-        <h2>Sign in to trade</h2><p>Open Booster Math from your signed-in XiO account to swap spare cards with other players. Your guest cards stay on this device.</p></div>`);
-      return;
-    }
     const actions=target ? `<button data-t="desk">Visit desk</button>
       <button class="trade-primary" data-t="nudge" hidden>Nudge</button>`
       : '<button class="trade-primary" data-t="find">Find a player</button>';
@@ -135,8 +130,7 @@ export function openTrades(dialog, me, header, exit, target) {
     };
     let hint='';
     if(target && target.id!==me.id) {
-      if(!data.nudge) hint='Both players need a signed-in spot on the leaderboard to trade.';
-      else if(data.busy && !mine) hint='You already have a request. Check your trade inbox.';
+      if(data.busy && !mine) hint='You already have a request. Check your trade inbox.';
       else if(!data.busy && !data.cards.length) hint='No spare cards available in this player’s Saved Binder.';
     }
     const empty=!offers.length && !mine && !offset;
@@ -146,7 +140,8 @@ export function openTrades(dialog, me, header, exit, target) {
       (mine?(!target?'<h2>'+(mine.delivery?'Latest trade':'Sent')+'</h2>':'')+offerRow(mine,true):'')+
       (empty?`<div class="trade-empty"><img src="art/card-back.png" alt=""><strong>${target?'No open request right now':'No trade requests yet'}</strong>
         ${target?'':'<p>Choose a player’s name on the leaderboard to request cards from their Saved Binder.</p>'}</div>`:'')+
-      (hint?'<p>'+hint+'</p>':'')+((offers.length || data.cards?.length)?'<p>'+spareNote+'</p>':'');
+      (hint?'<p>'+hint+'</p>':'')+((offers.length || data.cards?.length)?'<p>'+spareNote+'</p>':'')+
+      (!signedIn && !target?'<p>Guest trades stay with this game. Return on this device and keep your game data to receive cards.</p>':'');
     feed.scrollTop=pos;
     if(mine?.delivery && !mine.delivery.seen && seen!==mine.id) {
       seen=mine.id;
@@ -155,11 +150,11 @@ export function openTrades(dialog, me, header, exit, target) {
     if(playerId(focus?.offer)) el('[data-t="'+focus.t+'"][data-offer="'+focus.offer+'"]')?.focus({preventScroll:true});
   }
   async function refresh() {
-    if(closed || view!=='list' || !signedIn || busy) return;
+    if(closed || view!=='list' || busy) return;
     const seq=++sequence;
     try {
       const path=target ? '/trades?player='+target.id : '/trades?offset='+offset;
-      const [result]=await Promise.all([request(path),loadMarket()]);
+      const [result]=await Promise.all([me.privateRequest(path),loadMarket()]);
       if(target) {
         const {id,name,nudge,offer,cards}=result;
         if(id!==target.id || !validAlias(name) || ![null,'ready','sent'].includes(nudge) ||
@@ -264,7 +259,7 @@ export function openTrades(dialog, me, header, exit, target) {
     for(const b of dialog.querySelectorAll('button')) b.disabled=true;
     try {
       const boxesBefore = sealedBoxes(me.getState()).length;
-      if(sending) await request('/nudges',{method:'POST',body:JSON.stringify({action:'send',id:target.id})});
+      if(sending) await me.privateRequest('/nudges',{method:'POST',body:JSON.stringify({action:'send',id:target.id})});
       else await me.trade(action,draft);
       if(closed) return;
       message=sending?'Invitation sent!':'';

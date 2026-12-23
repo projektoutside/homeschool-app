@@ -77,6 +77,12 @@ for(const engine of [chromium,webkit]){
    return p;
  };
  try{
+   if(process.argv.includes('--guests')) {
+     const { testGuestTradeUI }=await import('./boosterMath.trades.mjs');
+     await testGuestTradeUI({page,launch,join,shot,url,engine:engine.name()});
+     assert.deepEqual(errors,[]);
+     continue;
+   }
    if(process.argv.includes('--trades')) {
      const { testTradeUI }=await import('./boosterMath.trades.mjs');
      await testTradeUI({page,launch,join,shot,url,engine:engine.name()});
@@ -176,8 +182,8 @@ for(const engine of [chromium,webkit]){
    await fit(p,'.league-row');await p.click('[data-l=find]');await p.fill('.ls-search input',name);
    assert.ok(Number(await row.getAttribute('data-place'))>1,'Filtering does not renumber the matching player');
    await row.locator('.league-identity').click();
-   await p.getByText('Sign in to trade').waitFor();
-   assert.equal(await p.locator('[data-t=nudge]').count(),0);
+   await p.getByText(/No spare cards available/).waitFor();
+   assert.ok(await p.locator('[data-t=nudge]').isHidden());
    await p.click('[data-l=back]');
    assert.equal(await p.locator('.ls-search input').inputValue(),name);
    await row.locator('.league-visit').click();await p.waitForSelector('.guest-book');await shot(p,'Room');

@@ -1852,10 +1852,8 @@ try {
     channel?.postMessage('updated');
     if(!delivery || (!busy && ['home','my-binder','prints'].includes(u.page))) draw();
   },queueSave);
-  if(signedIn) {
-    setupTradeGlow(()=>state?.owned);
-    player.nudges=createNudges(notify,player.receiveDelivery);
-  }
+  setupTradeGlow(()=>state?.owned,player.privateRequest);
+  player.nudges=createNudges(notify,player.receiveDelivery,player.privateRequest);
   if(gate.open)gate.close();
   setUpRoom();
   await refreshPhotos().catch(() =>
@@ -1863,8 +1861,9 @@ try {
   );
   await sync();
   if (state.reveal || state.session || state.journey.run) resume();
-} catch {
-  if(signedIn && !player) accountError($('league'));
+} catch(error) {
+  if(error.message==='pendingTrade') accountError($('league'),false,true);
+  else if(signedIn && !player) accountError($('league'));
   else {
     $('league').close();
     main.textContent =

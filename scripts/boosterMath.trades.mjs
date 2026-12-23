@@ -20,7 +20,8 @@ export async function testTrades(api,session,guest,blank) {
   const profile=(key,id)=>api('/trades?player='+id,key);
   const trade=(key,action,version,id,overrides={})=>
     api('/trades',key,{action,version,id,give:[give],want:[want],value:200,...overrides});
-  for(const key of [null,guest,maker]) {
+  const unnamed='Guest '+crypto.randomUUID()+crypto.randomUUID();
+  for(const key of [null,unnamed,maker]) {
     assert.equal((await list(key)).code,401);
     assert.equal((await api('/trades?requested=1',key)).code,401);
     assert.equal((await trade(key,'post',1)).code,401);
@@ -49,7 +50,8 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await create(c,'Sun 1',10,progress)).code,200);
   const post=(version,extra={})=>trade(maker,'post',version,null,{recipient,prices:[125,35],...extra});
   assert.deepEqual((await profile(maker,recipient)).cards,[[want,4]]);
-  assert.equal((await profile(guest,saved.id)).code,401);
+  assert.deepEqual((await profile(guest,saved.id)).cards,[[give,2],['base1-6',1],['base1-7',1]]);
+  assert.equal((await profile(guest,saved.id)).nudge,null);
   assert.equal((await profile(null,saved.id)).code,401);
   assert.equal((await profile(b,'invalid')).code,400);
   for(const bad of [{recipient:saved.id},{recipient:null},{give:[want]},{want:['__proto__']},{give:['fake']},
@@ -241,6 +243,193 @@ export async function testTrades(api,session,guest,blank) {
   const sixth=await read('XiO '+(await session('tester1')).token);
   assert.equal((await nudge(b,sixth.id)).code,429);
   console.log('PASS private invitations, duplicate sends, eligibility, recipient-only dismissal and hourly cap');
+  await testGuestTrades({api,session,guest,unnamed,blank,profile,trade,list,requested,read});
+}
+
+async function testGuestTrades({api,session,guest,unnamed,blank,profile,trade,list,requested,read}) {
+  const alice='Guest '+crypto.randomUUID()+crypto.randomUUID();
+  const bob='Guest '+crypto.randomUUID()+crypto.randomUUID();
+  const sync=(key,version,alias,card,count=1,receipt)=>api('/me',key,{
+    version,player:{...blank,alias,slots:[card],value:200},spares:[[card,count]],receipt
+  });
+  const legacy=await api('/me',alice,{version:0,player:{...blank,alias:'Guest Sky',slots:[give],value:200}});
+  const aId=legacy.id;
+  const bId=(await sync(bob,0,'Guest Sun',want)).id;
+  assert.deepEqual((await profile(bob,aId)).cards,[]);
+  const registered=await sync(alice,legacy.version,'Guest Sky',give);
+  assert.equal(registered.id,aId);
+  assert.deepEqual((await profile(bob,aId)).cards,[[give,1]]);
+  for(const spares of [[[give,5]],[[give,0]],[[give,1],[give,1]],[[want,1]],[[null,1]],['fake']]) {
+    assert.equal((await api('/me',alice,{version:registered.version,player:{...blank,alias:'Guest Sky',slots:[give,null]},spares})).code,400);
+  }
+  assert.deepEqual((await profile(alice,bId)).cards,[[want,1]]);
+  assert.deepEqual((await profile(alice,aId)).cards,[]);
+  assert.equal((await trade(alice,'post',registered.version,null,{recipient:bId,give:[give,give]})).error,'protected');
+  const offer=await trade(alice,'post',registered.version,null,{recipient:bId});
+  assert.equal(offer.code,200);
+  assert.equal(offer.progress,undefined);
+  assert.deepEqual(offer.changes[0].send,[give]);
+  assert.deepEqual((await profile(bob,aId)).cards,[]);
+  const pending=(await list(bob)).offers[0];
+  assert.deepEqual(await requested(bob),[want]);
+  assert.equal((await api('/trades?inbox=1',bob)).trades.first.name,'Guest Sky');
+  assert.deepEqual((await list(guest)).offers,[]);
+  assert.equal((await trade(guest,'accept',1,pending.id)).error,'closed');
+  assert.equal((await trade(alice,'cancel',offer.version,pending.id)).error,'closed');
+  assert.equal((await sync(alice,offer.version,'Guest Sky',give)).error,'conflict');
+  const accepted=await trade(bob,'accept',1,pending.id);
+  assert.equal(accepted.code,200);
+  assert.deepEqual(accepted.changes[0].receive,[give]);
+  assert.equal((await trade(bob,'accept',1,pending.id)).error,'closed');
+  const delivered=await read(alice);
+  assert.equal(delivered.progress,null);
+  assert.deepEqual(delivered.changes.map(m=>[m.send,m.receive]),[[[give],[]],[[],[want]]]);
+  assert.deepEqual((await read(alice)).changes,delivered.changes);
+  assert.equal((await sync(alice,offer.version,'Guest Sky',give,1,offer.changes[0].id)).error,'conflict');
+  const synced=await sync(alice,delivered.version,'Guest Sky',give,1,delivered.changes[1].id);
+  assert.equal(synced.code,200);
+  assert.deepEqual((await read(alice)).changes,[]);
+  assert.doesNotMatch(JSON.stringify(await api('/player/'+aId)),/changes|receipt|spares|progress|guest_binders/);
+  assert.equal((await read(unnamed)).version,0);
+  console.log('PASS guest-only privacy, protected copies, duplicate replies, unacknowledged hold and delivery recovery');
+
+  const xio='XiO '+(await session('tester2')).token;
+  const account=await read(xio);
+  const xgame=fresh();
+  xgame.owned[want]=stack(3);
+  xgame.settings.binderCards=[want];
+  const paired=await api('/me',xio,{version:account.version,player:{...account.player,slots:[want]},progress:xgame});
+  assert.deepEqual((await profile(xio,aId)).cards,[[give,1]]);
+  assert.equal((await trade(alice,'post',synced.version,null,{recipient:account.id})).code,200);
+  const incoming=(await list(xio)).offers[0];
+  assert.equal((await trade(xio,'decline',paired.version,incoming.id)).code,200);
+  const returned=await read(alice);
+  assert.deepEqual(returned.changes.at(-1).receive,[give]);
+  const ack=await sync(alice,returned.version,'Guest Sky',give,1,returned.changes.at(-1).id);
+  const reverse={give:[want],want:[give]};
+  assert.equal((await trade(xio,'post',paired.version,null,{...reverse,recipient:aId})).code,200);
+  const toGuest=(await list(alice)).offers[0];
+  const received=await trade(alice,'accept',ack.version,toGuest.id,reverse);
+  assert.deepEqual(received.changes[0].receive,[want]);
+  assert.equal((await read(xio)).progress.owned[give].count,1);
+  assert.equal((await read(xio)).progress.owned[want].count,2);
+  assert.equal((await read(alice)).progress,null);
+  console.log('PASS guest to XiO decline, XiO to guest acceptance and separate save types');
+}
+
+export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
+  const mixed=engine==='webkit';
+  const a=await page({viewport:{width:mixed?390:393,height:mixed?844:852}});
+  const b=await page({isMobile:mixed,viewport:mixed?{width:1024,height:1366}:{width:1440,height:900}});
+  await a.goto(url);
+  if(!mixed) await b.goto(url);
+  const other=mixed?await launch(b,'tester7'):b;
+  const seed=async(p,f,card,guest)=>{
+    const name=await join(f);
+    const upload=p.waitForResponse(r=>r.url().endsWith('/me') && r.request().method()==='POST' &&
+      r.ok() && r.request().postDataJSON().player.slots.includes(card));
+    await f.evaluate(async card=>{
+      const {transaction}=await import('./store.mjs');
+      await transaction(s=>{
+        for(const id of [card,'base1-1','base1-2']) s.owned[id]={count:2,date:'2026-12-22'};
+        s.favorites=['base1-1'];
+        s.settings.binderCards=[card,'base1-1'];
+      });
+      const channel=new BroadcastChannel((await import('./save-slot.mjs')).saveKey('changes'));
+      channel.postMessage('updated');
+      channel.close();
+    },card);
+    const body=(await upload).request().postDataJSON();
+    if(guest) {
+      assert.deepEqual(body.spares,[[card,1]]);
+      assert.equal(body.progress,undefined);
+      assert.doesNotMatch(JSON.stringify(body),/guest|owned|favorites|base1-2/);
+    }
+    return name;
+  };
+  const [first,second]=await Promise.all([seed(a,a,give,true),seed(b,other,want,!mixed)]);
+  const click=(f,key)=>f.locator('[data-t="'+key+'"]').click();
+  const counts=(f,x,y)=>f.waitForFunction(async ([x,y])=>{
+    const s=(await (await import('./store.mjs')).transaction()).state;
+    return (s.owned['base1-4']?.count??0)===x && (s.owned['ja_S12a-001']?.count??0)===y;
+  },[x,y]);
+  async function post(f,target,outgoing,incoming) {
+    await f.locator('[data-act=league]').click();
+    await f.getByRole('button',{name:'Trade with '+target,exact:true}).click();
+    await click(f,'new');
+    assert.deepEqual(await f.locator('.trade-pick').evaluateAll(ns=>ns.map(n=>n.dataset.card)),[incoming]);
+    await f.locator('[data-card="'+incoming+'"]').click();
+    await click(f,'continue');
+    await f.locator('[data-card="'+outgoing+'"]').click();
+    await click(f,'continue');
+    await f.getByText(/no time limit/).waitFor();
+    await click(f,'confirm');
+    await f.getByText('Waiting for '+target).waitFor();
+  }
+  async function inbox(f,from) {
+    await f.locator('[data-piece=league][data-nudges]').waitFor();
+    await f.locator('[data-act=league]').click();
+    await f.locator('[data-l=trades]').click();
+    await f.getByText('From '+from,{exact:true}).waitFor();
+  }
+  await post(a,second,give,want);
+  await counts(a,1,0);
+  await inbox(other,first);
+  await click(other,'decline');
+  await click(other,'confirm');
+  await counts(a,2,0);
+  await counts(other,0,2);
+  await other.getByText('Request declined.').waitFor();
+  await a.reload();
+  await a.waitForSelector('collector-desk');
+  await counts(a,2,0);
+  await a.click('[data-act=league]');
+  await a.click('[data-l=trades]');
+  await a.getByText(second+' declined',{exact:true}).waitFor();
+  await a.setViewportSize({width:320,height:568});
+  await shot(a,engine+'GuestReturn');
+  assert.ok(await a.locator('.trade-feed').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await a.setViewportSize({width:393,height:852});
+  await a.click('[data-l=back]');
+  await a.click('[data-l=back]');
+  await other.click('[data-l=back]');
+  await other.click('[data-l=back]');
+  await post(other,first,want,give);
+  await counts(other,0,1);
+  await b.goto('about:blank');
+  await a.click('[data-act=my-binder]');
+  await a.locator('[data-act="card/'+give+'"] .card-face[data-requested]').waitFor();
+  await a.click('[data-act=home]:visible');
+  await inbox(a,second);
+  await click(a,'review');
+  await shot(a,engine+'GuestReview');
+  // Lose the response after committing the trade. The guest must recover without repeating the swap.
+  let submits=0;
+  await a.route('**/trades',async route=>{
+    if(route.request().postDataJSON()?.action!=='accept') return route.continue();
+    submits++;
+    if(!mixed) return route.continue();
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    await route.abort();
+  });
+  await click(a,'confirm');
+  if(mixed) {
+    await a.getByRole('heading',{name:'Check your trade'}).waitFor();
+    assert.equal(await a.getByText('Play as guest instead').count(),0);
+    await a.getByText('Reload cards').click();
+    await a.waitForSelector('collector-desk');
+  } else await a.getByText('Trade complete!',{exact:true}).waitFor();
+  await counts(a,1,1);
+  await a.reload();
+  await a.waitForSelector('collector-desk');
+  await counts(a,1,1);
+  assert.equal(submits,1);
+  if(!mixed) await b.goto(url);
+  const returned=mixed?await launch(b,'tester7'):b;
+  await returned.waitForSelector('collector-desk');
+  await counts(returned,1,1);
+  console.log(engine,'PASS',mixed?'guest and XiO with lost acceptance response':'two guests','decline, return, trade glow, offline sender and reload');
 }
 
 export async function testTradeUI({page,launch,join,shot,url,engine}) {
@@ -311,7 +500,8 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await a.goto(url);
   await join(a);
   await enter(a);
-  await a.getByText('Sign in to trade').waitFor();
+  await a.getByText('No trade requests yet').waitFor();
+  await a.getByText(/Guest trades stay/).waitFor();
   await back(a);
   await a.locator('.league-board').waitFor();
   const tokens=engine==='chromium'?['tester3','tester4']:['tester5','tester6'];
@@ -585,5 +775,5 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await third.getByText(/No eligible spares/).waitFor();
   await desktop.keyboard.press('Escape');
   await third.getByText(oneName+'’s Binder').waitFor();
-  console.log(engine,'PASS guest gate, search, protected cards, four-for-one, values, decline, auto-delivery, cloud restore, retry, desktop and touch layouts');
+  console.log(engine,'PASS guest inbox, search, protected cards, four-for-one, values, decline, auto-delivery, cloud restore, retry, desktop and touch layouts');
 }

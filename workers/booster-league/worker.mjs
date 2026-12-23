@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
-import { exchange, latestDelivery, playerRequest, prepareTrades, requestedCards, restoreDelivery, tradeInbox, tradeList } from './trades.mjs';
+import { exchange, guestChanges, latestDelivery, playerRequest, prepareTrades, requestedCards, restoreDelivery, syncGuestBinder, tradeInbox, tradeList } from './trades.mjs';
 import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
@@ -143,8 +143,9 @@ export class League extends DurableObject {
     let row=this.sql.exec((trades && get) || nudges
       ? 'SELECT id,summary,progress IS NOT NULL AS account FROM players WHERE owner=?'
       : 'SELECT * FROM players WHERE owner=?',owner).toArray()[0];
-    if((trades || nudges) && (!account || !row)) return denied();
+    if((trades || nudges) && !row) return denied();
     if(nudges) {
+      if(!account) return denied();
       if(get) return json({items:inbox(this.sql,row.id),trades:tradeInbox(this.sql,row.id)});
       const result=updateNudges(this.sql,row,payload,eligible);
       if(result.error) return json({error:result.error},result.status);
@@ -154,6 +155,7 @@ export class League extends DurableObject {
     }
     if(trades){
       const params=new URL(request.url).searchParams;
+      if(get && params.get('inbox')==='1') return json({items:[],trades:tradeInbox(this.sql,row.id)});
       if(get && params.has('player')){
         const id=params.get('player');
         if(!playerId(id)) return json({error:'invalid'},400);
@@ -183,6 +185,7 @@ export class League extends DurableObject {
       }
     }
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
+      changes:account?undefined:guestChanges(this.sql,row.id),
       delivery:account?latestDelivery(this.sql,row.id)??undefined:undefined,
       progress:account?JSON.parse(row.progress):null}:{version:0});
     const player=publicPlayer(payload?.player,id=>ids.has(id));
@@ -200,9 +203,15 @@ export class League extends DurableObject {
     summary.ranked=wasRanked || hasPlayed(summary) || player.slots.some(Boolean);
     const progress=account?JSON.stringify(payload.progress):null;
     const version=payload.version+1;
-    this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
-      publicId,owner,name,JSON.stringify(summary),details,progress,version);
-    if(summary.ranked && (!wasRanked || row.details!==details)) this.notify(publicId);
+    const binder=this.ctx.storage.transactionSync(()=>{
+      const result=account?null:syncGuestBinder(this.sql,publicId,player,payload);
+      if(result?.error) return result;
+      this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
+        publicId,owner,name,JSON.stringify(summary),details,progress,version);
+      return result;
+    });
+    if(binder?.error) return json({error:binder.error},binder.status);
+    if(summary.ranked && (!wasRanked || row.details!==details || binder?.changed)) this.notify(publicId);
     return json({id:publicId,version});
   }
 }

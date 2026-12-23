@@ -14,7 +14,9 @@ The board receives change notices over a WebSocket and refreshes by polling duri
 
 ## Trading
 
-The signed-in `/trades` endpoint uses the XiO ticket, league database and save version. The picker shows only the selected player's publicly saved, eligible prints with spare counts capped at four. The Worker checks both Binder lists and ownership when a request is posted. It holds the sender's spares outside their inventory and checks the recipient's current saved spares again at acceptance. The last copy, stars, trophies and unfinished openings are protected.
+The `/trades` endpoint requires an existing player identified by an XiO ticket or a private guest key. A nickname alone never authenticates a player. Both kinds of players can trade together. Guests sync spare counts for eligible public Binder slots, capped at four per print. Their full save stays local. The Worker checks the advertised spares on both sides before holding an offer and checks the recipient's spares again at acceptance. A guest device computes the eligible copies and protects the last copy, stars, trophies and unfinished openings. The server can verify slot membership, visible trophies and counts within the limit, but cannot prove ownership from a local save.
+
+Existing guests become available after their first updated Binder sync. Older clients cannot advertise spares. The Worker keeps guest moves until the device acknowledges them with a matching receipt and save version. Each move is applied in the same local transaction as its receipt. This lets a guest recover a lost response or a reply that arrived while away. A guest must use the same app or browser profile. Exports do not carry the guest key.
 
 Only the recipient can accept or decline. Requests never expire and cannot be withdrawn. Acceptance swaps the held cards for the requested spares in both saved games. Declining returns the sender's cards and leaves the recipient's save alone. The Worker uses the latest saves and commits all changes with the reply in one transaction, even when the sender is offline.
 
@@ -22,7 +24,7 @@ The trade table keeps one row per sender. The filled field uses 0 for pending, 1
 
 When delivery is the only change since a sender's last save, the game can add those copies to local play in progress. The delivery ID in the same local save prevents duplicate additions. Other version conflicts still require reloading the newer game.
 
-The authenticated desk inbox at `/nudges` includes an incoming count, newest sender and any reply to the player's outgoing request. The trade list, exact-print glow and player views are scoped to the signed-in player. The public socket sends change notices without trade details. Nudge cooldowns and expiration do not apply to trades.
+The XiO desk inbox at `/nudges` and guest trade inbox at `/trades?inbox=1` include an incoming count, newest sender and any reply to the player's outgoing request. The trade list, exact-print glow and player views are private to that player. Only XiO players can send desk invitations. The public socket sends change notices without trade details. Nudge cooldowns and expiration do not apply to trades.
 
 Only bundled prints can be traded. A stack's holo finish stays with the player keeping the last copy. Trades use the game's estimated starting prices and grant no cash or points. Local quotes may differ between devices. The service checks copies against the saved game, which can still come from local play or a save import. These are game collectibles only.
 
@@ -40,5 +42,6 @@ Run Wrangler with `deploy --dry-run -c workers/booster-league/wrangler.jsonc --o
 - With the game running on loopback at port 5196, run `node scripts/boosterMath.leagueWorker.mjs --ui`. This starts a temporary Worker on port 8796 with two synthetic identities. It exercises account restore, device separation, conflicts, read-only visits and real-time sorting in Chromium and WebKit.
 - With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks the name and trophy buttons, invitations, the private inbox, a four-for-one swap, both price comparisons, automatic return and delivery, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
 - The other single-player browser suites supply a local profile fixture to avoid writing to the shared leaderboard.
+- `node scripts/boosterMath.leagueWorker.mjs --ui --guests` covers two guests and a guest paired with an XiO player, including offline return and recovery from a dropped trade response.
 
 Run the Worker separately from the Pages build. Keep the production service URL in the Hub and the game in sync. Never enable the local fixture binding on Cloudflare.

@@ -1,8 +1,8 @@
-import { leagueActive, request, watchLeague } from './league-connection.mjs';
+import { leagueActive, signedIn, watchLeague } from './league-connection.mjs';
 import { playerId, validAlias } from './league-rules.mjs';
 
 // Keep deliveries in sync even while the player is away from the desk.
-export function createNudges(notify,receiveDelivery) {
+export function createNudges(notify,receiveDelivery,request) {
   let button, watching=false, timer, version=0, connected=false;
   const inbox={
     items:[], trades:{count:0,first:null,reply:null}, onchange:null,
@@ -65,7 +65,7 @@ export function createNudges(notify,receiveDelivery) {
   async function refresh() {
     const seq=version;
     try {
-      const {items,trades}=await request('/nudges');
+      const {items,trades}=await request(signedIn?'/nudges':'/trades?inbox=1');
       if(seq!==version)return;
       if(!Array.isArray(items) || !items.every(n=>playerId(n.id) && playerId(n.sender) && validAlias(n.name)))
         throw Error('Invalid invitations');

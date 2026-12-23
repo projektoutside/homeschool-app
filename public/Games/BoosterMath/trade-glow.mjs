@@ -1,10 +1,10 @@
-import { leagueActive, request, watchLeague } from './league-connection.mjs';
+import { leagueActive, watchLeague } from './league-connection.mjs';
 
 const label='Requested for trade by another player';
 
 // Watch only while owned cards are mounted. Update the border in place so a live
 // request cannot turn a binder page, interrupt a reveal or steal keyboard focus.
-export function setupTradeGlow(owned) {
+export function setupTradeGlow(owned,request) {
   const faces=new Set();
   let wanted=new Set(), stop, timer, version=0, connected=false;
   function show(ids) {
