@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boosterSets, products } from '../public/Games/BoosterMath/catalog.mjs';
 import { setById, cardById } from '../public/Games/BoosterMath/library.mjs';
-import { cardImageUrls, cardMeta, setMeta } from '../public/Games/BoosterMath/tcgdex.mjs';
+import { binderPacks } from '../public/Games/BoosterMath/products.mjs';
+import { cardImageUrls, rarityInfo, cardMeta, setMeta } from '../public/Games/BoosterMath/tcgdex.mjs';
 import { applyLiveOverlay, syncLiveCatalog } from '../public/Games/BoosterMath/tcgdex-live.mjs';
 import { readFileSync } from 'node:fs';
 import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
-import { fresh, migrate, openPack, openSummon, sellCard, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { fresh, migrate, summon, cardCents, openPack, openSummon, sellCard, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { drawPrints, drawWithLuck, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
 import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { dealPack } from '../workers/booster-league/draw.mjs';
@@ -52,6 +53,41 @@ test('1999 1st Edition has one stamped print per number and never mixes regular 
     assert.deepEqual(s.owned['base1-4'], original);
     assert.ok(valid(s));
     assert.deepEqual(migrate(structuredClone(s)).owned, s.owned);
+  }
+});
+
+test('Master Ball packs retain a $30+ same-set premium after reload, with Auto Sell, online and offline', () => {
+  const prices = buildPriceIndex(JSON.parse(readFileSync(new URL('../public/Games/BoosterMath/market-prices.json', import.meta.url))));
+  for (const pos of [0,.5,.99999]) {
+    const s = fresh();
+    s.journey.ballCooldowns = {};
+    const {pack} = summon(s,'purple',()=>pos);
+    s.journey.cashCents=99999;
+    assert.ok(buyReward(s,pack));
+    assert.deepEqual(binderPacks(s).map(row=>[row.count,!!row.master]),[[1,false],[1,true]]);
+    const before = structuredClone(s);
+    assert.equal(openSummon(s,1,Math.random,new Set(),new Map()),false);
+    assert.deepEqual(s,before);
+    for (let i=0; i<100; i++) {
+      const saved = migrate(structuredClone(s));
+      saved.settings.autoSellTiers=['ultra'];
+      const photos = new Set();
+      const random = () => i/100;
+      const deal = i%2 ? dealPack(pack,10,null,random) : undefined;
+      if (i===0) {
+        saved.settings.photosOnly = true;
+        for (const c of setById[pack].cards.slice(0,12)) photos.add(c.id);
+      }
+      openSummon(saved,1,random,photos,prices,deal);
+      checkPull(saved,pack,10);
+      const ids=saved.reveal.items.map(item=>item.id);
+      assert.equal(new Set(ids).size,10);
+      const matches = id => rarityInfo(id)?.tier==='ultra' && cardCents(prices,id)>=3000;
+      assert.ok(ids.some(id=>matches(id) && saved.owned[id]),pack);
+      if (deal) assert.ok(deal.filter(matches).every(id=>ids.includes(id)));
+      assert.deepEqual(saved.summons,[{pack,product:'booster',left:1}]);
+      assert.ok(valid(saved));
+    }
   }
 });
 

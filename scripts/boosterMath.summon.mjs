@@ -41,7 +41,7 @@ for (const engine of [chromium, webkit]) {
       const tier = boosterTier(id);
       assert.ok(tier.odds[ball.id] > 0);
       assert.equal(await award.locator('h2').innerText(), setById[id].name);
-      assert.equal(await award.locator('p').innerText(), tier.name + ' · 1 booster pack');
+      assert.equal(await award.locator('p').innerText(), tier.name + (ball.id === 'purple' ? ' · $30+ card guaranteed' : ' · 1 booster pack'));
       await photo.locator('img.framed-pack').evaluate(img => img.decode());
       assert.ok(await photo.isVisible());
       assert.ok(await stage.locator('.desk-package').isHidden());

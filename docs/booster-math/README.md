@@ -110,7 +110,7 @@ Choose **View box** on the pack results screen or go to **Binder → Packs** to 
 
 Use **Pack design** in the pack preview to cycle through Charizard, Blastoise and Venusaur. Regular Base Set and 1st Edition each use their own supplied wrapper photo and remember their design separately on this device.
 
-**Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group. Tap any wrapper photo to enlarge it. Selecting a set for practice leaves these odds unchanged.
+**Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group, excluding shop-only packs. New Master Ball packs keep a separate Binder stack. At opening, one Ultra Rare or better with a starting value of at least $30 is kept even with Auto Sell. A missing price list leaves the pack sealed. The guarantee can use an unscanned card from the same set if custom photos lack a qualifying print. Tap any wrapper photo to enlarge it. Selecting a set for practice leaves these odds unchanged.
 
 The English 1999 1st Edition Base Set is shop only. One 10-card pack costs **15,000 points** and spends no cash. Only the purchased quantity in the booster stack can be opened. Practice, jobs, balls and gyms exclude this set. Previously scheduled 1st Edition jobs keep their progress and award the 30th Anniversary pack instead.
 

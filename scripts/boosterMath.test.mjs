@@ -5,6 +5,7 @@ import {
   cardById,
 } from '../public/Games/BoosterMath/library.mjs';
 import test from 'node:test';
+import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
 import { binderPacks } from '../public/Games/BoosterMath/products.mjs';
 import { ballWait, refillTimes, refillClock } from '../public/Games/BoosterMath/ball-cooldowns.mjs';
 import { ballInventory, buyReward } from '../public/Games/BoosterMath/vault.mjs';
@@ -456,6 +457,7 @@ test('each ball spends once for a single photographed booster from its own tier'
   const { readFile, stat } = await import('node:fs/promises');
   const base = new URL('../public/Games/BoosterMath/', import.meta.url);
   const { assets } = JSON.parse(await readFile(new URL('asset-library.json', base), 'utf8'));
+  const prices = buildPriceIndex(JSON.parse(await readFile(new URL('market-prices.json',base))));
   const pools = [
     ['red', 0, ['sv03', 'sv02', 'sv05']],
     ['blue', .499999, ['sv07', 'sv09', 'sv06']],
@@ -483,14 +485,14 @@ test('each ball spends once for a single photographed booster from its own tier'
       };
       const result = draw();
       assert.deepEqual(ballInventory(s.journey), {...balance, [color]: balance[color] - 1});
-      assert.deepEqual(result, { product: 'booster', pack: id, left: 1 });
+      assert.deepEqual(result, { product: 'booster', pack: id, left: 1, ...(color==='purple' && {master:true}) });
       assert.equal(draw(), undefined);
       assert.ok(buyReward(s, color));
       draw();
       assert.equal(s.summons.length, 1);
       assert.equal(result.left, 2);
-      openSummon(s, 0, () => .1);
-      openSummon(s, 0, () => .1);
+      openSummon(s, 0, () => .1, new Set(), prices);
+      openSummon(s, 0, () => .1, new Set(), prices);
       assert.equal(result.left, 1);
       assert.deepEqual(ballInventory(s.journey), {...balance, [color]: 0});
       assert.equal(s.reveal.items.length, 10);

@@ -641,20 +641,23 @@ function sealedPacks(s) {
     </span><span aria-hidden="true">›</span>`, 'set-box', 'set-box', 'aria-haspopup="dialog"');
   if (!boxes.length && !stacks.length) return prize + `<div class="binder-empty">${icon('packs')}
     <p>No unopened packs yet.</p>${btn('Find a job', 'jobs', 'gold')}</div>`;
-  return prize + stacks.map(({pack, count, cards, action}) => {
+  const packs = stacks.map(({pack, count, cards, action, master}) => {
     const accent = boosterTier(pack)?.color || '#ffe19b';
-    const label = escapeText(setById[pack].name) + ' · ' + cards + ' cards · ' + count + (count === 1 ? ' pack' : ' packs');
+    const label = escapeText(setById[pack].name) + ' · ' + cards + ' cards · ' + count + (count === 1 ? ' pack' : ' packs') +
+      (master ? ' · Master Ball · $30+ card guaranteed' : '');
     const stack = count > 1 ? `<span class="pack-quantity">×${count}</span>` : '';
-    return btn(`${productArt(productFor('booster'), pack)}${stack}<b>${packLabel(pack)}</b><small>${cards} cards</small>`,
+    return btn(`${productArt(productFor('booster'), pack)}${stack}<b>${packLabel(pack)}</b><small>${master ? 'Master Ball · $30+' : cards + ' cards'}</small>`,
       escapeText(action), 'pack-option', `style="--accent:${accent}" aria-label="${label}" aria-haspopup="dialog"`);
   }).join('');
+  return boxes.length ? prize + packs : packs + prize;
 }
 
-export function confirmPack(pack, cards, pair = false) {
+export function confirmPack(pack, cards, pair = false, master = false) {
   return `<div class="package-viewer pack-preview binder-preview">
     <h2>Open ${packLabel(pack)}?</h2>
     ${productArt(productFor('booster'), pack, true)}
     ${variantButton('pack:'+pack,'Pack design')}
+    ${master ? '<strong>Master Ball · One $30+ card guaranteed and kept</strong>' : ''}
     <small>${pair ? 'Open one now and keep the other in Binder.' : `1 pack · ${cards} cards`}</small>
   </div>`;
 }

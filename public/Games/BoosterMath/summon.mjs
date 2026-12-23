@@ -47,7 +47,7 @@ function scene(ball, item, tier, show) {
     <button class="summon-skip" type="button">Skip ›</button>
     <section class="summon-award" hidden>
       <h2>${packLabel(item.pack)}</h2>
-      <p><b>${tier.name}</b> · 1 booster pack</p>
+      <p><b>${tier.name}</b> · ${item.master ? '$30+ card guaranteed' : '1 booster pack'}</p>
       <div>
         <button type="button" value="open" class="gold">Open Pack</button>
         <button type="button" value="keep">Send to Binder</button>

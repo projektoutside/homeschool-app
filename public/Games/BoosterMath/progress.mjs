@@ -286,7 +286,7 @@ export function summon(s, color, random = Math.random, now = Date.now()) {
     Math.floor(random() * 10000));
   const pack = tier.sets[Math.floor(random() * tier.sets.length)];
   if (shopOnly(pack) || !setById[pack] || setById[pack].cards.length < rules.collectorSize) return;
-  const item = addReward(s, pack, productFor('booster'));
+  const item = addReward(s, pack, productFor('booster'), 1, color === 'purple');
   s.journey.ballCooldowns[color] = now;
   return item;
 }
@@ -309,13 +309,18 @@ export function openSummon(s, index, random = Math.random, photos = new Set(), p
   const item = s.summons[index];
   if (!item || !Number.isSafeInteger(item.left) || item.left < 1 || !productFor(item.product) || !packOk(item.pack)) return;
   if (!availablePacks(item)) return;
+  // Recheck the current starting value at opening, including saved and offline packs.
+  const premium = item.master ? setById[item.pack].cards
+    .filter(c => rarityInfo(c)?.tier === 'ultra' && cardCents(prices, c.id) >= 3000)
+    .sort((a,b) => cardCents(prices,a.id) - cardCents(prices,b.id)) : null;
+  if (premium && !premium.length) return false;
   if (shopOnly(item.pack)) {
     item.paid--;
     s.settings.firstShopOpened = true;
   }
   item.left--;
   if (!item.left) s.summons.splice(index, 1);
-  drawPack(s, item.pack, 0, random, photos, item.product, prices, deal);
+  drawPack(s, item.pack, 0, random, photos, item.product, prices, deal, premium);
   s.reveal.summoned = true;
 }
 // One row per set and outer product, newest first. Replaying a reveal never draws again.
@@ -613,7 +618,7 @@ export function confirmSale(s, quote, prices) {
   return true;
 }
 
-function drawPack(s, pack, xp, random, photos, product, prices, deal) {
+function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
   const size = product ? rules.collectorSize : rules.packSize;
   const set = setById[pack];
   const scans = set.cards.filter((c) => photos.has(c.id));
@@ -625,9 +630,21 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal) {
   const verified = Array.isArray(deal) && deal.length === size && !scans.length &&
     new Set(deal).size === size && deal.every(id => typeof id === 'string' && cardById[id]?.series === pack);
   const ids = drawWithLuck(s.settings, profile, size, random, photos, verified ? deal.slice() : undefined);
+  let guaranteed;
+  if (premium) {
+    guaranteed = ids.find(id => premium.some(c => c.id === id));
+    if (!guaranteed) {
+      // Keep natural hits and fixed slots. Leave the most valuable prints at normal odds.
+      const scanned = premium.filter(c => photos.has(c.id));
+      const pool = (scanned.length ? scanned : premium).slice(0, 6);
+      guaranteed = pool[Math.floor(random() * pool.length)].id;
+      const slot = ids.findLastIndex(id => ['common','uncommon'].includes(rarityInfo(id)?.tier));
+      ids[slot < 0 ? 0 : slot] = guaranteed;
+    }
+  }
   const holo = holoSlot(ids, profile, random, photos);
   for (const id of ids) {
-    if (!protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
+    if (id !== guaranteed && !protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
       if (!s.owned[id]) s.settings.dexHistory[id] = true;
       creditSale(s, 1, cardCents(prices, id));
       items.push({ id, isNew: false, tossed: true });
@@ -734,6 +751,8 @@ export function valid(s) {
     !s.packs.every((p) => record(p) && packOk(p.id) && nat(p.xp)) ||
     !Array.isArray(s.summons) ||
     !s.summons.every(p => record(p) && packOk(p.pack) && productFor(p.product) && nat(p.left) && p.left > 0 &&
+      (p.master === undefined || (p.master === true && p.product === 'booster' &&
+        ballStyles.find(ball => ball.id === 'purple').boosters.some(tier => tier.sets.includes(p.pack)))) &&
       (p.paid === undefined || (p.pack === firstId && p.product === 'booster' && nat(p.paid) && p.paid <= p.left))) ||
     !Array.isArray(s.favorites) ||
     !s.favorites.every((id) => has(s.owned, id)) ||

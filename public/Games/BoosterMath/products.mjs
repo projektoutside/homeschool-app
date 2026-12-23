@@ -13,15 +13,15 @@ export function packLabel(id) {
 // The first matching source is the one spent by the existing pack-opening flow.
 export function binderPacks(s) {
   const stacks = new Map();
-  function add(pack, cards, count, action) {
-    const key = pack + '/' + cards;
+  function add(pack, cards, count, action, master) {
+    const key = pack + '/' + cards + (master ? '/master' : '');
     const stack = stacks.get(key);
     if (stack) stack.count += count;
-    else stacks.set(key, { pack, cards, count, action });
+    else stacks.set(key, { pack, cards, count, action, ...(master && {master}) });
   }
   s.summons.forEach((item, i) => {
     const left = availablePacks(item);
-    if (left) add(item.pack, rules.collectorSize, left, 'open-summon/' + i);
+    if (left) add(item.pack, rules.collectorSize, left, 'open-summon/' + i, item.master);
   });
   for (const {id} of s.packs) if (!shopOnly(id)) add(id, rules.packSize, 1, 'open-earned/' + id);
   return [...stacks.values()];

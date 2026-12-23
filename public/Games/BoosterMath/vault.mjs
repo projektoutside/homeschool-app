@@ -241,14 +241,15 @@ export function lessonReward(s, lesson) {
   return result;
 }
 // Merge only identical products from the same print set. The newest comes first.
-export function addReward(s, pack, product, quantity = 1) {
-  if (!shopOnly(pack)) return storePack(s, pack, product, quantity);
+export function addReward(s, pack, product, quantity = 1, master = false) {
+  if (!shopOnly(pack)) return storePack(s, pack, product, quantity, master);
 }
-function storePack(s, pack, product, quantity) {
-  const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id);
+function storePack(s, pack, product, quantity, master = false) {
+  const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id && !!item.master === master);
   const item = index < 0
     ? { product: product.id, pack, left: 0 }
     : s.summons.splice(index, 1)[0];
+  if (master) item.master = true;
   item.left += product.count * quantity;
   s.summons.unshift(item);
   return item;

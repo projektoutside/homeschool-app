@@ -452,17 +452,18 @@ function saleReceipt(points, cents) {
 }
 
 // Fetch before the atomic save so an automatic sale credits cash exactly once.
-async function openWithPrices(pack, size, edit) {
+async function openWithPrices(pack, size, edit, master = false) {
   const {autoSellCents, autoSellTiers, autoToss} = state.settings;
   const autoSell = autoSellCents || autoSellTiers.length || autoToss;
   const revision = state.revision;
   // Never send a player's personal photo list to the service.
   const local = !pack || setById[pack]?.cards.some(card => photoIds.has(card.id));
   const [prices, deal] = await Promise.all([
-    autoSell ? loadMarket().catch(() => null) : undefined,
+    (autoSell || master) ? loadMarket().catch(() => null) : undefined,
     local ? undefined : player?.draw(pack, size).catch(() => undefined),
   ]);
   if (revision !== state.revision) return notify('Your packs changed. Pick a pack again.');
+  if (master && !prices) return false;
   if (autoSell && !prices) notify('Prices unavailable. Your new cards will be kept.');
   return change(s => edit(s, prices, deal));
 }
@@ -1023,16 +1024,17 @@ async function act(action, button) {
         const earned = key === 'open-earned';
         const pack = earned ? arg : state.summons[n]?.pack;
         if (!pack || (earned ? shopOnly(pack) : !availablePacks(state.summons[n]))) return;
-        await openWithPrices(pack, earned ? rules.packSize : rules.collectorSize, (s, prices, deal) => {
+        const opened = await openWithPrices(pack, earned ? rules.packSize : rules.collectorSize, (s, prices, deal) => {
           if (s.reveal?.phase === 'results') s.reveal = null;
           if (earned) openPack(s, arg, Math.random, photoIds, prices, deal);
-          else openSummon(s, n, Math.random, photoIds, prices, deal);
-        });
+          else return openSummon(s, n, Math.random, photoIds, prices, deal);
+        }, !earned && state.summons[n]?.master);
+        if (opened === false) return notify('Can’t verify a $30+ card yet. Your pack is safe in Binder → Packs.');
         resume();
       };
       if (u.page !== 'my-binder') return open();
       const stack = binderPacks(state).find(p => p.action === action);
-      if (stack) modal(confirmPack(stack.pack, stack.cards), open, 'Open Pack', 'Cancel');
+      if (stack) modal(confirmPack(stack.pack, stack.cards, false, stack.master), open, 'Open Pack', 'Cancel');
       break;
     }
     case 'summon': {

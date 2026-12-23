@@ -146,7 +146,7 @@ test('buying a ball or a specific pack never creates a fake win or changes the p
       assert.equal(buyReward(s,pack),false);
       assert.deepEqual(s, before);
     }
-    const held = s.summons.find(row => row.product === 'booster' && row.pack === pack)?.left ?? 0;
+    const held = s.summons.find(row => !row.master && row.product === 'booster' && row.pack === pack)?.left ?? 0;
     assert.equal(cost,0);
     j.points = 0;
     j.cashCents = cashCents;
@@ -154,6 +154,7 @@ test('buying a ball or a specific pack never creates a fake win or changes the p
     assert.equal(j.cashCents,0);
     assert.equal(buyReward(s,pack),false);
     assert.equal(s.summons[0].left,held + 1);
+    assert.equal(s.summons[0].master,undefined);
     assert.equal(j.points,0);
     assert.equal(s.summons[0].pack,pack);
     openSummon(s,0);
