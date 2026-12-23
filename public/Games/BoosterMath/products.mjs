@@ -47,7 +47,7 @@ const wrappers = {
 // Match Charizard, Blastoise and Venusaur in both photos, despite their different order.
 const sheets = {
   'base1st-wrappers.png': { width:1600, height:911, frames:[[36,36,524,876],[554,35,1038,875],[1068,35,1564,876]] },
-  'base1-wrappers.png': { width:1600, height:1508, frames:[[573,441,1006,1197],[1042,430,1481,1189],[102,437,536,1198]] },
+  'base1-wrappers.png': { width:1400, height:790, frames:[[483,21,916,777],[952,10,1391,769],[12,17,446,778]] },
 };
 export function boosterFrame(file, variant = 1) {
   const name=file.split('/').at(-1);
