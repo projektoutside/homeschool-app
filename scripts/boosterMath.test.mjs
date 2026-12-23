@@ -178,6 +178,21 @@ test('offline print IDs stay distinct across languages and filenames', () => {
     assert.match(c.id, /^[a-zA-Z0-9!%._-]+$/);
   }
 });
+test('numbered scans are opt-in, edition-specific and keep existing photos', () => {
+  const prints = setById.base1st.cards;
+  const byId = new Map([...prints,...setById.base1.cards].map(c => [c.id,c]));
+  const files = prints.map(c => ({name:c.num.padStart(3,'0')+'.png',size:512}));
+  assert.equal(planPhotos(files,byId,new Set()).matches.size,0);
+  const plan = planPhotos(files,byId,new Set(),'base1st');
+  assert.equal(plan.cards,102);
+  for (const [i,card] of prints.entries()) assert.equal(plan.matches.get(card.id),files[i]);
+  const bad = ['004.jpg','base1-5.jpg','103.jpg','000.png','pack-base1st.jpg','bad.txt'];
+  const mixed = planPhotos([...files,...bad.map(name=>({name,size:300}))],byId,new Set(['base1st-8']),'base1st');
+  assert.equal(mixed.cards,100);
+  assert.equal(mixed.saved,1);
+  assert.ok(!mixed.matches.has('base1st-4') && !mixed.matches.has('base1st-8'));
+  assert.ok(!mixed.matches.has('base1-5') && !mixed.matches.has('pack:base1st'));
+});
 test('bulk matches every catalog ID and set folder without crossing languages', () => {
   const byId = new Map(
     cards.map((c) => [c.id.toLowerCase(), { ...c, set: setById[c.series] }]),

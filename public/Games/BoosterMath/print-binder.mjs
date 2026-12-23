@@ -1,4 +1,5 @@
 import { saveKey } from './save-slot.mjs';
+import { firstId, firstName } from './base-first.mjs';
 import { btn, escapeText, flipButton } from './ui.mjs';
 import { cardFace } from './collectibles.mjs';
 import { loadPriceIndex, marketLine, sortByPrice } from './card-market.mjs';
@@ -216,6 +217,8 @@ class LocalPhoto extends HTMLElement {
     const id = this.dataset.id;
     const full = this.dataset.size === 'full';
     try {
+      // Public desks and trades can use installed artwork, never a private override.
+      if (this.hasAttribute('data-bundled-only')) return this.showBundled(id, full);
       const ref = folderPhotos.get(id);
       let blob;
       if (ref) blob = await rasterFile(ref);
@@ -235,16 +238,19 @@ class LocalPhoto extends HTMLElement {
         this.show(URL.createObjectURL(blob), true);
         return;
       }
-      const bundled = chosenBundledAsset(id);
-      if (!bundled) return this.unavailable();
-      this.show(
-        new URL((!full && bundled.thumb) || bundled.file, import.meta.url).href,
-        false,
-        bundled,
-      );
+      this.showBundled(id, full);
     } catch {
       this.unavailable();
     }
+  }
+  showBundled(id, full) {
+    const bundled = chosenBundledAsset(id);
+    if (!bundled) return this.unavailable();
+    this.show(
+      new URL((!full && bundled.thumb) || bundled.file, import.meta.url).href,
+      false,
+      bundled,
+    );
   }
   show(url, revoke, bundled) {
     const img = new Image();
@@ -257,12 +263,17 @@ class LocalPhoto extends HTMLElement {
     img.loading = featured ? 'eager' : 'lazy';
     img.decoding = featured ? 'sync' : 'async';
     if (revoke) this.url = url;
-    img.onerror = () => this.unavailable();
+    img.onerror = () => {
+      if (bundled?.thumb && url !== new URL(bundled.file, import.meta.url).href)
+        this.showBundled(this.dataset.id, true);
+      else this.unavailable();
+    };
     img.src = url;
     this.replaceChildren(img);
   }
   unavailable() {
     if (!this.isConnected) return;
+    if (this.hasAttribute('data-bundled-only')) return this.remove();
     const id = this.dataset.id;
     const folder = folderPhotos.delete(id);
     if (folder || !bundledAssets.has(id)) photoIds.delete(id);
@@ -428,6 +439,14 @@ class PrintBinder extends HTMLElement {
             .join('')}</div>`}
           <div class="print-tabs" role="group" aria-label="Show cards">${filters.map(([id, title]) => `<button type="button" data-filter="${id}" aria-pressed="${view.filter === id}">${title}</button>`).join('')}</div>
     <details class="print-help"><summary>Add your own photos</summary>
+      <div data-first-tools hidden>
+        <p><b>${firstName}</b> · <span data-first-count></span></p>
+        <p>Choose your 1st Edition scans numbered 001 through 102. Use JPG, PNG or WebP. Check the edition before adding them.</p>
+        <div class="folder-tools">
+          <button type="button" data-first-batch>Add numbered scans</button>
+          <input type="file" hidden multiple data-first-input ${accept}>
+        </div>
+      </div>
       <div class="folder-tools">
         <button type="button" data-folder>Choose folder</button>
         <button type="button" data-batch>Add files</button>
@@ -486,6 +505,9 @@ class PrintBinder extends HTMLElement {
     const folder = this.querySelector('[data-folder-input]');
     this.querySelector('[data-folder]').hidden = !('webkitdirectory' in folder);
     folder.onchange = (e) => this.chooseFolder(e.target);
+    const scans = this.querySelector('[data-first-input]');
+    this.querySelector('[data-first-batch]').onclick = () => scans.click();
+    scans.onchange = () => this.chooseFolder(scans, firstId);
     this.querySelector('[data-file-input]').onchange = (e) => {
       const input = e.target;
       const files = Array.from(input.files);
@@ -558,6 +580,13 @@ class PrintBinder extends HTMLElement {
   }
   update(page) {
     const { view, pack } = this;
+    const firstTools = this.querySelector('[data-first-tools]');
+    firstTools.hidden = (pack?.id || view.set) !== firstId;
+    if (!firstTools.hidden) {
+      const cards = setById[firstId].cards;
+      const present = cards.filter(card => this.photos.has(card.id)).length;
+      firstTools.querySelector('[data-first-count]').textContent = present + ' of ' + cards.length + ' scans';
+    }
     const terms = normalize(view.search).trim().split(/\s+/);
     // A pack checklist uses the same print IDs as the draw, even after a filter reset.
     const pool = pack
@@ -623,22 +652,23 @@ class PrintBinder extends HTMLElement {
       : '';
     for (const el of this.querySelectorAll('.print-pages')) el.innerHTML = pager;
   }
-  chooseFolder(input) {
+  chooseFolder(input, numberedSet) {
     const files = Array.from(input.files);
     input.value = '';
     if (!files.length) return;
-    const plan = planPhotos(files, this.data.byId, this.photos);
+    const plan = planPhotos(files, this.data.byId, this.photos, numberedSet);
     const dialog = document.createElement('dialog');
     dialog.className = 'print-detail folder-review';
     const total = plan.matches.size;
     dialog.innerHTML = `<h2>${count(total)} matched</h2>
-    <p>${count(plan.cards)} cards · ${count(total - plan.cards)} packaging photos</p>
+    <p>${numberedSet ? firstName : count(plan.cards)+' cards · '+count(total - plan.cards)+' packaging photos'}</p>
     <small>${count(plan.saved)} already added · ${count(plan.skipped - plan.saved)} unmatched, conflicting or too large</small>
     ${
       total
-        ? `<p>Use files directly from this folder until you reload, or save copies in this browser. Your originals stay untouched.</p>
+        ? `<p>${numberedSet?'Numbers select the card. Confirm these scans show the correct edition. ':''}Use these files until you reload, or save copies in this browser. Your originals stay untouched.</p>
     <button type="button" class="gold" data-use>Use until reload</button>
     <button type="button" data-save>Save copies · ${plan.bytes < 1048576 ? 'under 1' : count(Math.ceil(plan.bytes / 1048576))} MB</button>`
+        : numberedSet ? '<p>Use numbered files such as 004.jpg. Existing scans are kept.</p>'
         : '<p>Try a set folder like base1 with 4.jpg, pack.jpg, sleeve.jpg or box.jpg inside. Existing photos are kept.</p>'
     }
     <button type="button" data-cancel>Cancel</button>`;

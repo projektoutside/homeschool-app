@@ -271,7 +271,7 @@ export function matchPhoto(file, byId) {
 }
 
 // Plan from filenames and file sizes. No pixels are read until the player chooses.
-export function planPhotos(files, byId, existing) {
+export function planPhotos(files, byId, existing, numberedSet) {
   const matches = new Map();
   const conflicts = new Set();
   let saved = 0;
@@ -282,7 +282,10 @@ export function planPhotos(files, byId, existing) {
       !file.size
     )
       continue;
-    const id = matchPhoto(file, byId);
+    // Bare numbers are meaningful only when the player explicitly picks a set.
+    const number = numberedSet && file.name.match(/^#?0*(\d+)\.(?:jpe?g|png|webp)$/i);
+    const id = number ? byId.get(numberedSet + '-' + number[1])?.id : matchPhoto(file, byId);
+    if (numberedSet && !id?.startsWith(numberedSet + '-')) continue;
     if (!id) continue;
     if (existing.has(id)) {
       saved++;
