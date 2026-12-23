@@ -71,7 +71,7 @@ function categories(setId) {
     tile('Props', 'data-shop="props"', props, '#55edc4','Luck &amp; energy'),
     tile('Wallpaper', 'data-shop="wallpaper"', paper, '#cb9eff','Free room styles'),
     tile('Poke Balls', 'data-shop="balls"', balls, '#ff8985','Summon a pack'),
-    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Green cash'),
+    tile('Card Packs', 'data-act="products"', productArt(productFor('booster'), boosterTier(setId) ? setId : 'sv08'), '#72caff','Cash or points'),
   ].join('');
 }
 

@@ -438,6 +438,20 @@ test('every ball has the requested booster percentages, including exact roll bou
     assert.equal(ball.boosters.reduce((sum, b) => sum + b.chance, 0), 100);
   }
 });
+test('no ball awards a shop-only pack, including the last Master Ball roll with Luck', () => {
+  for (const ball of ballStyles) {
+    for (const tier of ball.boosters) assert.ok(!tier.sets.includes('base1st'));
+  }
+  const s = fresh();
+  const seen = new Set();
+  for (const position of [0, 1/3, 2/3, 1 - Number.EPSILON]) {
+    s.journey.ballCooldowns = {};
+    const draws = [1 - Number.EPSILON, position];
+    seen.add(summon(s, 'purple', () => draws.shift()).pack);
+  }
+  assert.deepEqual([...seen], ['swsh7', 'sv08.5', '30th']);
+});
+
 test('each ball spends once for a single photographed booster from its own tier', async () => {
   const { readFile, stat } = await import('node:fs/promises');
   const base = new URL('../public/Games/BoosterMath/', import.meta.url);
@@ -447,7 +461,7 @@ test('each ball spends once for a single photographed booster from its own tier'
     ['blue', .499999, ['sv07', 'sv09', 'sv06']],
     ['yellow', .499999, ['sv08', 'swsh11', 'me02']],
     ['yellow', .50, ['sv10', 'me02.5', 'sv03.5', 'me06']],
-    ['purple', 0, ['swsh7', 'sv08.5', '30th', 'base1st']],
+    ['purple', 0, ['swsh7', 'sv08.5', '30th']],
   ];
   for (const [color, roll, ids] of pools) {
     for (const [i, id] of ids.entries()) {

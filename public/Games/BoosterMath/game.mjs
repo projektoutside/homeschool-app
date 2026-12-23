@@ -1,3 +1,4 @@
+import { shopOnly, availablePacks } from './base-first.mjs';
 import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
 import { signedIn, pauseLeague } from './league-connection.mjs';
@@ -39,8 +40,6 @@ import {
   summon,
   openSummon,
   sealedBoxes,
-  openSetBox,
-  boxPackCount,
   commonExtras,
   cardCents,
   collectionValue,
@@ -554,10 +553,9 @@ function cancelMove() {
 }
 async function chooseSet(id) {
   if (!sets.some((set) => set.id === id)) return;
-  await change((s) => {
-    s.selected = id;
-  });
+  if (!shopOnly(id)) await change(s => { s.selected = id; });
   resetAlbum();
+  if (shopOnly(id)) u.albumSet = id;
   draw();
 }
 function showReward(reward, finalAnswer) {
@@ -680,7 +678,7 @@ async function act(action, button) {
       return;
     }
     const enough = canBuy(j, item);
-    const needsCash = pack && j.cashCents < item.cashCents;
+    const needsCash = pack && !item.cost && j.cashCents < item.cashCents;
     const hasCards = needsCash && Object.keys(state.owned).length > 0;
     const preview = pack ? packCheckout(item, j, hasCards) : rewardPreview(item,j);
     const label = enough
@@ -769,7 +767,7 @@ async function act(action, button) {
       if (u.page !== 'home') break;
       button?.closest('dialog')?.close();
       if (!Object.keys(state.owned).length) {
-        const hasPacks = state.packs.length || state.summons.length || sealedBoxes(state).length;
+        const hasPacks = binderPacks(state).length;
         modal('<h2>Trophy case</h2><p>Open a pack to find your first card. Then pick one to show here!</p>',
           () => act(hasPacks ? 'my-binder/packs' : 'jobs'), hasPacks ? 'My packs' : 'Find a job');
         break;
@@ -1001,14 +999,7 @@ async function act(action, button) {
     case 'set-box': {
       if(u.page!=='my-binder' || u.binderTab!=='packs') break;
       const earnedFor=sealedBoxes(state).at(-1);
-      if(!earnedFor) break;
-      modal(boxPreview(earnedFor),async()=>{
-        const opened=await change(s=>openSetBox(s,earnedFor));
-        draw();
-        if(!opened) return notify('Check your boxes and try again.');
-        cue('badge');
-        notify(boxPackCount+' 1st Edition packs added to your Binder!');
-      },'Open box · '+boxPackCount+' packs','Keep sealed');
+      modal(boxPreview(earnedFor));
       dialog.querySelector('[value=close]').focus({preventScroll:true});
       break;
     }
@@ -1031,6 +1022,7 @@ async function act(action, button) {
         if (revision !== state.revision) return notify('Your packs changed. Pick a pack again.');
         const earned = key === 'open-earned';
         const pack = earned ? arg : state.summons[n]?.pack;
+        if (!pack || (earned ? shopOnly(pack) : !availablePacks(state.summons[n]))) return;
         await openWithPrices(pack, earned ? rules.packSize : rules.collectorSize, (s, prices, deal) => {
           if (s.reveal?.phase === 'results') s.reveal = null;
           if (earned) openPack(s, arg, Math.random, photoIds, prices, deal);
@@ -1248,7 +1240,7 @@ async function act(action, button) {
     case 'preview-booster':
       if (u.page === 'products' && boosterTier(arg))
         modal(inspectBooster(arg) + btn('10 cards · ' + packPrice(offer(arg)),
-          'shop-offer/' + arg, 'wide'), async () => {
+          'shop-offer/' + arg, 'wide'), shopOnly(arg) ? undefined : async () => {
           await chooseSet(arg);
           notify('Set selected for practice packs.');
         }, 'Use for practice packs');
@@ -1256,7 +1248,7 @@ async function act(action, button) {
     case 'prev-pack':
     case 'next-pack': {
       const list = sets.filter(
-        (set) => set.lang === setById[state.selected].lang,
+        (set) => set.lang === setById[state.selected].lang && !shopOnly(set.id),
       );
       const index = list.findIndex((set) => set.id === state.selected);
       await chooseSet(
@@ -1400,7 +1392,7 @@ async function act(action, button) {
       const earnedBox=state.reveal.completed && sealedBoxes(state).includes(state.reveal.pack);
       const picks = await change(s => {
         const { pack, items } = s.reveal;
-        if (key === 'results-album' && pack !== 'archive') s.selected = pack;
+        if (key === 'results-album' && pack !== 'archive' && !shopOnly(pack)) s.selected = pack;
         s.reveal = null;
         return items.filter(i => !i.tossed).map(i => i.id);
       });

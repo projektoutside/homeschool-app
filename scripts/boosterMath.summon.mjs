@@ -37,6 +37,7 @@ for (const engine of [chromium, webkit]) {
       assert.ok(open.bottom <= send.top && send.bottom <= await p.evaluate(() => innerHeight) && open.height > send.height);
       const photo = stage.locator('local-photo');
       const id = (await photo.getAttribute('data-id')).split(':')[1];
+      assert.notEqual(id, 'base1st');
       const tier = boosterTier(id);
       assert.ok(tier.odds[ball.id] > 0);
       assert.equal(await award.locator('h2').innerText(), setById[id].name);

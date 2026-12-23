@@ -1,4 +1,5 @@
 import { escapeText, photoIds, setById } from './library.mjs';
+import { shopOnly, availablePacks } from './base-first.mjs';
 import { packagingPreview } from './packaging.mjs';
 import { boosterTier, productFor, rules } from './catalog.mjs';
 
@@ -18,8 +19,11 @@ export function binderPacks(s) {
     if (stack) stack.count += count;
     else stacks.set(key, { pack, cards, count, action });
   }
-  s.summons.forEach(({pack, left}, i) => add(pack, rules.collectorSize, left, 'open-summon/' + i));
-  for (const {id} of s.packs) add(id, rules.packSize, 1, 'open-earned/' + id);
+  s.summons.forEach((item, i) => {
+    const left = availablePacks(item);
+    if (left) add(item.pack, rules.collectorSize, left, 'open-summon/' + i);
+  });
+  for (const {id} of s.packs) if (!shopOnly(id)) add(id, rules.packSize, 1, 'open-earned/' + id);
   return [...stacks.values()];
 }
 

@@ -1,8 +1,9 @@
+import { firstId } from './base-first.mjs';
 import { accountScope, request, signedIn } from './league-connection.mjs';
 import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer, playerId } from './league-rules.mjs';
 import { cardById, setById } from './library.mjs';
 import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
-import { cardCents, collectionValue, migrate } from './progress.mjs';
+import { cardCents, collectionValue, migrate, undoFirstOpening } from './progress.mjs';
 import { addTradeCards, binderSpares, canTrade, tradeCards, tradeValues } from './trade-rules.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
@@ -199,6 +200,23 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       }
     } catch {throw Error('pendingTrade')}
   }
+  // Check legacy openings before showing the desk. Offline play must never depend on this check.
+  let repairStatus;
+  if (!signedIn && validGuest(me) && me.id) {
+    const local = await deviceGame();
+    if (local?.settings.firstOpeningRemoved) repairStatus = 'applied';
+    else if (local?.journey.packLog?.some(row => row.pack === firstId) && !local.settings.firstShopOpened) {
+      const remote = await privateRequest('/me', {timeout:2500}).catch(() => null);
+      if (remote?.repair === 'first-opening' && remote.id === me.id && !remote.changes?.length &&
+          remote.version === me.version && local.revision >= me.revision) {
+        if (!undoFirstOpening(local)) repairStatus = 'review';
+        else {
+          const result = await transaction(undoFirstOpening, local.revision);
+          if (!result.conflict && result.result) repairStatus = 'applied';
+        }
+      }
+    }
+  }
   if(signedIn){
     const remote=await request('/me');
     if(remote.version){
@@ -281,7 +299,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
         if(!signedIn) lastVersion=me.revision=state.revision;
         return;
       }
-      const body=JSON.stringify({version:me.version,player,...fields});
+      const body=JSON.stringify({version:me.version,player,...fields,repairStatus});
       const result=await request('/me',{method:'POST',body,guest:me.guest,keepalive:body.length<32000});
       Object.assign(me,result,{revision:state.revision});
       save();latest=current;lastVersion=state.revision;

@@ -193,12 +193,13 @@ export async function testTrades(api,session,guest,blank) {
     assert.equal(progress.owned[give].count,1);
     assert.equal(progress.owned[stamped].count,1);
     assert.deepEqual(sealedBoxes(progress),[set]);
-    assert.ok(openSetBox(progress,set));
+    assert.equal(openSetBox(progress,set),false);
     assert.equal((await api('/me',key,{progress,version,player})).code,200);
     const restored = (await read(key)).progress;
     assert.ok(valid(restored));
     assert.equal(openSetBox(restored,set),false);
-    assert.deepEqual(restored.summons,[{pack:'base1st',product:'booster',left:36}]);
+    assert.deepEqual(restored.summons,[]);
+    assert.deepEqual(sealedBoxes(restored),[set]);
   }
   console.log('PASS separate Base Set prints, two completed sets, one box each after retry and reload');
 

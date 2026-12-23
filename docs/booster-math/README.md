@@ -92,7 +92,7 @@ Tap the empty case to pick an owned card. Its name and the starting dollar value
 
 ## Poke Shop and desk Luck
 
-Spend points on balls, props, cosmetics and energy. Tap the bolt for one energy (200 points) or a full refill (1,000 points). Each ten-card booster costs only green cash from selling cards. Blue collection value cannot be spent. **More prizes** opens the same pack offers.
+Spend points on balls, props, cosmetics and energy. Tap the bolt for one energy (200 points) or a full refill (1,000 points). Use green cash from selling cards for standard boosters. The 1999 1st Edition booster costs 15,000 points instead. Blue collection value cannot be spent. **More prizes** opens the same pack offers.
 
 The 16 English single booster prices in `luck.mjs` are a US market snapshot checked December 17, 2026. They use [TCG Prices](https://tcgprices.app/games/pokemon/booster-pack) for 15 sets and [PokeFocus](https://pokefocus.com/sealed/evolving-skies-booster-pack) for Evolving Skies. Update the amounts in cents and the display date together. These are game prices with no real-money checkout.
 
@@ -106,13 +106,13 @@ For example, 10% Luck moves a tenth of each eligible pack group up one step. The
 
 Completing any card set earns one factory-sealed **1999 1st Edition Booster Box**. A final pull or a completed trade counts. The game uses the existing set history, so past completions count too. Selling or trading cards and finding them again cannot earn another box for that set.
 
-Choose **View box** on the pack results screen or go to **Binder → Packs**. Tap the box to inspect four photos. **Keep sealed** saves it for later. **Open box** permanently adds 36 loose 1st Edition boosters, opened individually. The save tracks which set rewards have been opened in `settings.openedSetBoxes`. The 1999 box is exclusive to set completion. Gym prizes can still award other sets’ booster boxes.
+Choose **View box** on the pack results screen or go to **Binder → Packs** to preview the reward and inspect four photos. The 36-pack box stays sealed while openings are paused. Existing box receipts and older unopened packs are preserved. Existing cards remain in the collection.
 
 Use **Pack design** in the pack preview to cycle through Charizard, Blastoise and Venusaur. Regular Base Set and 1st Edition each use their own supplied wrapper photo and remember their design separately on this device.
 
 **Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group. Tap any wrapper photo to enlarge it. Selecting a set for practice leaves these odds unchanged.
 
-The 17th booster is the English 1999 1st Edition Base Set. The $4,250 cash price uses [TCGCharts](https://tcgcharts.com/pokemon/base/1st-edition-booster-pack) unweighed pack sales on December 1 and 17, 2026. It is a set estimate across wrapper designs. The Charizard shop thumbnail is the supplied PriceCharting photo. The physical wrapper says 11 cards. The game keeps its usual ten-card opening with a guaranteed holo.
+The English 1999 1st Edition Base Set is shop only. One 10-card pack costs **15,000 points** and spends no cash. Only the purchased quantity in the booster stack can be opened. Practice, jobs, balls and gyms exclude this set. Previously scheduled 1st Edition jobs keep their progress and award the 30th Anniversary pack instead.
 
 The separate `base1st` keys keep all 102 stamped prints apart from ordinary `base1` copies. Each number uses the first-edition shadowless print, with yellow cheeks for #58. Edition labels stand in for missing scans. The December 22, 2026 USD snapshot in `base-first-prices.mjs` uses [TCGplayer via TCGCSV](https://tcgcsv.com/tcgplayer/3/1663/prices) first-edition markets. Ungraded PriceCharting fills gaps for [#2](https://www.pricecharting.com/game/pokemon-base-set/blastoise-1st-edition-2), [#8](https://www.pricecharting.com/game/pokemon-base-set/machamp-shadowless-8) and [#10](https://www.pricecharting.com/game/pokemon-base-set/mewtwo-1st-edition-10) and replaces a $500 outlier for [#4](https://www.pricecharting.com/game/pokemon-base-set/charizard-1st-edition-4).
 

@@ -1,5 +1,12 @@
 // This printing needs its own inventory keys. Never relabel an older base1 copy.
 export const firstId = 'base1st';
+// Only purchases made under the shop-only rule carry an opening receipt.
+export const shopOnly = id => id === firstId;
+export const rewardPack = id => shopOnly(id) ? '30th' : id;
+export function availablePacks(item) {
+  if (!shopOnly(item.pack)) return item.left;
+  return item.product === 'booster' ? item.paid ?? 0 : 0;
+}
 export const firstName = '1999 1st Edition Base Set';
 export const firstNumbers = Array.from({length: 102}, (_, i) => String(i + 1));
 

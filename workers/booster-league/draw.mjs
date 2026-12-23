@@ -1,11 +1,12 @@
 import { drawPrints, slotsFor } from '../../public/Games/BoosterMath/pack-roll.mjs';
+import { shopOnly } from '../../public/Games/BoosterMath/base-first.mjs';
 import index from './pack-index.json' with { type: 'json' };
 
 const profiles = new Map();
 const noPhotos = new Set();
 
 export function featured(pack, size) {
-  return typeof pack === 'string' && Object.hasOwn(index, pack) && (size === 5 || size === 10);
+  return typeof pack === 'string' && Object.hasOwn(index, pack) && (size === 10 || (size === 5 && !shopOnly(pack)));
 }
 
 function profileFor(pack) {

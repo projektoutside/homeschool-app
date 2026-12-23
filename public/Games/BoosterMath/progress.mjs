@@ -1,5 +1,5 @@
 import { modes, levels, rules, challenges, productFor, ballStyles, prizeAt } from './catalog.mjs';
-import { firstId } from './base-first.mjs';
+import { firstId, shopOnly, rewardPack, availablePacks } from './base-first.mjs';
 import { extraCopies, protectedCard } from './trade-rules.mjs';
 export { extraCopies };
 import {
@@ -162,7 +162,7 @@ export function start(
     s.session ||
     s.journey.run ||
     s.reveal ||
-    !packOk(pack) ||
+    !packOk(pack) || shopOnly(pack) ||
     !Object.hasOwn(modes, mode) ||
     !levels[depth]
   )
@@ -243,6 +243,7 @@ export function advance(s) {
     return;
   }
   let bonus = 0;
+  r.pack = rewardPack(r.pack);
   if (r.style === 'job') {
     removeListing(s.settings.jobs, r.job.id);
     addReward(s, r.pack, productFor('booster'), jobMultiplier(r.job));
@@ -271,7 +272,7 @@ export function advance(s) {
 }
 export function openPack(s, pack, random = Math.random, photos = new Set(), prices, deal) {
   const index = s.packs.findIndex((p) => p.id === pack);
-  if (s.reveal || index < 0) return;
+  if (s.reveal || index < 0 || shopOnly(pack)) return;
   const [earned] = s.packs.splice(index, 1);
   drawPack(s, pack, earned.xp, random, photos, undefined, prices, deal);
 }
@@ -284,7 +285,7 @@ export function summon(s, color, random = Math.random, now = Date.now()) {
   const tier = prizeAt(chances.map(t => ({...t, chance:Math.round(t.chance * 100)})),
     Math.floor(random() * 10000));
   const pack = tier.sets[Math.floor(random() * tier.sets.length)];
-  if (!setById[pack] || setById[pack].cards.length < rules.collectorSize) return;
+  if (shopOnly(pack) || !setById[pack] || setById[pack].cards.length < rules.collectorSize) return;
   const item = addReward(s, pack, productFor('booster'));
   s.journey.ballCooldowns[color] = now;
   return item;
@@ -296,7 +297,7 @@ export function sealedBoxes(s) {
   return s.settings.completedSets.filter(id => packOk(id) && !opened.has(id));
 }
 export function openSetBox(s, earnedFor) {
-  if (!sealedBoxes(s).includes(earnedFor) || !setById[firstId]) return false;
+  if (shopOnly(firstId) || !sealedBoxes(s).includes(earnedFor) || !setById[firstId]) return false;
   const stack = s.summons.find(p => p.pack === firstId && p.product === 'booster');
   if (stack && stack.left > 1e9 - boxPackCount) return false;
   (s.settings.openedSetBoxes ??= []).push(earnedFor);
@@ -307,6 +308,11 @@ export function openSummon(s, index, random = Math.random, photos = new Set(), p
   if (s.reveal || !Number.isSafeInteger(index) || index < 0) return;
   const item = s.summons[index];
   if (!item || !Number.isSafeInteger(item.left) || item.left < 1 || !productFor(item.product) || !packOk(item.pack)) return;
+  if (!availablePacks(item)) return;
+  if (shopOnly(item.pack)) {
+    item.paid--;
+    s.settings.firstShopOpened = true;
+  }
   item.left--;
   if (!item.left) s.summons.splice(index, 1);
   drawPack(s, item.pack, 0, random, photos, item.product, prices, deal);
@@ -319,6 +325,38 @@ function recordPack(s, pack, product = 'round') {
   const row = index < 0 ? { pack, product, count: 0 } : log.splice(index, 1)[0];
   row.count++;
   log.unshift(row);
+}
+
+// Only the authenticated guest with a pending repair may use this on the original save.
+// The log counts openings by product. Never infer which copies to remove from a mixed stack.
+export function undoFirstOpening(s) {
+  const t = s.settings;
+  const first = id => cardById[id]?.series === firstId;
+  const rows = s.journey.packLog?.filter(row => row.pack === firstId);
+  if (t.firstOpeningRemoved || t.firstShopOpened || t.lastGuestTrade || !s.opened ||
+      rows?.length !== 1 || rows[0].count !== 1 || t.completedSets.includes(firstId) ||
+      Object.keys(t.dexHistory).some(first) || t.binderCards.some(first) ||
+      s.favorites.some(first) || first(t.trophyCard)) return false;
+  const row = rows[0];
+  const ids = Object.keys(s.owned).filter(first);
+  const size = row.product === 'round' ? rules.packSize : rules.collectorSize;
+  if (ids.length !== size || ids.some(id => s.owned[id].count !== 1) ||
+      ids.filter(id => s.owned[id].holo).length !== 1 ||
+      new Set(ids.map(id => s.owned[id].date)).size !== 1 ||
+      !['2026-12-22','2026-12-23'].includes(s.owned[ids[0]].date)) return false;
+  const v = s.reveal;
+  if (v?.pack === firstId) {
+    if ((v.product ?? 'round') !== row.product || v.items.length !== size ||
+        new Set(v.items.map(item => item.id)).size !== size ||
+        v.items.some(item => !item.isNew || item.tossed || !ids.includes(item.id) ||
+          !!item.holo !== !!s.owned[item.id].holo)) return false;
+    s.reveal = null;
+  }
+  for (const id of ids) delete s.owned[id];
+  s.journey.packLog.splice(s.journey.packLog.indexOf(row), 1);
+  s.opened--;
+  t.firstOpeningRemoved = true;
+  return true;
 }
 
 function validPackLog(log, opened) {
@@ -695,7 +733,8 @@ export function valid(s) {
     !Array.isArray(s.packs) ||
     !s.packs.every((p) => record(p) && packOk(p.id) && nat(p.xp)) ||
     !Array.isArray(s.summons) ||
-    !s.summons.every(p => record(p) && packOk(p.pack) && productFor(p.product) && nat(p.left) && p.left > 0) ||
+    !s.summons.every(p => record(p) && packOk(p.pack) && productFor(p.product) && nat(p.left) && p.left > 0 &&
+      (p.paid === undefined || (p.pack === firstId && p.product === 'booster' && nat(p.paid) && p.paid <= p.left))) ||
     !Array.isArray(s.favorites) ||
     !s.favorites.every((id) => has(s.owned, id)) ||
     !Array.isArray(s.badges) ||
@@ -973,6 +1012,14 @@ export function migrate(data) {
       if (extra.last) j.last ??= extra.last;
       delete j[field];
     }
+  }
+  // Preserve saved job progress, replacing only a retired prize with another Mythical pack.
+  if (data?.version === 1 && record(data.settings)) {
+    if (shopOnly(data.selected)) data.selected = defaultSet;
+    const offers = data.settings.jobs?.offers;
+    const jobs = Array.isArray(offers) ? [...offers] : [];
+    jobs.push(data.settings.jobRetry?.job, data.session?.job, data.session);
+    for (const entry of jobs) if (shopOnly(entry?.pack)) entry.pack = rewardPack(entry.pack);
   }
   const oldDex = record(data?.settings) && data.settings.dexHistory === undefined;
   if (oldDex) data.settings.dexHistory = {};

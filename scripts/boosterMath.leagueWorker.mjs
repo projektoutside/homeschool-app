@@ -68,6 +68,7 @@ else try {
   assert.equal(deal.code,200);
   assert.equal(new Set(deal.cards).size,10);
   assert.ok(deal.cards.every(id=>id.startsWith('sv03-')));
+  assert.equal((await api('/draw', a, {pack:'base1st', size:5})).code,400);
   const stamped = await api('/draw', a, {pack:'base1st', size:10});
   assert.equal(stamped.code, 200);
   assert.equal(new Set(stamped.cards).size, 10);

@@ -1,4 +1,4 @@
-import { boosterSets, boosterTiers } from './catalog.mjs';
+import { boosterSets, rewardTiers, rewardSets } from './catalog.mjs';
 
 export const grades = ['K4', 'K5', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'];
 export const skills = ['add', 'sub', 'mul', 'div'];
@@ -104,7 +104,7 @@ export function newBoard(now = Date.now()) {
     const goal = 5 + roll(16);
     const tier = Math.min(4, Math.floor((goal - 5) / 5) + difficulty + roll(2));
     const mystery = roll(5) === 0;
-    const pack = varied('pack', mystery ? boosterSets : boosterTiers[tier].sets);
+    const pack = varied('pack', mystery ? rewardSets : rewardTiers[tier].sets);
     const role = varied('role', jobNames.map((_, i) => i));
     offers.push({ id: round * maxOffers + offers.length + 1, role, grade, mode,
       difficulty, goal, pack, mystery, hot, expires: hot ? nextHot - hotBreak : nextHot });

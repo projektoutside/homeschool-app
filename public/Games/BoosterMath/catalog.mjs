@@ -1,3 +1,5 @@
+import { shopOnly } from './base-first.mjs';
+
 // Retain the gym maps and saved records while the desk focuses on Jobs.
 export const gymsEnabled = false;
 export const modes = {
@@ -121,7 +123,7 @@ export const products = [
   extras,
 }));
 export const productFor = (id) => products.find((p) => p.id === id);
-// Chances are per ball. Each set in the winning tier is equally likely.
+// The shop and collection include all featured sets.
 export const boosterTiers = [
   { name: 'Common', color: '#55e5a3', sets: ['sv03', 'sv02', 'sv05'], odds: { red: 70 } },
   { name: 'Rare', color: '#62bcff', sets: ['sv07', 'sv09', 'sv06'], odds: { red: 20, blue: 50 } },
@@ -131,6 +133,11 @@ export const boosterTiers = [
 ];
 export const boosterTier = (id) => boosterTiers.find(tier => tier.sets.includes(id));
 export const boosterSets = boosterTiers.flatMap(tier => tier.sets);
+// Balls, gyms and jobs share the same eligible sets.
+export const rewardTiers = boosterTiers.map(tier => ({
+  ...tier, sets: tier.sets.filter(id => !shopOnly(id)),
+}));
+export const rewardSets = rewardTiers.flatMap(tier => tier.sets);
 // Larger boxes are rarer. Never award a single or a sleeve for a Gym Master.
 export const gymPrizes = [
   ['blister', 22], ['tin', 20], ['bundle', 18], ['collection', 14],
@@ -149,7 +156,7 @@ export const ballStyles = [
   { id: 'yellow', name: 'Ultra Ball', counter: 'gems', glow: '#ffce36' },
   { id: 'purple', name: 'Master Ball', counter: 'badges', glow: '#db76ff' },
 ].map(ball => {
-  const boosters = boosterTiers.filter(tier => tier.odds[ball.id])
+  const boosters = rewardTiers.filter(tier => tier.odds[ball.id])
     .map(tier => ({ ...tier, chance: tier.odds[ball.id] }));
   const odds = boosters.map(tier => tier.chance + '% ' + tier.name);
   return { ...ball, boosters, packOdds: odds.join(' · ') };

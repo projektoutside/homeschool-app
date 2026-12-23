@@ -22,8 +22,8 @@ import {
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
-import { rules, boosterSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
-import { firstId } from './base-first.mjs';
+import { rules, boosterSets, rewardSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
+import { shopOnly, rewardPack } from './base-first.mjs';
 import { validCharms, offer, canBuy } from './luck.mjs';
 import { starterProps } from './desk-art.mjs';
 
@@ -180,8 +180,9 @@ export function buyReward(s, id, random = randomBelow, now = Date.now()) {
   } else if (item.kind === 'ball') {
     delete j.ballCooldowns[id];
   } else {
-    j.cashCents -= item.cashCents;
-    addReward(s, id, productFor('booster'));
+    if (!item.cost) j.cashCents -= item.cashCents;
+    const stack = storePack(s, id, productFor('booster'), 1);
+    if (shopOnly(id)) stack.paid = (stack.paid ?? 0) + 1;
   }
   j.points -= item.cost;
   return true;
@@ -241,6 +242,9 @@ export function lessonReward(s, lesson) {
 }
 // Merge only identical products from the same print set. The newest comes first.
 export function addReward(s, pack, product, quantity = 1) {
+  if (!shopOnly(pack)) return storePack(s, pack, product, quantity);
+}
+function storePack(s, pack, product, quantity) {
   const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id);
   const item = index < 0
     ? { product: product.id, pack, left: 0 }
@@ -251,9 +255,7 @@ export function addReward(s, pack, product, quantity = 1) {
 }
 export function awardGymPrize(s, random = randomBelow) {
   const { product } = prizeAt(gymPrizes, random(100));
-  // The sealed 1999 booster box is exclusive to set completion.
-  const pool = product.id === 'display' ? boosterSets.filter(id => id !== firstId) : boosterSets;
-  const pack = pool[random(pool.length)];
+  const pack = rewardSets[random(rewardSets.length)];
   addReward(s, pack, product);
   return { product: product.id, pack };
 }
@@ -319,7 +321,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
   if (loot.drop) {
     loot.prize = awardGymPrize(s, random);
   } else if (score.correct >= 5) {
-    s.packs.push({ id: s.selected, xp: 0 });
+    s.packs.push({ id: rewardPack(s.selected), xp: 0 });
   }
   checkGoals(s);
   j.last = {

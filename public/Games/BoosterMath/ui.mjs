@@ -8,6 +8,7 @@ import {
   boosterTier,
   boosterTiers,
 } from './catalog.mjs';
+import { shopOnly } from './base-first.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { binderPacks, packLabel, productArt, productKey } from './products.mjs';
 import { gradeBadge, jobBoard, jobArt } from './job-view.mjs';
@@ -74,7 +75,7 @@ const select = (title, id, entries, current) =>
 const unique = (s) => Object.keys(s.owned).length;
 const mastery = (s, k) => s.stats[k].solved;
 export function navigation(page, binderTab, state) {
-  const packs = state.summons.reduce((total, item) => total + item.left, state.packs.length);
+  const packs = binderPacks(state).reduce((total, item) => total + item.count, 0);
   const boxes = sealedBoxes(state).length;
   const description = [packs && packs+' unopened pack'+(packs===1?'':'s'),
     boxes && boxes+' sealed '+(boxes===1?'box':'boxes')].filter(Boolean).join(', ');
@@ -170,7 +171,7 @@ function packGallery(s, dex = false) {
   const title = dex
     ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Sold cards stay unlocked.</p></div>
         ${btn('All cards ›', 'browse-pack/all')}</div>`
-    : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
+    : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span>★ ${s.journey.points.toLocaleString('en-US')}</span><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
        <div class="pack-guide">${btn('Ball odds', 'pack-odds')}</div>`;
   const luck = deskLuck(s.journey.charms).total;
   const groups = boosterTiers.map(tier => {
@@ -189,7 +190,7 @@ function packGallery(s, dex = false) {
       }
       const item = offer(id);
       return btn(art + packPrice(item), 'preview-booster/' + id, 'pack-option',
-        `aria-label="${name} · ${tier.name} · ${cashText(item.cashCents)} cash" aria-pressed="${s.selected === id}"`);
+        `aria-label="${name} · ${tier.name} · ${item.cost ? pointPrice(item.cost) + ' · Shop only' : cashText(item.cashCents) + ' cash'}" aria-pressed="${s.selected === id}"`);
     });
     return `<section style="--accent:${tier.color}">
       <h2>${tier.name}${odds ? '<small>' + odds + '</small>' : ''}</h2>
@@ -197,11 +198,22 @@ function packGallery(s, dex = false) {
   });
   return title + `<div class="pack-gallery">${groups.join('')}</div>`;
 }
+const pointPrice = value => value.toLocaleString('en-US') + (value === 1 ? ' point' : ' points');
 export function packPrice(item) {
+  if (item.cost) return `<span class="pack-price"><span>★ ${pointPrice(item.cost)}</span></span>`;
   return `<span class="pack-price"><span class="pack-cash">${cashText(item.cashCents)}</span></span>`;
 }
 
 export function packCheckout(item, j, hasCards) {
+  if (item.cost) {
+    const left = j.points - item.cost;
+    return inspectBooster(item.id) + `<div class="pack-checkout">
+      <b>10 cards · Open now or later in Binder → Packs</b>
+      <div class="pack-budget"><div>★ ${pointPrice(item.cost)}
+        <small>${pointPrice(Math.abs(left))} ${left < 0 ? 'more needed' : 'left after'}</small></div></div>
+      <p>You have ${pointPrice(j.points)}. Your cash stays the same.</p>
+    </div>`;
+  }
   const cash = j.cashCents - item.cashCents;
   const tip = cash < 0
     ? hasCards ? 'Sell cards in Binder to earn green cash.' : 'Open a pack, then sell cards in Binder to earn cash.'
@@ -222,7 +234,7 @@ export function inspectBooster(id) {
     <h2>${packLabel(id)}</h2>
     ${productArt(productFor('booster'), id, true)}
     ${variantButton('pack:'+id,'Pack design')}
-    <small>${tier.name} · US market · ${packPriceDate}</small>
+    <small>${tier.name} · ${shopOnly(id) ? 'Shop only' : 'US market · ' + packPriceDate}</small>
   </div>`;
 }
 function cardBack(setId, style = 'card-back') {
@@ -248,8 +260,8 @@ function coverButton(id, label) {
     'link',
   );
 }
-function setChoices(s, set) {
-  const list = sets.filter((x) => x.lang === set.lang);
+function setChoices(s, set, practice = false) {
+  const list = sets.filter(x => x.lang === set.lang && (!practice || !shopOnly(x.id)));
   return list.map((x) => [
     x.id,
     x.name + ' · ' + x.code + (s.packs.some((p) => p.id === x.id) ? ' ✓' : ''),
@@ -260,13 +272,13 @@ function picker(s) {
   return `<div class="set-picker">${select('Language', 'language', Object.entries(languages), set.lang)}${select(
     'Card set',
     'selected',
-    setChoices(s, set),
+    setChoices(s, set, true),
     set.id,
   )}</div>`;
 }
 function roundSetup(s) {
   const set = setById[s.selected],
-    list = sets.filter((x) => x.lang === set.lang),
+    list = sets.filter(x => x.lang === set.lang && !shopOnly(x.id)),
     index = list.indexOf(set);
   const neighbors = [-1, 1].map(
     (n) => list[(index + n + list.length) % list.length],
@@ -611,23 +623,23 @@ function boxPhoto(view) {
 }
 export function boxPreview(earnedFor) {
   return `<section class="box-preview">
-    <small>Set complete · ${escapeText(setById[earnedFor].name)}</small>
+    <small>${earnedFor ? 'Set complete · ' + escapeText(setById[earnedFor].name) : 'Set completion reward'}</small>
     <h2>1999 1st Edition Booster Box</h2>
     <div class="box-stage">${boxPhoto('sealed')}</div>
     <div class="box-angles" role="group" aria-label="Box views">${boxViews.map(([key,label],i)=>
       btn(boxPhoto(key),'box-view/'+i,'',`aria-label="${label}" aria-pressed="${i===0}"`)).join('')}</div>
     <strong>Factory sealed · ${boxPackCount} packs</strong>
-    <p>Break the seal to add ${boxPackCount} 1st Edition packs to your Binder. You can’t reseal the box.</p>
+    <p>Complete any set to earn one box. Box opening is paused. Earned boxes stay safe in your Binder.</p>
   </section>`;
 }
 function sealedPacks(s) {
   const stacks = binderPacks(s);
   const boxes=sealedBoxes(s);
-  const prize=boxes.length ? btn(`${boxPhoto('sealed')}<span class="box-caption">
-      <small>Set reward · Factory sealed</small><b>1999 1st Edition Booster Box</b>
-      <span>${boxes.length===1?'1 box':boxes.length+' boxes'} · ${boxPackCount} packs${boxes.length>1?' each':''}</span>
-    </span><span aria-hidden="true">›</span>`, 'set-box', 'set-box', 'aria-haspopup="dialog"') : '';
-  if (!boxes.length && !stacks.length) return `<div class="binder-empty">${icon('packs')}
+  const prize=btn(`${boxPhoto('sealed')}<span class="box-caption">
+      <small>${boxes.length ? 'Set reward · Factory sealed' : 'Complete any set to earn'}</small><b>1999 1st Edition Booster Box</b>
+      <span>${boxes.length ? boxes.length + (boxes.length === 1 ? ' box' : ' boxes') + ' · Opening paused' : 'One per set · Preview reward'}</span>
+    </span><span aria-hidden="true">›</span>`, 'set-box', 'set-box', 'aria-haspopup="dialog"');
+  if (!boxes.length && !stacks.length) return prize + `<div class="binder-empty">${icon('packs')}
     <p>No unopened packs yet.</p>${btn('Find a job', 'jobs', 'gold')}</div>`;
   return prize + stacks.map(({pack, count, cards, action}) => {
     const accent = boosterTier(pack)?.color || '#ffe19b';

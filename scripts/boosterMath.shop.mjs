@@ -191,6 +191,11 @@ for (const engine of [chromium,webkit]) {
     assert.equal(await p.locator('.pack-price').count(),boosterSets.length);
     for (const id of boosterSets) {
       const label = p.locator('[data-act="preview-booster/' + id + '"]');
+      if (id === 'base1st') {
+        assert.match(await label.getAttribute('aria-label'),/15,000 points · Shop only/);
+        assert.equal(await label.locator('.pack-cash').count(),0);
+        continue;
+      }
       assert.doesNotMatch(await label.getAttribute('aria-label'),/points/i);
       assert.equal(await label.locator('.pack-cash').innerText(), cashText(offer(id).cashCents));
     }

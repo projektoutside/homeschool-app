@@ -3,16 +3,17 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { rules } from '../public/Games/BoosterMath/catalog.mjs';
 import { sets, setById } from '../public/Games/BoosterMath/library.mjs';
-import { boosterFrame } from '../public/Games/BoosterMath/products.mjs';
+import { addReward, buyReward } from '../public/Games/BoosterMath/vault.mjs';
+import { binderPacks, boosterFrame } from '../public/Games/BoosterMath/products.mjs';
 import {
-  fresh, migrate, valid, openSummon, sealedBoxes, openSetBox, sellCard,
+  fresh, migrate, valid, openSummon, openPack, start, undoFirstOpening, sealedBoxes, openSetBox, sellCard,
 } from '../public/Games/BoosterMath/progress.mjs';
 import { addTradeCards } from '../public/Games/BoosterMath/trade-rules.mjs';
 
 const reload = s => migrate(structuredClone(s));
 const pack = (id, left = 1) => ({ pack:id, product:'booster', left });
 
-test('a final pull earns one sealed box, and opening it gives 36 separate first edition packs once', () => {
+test('a final pull earns a sealed display box once even after selling and trading back', () => {
   const s = fresh();
   const ids = setById.base1.cards.map(c => c.id);
   for (const id of ids.slice(1)) s.owned[id] = { count:1, date:'2026-12-22' };
@@ -28,24 +29,55 @@ test('a final pull earns one sealed box, and opening it gives 36 separate first 
   const kept = reload(s);
   kept.reveal = null;
   assert.deepEqual(sealedBoxes(kept), ['base1']);
-  assert.equal(openSetBox(kept, 'base1'), true);
-  assert.deepEqual(kept.summons, [pack('base1st', 36)]);
-  const opened = reload(kept);
-  assert.equal(openSetBox(opened, 'base1'), false);
-  assert.deepEqual(sealedBoxes(opened), []);
-  assert.ok(sellCard(opened, ids[0]));
-  addTradeCards(opened, [ids[0]], '2026-12-22', () => ({ id:'base1', cards:ids }));
-  assert.deepEqual(sealedBoxes(opened), []);
-  for (let i = 36; i > 0; i--) {
-    assert.equal(opened.summons[0].left, i);
-    openSummon(opened, 0, () => 0);
-    assert.equal(opened.reveal.items.length, rules.collectorSize);
-    assert.ok(opened.reveal.items.every(c => c.id.startsWith('base1st-')));
-    assert.equal(opened.reveal.items.filter(c => c.holo).length, 1);
-    opened.reveal = null;
+  assert.equal(openSetBox(kept, 'base1'), false);
+  assert.deepEqual(kept.summons, []);
+  assert.ok(sellCard(kept, ids[0]));
+  addTradeCards(kept, [ids[0]], '2026-12-22', () => ({ id:'base1', cards:ids }));
+  assert.deepEqual(sealedBoxes(reload(kept)), ['base1']);
+});
+
+test('shop-only packs spend exactly 15,000 points and never unlock old free stock', () => {
+  const s = fresh();
+  s.packs.push({id:'base1st',xp:0});
+  s.summons = [pack('base1st', 35)];
+  s.journey.cashCents = 999999;
+  s.journey.points = 14999;
+  const before = structuredClone(s);
+  start(s, {mode:'add',depth:0,pack:'base1st'});
+  openPack(s, 'base1st');
+  openSummon(s, 0);
+  addReward(s, 'base1st', {id:'booster',count:1});
+  assert.equal(buyReward(s,'base1st'), false);
+  assert.deepEqual(s, before);
+  assert.deepEqual(binderPacks(s), []);
+  s.journey.points = 30000;
+  assert.ok(buyReward(s,'base1st'));
+  assert.equal(s.journey.points,15000);
+  assert.ok(buyReward(s,'base1st'));
+  assert.equal(s.journey.points,0);
+  assert.equal(s.journey.cashCents,999999);
+  const kept = reload(s);
+  assert.equal(binderPacks(kept)[0].count,2);
+  for (let i=0; i<2; i++) {
+    openSummon(kept,0);
+    assert.equal(kept.reveal.items.length,10);
+    assert.ok(kept.reveal.items.every(c => c.id.startsWith('base1st-')));
+    kept.reveal=null;
   }
-  assert.deepEqual(opened.summons, []);
-  assert.ok(valid(opened));
+  openSummon(kept,0);
+  assert.equal(kept.reveal,null);
+  assert.equal(kept.summons[0].left,35);
+  assert.deepEqual(binderPacks(reload(kept)),[]);
+  kept.summons[0].paid=36;
+  assert.equal(valid(kept),false);
+});
+
+test('an old job or practice selection survives without awarding a shop-only pack', () => {
+  const s=fresh();
+  s.settings.jobs.offers[0].pack=s.selected='base1st';
+  const next=reload(s);
+  assert.equal(next.settings.jobs.offers[0].pack,'30th');
+  assert.notEqual(next.selected,'base1st');
 });
 
 test('every real set earns the same box, including earlier completions and a final trade', () => {
@@ -60,15 +92,59 @@ test('every real set earns the same box, including earlier completions and a fin
   assert.deepEqual(sealedBoxes(old), ['sv03', 'base1']);
   addTradeCards(old, [ids[0]], '2026-12-22', () => ({ id:'base1st', cards:ids }));
   assert.deepEqual(sealedBoxes(old), ['sv03', 'base1', 'base1st']);
-  assert.equal(openSetBox(old, 'sv03'), true);
-  assert.equal(openSetBox(old, 'base1st'), true);
-  assert.deepEqual(sealedBoxes(reload(old)), ['base1']);
-  assert.deepEqual(old.summons, [pack('base1st', 74), pack('base1', 5)]);
+  assert.equal(openSetBox(old, 'sv03'), false);
+  assert.deepEqual(old.summons, [pack('base1st', 2), pack('base1', 5)]);
   const complete = fresh();
   complete.settings.completedSets = sets.map(set => set.id);
-  for (const {id} of sets) assert.equal(openSetBox(complete, id), true, id);
-  assert.deepEqual(complete.summons, [pack('base1st', 36 * sets.length)]);
-  assert.deepEqual(sealedBoxes(reload(complete)), []);
+  for (const {id} of sets) assert.equal(openSetBox(complete, id), false, id);
+  assert.deepEqual(complete.summons, []);
+  assert.deepEqual(sealedBoxes(reload(complete)), complete.settings.completedSets);
+  complete.settings.openedSetBoxes = ['base1'];
+  assert.equal(sealedBoxes(reload(complete)).includes('base1'), false);
+});
+
+function legacyOpening() {
+  const s=fresh();
+  s.journey.points=15000;
+  buyReward(s,'base1st');
+  openSummon(s,0,()=>.6);
+  delete s.settings.firstShopOpened;
+  for (const item of Object.values(s.owned)) item.date='2026-12-22';
+  s.owned['base1-4']={count:3,date:'2026-12-20'};
+  return reload(s);
+}
+
+test('one identifiable legacy opening can be undone once with or without a pending reveal', () => {
+  for (const revealed of [true,false]) {
+    const s=legacyOpening();
+    if (revealed) s.reveal=null;
+    const before=structuredClone(s);
+    assert.ok(undoFirstOpening(s));
+    assert.deepEqual(s.owned,{'base1-4':before.owned['base1-4']});
+    assert.equal(s.opened,0);
+    assert.equal(s.reveal,null);
+    assert.deepEqual(s.journey,{...before.journey,packLog:[]});
+    assert.deepEqual(s.summons,[]);
+    assert.equal(undoFirstOpening(reload(s)),false);
+  }
+});
+
+test('uncertain, protected, traded, sold or new shop pulls stay untouched', () => {
+  for (const edit of [
+    s=>s.settings.firstShopOpened=true, s=>s.settings.lastGuestTrade='delivery',
+    s=>s.settings.firstOpeningRemoved=true, s=>s.journey.packLog[0].count++,
+    s=>s.journey.packLog=[], (s,id)=>s.owned[id].count++, (s,id)=>delete s.owned[id],
+    (s,id)=>s.favorites.push(id), (s,id)=>s.settings.binderCards.push(id),
+    (s,id)=>s.settings.trophyCard=id, (s,id)=>s.settings.dexHistory[id]=true,
+    (s,id)=>s.owned[id].date='2026-12-24', s=>s.reveal.items[0].tossed=true,
+    s=>s.reveal.items[0].isNew=false, s=>s.settings.completedSets.push('base1st'),
+  ]) {
+    const s=legacyOpening();
+    edit(s,s.reveal.items[0].id);
+    const before=structuredClone(s);
+    assert.equal(undoFirstOpening(s),false);
+    assert.deepEqual(s,before);
+  }
 });
 
 test('invalid box receipts and full pack stacks do not grant packs or lose the seal', () => {

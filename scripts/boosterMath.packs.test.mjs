@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { buildPriceIndex } from '../public/Games/BoosterMath/card-market.mjs';
 import { fresh, migrate, openPack, openSummon, sellCard, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { drawPrints, drawWithLuck, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
+import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { dealPack } from '../workers/booster-league/draw.mjs';
 import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 
@@ -44,7 +45,8 @@ test('1999 1st Edition has one stamped print per number and never mixes regular 
     const original = {count: 1, date: '2026-12-20'};
     s.owned['base1-4'] = {...original};
     s.settings.photosOnly = true;
-    s.summons = [{product: 'booster', pack: set.id, left: 1}];
+    s.journey.points = 15000;
+    assert.ok(buyReward(s, set.id));
     openSummon(s, 0, () => .99, new Set(['base1-4']), undefined, deal);
     checkPull(s, set.id, 10);
     assert.deepEqual(s.owned['base1-4'], original);
@@ -60,6 +62,7 @@ test('every featured pack has a catalog holo without adding premium pulls or rep
     const groups = new Map([...profile.pools].flatMap(([group, cards]) => cards.map(c => [c.id, group])));
     const hits = ids => ids.filter(id => !ordinary.has(groups.get(id)));
     for (const size of [5, 10]) for (const online of [false, true]) {
+      if (pack === 'base1st' && size === 5) continue;
       for (const roll of [.999, .62, .18, 0]) {
         const random = () => roll;
         const deal = online ? Object.freeze(dealPack(pack, size, null, random)) : undefined;
@@ -70,7 +73,10 @@ test('every featured pack has a catalog holo without adding premium pulls or rep
           s.packs.push({ id: pack, xp: 0 });
           openPack(s, pack, random, new Set(), undefined, deal);
         } else {
-          s.summons = [{ product: 'booster', pack, left: 1 }];
+          if (pack === 'base1st') {
+            s.journey.points = 15000;
+            assert.ok(buyReward(s,pack));
+          } else s.summons = [{ product: 'booster', pack, left: 1 }];
           openSummon(s, 0, random, new Set(), undefined, deal);
         }
         checkPull(s, pack, size);
@@ -189,6 +195,7 @@ test('pack odds apply once per upgrade slot, with no ownership or photo boost', 
 
 test('practice packs and stored boxes never borrow prints from a neighboring set', () => {
   for (const id of boosterSets) {
+    if (id === 'base1st') continue;
     const other = id === 'sv03' ? 'sv03.5' : 'sv03';
     const foreign = setById[other].cards[0].id;
     const photos = new Set([foreign, setById[id].cards.at(-1).id]);

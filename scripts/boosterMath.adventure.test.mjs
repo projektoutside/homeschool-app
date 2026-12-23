@@ -522,7 +522,7 @@ test('every special Gym prize pays once, keeps the chosen wrapper and opens one 
     const r = s.journey.run;
     for (let i = 0; i < 10; i++) solve(r);
     const result = end(s, r, limit => limit === 100 ? roll : limit - 1);
-    const pool = product.id === 'display' ? boosterSets.filter(id=>id!=='base1st') : boosterSets;
+    const pool = boosterSets.filter(id=>id!=='base1st');
     const prize = { product: product.id, pack: pool.at(-1) };
     assert.deepEqual(result.prize, prize);
     assert.equal(s.packs.length, 0);

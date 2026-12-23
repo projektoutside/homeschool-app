@@ -405,7 +405,7 @@ function ballRow(scope, value) {
 }
 export function packOdds(j) {
   const {total} = deskLuck(j?.charms);
-  return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls always give Mythical packs.</p>
+  return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls always give Mythical packs. The 1999 1st Edition pack is shop only.</p>
     <table class="pack-odds">
       <thead><tr><th scope="col">Pack</th>${mysteryBalls.map(b =>
         `<th scope="col" aria-label="${b.name}">${counterBall(b.counter, 'pack-table')}${b.name.split(' ')[0]}</th>`
@@ -504,7 +504,7 @@ function store(s) {
       `<div class="wallet"><b>★ ${j.points.toLocaleString('en-US')} points</b>${button('Jobs', 'jobs')}</div>
     <div class="goods-grid"><article>
       <div class="goods-art">${productArt(productFor('booster'), boosterTiers[0].sets[0])}</div>
-      <h2>Card Packs</h2><small>Green cash</small>
+      <h2>Card Packs</h2><small>Cash or points</small>
       ${button('See packs', 'products')}</article>${shop
       .map((item) => {
         const { id, slot, cost, detail } = item,

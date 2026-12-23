@@ -1,3 +1,4 @@
+import { firstId } from './base-first.mjs';
 import { ballWait } from './ball-cooldowns.mjs';
 import { ballStyles, boosterTiers } from './catalog.mjs';
 
@@ -16,9 +17,9 @@ const packCash = {
   sv08: 873, swsh11: 1947, me02: 1103,
   sv10: 817, 'me02.5': 1039, 'sv03.5': 2979, me06: 640,
   swsh7: 4489, 'sv08.5': 1287, '30th': 812,
-  base1st: 425000, // Unweighed English single, TCGCharts, Dec 17, 2026.
 };
 export function offer(id) {
+  if (id === firstId) return {id, kind:'pack', cost:15000};
   if (id === 'lightning') return {id, kind:'power', name:'Unlock Pikachu', cost:1000};
   const prop = propFor(id);
   if (prop?.cost) return {id, kind:'prop', name:prop.name, cost:prop.cost, move:prop.move};
@@ -30,7 +31,7 @@ export function offer(id) {
 }
 
 export function canBuy(j, item, now = Date.now()) {
-  if(item.kind==='pack')return Number.isSafeInteger(j.cashCents) && j.cashCents>=item.cashCents;
+  if(item.kind==='pack' && !item.cost)return Number.isSafeInteger(j.cashCents) && j.cashCents>=item.cashCents;
   return j.points >= item.cost &&
     (item.kind !== 'prop' || (!!j.charms && !ownsProp(j, item))) &&
     (item.kind !== 'power' || (!!j.charms?.items.figure && !j.lightning)) &&

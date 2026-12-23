@@ -136,6 +136,7 @@ test('buying a ball or a specific pack never creates a fake win or changes the p
   assert.equal(j.last,null);
   assert.ok(valid(s));
   for(const pack of boosterSets) {
+    if (pack === 'base1st') continue; // Point checkout is covered in the box tests.
     const {cost, cashCents} = offer(pack);
     assert.ok(Number.isSafeInteger(cashCents) && cashCents > 0);
     for (const [points, cash] of [[0, cashCents - 1], [99999, cashCents - 1], [99999, 0]]) {

@@ -78,6 +78,7 @@ export class League extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
     prepareTrades(this.sql);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS guest_pack_repairs (player TEXT PRIMARY KEY, status TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS nudges (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, sent INTEGER NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE(sender,recipient))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS nudges_inbox ON nudges(recipient,dismissed,sent)');
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
@@ -186,6 +187,8 @@ export class League extends DurableObject {
     }
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
       changes:account?undefined:guestChanges(this.sql,row.id),
+      repair:!account && this.sql.exec("SELECT 1 FROM guest_pack_repairs WHERE player=? AND status='pending'",row.id).toArray().length
+        ? 'first-opening' : undefined,
       delivery:account?latestDelivery(this.sql,row.id)??undefined:undefined,
       progress:account?JSON.parse(row.progress):null}:{version:0});
     const player=publicPlayer(payload?.player,id=>ids.has(id));
@@ -206,6 +209,8 @@ export class League extends DurableObject {
     const binder=this.ctx.storage.transactionSync(()=>{
       const result=account?null:syncGuestBinder(this.sql,publicId,player,payload);
       if(result?.error) return result;
+      if (!account && row && ['applied','review'].includes(payload.repairStatus))
+        this.sql.exec("UPDATE guest_pack_repairs SET status=? WHERE player=? AND status='pending'",payload.repairStatus,row.id);
       this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
         publicId,owner,name,JSON.stringify(summary),details,progress,version);
       return result;
