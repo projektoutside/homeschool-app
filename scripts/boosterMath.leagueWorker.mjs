@@ -120,4 +120,6 @@ else try {
   console.log('PASS anonymous, verified accounts, isolation, invalid profiles, read-only visits, conflicts, socket updates');
   const { testTrades }=await import('./boosterMath.trades.mjs');
   await testTrades(api,session,a,blank);
+  const {testPackTrades}=await import('./boosterMath.packTrades.mjs');
+  await testPackTrades(api,session,blank);
 } finally {await local.dispose()}

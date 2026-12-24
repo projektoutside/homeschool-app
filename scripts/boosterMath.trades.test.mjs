@@ -1,11 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addTradeCards, canTrade, lastCopies, removeTradeCards, tradeValues, validTrade } from '../public/Games/BoosterMath/trade-rules.mjs';
-import { fresh, migrate, setWanted, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { fresh, migrate, openPack, openSummon, setWanted, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { packStock } from '../public/Games/BoosterMath/pack-trades.mjs';
 
 const prices = new Map([['a',101],['b',250],['c',1000]]);
 const price = id => prices.get(id);
 const four = ['a','b','b','a'];
+
+test('one sealed pack per item, keeping practice, Master Ball and shop receipts separate',()=>{
+  const s=fresh(), other=fresh();
+  s.summons=[
+    {product:'booster',pack:'base1st',left:4,paid:1},
+    {product:'booster',pack:'30th',left:1,master:true},
+    {product:'tin',pack:'30th',left:1},
+    {product:'booster',pack:'30th',left:6}
+  ];
+  s.packs=[{id:'30th',xp:5},{id:'30th',xp:0}];
+  const items=['pack:booster:base1st','pack:master:30th','pack:booster:30th','pack:practice:30th'];
+  assert.deepEqual([...packStock(s,4).values()],[1,1,4,1]);
+  assert.equal(canTrade(s,[items[0],items[0]]),false);
+  assert.ok(validTrade({give:items,want:[]},()=>false,()=>true));
+  assert.equal(validTrade({give:[items[0],'a'],want:[]},()=>true,()=>true),false);
+  assert.deepEqual(lastCopies(s,items),[]);
+  assert.equal(tradeValues(items,['a'],()=>101).send.cents,0);
+  assert.equal(tradeValues(items,['a'],()=>101).difference,null);
+  removeTradeCards(s,items);
+  assert.equal(s.summons[0].paid,0);
+  assert.deepEqual(s.packs,[{id:'30th',xp:5}]);
+  assert.deepEqual([...packStock(s,4)],[[items[2],4]]);
+  assert.throws(()=>removeTradeCards(s,items),/protected/);
+  addTradeCards(other,items,'2026-12-24',()=>assert.fail());
+  assert.ok(valid(s) && valid(other));
+  assert.deepEqual(other.owned,{});
+  assert.equal(other.summons[1].master,true);
+  assert.equal(other.summons[0].paid,1);
+  assert.equal(other.summons[2].master,undefined);
+  assert.deepEqual(other.packs,[{id:'30th',xp:0}]);
+  openPack(other,'30th');
+  assert.equal(other.reveal.items.length,5);
+  other.reveal=null;
+  openSummon(other,0);
+  assert.equal(other.reveal.items.length,10);
+  assert.equal(other.settings.firstShopOpened,true);
+  assert.equal(packStock(other,4).has(items[0]),false);
+});
 
 test('want list migrates, counts exact missing prints once and ignores fifth or owned choices',()=>{
   const s=fresh();

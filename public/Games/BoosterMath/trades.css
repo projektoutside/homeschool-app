@@ -88,8 +88,7 @@ trade-signal::before {
 #league .trade-entry small {color:var(--gold)}
 #league .trade-caption [data-t=decline] {background:#502a44;border-color:#d990a9;color:#ffe2eb}
 #league .trade-caption {flex-wrap:wrap}
-#league .trade-tools [data-t=new] {flex-basis:100%;color:var(--ink)}
-#league .trade-tools [hidden] {display:none}
+#league :is(.trade-tools,.trade-actions) [hidden] {display:none}
 #league .trade-tools [data-t=find] {font-size:16px}
 #league .trade-feed>p {margin:8px auto;overflow-wrap:anywhere}
 #league .trade-review [data-t=confirm] {overflow-wrap:anywhere}
@@ -110,6 +109,16 @@ trade-signal::before {
 #league .trade-board [role=status]:empty {display:none}
 #league .trade-board input {border-radius:13px;border-color:#a59fe8;padding:8px 12px;flex:none}
 #league .trade-board button {min-height:44px;padding:7px 12px;overflow-wrap:anywhere}
+.trade-actions,.trade-tabs {display:flex;gap:6px}
+.trade-actions:not(:has(button:not([hidden]))) {display:none}
+#league :is(.trade-actions,.trade-tabs) button {flex:1;min-width:0;font-size:clamp(14px,4cqw,17px);padding:7px 3px;line-height:1.15}
+#league .trade-actions [data-t=gift] {background:linear-gradient(140deg,#254960,#17615e);color:#a9ffdf;border-color:var(--mint)}
+#league .trade-tabs [aria-pressed=true] {color:#271942;background:var(--gold);border-color:#ffe19f}
+.trade-wrapper {width:min(100%,88px)}
+.trade-wrapper .product-art {aspect-ratio:2/3;max-height:134px}
+.trade-pick .trade-wrapper {width:clamp(44px,12cqw,64px)}
+.gift-summary .trade-item {max-width:300px}
+#league .gift-summary p {margin:10px 0 0;color:var(--mint)}
 .trade-tools,.trade-caption {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .trade-tools button {flex:1}
 #league .trade-tools [data-t=refresh] {flex:none;margin-left:auto;color:var(--sky)}

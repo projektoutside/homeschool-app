@@ -1,10 +1,11 @@
 import { firstId } from './base-first.mjs';
 import { accountScope, request, signedIn } from './league-connection.mjs';
 import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer, playerId } from './league-rules.mjs';
-import { cardById, isLeaguePrint, setById } from './library.mjs';
+import { cardById, isLeaguePrint, isLeagueSet, setById } from './library.mjs';
 import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate, undoFirstOpening } from './progress.mjs';
-import { addTradeCards, binderSpares, canTrade, lastCopies, removeTradeCards, tradeCards, tradeValues } from './trade-rules.mjs';
+import { addTradeCards, binderSpares, canTrade, lastCopies, removeTradeCards, tradeCards, tradeLimit, tradeValues } from './trade-rules.mjs';
+import { packStock, validPack } from './pack-trades.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
 
@@ -18,9 +19,10 @@ const publicWants=state=>state.settings.wants.filter(isLeaguePrint);
 function saveFields(state) {
   if(signedIn) return {progress:{...state,name:'Player',settings:{...state.settings,wants:publicWants(state)}}};
   const receipt=state.settings.lastGuestTrade;
-  return {spares:[...binderSpares(state)],receipt:playerId(receipt)?receipt:undefined};
+  const packs=[...packStock(state,tradeLimit)].filter(([id])=>validPack(id,isLeagueSet));
+  return {spares:[...binderSpares(state)],packs,receipt:playerId(receipt)?receipt:undefined};
 }
-const snapshotKey=(player,fields)=>JSON.stringify(signedIn?player:[player,fields.spares]);
+const snapshotKey=(player,fields)=>JSON.stringify(signedIn?player:[player,fields.spares,fields.packs]);
 function tradeSet(id) {
   const set=setById[cardById[id].series];
   return {id:set.id,cards:set.cards.map(card=>card.id)};
@@ -61,7 +63,7 @@ function pickName(dialog, onPick, taken=false, previous=null, edit=null) {
         spellcheck="false" maxlength="20" required dir="auto" enterkeyhint="done" aria-describedby="name-error">
     </label>
     ${previous?'<label class="league-copy"><input type="checkbox"> Copy my game from this device<br><small>'+Object.keys(previous.owned).length+' cards · '+previous.journey.points+' points · Keeps the original here</small></label>':''}
-    <p class="league-hint">Players can see your name, scores, trophy, desk, Saved Binder, tradeable cards and Want Cards. Photos stay private.</p>
+    <p class="league-hint">Players see your name, scores, trophy, desk, Saved Binder, tradeable cards and packs, and Want Cards. Photos stay private.</p>
     <div id="name-error" role="status">${taken?'Name taken. Try another one!':''}</div>
     <button class="league-go" type="submit">${edit?'Save name':'Let’s play ›'}</button>
     ${edit?'<button type="button">Cancel</button>':''}
@@ -121,7 +123,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
   const save=()=>localStorage.setItem(key,JSON.stringify(me));
   const privateRequest=(path,options)=>request(path,{...options,guest:me.guest});
 
-  // Save card moves and their receipt together. A lost reply or a second tab can safely read them again.
+  // Save moves and their receipt together. A lost reply or a second tab can safely read them again.
   async function applyGuestMoves(remote,opening=false) {
     const {changes,version}=remote;
     if(!changes?.length || (remote.id && remote.id!==me.id)) return false;
@@ -224,7 +226,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     const remote=await request('/me');
     if(remote.version){
       const {first,last,tag,alias,wall}=remote.player;
-      latest=JSON.stringify(remote.player);
+      latest=remote.packTrading?JSON.stringify(remote.player):'';
       lastVersion=me?.revision??-1;
       const local=await transaction();
       const merged=validName(me) && !local.recovered && local.state.revision>me.revision &&
@@ -399,6 +401,8 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       const saved=migrate(result.progress);
       const data=await transaction(s=>{
         s.owned=saved.owned;
+        s.packs=saved.packs;
+        s.summons=saved.summons;
         s.settings.dexHistory=saved.settings.dexHistory;
         s.settings.binderCards=saved.settings.binderCards;
         s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);

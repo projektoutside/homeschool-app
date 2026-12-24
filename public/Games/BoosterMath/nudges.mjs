@@ -33,7 +33,7 @@ export function createNudges(notify,receiveDelivery,request) {
     if(count) {
       button.dataset.nudges=count;
       button.setAttribute('aria-description',[
-        trades.count && (trades.count===1?'1 trade request':trades.count+' trade requests'),
+        trades.count && (trades.count===1?(trades.first.gift?'1 gift':'1 trade request'):trades.count+' inbox items'),
         trades.reply && 'Trade reply',
         items.length && (items.length===1?'1 desk invitation':items.length+' desk invitations'),
       ].filter(Boolean).join(', '));
@@ -46,9 +46,11 @@ export function createNudges(notify,receiveDelivery,request) {
     const first=items[0];
     if(button && !document.querySelector('dialog[open]')) {
       if(trades.first && trades.first.id!==inbox.trades.first?.id)
-        notify(trades.first.name+' sent a trade request. '+(playerId(trades.first.sender)?'Visit player':'Open the leaderboard.'),trades.first.sender);
+        notify(trades.first.name+(trades.first.gift?' sent you a gift! ':' sent a trade request. ')+(playerId(trades.first.sender)?'Visit player':'Open the leaderboard.'),trades.first.sender);
       else if(trades.reply && trades.reply.id!==inbox.trades.reply?.id)
-        notify(trades.reply.declined?'Trade declined. Your cards are back.':'Trade accepted! Cards added to your collection.');
+        notify(trades.reply.gift?(trades.reply.declined?'Gift returned to Binder → Packs.':'Your gift was collected!')
+          :trades.reply.packs?(trades.reply.declined?'Trade declined. Your offer is back.':'Trade accepted! Check your Binder.')
+          :trades.reply.declined?'Trade declined. Your cards are back.':'Trade accepted! Cards added to your collection.');
       else if(first && !inbox.items.some(n=>n.id===first.id))
         notify(first.name+' invited you to see their cards. Visit player',first.sender);
     }

@@ -6,12 +6,17 @@ import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
 import { firstSet } from '../../public/Games/BoosterMath/base-first.mjs';
+import { isPack, packStock } from '../../public/Games/BoosterMath/pack-trades.mjs';
+import { tradeLimit } from '../../public/Games/BoosterMath/trade-rules.mjs';
 
 const ids = new Map();
+const sets = new Set();
+const packKey = state => JSON.stringify([...packStock(state,tradeLimit)]);
 const english = [...en.sets, firstSet(en.sets.find(set => set.id === 'base1'))];
 for (const [catalog,prefix] of [[english,''],[ja.sets,'ja_']])
   for (const set of catalog) {
     const id = prefix + set.id;
+    sets.add(id);
     const group = {id, cards:set.cards.map(([num]) => id + '-' + num)};
     for (const card of group.cards) ids.set(card, group);
   }
@@ -127,6 +132,8 @@ export class League extends DurableObject {
     const key=/^(Guest|XiO) ([0-9a-f-]{72})$/.exec(request.headers.get('Authorization')||'');
     if(!key)return denied();
     const account=key[1]==='XiO';
+    // Old app bundles only understand card IDs in offers and delivery receipts.
+    const packs=request.headers.get('Accept')==='application/json; packs=1';
     const token=await digest(key[2]);
     const payload=!get && await request.json().catch(()=>null);
     const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);
@@ -147,7 +154,7 @@ export class League extends DurableObject {
     if((trades || nudges) && !row) return denied();
     if(nudges) {
       if(!account) return denied();
-      if(get) return json({items:inbox(this.sql,row.id),trades:tradeInbox(this.sql,row.id)});
+      if(get) return json({items:inbox(this.sql,row.id),trades:tradeInbox(this.sql,row.id,packs)});
       const result=updateNudges(this.sql,row,payload,eligible);
       if(result.error) return json({error:result.error},result.status);
       // Only a change notice travels on the public socket. The inbox requires a ticket.
@@ -156,7 +163,7 @@ export class League extends DurableObject {
     }
     if(trades){
       const params=new URL(request.url).searchParams;
-      if(get && params.get('inbox')==='1') return json({items:[],trades:tradeInbox(this.sql,row.id)});
+      if(get && params.get('inbox')==='1') return json({items:[],trades:tradeInbox(this.sql,row.id,packs)});
       if(get && params.has('player')){
         const id=params.get('player');
         if(!playerId(id)) return json({error:'invalid'},400);
@@ -166,13 +173,13 @@ export class League extends DurableObject {
         const name=nickname(profile);
         const nudge=id!==row.id && eligible(row) && eligible(target)
           ? alreadyNudged(this.sql,row.id,id) ? 'sent' : 'ready' : null;
-        return json(playerRequest(this.sql,row.id,target,name,nudge));
+        return json(playerRequest(this.sql,row.id,target,name,nudge,packs,sets));
       }
       if(get && params.get('requested')==='1')
         return json(requestedCards(this.sql,row.id));
       if(get && params.get('wants')==='1') return json(otherWants(this.sql,row.id));
-      const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')))
-        : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit));
+      const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')),packs)
+        : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit,packs?sets:null));
       if(result.error) return json({error:result.error},result.status);
       // Refresh both standings without broadcasting a pair of private trading partners.
       if(!get) this.notify(payload.action==='seen'?'nudges':'trades');
@@ -186,11 +193,14 @@ export class League extends DurableObject {
         this.notify('trades');
       }
     }
+    const changes=get && row && !account?guestChanges(this.sql,row.id):undefined;
+    if(!packs && changes?.some(move=>move.send.some(isPack) || move.receive.some(isPack)))
+      return json({error:'update'},409);
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
-      changes:account?undefined:guestChanges(this.sql,row.id),
+      changes,packTrading:packs?!!JSON.parse(row.summary).packTrading:undefined,
       repair:!account && this.sql.exec("SELECT 1 FROM guest_pack_repairs WHERE player=? AND status='pending'",row.id).toArray().length
         ? 'first-opening' : undefined,
-      delivery:account?latestDelivery(this.sql,row.id)??undefined:undefined,
+      delivery:account?latestDelivery(this.sql,row.id,packs)??undefined:undefined,
       progress:account?JSON.parse(row.progress):null}:{version:0});
     const player=publicPlayer(payload?.player,id=>ids.has(id));
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))
@@ -205,12 +215,13 @@ export class League extends DurableObject {
     const publicId=row?.id??crypto.randomUUID().replaceAll('-','');
     const details=JSON.stringify(player);
     const summary=summaryOf(player);
+    if(packs)summary.packTrading=true;
     const wasRanked=!!row && hasPlayed(JSON.parse(row.summary));
     summary.ranked=wasRanked || hasPlayed(summary) || player.slots.some(Boolean) || player.wants.length>0;
     const progress=account?JSON.stringify(payload.progress):null;
     const version=payload.version+1;
     const binder=this.ctx.storage.transactionSync(()=>{
-      const result=account?null:syncGuestBinder(this.sql,publicId,player,payload);
+      const result=account?null:syncGuestBinder(this.sql,publicId,player,payload,packs?sets:null);
       if(result?.error) return result;
       if (!account && row && ['applied','review'].includes(payload.repairStatus))
         this.sql.exec("UPDATE guest_pack_repairs SET status=? WHERE player=? AND status='pending'",payload.repairStatus,row.id);
@@ -219,7 +230,10 @@ export class League extends DurableObject {
       return result;
     });
     if(binder?.error) return json({error:binder.error},binder.status);
-    if(summary.ranked && (!wasRanked || row.details!==details || binder?.changed)) this.notify(publicId);
+    // Opening or earning a pack can change trade availability without moving a saved card.
+    if(summary.ranked && (!wasRanked || row.details!==details || binder?.changed ||
+        !!JSON.parse(row.summary).packTrading!==packs ||
+        (account && packs && packKey(JSON.parse(row.progress))!==packKey(payload.progress)))) this.notify(publicId);
     if(JSON.stringify(row?JSON.parse(row.details).wants??[]:[])!==JSON.stringify(player.wants))this.notify('wants');
     return json({id:publicId,version});
   }

@@ -1,3 +1,5 @@
+import { addPack, isGift, isPack, packStock, removePack, validPack } from './pack-trades.mjs';
+
 // Shared by the desk and the league. The holo finish belongs to the kept stack.
 export function protectedCard(s, id) {
   return s.favorites.includes(id) || s.settings.binderCards.includes(id);
@@ -11,10 +13,11 @@ export function extraCopies(s, id) {
 export const tradeLimit = 4;
 export const tradePageSize = 20;
 
-export function validTrade({give, want}, known) {
+export function validTrade({give, want}, known, knownSet = () => false) {
   const valid = cards => Array.isArray(cards) && cards.length > 0 && cards.length <= tradeLimit &&
-    cards.every(id => typeof id === 'string' && known(id));
-  return valid(give) && valid(want) && !give.some(id => want.includes(id));
+    cards.every(id => typeof id === 'string' && (isPack(id) ? validPack(id,knownSet) : known(id)));
+  return valid(give) && Array.isArray(want) && (valid(want) || isGift({give,want})) &&
+    !give.some(id => want.includes(id));
 }
 
 // Keep "spares" on the wire for existing guest saves. Trades can now use the last copy.
@@ -41,12 +44,14 @@ export function hasSpares(spares, cards) {
   return true;
 }
 
-export const canTrade = (s, cards) => !cards.length || hasSpares(binderSpares(s), cards);
+export const tradeStock = s => new Map([...binderSpares(s), ...packStock(s,tradeLimit)]);
+export const canTrade = (s, cards) => !cards.length || hasSpares(tradeStock(s), cards);
 
 // Only the last copy carries the stack's finish. A declined hold can also restore its pocket.
 export function lastCopies(s, cards) {
   const last=[];
   for(const [id,n] of countsOf(cards)) {
+    if(isPack(id))continue;
     const stack=s.owned[id];
     if(stack?.count===n) last.push({id,holo:!!stack.holo,date:stack.date,slot:s.settings.binderCards.indexOf(id)});
   }
@@ -56,6 +61,7 @@ export function lastCopies(s, cards) {
 export function removeTradeCards(s, cards) {
   if(!canTrade(s,cards))throw Error('protected');
   for(const id of cards) {
+    if(isPack(id)){removePack(s,id);continue}
     if(--s.owned[id].count)continue;
     delete s.owned[id];
     s.settings.dexHistory[id]=true;
@@ -73,6 +79,7 @@ export function tradeValues(give, want, priceOf) {
   function total(ids) {
     let cents = 0, missing = 0;
     for (const id of ids) {
+      if (isPack(id)) { missing++; continue }
       const price = priceOf(id);
       if (price) cents += price;
       else missing++;
@@ -84,7 +91,7 @@ export function tradeValues(give, want, priceOf) {
   return { send, receive, difference };
 }
 
-// Only old public offers can be cancelled. The recipient settles both sides of a private trade.
+// Only old public offers and uncollected gifts can be cancelled.
 export function tradeCards(action, { give, want }) {
   switch (action) {
     case 'post': return { send: give, receive: [] };
@@ -97,6 +104,7 @@ export function tradeCards(action, { give, want }) {
 // Apply the same additions on the server and to a sender who kept playing during delivery.
 export function addTradeCards(s, cards, day, setFor, {holo=[],restore=[]}={}) {
   for (const id of cards) {
+    if(isPack(id)){addPack(s,id);continue}
     const original=restore.find(card=>card.id===id);
     const stack=s.owned[id] ??= {count:0,date:original?.date ?? day};
     if (!Number.isSafeInteger(stack.count) || stack.count<0 || stack.count>=1e9) throw Error('invalid');

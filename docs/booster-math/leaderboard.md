@@ -20,7 +20,11 @@ The `/trades` endpoint requires an existing player identified by an XiO ticket o
 
 Existing guests advertise their available copies after the next Binder sync. The Worker keeps guest moves until the device acknowledges them with a matching receipt and save version. Each move is applied in the same local transaction as its receipt. This lets a guest recover a lost response or a reply that arrived while away. A guest must use the same app or browser profile. Exports do not carry the guest key.
 
-Only the recipient can accept or decline. Requests never expire and cannot be withdrawn. Acceptance swaps the held cards for the requested cards in both saved games. Declining returns the sender’s cards and leaves the recipient’s save alone. The Worker uses the latest saves and commits all changes with the reply in one transaction, even when the sender is offline.
+Only the recipient can accept or decline a trade. Trade requests never expire and cannot be withdrawn. Acceptance swaps the held items for the requested items in both saved games. Declining returns the sender’s items and leaves the recipient’s save alone. The Worker uses the latest saves and commits all changes with the reply in one transaction, even when the sender is offline.
+
+Gifts and trades share one outgoing slot. A gift contains one to four packs and an empty request. The sender can withdraw it before collection. Regular offers require one to four items per side, including mixed cards and packs. Each pack ID records a practice, booster or Master Ball pack and a bundled set. Only paid 1st Edition openings transfer. Legacy practice packs with XP and sealed set rewards stay with the owner. Packs add no card value.
+
+Deploy the Worker before the game. Updated clients send `Accept: application/json; packs=1`. After an updated save, visitors can see eligible pack counts up to four per type. XiO stock comes from progress. Guests send a separate `packs` list, checked against the catalog and stored with private trade counts. Guest ownership and shop receipts still rely on the local save. Earlier clients only receive card offers. A pending guest pack receipt requires the updated game.
 
 The trade table keeps one row per sender. The filled field uses 0 for pending, 1 for accepted and 2 for declined. The prices field records the sender's estimated totals when posting. The delivery field records the sender's new save version and delivery date. The next request replaces this receipt. Opening the result clears the badge and never moves cards. Older unclaimed replies settle at sign-in. Only the owner can cancel an unfilled legacy public offer.
 
@@ -48,5 +52,6 @@ Run Wrangler with `deploy --dry-run -c workers/booster-league/wrangler.jsonc --o
 - With the same local setup, `node scripts/boosterMath.leagueWorker.mjs --ui --trades` checks player visits, invitations, the private inbox, a four-for-one swap, both price comparisons, automatic return and delivery, account restore and retry. The picker scrolls within the dialog for long lists. The whole panel can scroll on short screens and at zoom.
 - The other single-player browser suites supply a local profile fixture to avoid writing to the shared leaderboard.
 - `node scripts/boosterMath.leagueWorker.mjs --ui --guests` covers two guests and a guest paired with an XiO player. It follows a name through the desk, prices and full card to a prefilled request, checks the four-card limit and verifies delivery after reconnecting or losing a trade response.
+- `node scripts/boosterMath.leagueWorker.mjs --ui --packs` checks gifting, picking multiple copies, mixing cards and packs, reconnecting and opening a received practice pack with guests and an XiO frame.
 
 Run the Worker separately from the Pages build. Keep the production service URL in the Hub and the game in sync. Never enable the local fixture binding on Cloudflare.

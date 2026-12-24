@@ -4,15 +4,25 @@ Open **Games → Booster Math** in Homeschool Hub. Choose **Jobs** for math chal
 
 The leaderboard ranks players by the current total value of their cards. Equal values share a rank. Sorting by Cash or Points, reversing the order and searching change only which rows you see and how they are ordered.
 
-Tap a **player’s name** or **trophy card** on the leaderboard to visit their desk. Tap **Binder** to browse their saved cards, or **Trades** to see requests between you. You can also visit from the trade inbox or by tapping a trade request or invitation on your home screen.
+Tap a **player’s name** or **trophy card** on the leaderboard to visit their desk. Tap **Binder** to browse their saved cards, or **Trades & gifts** to swap items or send a gift. You can also visit from the trade inbox or by tapping a trade request or invitation on your home screen.
 
-Signed-in players can open **Trades → Nudge** and confirm “Check out my cards!” The other player gets an invitation on their Booster Math desk. They can open the leaderboard to visit or dismiss it. Invitations last 24 hours. You can send one to the same player every 24 hours and up to five in an hour.
+Signed-in players can open **Trades & gifts → Nudge** and confirm “Check out my cards!” The other player gets an invitation on their Booster Math desk. They can open the leaderboard to visit or dismiss it. Invitations last 24 hours. You can send one to the same player every 24 hours and up to five in an hour.
 
 ## Sorting your Binder
 
 Open **Binder → Saved → Sort**. Choose the highest or lowest starting price first, or sort by rarity from rarest or most common. Tap **Sort cards** to fill pockets from page one. The Binder keeps all pages, moves empty pockets to the end and leaves cards with matching values in their previous order. Cards missing the selected information come last.
 
 **Undo** restores your previous layout while you’re still in the Binder. Sorting once keeps that order until you change it. Price updates and newly saved cards won’t rearrange your pages.
+
+## Sharing packs
+
+Open **Leaderboard → player’s name → Trades & gifts**. Both players need to have opened the updated game online. A Booster Math nickname works without a XiO account.
+
+- **Gift packs** lets you pick up to four unopened packs. Check the player and packs under **Review gift**, then tap **Send gift**. The recipient pays nothing. You can take back an uncollected gift from your **Trade inbox**.
+- **Trade packs** shows the other player’s available packs. Choose what you want, then tap **Choose my offer**. You can switch between **Cards** and **Packs** when both are available. Each side can include up to four items total.
+- To receive a gift, open **Trade inbox → View gift → Collect gift**. Find your packs in **Binder → Packs**. **Return** sends them back to the giver.
+
+Practice packs have five cards. Boosters have ten, and Master Ball packs keep their guarantee. Completed-set boxes stay in your Binder. Players can see up to four available packs of each kind. Only one outgoing trade or gift can be pending at a time.
 
 ## Trading cards
 
@@ -22,9 +32,9 @@ The review screen warns you when you give up your last copy. Its Binder pocket b
 
 **Playing as a guest?** Come back in the same browser profile or app to get your cards. Keep your game data. Clearing it can permanently disconnect you from your trades. A nickname or an exported game alone cannot restore access.
 
-Open a player’s **Binder** to see estimated dollar values. Tap any card for a closer look. **Trade** starts a request with that exact card selected. If it’s unavailable, the card view explains the restriction. You can also start with an empty request from **Trades → Request Binder cards**.
+Open a player’s **Binder** to see estimated dollar values. Tap any card for a closer look. **Trade** starts a request with that exact card selected. If it’s unavailable, the card view explains the restriction. You can also start with an empty request from **Trades & gifts → Trade cards**.
 
-Tap **+ Add** to request up to four cards, then **Choose my cards** to offer up to four of yours. Tap again to add another copy, or × to remove one. Review both sides before sending. **No price** means there’s no estimate for that card. A question mark means the total is incomplete. No cash changes hands.
+Tap **+ Add** to request up to four cards, then **Choose my offer** to offer up to four of yours. Tap again to add another copy, or × to remove one. Review both sides before sending. **No price** means there’s no estimate for that card. A question mark means the total is incomplete. Trades with sealed packs show individual card prices only. No cash changes hands.
 
 You can have one outgoing request at a time. Your offer goes on hold until that player answers. You can’t cancel after sending. The request stays private and has no time limit.
 

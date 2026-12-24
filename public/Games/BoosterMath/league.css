@@ -107,7 +107,7 @@
 #league :is(.league-room,.guest-album,.guest-inspect) header {position:relative;z-index:2003;border:1px solid #b58152;border-radius:18px;background:#13152ee8;padding:6px 50px 6px 6px}
 #league :is(.league-room,.guest-album,.guest-inspect) h1 {font-size:clamp(18px,5.7cqw,27px)}
 #league .league-room header {padding-right:6px}
-#league .league-room [data-l=wanted] {padding:6px 13px;font-size:17px}
+#league .league-room [data-l=wanted] {padding:6px 9px;font-size:clamp(14px,4cqw,17px);min-height:44px;flex:none}
 #league .league-totals {background:#121b34db;width:96%;margin:8px auto;display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #ffffff39;border-radius:14px;padding:6px;font-size:clamp(12px,3.65cqw,20px);overflow-wrap:anywhere}
 .league-totals small {display:block;color:#e0e7ff}
 #league .desk-trophy {position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(42cqw,22cqh);aspect-ratio:220/324;perspective:680px;container-type:inline-size;z-index:1100}

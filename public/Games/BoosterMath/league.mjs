@@ -40,7 +40,7 @@ function playerRow(p,rank,you){
 function visit(p) {
   const name=esc(nickname(p)), binder=shortcuts.find(s=>s.id==='binder');
   return `<section class="league-room">
-    ${roomBackground()}${header(name,'PLAYER HOME','<button class="trade-primary" data-l="wanted">Trades</button>')}
+    ${roomBackground()}${header(name,'PLAYER HOME','<button class="trade-primary" data-l="wanted">Trades &amp; gifts</button>')}
     <div class="league-totals">${columns.map(([k,label])=>`<div class="ls-${k}"><small>${label}</small>${full(k,p[k])}</div>`).join('')}</div>
     ${trophyCase({settings:{trophyCard:p.trophy}},price(p))}
     ${ornaments.map(item=>{
@@ -136,8 +136,9 @@ export function openLeague(dialog,me,visitPlayer) {
     const preview=el('.trade-entry small');
     const {count,first:latest,reply}=trades;
     const text=[
-      count && ((count===1?'Request from ':count+' requests · Latest from ')+playerLink(latest.sender,latest.name)),
-      reply && (reply.name?playerLink(reply.recipient,reply.name)+(reply.declined?' declined':' accepted'):'Cards added')
+      count && ((count===1?(latest.gift?'Gift from ':'Request from '):count+' requests · Latest from ')+playerLink(latest.sender,latest.name)),
+      reply && (reply.name?playerLink(reply.recipient,reply.name)+(reply.gift?
+        (reply.declined?' returned your gift':' collected your gift'):(reply.declined?' declined':' accepted')):'Cards added')
     ].filter(Boolean).join(' · ');
     if(preview.innerHTML!==text) preview.innerHTML=text;
     const first=items[0];

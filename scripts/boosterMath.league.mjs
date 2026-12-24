@@ -79,6 +79,12 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
    return p;
  };
  try{
+   if(process.argv.includes('--packs')) {
+     const {testPackUI}=await import('./boosterMath.packTrades.mjs');
+     await testPackUI({page,launch,join,shot,url,engine:engine.name()});
+     assert.deepEqual(errors,[]);
+     continue;
+   }
    if(process.argv.includes('--wants')) {
      const {testWantUI}=await import('./boosterMath.wants.mjs');
      await testWantUI({page,launch,join,shot,url,engine:engine.name()});
@@ -192,7 +198,7 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
    await row.locator('.league-identity').click();
    await p.locator('.league-room #league-title').filter({hasText:'Sky '+name}).waitFor();
    await p.click('[data-l=wanted]');
-   await p.getByText(/Request Binder cards/).waitFor();
+   await p.getByText('Trade cards',{exact:true}).waitFor();
    assert.ok(await p.locator('[data-t=nudge]').isHidden());
    await p.click('[data-l=back]');
    await p.click('[data-l=back]');
