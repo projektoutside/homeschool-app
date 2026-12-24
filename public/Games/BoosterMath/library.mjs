@@ -52,6 +52,10 @@ export const setById = Object.fromEntries(sets.map((set) => [set.id, set]));
 export const cardById = Object.fromEntries(
   cards.map((card) => [card.id, card]),
 );
+export function isLeaguePrint(id) {
+  const index = cards.indexOf(cardById[id]);
+  return index >= 0 && index < bundledCardCount;
+}
 export const defaultSet = 'base1';
 export const photoIds = new Set();
 // Bundled asset-library designs per photo slot (ordered by variant) and the

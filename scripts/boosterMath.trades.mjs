@@ -51,7 +51,7 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await create(c,'Sun 1',10,progress)).code,200);
   const post=(version,extra={})=>trade(maker,'post',version,null,{recipient,prices:[125,35],...extra});
   assert.deepEqual((await profile(maker,recipient)).cards,[[want,4]]);
-  assert.deepEqual((await profile(guest,saved.id)).cards,[[give,2],['base1-6',1],['base1-7',1]]);
+  assert.deepEqual((await profile(guest,saved.id)).cards,[[give,3],['base1-1',1],['base1-6',2],['base1-7',2]]);
   assert.equal((await profile(guest,saved.id)).nudge,null);
   assert.equal((await profile(null,saved.id)).code,401);
   assert.equal((await profile(b,'invalid')).code,400);
@@ -60,9 +60,9 @@ export async function testTrades(api,session,guest,blank) {
     assert.equal((await post(2,bad)).code,400);
   assert.equal((await post(2,{recipient:(await read(guest)).id})).error,'binder');
   assert.equal((await post(2,{want:['base1-2']})).error,'binder');
-  for(const id of ['base1-1','base1-2','base1-3','base1-5','base1-9'])
+  for(const id of ['base1-2','base1-3','base1-5','base1-9'])
     assert.equal((await post(2,{give:[give,id]})).error,'protected');
-  assert.equal((await post(2,{give:[give,give,give]})).error,'protected');
+  assert.equal((await post(2,{give:Array(4).fill(give)})).error,'protected');
   assert.equal((await post(1)).error,'conflict');
   assert.equal((await post(2,{prices:[-1,2]})).error,'invalid');
   const posted=await post(2);
@@ -131,7 +131,7 @@ export async function testTrades(api,session,guest,blank) {
   };
   await edit([],5);
   assert.equal((await trade(b,'accept',2,next,bundle)).error,'protected');
-  await edit([want],4);
+  await edit([want],3);
   assert.equal((await trade(b,'accept',3,next,bundle)).error,'protected');
   assert.equal((await list(b)).offers[0].id,next);
   await edit([want],5);
@@ -204,6 +204,45 @@ export async function testTrades(api,session,guest,blank) {
     assert.deepEqual(sealedBoxes(restored),[set]);
   }
   console.log('PASS separate Base Set prints, two completed sets, one box each after retry and reload');
+
+  // Keep a wish in the same trading revision as the last copy and its finish.
+  async function solo(key,card,missing) {
+    const {version,player}=await read(key);
+    const progress=fresh();
+    progress.owned[card]={...stack(1),holo:true};
+    progress.settings.binderCards=player.slots=[null,card];
+    progress.settings.wants=player.wants=[missing];
+    const invalid={...player,wants:[card],slots:[]};
+    assert.equal((await api('/me',key,{version,player:invalid,progress})).code,400);
+    const result=await api('/me',key,{version,player,progress});
+    assert.equal(result.code,200);
+    return result.version;
+  }
+  const origin=await solo(maker,give,stamped), dest=await solo(b,stamped,give);
+  const only=await post(origin,swap);
+  assert.equal(only.code,200);
+  assert.equal(only.progress.owned[give],undefined);
+  assert.equal(only.progress.settings.dexHistory[give],true);
+  assert.ok(valid(only.progress));
+  assert.deepEqual((await api('/player/'+saved.id)).slots,[null,null]);
+  const firstHold=(await list(maker)).mine.id;
+  assert.equal((await trade(b,'decline',dest,firstHold,swap)).code,200);
+  const back=await read(maker);
+  assert.deepEqual(back.progress.owned[give],{...stack(1),holo:true});
+  assert.deepEqual(back.player.slots,[null,give]);
+  assert.equal((await post(back.version,swap)).code,200);
+  assert.equal((await trade(b,'accept',dest,(await list(maker)).mine.id,swap)).code,200);
+  for(const [key,sent,got] of [[maker,give,stamped],[b,stamped,give]]) {
+    const {progress,player}=await read(key);
+    assert.ok(valid(progress));
+    assert.equal(progress.owned[sent],undefined);
+    assert.equal(progress.owned[got].holo,true);
+    assert.deepEqual(progress.settings.binderCards,[null,null]);
+    assert.deepEqual(player.slots,progress.settings.binderCards);
+    assert.deepEqual(player.wants,[]);
+    assert.deepEqual(progress.settings.wants,[]);
+  }
+  console.log('PASS last holo on hold, restore, exact-print exchange, automatic wish removal and public pockets');
 
   const inbox=key=>api('/nudges',key);
   const nudge=(key,id,action='send',extra={})=>api('/nudges',key,{action,id,...extra});
@@ -346,7 +385,8 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     await f.evaluate(async ({card,added})=>{
       const {transaction}=await import('./store.mjs');
       await transaction(s=>{
-        for(const id of [card,'base1-1','base1-2',...added]) s.owned[id]={count:2,date:'2026-12-22'};
+        for(const id of [card,'base1-1','base1-2',...added]) s.owned[id]={count:1,date:'2026-12-22'};
+        s.owned[card].holo=true;
         s.favorites=['base1-1'];
         s.settings.binderCards=[card,'base1-1',...added];
       });
@@ -383,7 +423,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     const price=cashText(cardCents(prices,incoming));
     await f.locator('.guest-pockets [data-price="'+incoming+'"]').filter({hasText:price}).waitFor();
     await f.click('[data-l=inspect][data-i="1"]');
-    await f.getByText(/No spare available/).waitFor();
+    await f.getByText(/Unavailable for trade/).waitFor();
     assert.ok(await f.locator('[data-l=trade-card]').isDisabled());
     await f.click('[data-l=back]');
     if(incoming===give) {
@@ -395,7 +435,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     await f.locator('.guest-inspect local-photo[data-id="'+give+'"] img').waitFor();
     assert.equal(await f.locator('.guest-inspect .edition-ribbon').isVisible(),incoming===stamped);
     const trade=f.getByRole('button',{name:'Trade',exact:true});
-    await f.getByText(/1 spare available/).waitFor();
+    await f.getByText(/1 copy available/).waitFor();
     // Protecting a spare changes availability without moving a single public slot.
     if(!mixed && f===a) {
       for(const protect of [true,false]) {
@@ -406,7 +446,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
           channel.postMessage('updated');
           channel.close();
         },{incoming,protect});
-        await f.getByText(protect?/No spare available/:/1 spare available/).waitFor();
+        await f.getByText(protect?/Unavailable for trade/:/1 copy available/).waitFor();
         assert.equal(await trade.isDisabled(),protect);
       }
     }
@@ -433,6 +473,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     await f.locator('[data-card="'+outgoing+'"]').click();
     await click(f,'continue');
     await f.getByText(/no time limit/).waitFor();
+    await f.locator('.last-copy').filter({hasText:'last copy'}).waitFor();
     await click(f,'confirm');
     await f.getByText('Waiting for '+target).waitFor();
   }
@@ -443,7 +484,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     await f.getByText('From '+from,{exact:true}).waitFor();
   }
   await post(a,second,give,stamped);
-  await counts(a,1,0);
+  await counts(a,0,0);
   await a.locator('.trade-caption .player-link').click();
   assert.equal(await a.locator('#league-title').innerText(),second);
   await a.click('.guest-book');
@@ -456,12 +497,16 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   await other.click('[data-l=back]');
   await click(other,'decline');
   await click(other,'confirm');
-  await counts(a,2,0);
-  await counts(other,0,2);
+  await counts(a,1,0);
+  await counts(other,0,1);
   await other.getByText('Request declined.').waitFor();
   await a.reload();
   await a.waitForSelector('collector-desk');
-  await counts(a,2,0);
+  await counts(a,1,0);
+  assert.ok(await a.evaluate(async()=>{
+    const s=(await (await import('./store.mjs')).transaction()).state;
+    return s.settings.binderCards[0]==='base1-4' && s.owned['base1-4'].holo;
+  }));
   await a.click('[data-act=league]');
   await a.click('[data-l=trades]');
   await a.getByText(second+' declined',{exact:true}).waitFor();
@@ -474,13 +519,14 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   await other.click('[data-l=back]');
   await other.click('[data-l=back]');
   await post(other,first,stamped,give);
-  await counts(other,0,1);
+  await counts(other,0,0);
   await b.goto('about:blank');
   await a.click('[data-act=my-binder]');
   await a.locator('[data-act="card/'+give+'"] .card-face[data-requested]').waitFor();
   await a.click('[data-act=home]:visible');
   await inbox(a,second);
   await click(a,'review');
+  await a.locator('.last-copy').filter({hasText:'last copy'}).waitFor();
   await shot(a,engine+'GuestReview');
   // Lose the response after committing the trade. The guest must recover without repeating the swap.
   let submits=0;
@@ -502,16 +548,20 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     ]);
     await a.waitForSelector('collector-desk');
   } else await a.getByText('Trade complete!',{exact:true}).waitFor();
-  await counts(a,1,1);
+  await counts(a,0,1);
   await a.reload();
   await a.waitForSelector('collector-desk');
-  await counts(a,1,1);
+  await counts(a,0,1);
   assert.equal(submits,1);
   if(!mixed) await b.goto(url);
   const returned=mixed?await launch(b,'tester7'):b;
   await returned.waitForSelector('collector-desk');
-  await counts(returned,1,1);
-  for(const [f,expected] of [[a,[1,1,1,2]],[returned,[1,1,1,0]]]) {
+  await counts(returned,1,0);
+  for(const [f,expected] of [[a,[0,0,0,1]],[returned,[1,1,1,0]]]) {
+    assert.ok(await f.evaluate(async id=>{
+      const s=(await (await import('./store.mjs')).transaction()).state;
+      return s.settings.binderCards[0]===null && s.settings.dexHistory[id] && s.owned[id==='base1-4'?'base1st-4':'base1-4'].holo;
+    },f===a?give:stamped));
     const copies=await f.evaluate(async ids=>{
       const s=(await (await import('./store.mjs')).transaction()).state;
       return ids.map(id=>s.owned[id]?.count??0);
@@ -648,7 +698,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   async function post(checkLayout) {
     await press(one,'new');
     assert.ok(await one.locator('[data-t=continue]').isDisabled());
-    assert.deepEqual(await one.locator('.trade-pick').evaluateAll(ns=>ns.map(n=>n.dataset.card)),[want]);
+    assert.deepEqual((await one.locator('.trade-pick').evaluateAll(ns=>ns.map(n=>n.dataset.card))).sort(),[want,'ja_S12a-207','ja_S10a-001'].sort());
     await one.getByRole('searchbox').fill('S12a #1');
     await one.locator('[data-card="'+want+'"]').waitFor();
     if(checkLayout) await layout(a,one,'Search');
@@ -734,7 +784,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await glow.waitFor({state:'detached'});
   assert.equal(await binder.locator(exact).getAttribute('aria-label'),original);
   assert.deepEqual(await counts(two),[0,0,0,0,2]);
-  console.log(engine,'PASS private inbox, saved spares, automatic return on decline and protected last copies');
+  console.log(engine,'PASS private inbox, saved cards, automatic return on decline and protected favorites');
   await back(one);
   await back(one);
   await back(one);
@@ -879,7 +929,11 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await third.getByRole('searchbox').fill('Masquerain');
   await third.click('[data-card="mep-111"]');
   await third.click('[data-t=continue]');
-  await third.getByText(/No eligible spares/).waitFor();
+  await third.locator('[data-card="'+want+'"]').click();
+  await third.click('[data-t=continue]');
+  await third.locator('.last-copy').filter({hasText:'last copy'}).waitFor();
+  await desktop.keyboard.press('Escape');
+  await third.getByText('Your Saved Binder',{exact:true}).waitFor();
   await desktop.keyboard.press('Escape');
   await third.getByText(oneName+'’s Binder').waitFor();
   console.log(engine,'PASS guest inbox, search, protected cards, four-for-one, values, decline, auto-delivery, cloud restore, retry, desktop and touch layouts');

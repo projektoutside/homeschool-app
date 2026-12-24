@@ -17,15 +17,15 @@ export function validTrade({give, want}, known) {
   return valid(give) && valid(want) && !give.some(id => want.includes(id));
 }
 
-// Saved stacks stay protected from sales. Only their spare copies can be traded.
+// Keep "spares" on the wire for existing guest saves. Trades can now use the last copy.
 export function binderSpares(s) {
   const spares = new Map();
   const protectedIds = new Set([...s.favorites, s.settings.trophyCard]);
   for (const item of s.reveal?.items ?? []) if (!item.tossed) protectedIds.add(item.id);
   for (const id of s.settings.binderCards) {
     const count = s.owned[id]?.count;
-    if (id && Number.isSafeInteger(count) && count > 1 && !protectedIds.has(id))
-      spares.set(id, Math.min(tradeLimit, count - 1));
+    if (id && Number.isSafeInteger(count) && count > 0 && !protectedIds.has(id))
+      spares.set(id, Math.min(tradeLimit, count));
   }
   return spares;
 }
@@ -42,6 +42,31 @@ export function hasSpares(spares, cards) {
 }
 
 export const canTrade = (s, cards) => !cards.length || hasSpares(binderSpares(s), cards);
+
+// Only the last copy carries the stack's finish. A declined hold can also restore its pocket.
+export function lastCopies(s, cards) {
+  const last=[];
+  for(const [id,n] of countsOf(cards)) {
+    const stack=s.owned[id];
+    if(stack?.count===n) last.push({id,holo:!!stack.holo,date:stack.date,slot:s.settings.binderCards.indexOf(id)});
+  }
+  return last;
+}
+
+export function removeTradeCards(s, cards) {
+  if(!canTrade(s,cards))throw Error('protected');
+  for(const id of cards) {
+    if(--s.owned[id].count)continue;
+    delete s.owned[id];
+    s.settings.dexHistory[id]=true;
+    s.settings.binderCards[s.settings.binderCards.indexOf(id)]=null;
+  }
+}
+
+export function restorePockets(slots, restore=[]) {
+  for(const {slot,id} of restore)
+    if(slots[slot]===null && !slots.includes(id))slots[slot]=id;
+}
 
 // All prices are integer cents. An unpriced print makes the comparison incomplete.
 export function tradeValues(give, want, priceOf) {
@@ -70,15 +95,19 @@ export function tradeCards(action, { give, want }) {
 }
 
 // Apply the same additions on the server and to a sender who kept playing during delivery.
-export function addTradeCards(s, cards, day, setFor) {
+export function addTradeCards(s, cards, day, setFor, {holo=[],restore=[]}={}) {
   for (const id of cards) {
-    const stack=s.owned[id] ??= {count:0,date:day};
+    const original=restore.find(card=>card.id===id);
+    const stack=s.owned[id] ??= {count:0,date:original?.date ?? day};
     if (!Number.isSafeInteger(stack.count) || stack.count<0 || stack.count>=1e9) throw Error('invalid');
     stack.count++;
+    if(holo.includes(id))stack.holo=true;
     delete s.settings.dexHistory[id];
     const set=setFor(id);
     if (!s.settings.completedSets.includes(set.id) &&
         set.cards.every(card=>s.owned[card] || s.settings.dexHistory[card]))
       s.settings.completedSets.push(set.id);
   }
+  restorePockets(s.settings.binderCards,restore);
+  if(s.settings.wants) s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);
 }

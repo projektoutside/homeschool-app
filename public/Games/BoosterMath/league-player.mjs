@@ -1,10 +1,10 @@
 import { firstId } from './base-first.mjs';
 import { accountScope, request, signedIn } from './league-connection.mjs';
 import { validName, cleanAlias, validAlias, nickname, propKeys, wallKeys, publicPlayer, playerId } from './league-rules.mjs';
-import { cardById, setById } from './library.mjs';
+import { cardById, isLeaguePrint, setById } from './library.mjs';
 import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate, undoFirstOpening } from './progress.mjs';
-import { addTradeCards, binderSpares, canTrade, tradeCards, tradeValues } from './trade-rules.mjs';
+import { addTradeCards, binderSpares, canTrade, lastCopies, removeTradeCards, tradeCards, tradeValues } from './trade-rules.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
 
@@ -13,8 +13,10 @@ const profile=()=>{
   try {return JSON.parse(localStorage.getItem(key)||'null')} catch {return null}
 };
 const validGuest=p=>validName(p) && /^[a-f0-9-]{72}$/.test(p?.guest);
+// A live catalog update can arrive on this device before the league knows the print.
+const publicWants=state=>state.settings.wants.filter(isLeaguePrint);
 function saveFields(state) {
-  if(signedIn) return {progress:{...state,name:'Player'}};
+  if(signedIn) return {progress:{...state,name:'Player',settings:{...state.settings,wants:publicWants(state)}}};
   const receipt=state.settings.lastGuestTrade;
   return {spares:[...binderSpares(state)],receipt:playerId(receipt)?receipt:undefined};
 }
@@ -39,7 +41,7 @@ export function snapshot(state,name) {
   }
   return publicPlayer({...name, points:state.journey.points, cash:state.journey.cashCents,
     value:collectionValue(state.owned,prices).cents,trophy, price:trophy?cardCents(prices,trophy):0,
-    slots:state.settings.binderCards,items,wall:wall()},isCard);
+    slots:state.settings.binderCards,wants:publicWants(state),items,wall:wall()},isCard);
 }
 
 function lockScreen(dialog) {
@@ -59,7 +61,7 @@ function pickName(dialog, onPick, taken=false, previous=null, edit=null) {
         spellcheck="false" maxlength="20" required dir="auto" enterkeyhint="done" aria-describedby="name-error">
     </label>
     ${previous?'<label class="league-copy"><input type="checkbox"> Copy my game from this device<br><small>'+Object.keys(previous.owned).length+' cards · '+previous.journey.points+' points · Keeps the original here</small></label>':''}
-    <p class="league-hint">Players can see your name, scores, trophy, desk, Saved Binder and spare cards for trade. Photos stay private.</p>
+    <p class="league-hint">Players can see your name, scores, trophy, desk, Saved Binder, tradeable cards and Want Cards. Photos stay private.</p>
     <div id="name-error" role="status">${taken?'Name taken. Try another one!':''}</div>
     <button class="league-go" type="submit">${edit?'Save name':'Let’s play ›'}</button>
     ${edit?'<button type="button">Cancel</button>':''}
@@ -127,10 +129,11 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       if(me.version>version) return true;
       const data=await transaction(s=>{
         const applied=changes.findIndex(move=>move.id===s.settings.lastGuestTrade);
-        for(const {id,send,receive,day} of changes.slice(applied+1)) {
+        for(const move of changes.slice(applied+1)) {
+          const {id,send,receive,day}=move;
           if(!canTrade(s,send)) throw Error('conflict');
-          for(const card of send) s.owned[card].count--;
-          addTradeCards(s,receive,day,tradeSet);
+          removeTradeCards(s,send);
+          addTradeCards(s,receive,day,tradeSet,move);
           s.settings.lastGuestTrade=id;
         }
       });
@@ -158,7 +161,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       const clean=base.revision===me.revision;
       const data=await transaction(s=>{
         if(s.settings.lastTradeDelivery===d.id) return;
-        addTradeCards(s,d.cards,d.day,tradeSet);
+        addTradeCards(s,d.cards,d.day,tradeSet,d);
         s.settings.lastTradeDelivery=d.id;
       },base.revision);
       if(data.conflict) return false;
@@ -384,7 +387,8 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       if(state!==getState() || me.revision!==state.revision) throw Error('busy');
       const {id,give,want,recipient}=offer;
       const pricesAtPost=action==='post'?[totals.send.cents,totals.receive.cents]:undefined;
-      const body=JSON.stringify({version:me.version,action,id,give,want,value,recipient,prices:pricesAtPost});
+      const last=signedIn?undefined:lastCopies(state,send);
+      const body=JSON.stringify({version:me.version,action,id,give,want,value,recipient,prices:pricesAtPost,last});
       if(!signedIn) {me.pendingTrade=true;save()}
       submitted=true;
       const result=await privateRequest('/trades',{method:'POST',body});
@@ -396,6 +400,8 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       const data=await transaction(s=>{
         s.owned=saved.owned;
         s.settings.dexHistory=saved.settings.dexHistory;
+        s.settings.binderCards=saved.settings.binderCards;
+        s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);
         s.settings.completedSets=saved.settings.completedSets;
       },state.revision);
       if(data.conflict) throw Error('conflict');

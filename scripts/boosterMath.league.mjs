@@ -79,6 +79,12 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
    return p;
  };
  try{
+   if(process.argv.includes('--wants')) {
+     const {testWantUI}=await import('./boosterMath.wants.mjs');
+     await testWantUI({page,launch,join,shot,url,engine:engine.name()});
+     assert.deepEqual(errors,[]);
+     continue;
+   }
    if(process.argv.includes('--guests')) {
      const { testGuestTradeUI }=await import('./boosterMath.trades.mjs');
      await testGuestTradeUI({page,launch,join,shot,url,engine:engine.name()});
@@ -186,13 +192,13 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
    await row.locator('.league-identity').click();
    await p.locator('.league-room #league-title').filter({hasText:'Sky '+name}).waitFor();
    await p.click('[data-l=wanted]');
-   await p.getByText(/No spare cards available/).waitFor();
+   await p.getByText(/Request Binder cards/).waitFor();
    assert.ok(await p.locator('[data-t=nudge]').isHidden());
    await p.click('[data-l=back]');
    await p.click('[data-l=back]');
    assert.equal(await p.locator('.ls-search input').inputValue(),name);
    await row.locator('.league-visit').click();await p.waitForSelector('.guest-book');await shot(p,'Room');
-   assert.equal(await p.locator('.league-room button').count(),3);
+   assert.equal(await p.locator('.league-room button').count(),4);
    await fit(p,'.guest-book');
    await p.click('.guest-book');await shot(p,'Book');
    assert.equal(await p.locator('.guest-album [data-act]').count(),0);
@@ -208,8 +214,8 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
    await p.getByText(/Couldn’t check this trade/).waitFor();
    await p.unroute('**/trades?player=*');
    await p.click('[data-l=trade-card]');
-   await p.getByText(/keep their last copy/).waitFor();
-   assert.ok(await p.locator('[data-l=trade-card]').isDisabled());
+   await p.getByText(/1 copy available/).waitFor();
+   assert.ok(await p.locator('[data-l=trade-card]').isEnabled());
    await p.click('[data-l=back]');
    await p.locator('[data-l=inspect][data-i="9"]').waitFor();
    for(let i=0;i<3;i++)await p.click('[data-l=back]');

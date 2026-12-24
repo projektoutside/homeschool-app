@@ -12,6 +12,9 @@ export function validAlias(value) {
     value.replace(/[^\p{N}]/gu,'').length<7 && !/\.[a-z]{2,}(?:\s|$)/i.test(value);
 }
 export const playerId = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id);
+export const wantLimit = 4;
+export const validWants = (ids, known) => Array.isArray(ids) && ids.length<=wantLimit &&
+  new Set(ids).size===ids.length && ids.every(id=>typeof id==='string' && known(id));
 const int = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 export function validName(n) {
@@ -29,9 +32,10 @@ export function summaryOf(data) {
 export function publicPlayer(data, knownCard) {
   const stats = summaryOf(data);
   if (!stats || (stats.trophy !== null && !knownCard(stats.trophy))) return null;
-  const {wall, slots, items} = data;
+  const {wall, slots, items, wants=[]} = data;
   if (!wallKeys.includes(wall) || !Array.isArray(slots) || slots.length > 50000 ||
-      !slots.every(id=>id===null || knownCard(id)) || !object(items)) return null;
+      !slots.every(id=>id===null || knownCard(id)) || !object(items) ||
+      !validWants(wants,knownCard) || wants.some(id=>slots.includes(id) || id===stats.trophy)) return null;
   const filtered = {};
   for (const key of propKeys) {
     if (!Object.hasOwn(items,key)) continue;
@@ -42,5 +46,5 @@ export function publicPlayer(data, knownCard) {
         !Number.isFinite(size) || size < .75 || size > 1.3 || !int(order,2000)) return null;
     filtered[key]={x,y,size,order};
   }
-  return {...stats,wall,items:filtered,slots};
+  return {...stats,wall,items:filtered,slots,wants};
 }

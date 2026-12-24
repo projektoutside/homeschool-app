@@ -51,6 +51,23 @@ function visit(p) {
       return `<div class="guest-prop" style="left:${Math.max(.13,Math.min(side,.87))*100}%;top:${y*100}%;--scale:${pos.size};z-index:${pos.order+1}">${portrait(item)}</div>`;
     }).join('')}
     <button class="guest-book" data-l="binder" data-piece="binder" aria-label="View ${name}’s Binder">${pieceArt(binder,'visit')}</button>
+    <button class="guest-wants" data-l="wishes" aria-label="View ${name}’s Want Cards">
+      <span aria-hidden="true">♥</span> Want Cards · ${p.wants.length}
+    </button>
+  </section>`;
+}
+function wishes(p,owned) {
+  return `<section class="guest-album">
+    ${header(esc(nickname(p))+'’s Want Cards','♥ WANT CARDS')}
+    ${p.wants.length?`<div class="want-pockets">${p.wants.map((id,i)=>{
+      const c=cardById[id];
+      return `<button data-l="wish" data-i="${i}">
+        <span class="pocket-art" aria-hidden="true">${image(id)}</span>
+        <b>${esc(c.name)}</b><small>${esc(setById[c.series].code)} · #${esc(c.num)}</small>
+        <strong>${owned[id]?'You own this':'<span class="guest-price" data-price="'+esc(id)+'"></span>'}</strong>
+      </button>`;
+    }).join('')}</div>`:'<div class="empty-book">No Want Cards yet</div>'}
+    <p>${p.wants.length?'Tap a card to see the exact print and value.':'Choose up to four cards in the Pokédex.'}</p>
   </section>`;
 }
 function pages(p,page) {
@@ -65,14 +82,14 @@ function pages(p,page) {
     <footer><button data-l="prev" ${page?'':'disabled'}>‹ Back</button><b>${page+1} / ${total}</b><button data-l="next" ${page+1<total?'':'disabled'}>Next ›</button></footer>
   </section>`;
 }
-function inspect(id) {
+function inspect(id, wish=false) {
   const c=cardById[id], set=setById[c.series];
   return `<section class="guest-inspect">
     ${header(esc(c.name),esc(set.name)+' · '+(set.lang==='ja'?'JP':'EN')+' #'+esc(c.num))}
     <div class="inspect-art">${image(id,true)}</div>
     <footer><div><small>Est. value</small><strong class="guest-price" data-price="${esc(id)}"></strong></div>
-      <button class="trade-primary" data-l="trade-card" disabled>Trade</button>
-      <p role="status">Checking availability…</p></footer>
+      ${wish?'<strong class="want-heart">♥ Want Card</strong>':
+        '<button class="trade-primary" data-l="trade-card" disabled>Trade</button><p role="status">Checking availability…</p>'}</footer>
   </section>`;
 }
 function board(){
@@ -179,17 +196,17 @@ export function openLeague(dialog,me,visitPlayer) {
     status();
   }
   function updatePrices(failed=false) {
-    if(closed || (view!=='binder' && view!=='card'))return;
+    if(closed || !['binder','card','wishes','wish'].includes(view))return;
     const prices=availablePrices();
     for(const label of dialog.querySelectorAll('[data-price]')) {
       const id=label.dataset.price, cents=cardCents(prices,id);
       const text=cents?cashText(cents):marketReady()?'No price':failed?'Unavailable':'Loading…';
       label.textContent=text;
-      label.closest('button')?.setAttribute('aria-label','View '+cardById[id].name+' · '+text);
+      label.closest('[data-l=inspect]')?.setAttribute('aria-label','View '+cardById[id].name+' · '+text);
     }
   }
   function showPrices() {
-    if(closed || (view!=='binder' && view!=='card'))return;
+    if(closed || !['binder','card','wishes','wish'].includes(view))return;
     updatePrices();
     if(!marketReady())loadMarket().then(()=>updatePrices(),()=>updatePrices(true));
   }
@@ -210,11 +227,11 @@ export function openLeague(dialog,me,visitPlayer) {
       if(data.busy)note.textContent='You already have a request waiting for a reply. Check your trade inbox.';
       else if(!person.slots.includes(card))note.textContent='This card is no longer in their Saved Binder.';
       else if(person.trophy===card)note.textContent='This is their trophy card. Trophies are protected.';
-      else if(!spare)note.textContent='No spare available. Players keep their last copy. Starred cards and cards being opened are protected.';
+      else if(!spare)note.textContent='Unavailable for trade. Starred cards and cards being opened are protected.';
       else {
         availability=data;
         button.disabled=false;
-        note.textContent=spare+(spare===1?' spare':' spares')+' available · They keep one copy.';
+        note.textContent=spare+(spare===1?' copy':' copies')+' available';
       }
     } catch {
       if(closed || seq!==tradeCheck || !button.isConnected)return;
@@ -236,7 +253,7 @@ export function openLeague(dialog,me,visitPlayer) {
       backdrop.dataset.wall=person.wall;
       backdrop.style.setProperty('--paint',walls.find(w=>w.id===person.wall).paint);
     }else {
-      dialog.innerHTML=view==='binder'?pages(person,page):inspect(card);
+      dialog.innerHTML=view==='binder'?pages(person,page):view==='wishes'?wishes(person,me.getState().owned):inspect(card,view==='wish');
       showPrices();
       if(view==='card')void checkCard();
     }
@@ -271,6 +288,7 @@ export function openLeague(dialog,me,visitPlayer) {
       if(live && view!=='card' && JSON.stringify({...result,id})===JSON.stringify(person))return;
       person={...result,id};
       if(!live){page=0;view='room'}
+      if(view==='wish' && !person.wants.includes(card))view='wishes';
       page=Math.min(page,binderPages(person.slots)-1);
       if(view!=='card')render();
       else void checkCard();
@@ -292,8 +310,7 @@ export function openLeague(dialog,me,visitPlayer) {
     }
     if(data!=='trades' && !playerId(data))return;
     if(data==='trades' || trades?.playerId===data)trades?.refresh();
-    if(!trades && view!=='board' && data===person.id)loadDesk(data,true);
-    if(view==='card' && data==='trades')void checkCard();
+    if(!trades && view!=='board' && (data===person.id || data==='trades'))loadDesk(person.id,true);
     debounce??=setTimeout(()=>{debounce=null;refresh()},200);
   }
   function showTrades(target, start) {
@@ -332,9 +349,11 @@ export function openLeague(dialog,me,visitPlayer) {
       showTrades();
       return;
     }
-    view=({room:'board',binder:'room',card:'binder'})[view];render();
+    const previous=view;
+    view=({room:'board',binder:'room',card:'binder',wishes:'room',wish:'wishes'})[view];render();
     if(view==='board' && visitFocus)el(visitFocus)?.focus({preventScroll:true});
-    if(view==='room')el('.guest-book').focus({preventScroll:true});
+    if(view==='room')el(previous==='wishes'?'.guest-wants':'.guest-book').focus({preventScroll:true});
+    if(view==='wishes')el('[data-i="'+person.wants.indexOf(card)+'"]')?.focus({preventScroll:true});
     if(view==='binder')el('[data-i="'+person.slots.indexOf(card)+'"]')?.focus({preventScroll:true});
   }
   dialog.className='league-screen';
@@ -385,6 +404,8 @@ export function openLeague(dialog,me,visitPlayer) {
         loadDesk(id);break;
       }
       case 'binder':view='binder';render();break;
+      case 'wishes':view='wishes';render();break;
+      case 'wish':card=person.wants[Number(b.dataset.i)];view='wish';render();break;
       case 'prev':case 'next':page+=b.dataset.l==='prev'?-1:1;render();break;
       case 'inspect':card=person.slots[Number(b.dataset.i)];view='card';render();break;
     }

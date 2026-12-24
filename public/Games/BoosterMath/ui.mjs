@@ -9,6 +9,7 @@ import {
   boosterTiers,
 } from './catalog.mjs';
 import { shopOnly } from './base-first.mjs';
+import { wantLimit } from './league-rules.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { binderPacks, packLabel, productArt, productKey } from './products.mjs';
 import { gradeBadge, jobBoard, jobArt } from './job-view.mjs';
@@ -169,8 +170,9 @@ function difficulty(s, u) {
 }
 function packGallery(s, dex = false) {
   const title = dex
-    ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Sold cards stay unlocked.</p></div>
-        ${btn('All cards ›', 'browse-pack/all')}</div>`
+    ? `<div class="shelf-header"><div><h1>Pokédex</h1><p>Sold and traded cards stay unlocked.</p></div>
+        ${btn('All cards ›', 'browse-pack/all')}</div>
+        ${btn('♥ My Want Cards  ·  '+s.settings.wants.length+' / '+wantLimit+'  ›','browse-pack/wants','want-list-button')}`
     : `<div class="shelf-header"><div><h1>Card Packs</h1><p class="pack-wallet"><span>★ ${s.journey.points.toLocaleString('en-US')}</span><span class="pack-cash">Cash ${cashText(s.journey.cashCents)}</span></p></div>${btn('‹ Shop', 'shop')}</div>
        <div class="pack-guide">${btn('Ball odds', 'pack-odds')}</div>`;
   const luck = deskLuck(s.journey.charms).total;

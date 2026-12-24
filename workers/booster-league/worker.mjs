@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
-import { exchange, guestChanges, latestDelivery, playerRequest, prepareTrades, requestedCards, restoreDelivery, syncGuestBinder, tradeInbox, tradeList } from './trades.mjs';
+import { exchange, guestChanges, latestDelivery, otherWants, playerRequest, prepareTrades, requestedCards, restoreDelivery, syncGuestBinder, tradeInbox, tradeList } from './trades.mjs';
 import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
@@ -170,6 +170,7 @@ export class League extends DurableObject {
       }
       if(get && params.get('requested')==='1')
         return json(requestedCards(this.sql,row.id));
+      if(get && params.get('wants')==='1') return json(otherWants(this.sql,row.id));
       const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')))
         : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit));
       if(result.error) return json({error:result.error},result.status);
@@ -194,6 +195,8 @@ export class League extends DurableObject {
     const player=publicPlayer(payload?.player,id=>ids.has(id));
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))
       return json({error:'invalid'},400);
+    if(account && (JSON.stringify(payload.progress.settings?.wants??[])!==JSON.stringify(player.wants) ||
+       player.wants.some(id=>payload.progress.owned?.[id])))return json({error:'invalid'},400);
     if((row?.version??0)!==payload.version)return json({error:'conflict'},409);
     const name=nickname(player).toLowerCase();
     if(row && name!==row.name.toLowerCase() && payload.rename!==true)return json({error:'locked'},400);
@@ -203,7 +206,7 @@ export class League extends DurableObject {
     const details=JSON.stringify(player);
     const summary=summaryOf(player);
     const wasRanked=!!row && hasPlayed(JSON.parse(row.summary));
-    summary.ranked=wasRanked || hasPlayed(summary) || player.slots.some(Boolean);
+    summary.ranked=wasRanked || hasPlayed(summary) || player.slots.some(Boolean) || player.wants.length>0;
     const progress=account?JSON.stringify(payload.progress):null;
     const version=payload.version+1;
     const binder=this.ctx.storage.transactionSync(()=>{
@@ -217,6 +220,7 @@ export class League extends DurableObject {
     });
     if(binder?.error) return json({error:binder.error},binder.status);
     if(summary.ranked && (!wasRanked || row.details!==details || binder?.changed)) this.notify(publicId);
+    if(JSON.stringify(row?JSON.parse(row.details).wants??[]:[])!==JSON.stringify(player.wants))this.notify('wants');
     return json({id:publicId,version});
   }
 }

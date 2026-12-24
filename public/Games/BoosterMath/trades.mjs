@@ -5,11 +5,11 @@ import { cardFace, rarityLabel } from './collectibles.mjs';
 import { availablePrices, cashText, loadMarket } from './card-market.mjs';
 import { cardCents, sealedBoxes } from './progress.mjs';
 import { loadCatalog, matchesPrint } from './print-binder.mjs';
-import { binderSpares, countsOf, hasSpares, tradeLimit, tradePageSize, tradeValues, validTrade } from './trade-rules.mjs';
+import { binderSpares, countsOf, hasSpares, lastCopies, tradeLimit, tradePageSize, tradeValues, validTrade } from './trade-rules.mjs';
 
 const known = id => Object.hasOwn(cardById,id) && cardById[id].series !== 'archive';
 const validOffer = o => o && playerId(o.id) && validTrade(o,known);
-const spareNote = 'Only spares in Saved Binder can trade. Keep one copy. Stars, trophies and cards being opened stay protected.';
+const spareNote = 'You can trade your last copy from Saved Binder. Stars, trophies and cards being opened stay protected.';
 const loadError = 'Could not load trades. Check your connection and tap Refresh.';
 const actionLabel = { post:'Send request', accept:'Accept trade', decline:'Decline request',
   cancel:'Cancel request' };
@@ -125,7 +125,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
     const offerRow=(offer,own)=>{
       const available=own || hasSpares(spares,offer.want);
       const name=playerLink(own?offer.recipient:target?.id ?? offer.sender,offer.name || 'Player');
-      let label='From '+name, button=available?'Review trade':'Need Binder spares';
+      let label='From '+name, button=available?'Review trade':'Check Saved Binder';
       if(own) {
         if((offer.declined || offer.filled) && !offer.delivery)
           return '<p>Delivery pending. Check your save space and reopen the game to retry.</p>';
@@ -146,7 +146,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
     let hint='';
     if(target && target.id!==me.id) {
       if(data.busy && !mine) hint='You already have a request. Check your trade inbox.';
-      else if(!data.busy && !data.cards.length) hint='No spare cards available in this player’s Saved Binder.';
+      else if(!data.busy && !data.cards.length) hint='No cards available to trade in this player’s Saved Binder.';
     }
     const empty=!offers.length && !mine && !offset;
     feed.innerHTML=(!target && offers.length?'<h2>Received</h2>':'')+offers.map(o=>offerRow(o,false)).join('')+
@@ -220,12 +220,12 @@ export function openTrades(dialog, me, header, exit, target, start) {
     feed.innerHTML=matches.slice(0,shown).map(c=>{
       const picked=counts.get(c.id)||0, spares=limits.get(c.id);
       const disabled=selected.length>=tradeLimit || picked>=spares;
-      const own=spares+' spare'+(spares===1?'':'s');
+      const own=spares+' available';
       return `<button class="trade-pick" data-t="pick" data-card="${esc(c.id)}" ${disabled?'disabled':''}>
         ${cardFace(c,false,false,{catalogOnly:true,trackTrade:true})}${printInfo(c.id,prices)}
         <span>${picked?picked+' picked':own}${disabled?'':'<b>+ Add</b>'}</span></button>`;
     }).join('') + (matches.length>shown ? '<button data-t="more">Show more</button>' : '') ||
-      `<p>${pool.length?'No matches. Try another name or set.':'No eligible spares. Save a different card with extra copies in your Binder.'}</p>`;
+      `<p>${pool.length?'No matches. Try another name or set.':'No eligible cards. Save a different card in your Binder.'}</p>`;
     feed.scrollTop=pos;
     if(focus) Array.from(feed.querySelectorAll('[data-card]')).find(b=>b.dataset.card===focus)?.focus({preventScroll:true});
     el('.trade-picked').innerHTML=selected.map((id,i)=>{
@@ -245,16 +245,21 @@ export function openTrades(dialog, me, header, exit, target, start) {
     draft=offer;
     pool=null;
     const answering=kind==='accept' || kind==='decline';
+    const last=lastCopies(me.getState(),kind==='post'?offer.give:kind==='accept'?offer.want:[]);
+    const warning=last.length?`<p class="last-copy">You’re giving up your last copy of ${last.map(({id})=>{
+      const c=cardById[id];
+      return esc(c.name+' ('+setById[c.series].code+' #'+c.num+')');
+    }).join(', ')}.</p>`:'';
     const note={
       post:'Your cards stay on hold until '+esc(offer.name)+' replies. There’s no time limit, and you can’t cancel. Cards move or return automatically.',
       decline:'Decline this request from '+esc(offer.name || '')+'? Your cards stay with you.',
       accept:'A completed trade is final. Only the cards shown will change hands.',
-      cancel:'Take your spares back and remove this request.'
+      cancel:'Take your cards back and remove this request.'
     };
     screen(actionLabel[kind],kind==='post'?'3 OF 3 · REVIEW':answering?'WITH '+esc(offer.name):'YOUR REQUEST',
       `<div class="trade-review">${pair(offer,!answering,availablePrices(),true)}
       <small>Estimated values only. No cash changes hands.</small>
-      <p>${note[kind]}</p><p role="status"></p><button class="trade-primary" data-t="confirm">${actionLabel[kind]}</button></div>`);
+      ${warning}<p>${note[kind]}</p><p role="status"></p><button class="trade-primary" data-t="confirm">${actionLabel[kind]}</button></div>`);
   }
   function invite() {
     view='nudge';
@@ -289,7 +294,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
         data=null;
         list();
       } else if(error.message==='closed' || error.message==='binder') {
-        message=error.message==='binder'?'Their Binder changed. Choose available spares again.':'This request has changed. Check the latest trades.';
+        message=error.message==='binder'?'Their Binder changed. Choose available cards again.':'This request has changed. Check the latest trades.';
         data=null;
         list();
       } else {

@@ -1,6 +1,7 @@
 import { modes, levels, rules, challenges, productFor, ballStyles, prizeAt } from './catalog.mjs';
 import { firstId, shopOnly, rewardPack, availablePacks } from './base-first.mjs';
 import { extraCopies, protectedCard } from './trade-rules.mjs';
+import { validWants, wantLimit } from './league-rules.mjs';
 export { extraCopies };
 import {
   cardById,
@@ -84,6 +85,7 @@ export function fresh() {
       completedSets: [],
       openedSetBoxes: [],
       dexHistory: {},
+      wants: [],
       binderCards: [],
       trophyCard: null,
       contrast: false,
@@ -388,6 +390,15 @@ export const saleTiers = {
 };
 
 export const pocketsPerPage = 9;
+export function setWanted(s,id,selected) {
+  const list=s.settings.wants;
+  if (!selected) {
+    s.settings.wants=list.filter(card=>card!==id);
+    return;
+  }
+  if (!Object.hasOwn(cardById,id) || s.owned[id] || list.includes(id) || list.length>=wantLimit) return;
+  list.push(id);
+}
 export const binderPages = slots => Math.max(1, Math.ceil(slots.length / pocketsPerPage));
 
 // Empty pockets are explicit so removing a card never shifts the rest of the book.
@@ -533,7 +544,7 @@ function removeOwnedCard(s, id) {
   delete s.owned[id];
 }
 
-// Only an explicit, confirmed sale can remove a saved card or its last copy.
+// A confirmed sale can remove a saved card or its last copy.
 export function sellCard(s, id, cents = 0) {
   if (typeof id !== 'string' || !Object.hasOwn(s.owned, id)) return false;
   if (s.owned[id].count === 1) {
@@ -656,6 +667,7 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
     }
   }
   markHolo(s, items[holo]);
+  s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);
   const completed = hadMissing && !s.settings.completedSets.includes(pack) &&
     unlockedCount(s, set) === set.cards.length;
   if (completed) {
@@ -777,6 +789,7 @@ export function valid(s) {
     (t.pullLuck !== undefined && !validPullLuck(t.pullLuck)) ||
     (t.autoToss !== undefined && typeof t.autoToss !== 'boolean') ||
     !validBinder(t.binderCards, s.owned) ||
+    !validWants(t.wants,id=>has(cardById,id) && !has(s.owned,id)) ||
     (t.trophyCard !== null && !has(s.owned, t.trophyCard)) ||
     !Array.isArray(t.autoSellTiers) ||
     !nat(t.autoSellCents) ||
@@ -984,6 +997,10 @@ export function migrate(data) {
     if (data.settings.autoSellCents === undefined) data.settings.autoSellCents = 0;
     if (data.settings.completedSets === undefined) data.settings.completedSets = [];
     if (data.settings.binderCards === undefined) data.settings.binderCards = [];
+    if (data.settings.wants === undefined) data.settings.wants = [];
+    // An imported save can mention a live print this device hasn't synced.
+    if (Array.isArray(data.settings.wants) && record(data.owned))
+      data.settings.wants=data.settings.wants.filter(id=>typeof id==='string' && has(cardById,id) && !has(data.owned,id));
     if (data.settings.trophyCard === undefined) data.settings.trophyCard = null;
     if (data.settings.saleReveal !== undefined) {
       const { opened, reveal } = data.settings.saleReveal;

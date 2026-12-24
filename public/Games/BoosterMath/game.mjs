@@ -3,7 +3,7 @@ import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
 import { playerId } from './league-rules.mjs';
 import { signedIn, pauseLeague } from './league-connection.mjs';
-import { setupTradeGlow } from './trade-glow.mjs';
+import { setupTradeGlow, setupWantGlow } from './trade-glow.mjs';
 import { createNudges } from './nudges.mjs';
 import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
@@ -40,6 +40,7 @@ import {
   openPack,
   summon,
   openSummon,
+  setWanted,
   sealedBoxes,
   commonExtras,
   cardCents,
@@ -249,6 +250,7 @@ function updateJobs() {
   jobTimer = setTimeout(updateJobs, nextHotChange > 0 ? Math.min(tick, nextHotChange) : tick);
 }
 let guidePlan;
+let showWants;
 function draw(releaseLink = false) {
   clearJobChain?.();
   clearJobChain = null;
@@ -269,6 +271,7 @@ function draw(releaseLink = false) {
   root.dataset.contrast = state.settings.contrast;
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
+  showWants?.(u.page==='reveal'?main:null);
   player?.nudges?.attach(main.querySelector('[data-piece=league]'));
   if (guidePlan) {
     const toggle = main.querySelector('[data-guide]');
@@ -287,8 +290,15 @@ function draw(releaseLink = false) {
   tearPack = opening && bindOpening(opening, state.settings, run, () => document.hidden || hostPaused);
   if (u.page === 'reveal' && state.reveal.phase !== 'results')
     readyCard(main.querySelector('.reveal-stage'), state.reveal);
-  if (u.page === 'prints' && u.dex !== 'packs')
-    main.querySelector('print-binder').collection = {...state.settings.dexHistory, ...state.owned};
+  if (u.page === 'prints' && u.dex !== 'packs') {
+    const gallery=main.querySelector('print-binder');
+    gallery.collection={...state.settings.dexHistory,...state.owned};
+    gallery.wants=state.settings.wants;
+    gallery.changeWant=async (id,selected)=>{
+      await change(s=>setWanted(s,id,selected));
+      return state.settings.wants;
+    };
+  }
   if (u.page === 'home') updateDeskInventory(state, async items => {
     await change(s => { s.journey.charms.items = items; });
     refreshEnergy();
@@ -1239,7 +1249,7 @@ async function act(action, button) {
       }
       break;
     case 'browse-pack':
-      if (u.page !== 'prints' || (arg !== 'all' && !boosterTier(arg))) break;
+      if (u.page !== 'prints' || (arg !== 'all' && arg !== 'wants' && !boosterTier(arg))) break;
       u.dexScroll = main.scrollTop;
       u.dex = arg;
       route('prints');
@@ -1860,6 +1870,7 @@ try {
     if(!delivery || (!busy && ['home','my-binder','prints'].includes(u.page))) draw();
   },queueSave);
   setupTradeGlow(()=>state?.owned,player.privateRequest);
+  showWants=setupWantGlow(player.privateRequest);
   player.nudges=createNudges(notify,player.receiveDelivery,player.privateRequest);
   if(gate.open)gate.close();
   setUpRoom();

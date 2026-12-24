@@ -36,6 +36,22 @@ else try {
   const listed=async()=>Object.values(await api('/board')).some(p=>p.id===registered.id);
   assert.equal(await listed(),false);
   assert.equal((await api('/player/'+registered.id)).code,404);
+  const wanted=async key=>Object.values(await api('/trades?wants=1',key)).filter(value=>typeof value==='string');
+  assert.equal((await api('/trades?wants=1')).code,401);
+  const chooser=guest();
+  const picks=['base1st-4','base1-4','ja_S12a-001','base1-102'];
+  const choose=(wants,extra={})=>api('/me',chooser,{version:0,player:{...blank,alias:'Dream List',wants,...extra}});
+  for(const bad of [[...picks,'base1-2'],['base1-4','base1-4'],['__proto__'],['unknown'],false,[{}]])
+    assert.equal((await choose(bad)).code,400);
+  assert.equal((await choose(picks,{slots:['base1-4']})).code,400);
+  assert.equal((await choose(picks,{trophy:'base1-4'})).code,400);
+  const picked=await choose(picks);
+  assert.equal(picked.code,200);
+  assert.deepEqual((await api('/player/'+picked.id)).wants,picks);
+  assert.deepEqual(await wanted(chooser),[]);
+  assert.deepEqual((await wanted(spectator)).sort(),[...picks].sort());
+  assert.equal((await api('/me',chooser,{version:1,player:{...blank,alias:'Dream List',wants:[]}})).code,200);
+  assert.deepEqual(await wanted(spectator),[]);
   assert.equal((await api('/me',spectator)).player.alias,'Quiet Day');
   assert.equal((await api('/me',spectator,{version:1,player:{...blank,points:10}})).code,200);
   assert.equal(await listed(),true);

@@ -112,7 +112,17 @@
 .league-totals small {display:block;color:#e0e7ff}
 #league .desk-trophy {position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(42cqw,22cqh);aspect-ratio:220/324;perspective:680px;container-type:inline-size;z-index:1100}
 #league .guest-prop {position:absolute;translate:-50% -50%;width:calc(min(25cqw,14cqh)*var(--scale));aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 5px 4px #0e060391)}
-#league .guest-book {position:absolute;container-type:inline-size;left:50%;bottom:6%;translate:-50% 0;width:min(37cqw,20cqh);aspect-ratio:230/223;background:none;border:0;filter:drop-shadow(0 0 4px #ff9e18);z-index:1600}
+#league .guest-book {position:absolute;container-type:inline-size;left:29%;bottom:6%;translate:-50% 0;width:min(37cqw,20cqh);aspect-ratio:230/223;background:none;border:0;filter:drop-shadow(0 0 4px #ff9e18);z-index:1600}
+#league .guest-wants {position:absolute;left:72%;bottom:8%;translate:-50% 0;z-index:1600;
+  display:grid;place-items:center;gap:4px;width:min(43cqw,200px);padding:10px 4px;color:#ffe4f2;
+  border:2px solid #ff98cc;background:linear-gradient(#8f275c,#441846);box-shadow:0 4px #591636,0 0 14px #ff419966}
+.guest-wants span {font:900 clamp(24px,6cqh,60px)/1 var(--body);color:#ff94c6;text-shadow:0 0 15px #ff2189}
+.want-pockets {display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:9px;width:min(100%,540px);justify-self:center}
+#league .want-pockets button {display:grid;grid-template-rows:minmax(0,1fr) auto auto auto;min-height:0;min-width:0;gap:4px;
+  overflow-wrap:anywhere;padding:8px;background:linear-gradient(145deg,#522451,#1c1a40);border:1px solid #d276b2}
+.want-pockets strong {color:var(--mint);font-size:14px}
+.want-pockets small {color:#f0bddf}
+#league .guest-album:has(.want-pockets) {grid-template-rows:auto minmax(390px,1fr) auto}
 #league :is(.guest-album,.guest-inspect){display:grid;grid-template: auto minmax(220px,1fr) auto / minmax(0,1fr);gap:10px;container-type:size;overflow:auto}
 .guest-pockets {display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));width:min(100%,max(275px,70cqh - 112px));height:100%;max-height:calc(137cqw + 88px);place-self:center;border-radius:16px;background:repeating-linear-gradient(110deg,#363556 0,#2f2f53 2px,#393956 4px);border:2px solid #988da7;gap:6px;padding:8px;box-shadow:inset 5px 0 10px #101128,0 12px 17px #05051180}
 #league .guest-pockets>* {min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3px;border-radius:8px;border:1px solid #666780;background:linear-gradient(135deg,#ffffff15,#141428 55%);box-shadow:inset 0 3px 4px #0f1036;padding:3px}
@@ -154,6 +164,9 @@
  #league .league-totals {position:absolute;right:2%;width:40%;top:4px;font-size:12px}
  #league .league-room .desk-trophy {width:31cqh;top:57%}
  #league .guest-book {left:80%;width:28cqh;bottom:2%}
+ #league .guest-wants {left:20%;width:32cqw;bottom:4%;padding:5px}
+ .want-pockets {grid-template:1fr/repeat(4,minmax(0,1fr));width:100%}
+ #league .guest-album:has(.want-pockets) {grid-template-rows:auto minmax(192px,1fr) auto}
  #league .guest-prop:has([data-actor=zapdos]) {left:23%!important;top:30%!important}
  #league .guest-pockets {width:100%}
  #league .guest-pockets button {grid-template:100% / minmax(0,1fr) minmax(0,1fr);align-items:center}

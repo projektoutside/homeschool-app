@@ -1,3 +1,7 @@
+#league .trade-review .last-copy {
+  padding:9px 12px;border-radius:12px;border:1px solid #ffc165;
+  background:#442327;color:#ffe097;font-weight:850;overflow-wrap:anywhere
+}
 /* Trace the print itself. The inset edge stays visible in tightly clipped pockets. */
 :is(#shell,#dialog,#league) .card-face[data-requested][data-art] {
   outline:2px solid #edbdff;
@@ -5,6 +9,30 @@
   box-shadow:0 0 0 3px #9824ff,0 0 8px 3px #d15dff,0 0 18px 4px #811bffbd;
 }
 #shell .kept .card-face[data-requested] {outline-color:white}
+/* A public wish is separate from a private request already in the inbox. */
+#shell[data-page=reveal] .card-face[data-wanted][data-art] {
+  outline:3px solid #ffb6e1;outline-offset:-2px;
+  box-shadow:0 0 0 3px #fa208c,0 0 16px 4px #ff269dbb,0 0 34px #ed0878a3
+}
+.want-signal {
+  position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 max(2px,1.6cqw) #ff78c5,inset 0 0 9cqw 1cqw #ff0077c4;
+  display:flex;justify-content:flex-end;align-items:flex-end;padding:5%;
+  font:900 13cqw/1 var(--body);color:white;text-shadow:0 0 4px #af004f,0 0 10px #ff0079;
+}
+.reveal-stage .want-signal::after {
+  content:'Wanted';margin-left:1cqw;font:900 clamp(13px,6cqw,20px)/1.2 var(--body);
+  padding:1cqw 3cqw;background:#ac095a;border:1px solid #ffabd9;border-radius:30px
+}
+@media(prefers-reduced-motion:no-preference) {
+  #shell:not([data-motion=reduced],[data-quality=light],.host-paused) .want-signal {
+    animation:want-pulse 1.25s ease-in-out infinite alternate
+  }
+}
+@keyframes want-pulse {
+  to {box-shadow:inset 0 0 0 max(3px,2.3cqw) #ffe0f0,inset 0 0 15cqw 2cqw #ff119e, inset 0 0 3cqw #fff}
+}
+#shell .card-face[data-wanted] > trade-signal::before {content:'⇄'}
 trade-signal {display:none}
 .card-face[data-requested] > trade-signal {
   display:block;

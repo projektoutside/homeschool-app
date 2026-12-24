@@ -1,4 +1,5 @@
 import { saveKey } from './save-slot.mjs';
+import { wantLimit } from './league-rules.mjs';
 import { firstId, firstName } from './base-first.mjs';
 import { btn, escapeText, flipButton } from './ui.mjs';
 import { basePhotoPreview, cardFace, cardSourceText } from './collectibles.mjs';
@@ -7,6 +8,7 @@ import { cardSizes, glyph } from './card-views.mjs';
 
 import {
   cards,
+  isLeaguePrint,
   sets,
   setById,
   normalize,
@@ -326,14 +328,14 @@ const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true"
   <path fill="#fff8bd" d="m55 0 2.4 7L64 9l-6.6 2L55 18l-2-7-7-2 7-2zM10 43l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
 </svg>`;
 
-function tile(c, owned, sorted) {
-  const label = [c.name, '#' + c.num, c.set.name, owned ? 'Unlocked' : 'Missing']
+function tile(c, owned, sorted, wanted) {
+  const label = [c.name, '#' + c.num, c.set.name, owned ? 'Unlocked' : 'Missing',wanted && 'Wanted']
     .filter(Boolean)
     .join(', ');
   return `<button type="button" data-entry="${escapeText(c.id)}" data-collected="${owned}" aria-label="${escapeText(label)}" aria-haspopup="dialog">
     ${cardFace(c)}
     ${owned ? '<span class="gallery-check">' + glyph('check') + '</span>' : ''}
-    <b>${escapeText(c.name)}</b>
+    <b>${wanted?'<span class="want-heart" aria-hidden="true">♥ </span>':''}${escapeText(c.name)}</b>
     <small><span>#${escapeText(c.num)}</span> · ${escapeText(c.set.name)}</small>
     ${marketLine(c, 'tile', sorted)}
   </button>`;
@@ -348,6 +350,7 @@ function facts(rows) {
 
 class PrintBinder extends HTMLElement {
   collection = {};
+  wants = [];
   async connectedCallback() {
     const dex = this.dataset.dex;
     this.pack = boosterTier(dex) ? setById[dex] : null;
@@ -407,6 +410,17 @@ class PrintBinder extends HTMLElement {
     const status = catalogStatus();
     this.dataset.size = gallerySize.value;
     const back = btn('‹ Packs', 'back-to-packs');
+    if(this.dataset.dex==='wants') {
+      this.innerHTML=`<div class="dex-heading">${back}<h1>My Want Cards</h1></div>
+        <p class="want-intro"></p>
+        <div class="print-list"></div>`;
+      this.update(0);
+      this.onclick=e=>{
+        const id=e.target.closest('[data-entry]')?.dataset.entry;
+        if(id)this.showCard(this.data.byId.get(id.toLowerCase()));
+      };
+      return;
+    }
     const heading = this.dataset.dex ? `<div class="dex-heading">
       ${back}
       ${pack ? productArt(productFor('booster'), pack.id) : ''}
@@ -586,6 +600,15 @@ class PrintBinder extends HTMLElement {
   }
   update(page) {
     const { view, pack } = this;
+    if(this.dataset.dex==='wants') {
+      this.results=this.wants.map(id=>this.data.byId.get(id.toLowerCase())).filter(Boolean);
+      this.querySelector('.want-intro').textContent=this.results.some(c=>!isLeaguePrint(c.id))
+        ? 'New prints stay on this device until they join the league catalog. Tap a card to see if it’s shared.'
+        : 'Players can see your list on the leaderboard. Cards leave this list when you collect them.';
+      this.querySelector('.print-list').innerHTML=this.results.map(c=>tile(c,!!this.collection[c.id],false,true)).join('') ||
+        '<div class="gallery-empty"><h2>No Want Cards yet</h2><p>Open an unowned card in the Pokédex and tap Want Card.</p>'+btn('Browse all cards','browse-pack/all')+'</div>';
+      return;
+    }
     const firstTools = this.querySelector('[data-first-tools]');
     firstTools.hidden = (pack?.id || view.set) !== firstId;
     if (!firstTools.hidden) {
@@ -641,7 +664,7 @@ class PrintBinder extends HTMLElement {
     grid.classList.toggle('photo-grid', view.filter === 'photos');
     grid.innerHTML = list
       .slice(start, start + pageSize)
-      .map((c) => tile(c, !!this.collection[c.id], sorted))
+      .map((c) => tile(c, !!this.collection[c.id], sorted, this.wants.includes(c.id)))
       .join('') || `<div class="gallery-empty">
         ${badge}<h2>${view.filter === 'photos' ? 'No matching photos' : 'No cards found'}</h2>
         <p>${view.filter === 'photos' ? 'Open Filters to add photos.' : 'Try another name or look at all cards.'}</p>
@@ -784,7 +807,7 @@ class PrintBinder extends HTMLElement {
         buttons.find((el) => el.dataset.entry === list[index].id) ||
         buttons[index % pageSize] ||
         buttons.at(-1) ||
-        this.querySelector('input[type=search]');
+        this.querySelector('input[type=search], [data-act="back-to-packs"]');
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'nearest' });
     };
@@ -841,6 +864,9 @@ class PrintBinder extends HTMLElement {
       const hp = meta?.hp;
       const owned = this.atHome.has(id);
       const collected = this.collection[id];
+      const wanted=this.wants.includes(id);
+      const full=!wanted && this.wants.length>=wantLimit;
+      const canWant=(!collected || collected===true) && this.changeWant;
       dialog.innerHTML = `<div class="viewer-head">
         <h2 id="gallery-name" aria-live="polite">${escapeText(c.name)}</h2>
         ${flipButton()}
@@ -854,11 +880,16 @@ class PrintBinder extends HTMLElement {
           <div class="viewer-overview">
             <p class="viewer-set"><span>#${escapeText(c.num)}</span> ${escapeText(c.set.name)}</p>
             <div class="viewer-stats">
-              <span>${collected === true ? 'Unlocked · Sold' : collected ? 'Owned ×' + collected.count : 'Not collected yet'}</span>
+              <span>${collected === true ? 'Unlocked · Not owned' : collected ? 'Owned ×' + collected.count : 'Not collected yet'}</span>
               ${type ? '<span>' + escapeText(type) + '</span>' : ''}
               ${hp != null ? '<span>' + escapeText(hp) + ' HP</span>' : ''}
             </div>
           </div>
+          ${canWant?`<div class="want-choice">
+            <button type="button" data-want aria-pressed="${wanted}" ${full?'disabled':''}>
+              ${wanted?'♥ Remove Want Card':'♡ Want Card'} · ${this.wants.length}/${wantLimit}</button>
+            <small>${full?'List full. Remove one in My Want Cards first.':isLeaguePrint(id)?'Visible to players on your leaderboard page.':'Saved on this device until this card joins the league catalog.'}</small>
+          </div>`:''}
           ${marketLine(c, 'detail', view.order !== 'default')}
           <dl class="print-facts">${mainFacts}</dl>
           <details class="viewer-extra">
@@ -915,6 +946,25 @@ class PrintBinder extends HTMLElement {
         }
       };
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
+      const wantButton=dialog.querySelector('[data-want]');
+      if(wantButton)wantButton.onclick=async()=>{
+        if(dialog.ariaBusy==='true')return;
+        dialog.setAttribute('aria-busy','true');
+        wantButton.disabled=true;
+        try {
+          this.wants=await this.changeWant(id,!wanted);
+          edited=true;
+          if(!dialog.isConnected)return;
+          if(this.dataset.dex==='wants' && wanted)dialog.close();
+          else {
+            render();
+            dialog.querySelector('[data-want]')?.focus({preventScroll:true});
+          }
+        } catch {
+          wantButton.disabled=false;
+          dialog.querySelector('[role=status]').textContent='Could not save your Want Cards. Try again.';
+        } finally { dialog.removeAttribute('aria-busy'); }
+      };
       dialog.querySelector('[data-own]').onclick = () =>
         save(async () => {
           await access('owned', 'readwrite', (t) =>

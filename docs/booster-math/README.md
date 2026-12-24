@@ -16,19 +16,29 @@ Open **Binder → Saved → Sort**. Choose the highest or lowest starting price 
 
 ## Trading cards
 
-Pick a Booster Math nickname and connect to the internet. Guests and XiO players can trade with each other. Add cards with extra copies to **Binder → Saved**. One copy of every print stays with its owner. Stars, trophies, cards still being opened and cards outside Saved are unavailable. Saving a card still protects it from automatic and bulk sales.
+Pick a Booster Math nickname and connect to the internet. Guests and XiO players can trade with each other. Add a card to **Binder → Saved** to make it available, even if you only own one. Stars, trophies and cards still being opened stay protected. Saving a card still protects it from automatic and bulk sales.
+
+The review screen warns you when you give up your last copy. Its Binder pocket becomes empty and its Pokédex entry stays unlocked. If the other player declines, you get your card back in its original pocket if that pocket is still free. A holo finish goes with the last copy.
 
 **Playing as a guest?** Come back in the same browser profile or app to get your cards. Keep your game data. Clearing it can permanently disconnect you from your trades. A nickname or an exported game alone cannot restore access.
 
 Open a player’s **Binder** to see estimated dollar values. Tap any card for a closer look. **Trade** starts a request with that exact card selected. If it’s unavailable, the card view explains the restriction. You can also start with an empty request from **Trades → Request Binder cards**.
 
-Tap **+ Add** to request up to four cards, then **Choose my cards** to offer up to four of yours. Tap again to add another spare copy, or × to remove one. Review both sides before sending. **No price** means there’s no estimate for that card. A question mark means the total is incomplete. No cash changes hands.
+Tap **+ Add** to request up to four cards, then **Choose my cards** to offer up to four of yours. Tap again to add another copy, or × to remove one. Review both sides before sending. **No price** means there’s no estimate for that card. A question mark means the total is incomplete. No cash changes hands.
 
 You can have one outgoing request at a time. Your offer goes on hold until that player answers. You can’t cancel after sending. The request stays private and has no time limit.
 
-Look for the badge on the leaderboard and open **Trade inbox**. A purple glow marks the exact print someone has requested from you. **Review trade** lets you check both sides before accepting. **Decline** also asks you to confirm. Reading or leaving a request keeps it pending. If you remove the card from Saved, you can still decline. Save the spare again to accept.
+Look for the badge on the leaderboard and open **Trade inbox**. A purple glow marks the exact print someone has requested from you. **Review trade** lets you check both sides before accepting. **Decline** also asks you to confirm. Reading or leaving a request keeps it pending. If you remove the card from Saved, you can still decline. Save the card again to accept.
 
 When the other player accepts, both players get their cards automatically. If they decline, your offered cards come straight back. This works even when you’re signed out. **Trade inbox** shows the result of your latest trade until you send another request.
+
+## Want Cards
+
+Open an unowned card in the **Pokédex** and tap **Want Card**. Pick up to four different prints. Open **My Want Cards** to review or remove your choices. Collecting a card through a pack or a trade frees that slot automatically. A card you sold or traded away can go back on your list.
+
+Your list is public. Tap a name on the leaderboard and choose **Want Cards** to see that player’s picks. A pink heart and glow appear during pack reveals and on the results screen when another player wants that exact set and number. Reduced motion keeps the glow steady. A wish never starts a trade or reserves a card.
+
+New prints from a manual catalog update may appear on your device first. Until the league adds a print, its Want Card stays on this device and counts toward the same four slots.
 
 ## Saved gym maps (currently hidden)
 
