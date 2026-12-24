@@ -14,7 +14,17 @@ export function prepareTrades(sql) {
   for(const field of ['recipient','prices','delivery','held'])
     if(!fields.includes(field)) sql.exec('ALTER TABLE trades ADD COLUMN '+field+' TEXT');
   if(!fields.includes('packs')) sql.exec('ALTER TABLE trades ADD COLUMN packs INTEGER NOT NULL DEFAULT 0');
-  sql.exec('CREATE INDEX IF NOT EXISTS trade_inbox ON trades(recipient,filled)');
+  // A separate table removes the old unique-maker constraint without dropping
+  // held items. The constructor wraps the copy and schema change in one transaction.
+  if(!sql.exec('PRAGMA table_info(trade_mail)').toArray().length) {
+    sql.exec(`CREATE TABLE trade_mail (id TEXT PRIMARY KEY, maker TEXT NOT NULL, give TEXT NOT NULL,
+      want TEXT NOT NULL, filled INTEGER NOT NULL, recipient TEXT, prices TEXT, delivery TEXT,
+      held TEXT, packs INTEGER NOT NULL DEFAULT 0, created INTEGER, finished INTEGER)`);
+    sql.exec(`INSERT INTO trade_mail(id,maker,give,want,filled,recipient,prices,delivery,held,packs)
+      SELECT id,maker,give,want,filled,recipient,prices,delivery,held,packs FROM trades ORDER BY rowid`);
+    sql.exec('CREATE INDEX mail_recipient ON trade_mail(recipient,filled)');
+    sql.exec('CREATE INDEX mail_sender ON trade_mail(maker,filled)');
+  }
   sql.exec("CREATE TABLE IF NOT EXISTS guest_binders (id TEXT PRIMARY KEY, spares TEXT NOT NULL, changes TEXT NOT NULL DEFAULT '[]')");
 }
 
@@ -59,32 +69,42 @@ export function syncGuestBinder(sql,id,player,{spares,receipt,packs=[]},sets) {
   return {changed:encoded!==(previous?.spares??'[]')};
 }
 
-// The existing filled column stores 0 pending, 1 accepted or 2 declined.
-function sentRequest(sql, maker, packs=true) {
-  const row=sql.exec(`SELECT t.*,p.summary FROM trades t LEFT JOIN players p ON p.id=t.recipient
-    WHERE t.maker=? AND t.packs<=?`,maker,Number(packs)).toArray()[0];
-  return row ? {...unpack(row),recipient:row.recipient,name:row.summary?nickname(JSON.parse(row.summary)):null,
-    filled:row.filled===1,declined:row.filled===2,delivery:JSON.parse(row.delivery)} : null;
+// The existing filled column stores 0 pending, 1 accepted, 2 declined, 3 canceled.
+function sent(row) {
+  return {...unpack(row),recipient:row.recipient,name:row.summary?nickname(JSON.parse(row.summary)):null,
+    filled:row.filled===1,declined:row.filled===2,delivery:JSON.parse(row.delivery),created:row.created};
+}
+const fromSender = `SELECT t.*,p.summary FROM trade_mail t LEFT JOIN players p ON p.id=t.recipient
+  WHERE t.maker=? AND t.packs<=?`;
+function sentRequest(sql,maker,packs=true) {
+  const row=sql.exec(fromSender+' AND t.filled<>3 ORDER BY (t.filled=0) DESC,t.rowid DESC LIMIT 1',
+    maker,Number(packs)).toArray()[0];
+  return row?sent(row):null;
 }
 
-export function latestDelivery(sql, viewer, packs) {
-  const mine=sentRequest(sql,viewer,packs);
-  return mine?.delivery ? {...mine.delivery,id:mine.id,cards:mine.declined?mine.give:mine.want} : null;
+export function deliveries(sql, viewer, packs) {
+  const rows=sql.exec(`SELECT id,give,want,filled,delivery FROM trade_mail
+    WHERE maker=? AND delivery IS NOT NULL AND packs<=?
+    ORDER BY json_extract(delivery,'$.version') DESC LIMIT 100`,viewer,Number(packs)).toArray();
+  return rows.reverse().map(row=>({...JSON.parse(row.delivery),id:row.id,cards:JSON.parse(row.filled===2?row.give:row.want)}));
 }
 
 export function tradeInbox(sql, viewer, packs) {
-  const {count}=sql.exec('SELECT count(*) AS count FROM trades WHERE recipient=? AND filled=0 AND packs<=?',viewer,Number(packs)).one();
-  const first=count && sql.exec(`SELECT t.id,t.maker,t.want,p.summary FROM trades t JOIN players p ON p.id=t.maker
+  const {count}=sql.exec('SELECT count(*) AS count FROM trade_mail WHERE recipient=? AND filled=0 AND packs<=?',viewer,Number(packs)).one();
+  const first=count && sql.exec(`SELECT t.id,t.maker,t.want,p.summary FROM trade_mail t JOIN players p ON p.id=t.maker
     WHERE t.recipient=? AND t.filled=0 AND t.packs<=? ORDER BY t.rowid DESC LIMIT 1`,viewer,Number(packs)).one();
-  const mine=sentRequest(sql,viewer,packs);
+  const row=sql.exec(fromSender+` AND t.delivery IS NOT NULL AND json_extract(t.delivery,'$.seen') IS NULL
+    ORDER BY t.finished DESC,t.rowid DESC LIMIT 1`, viewer,Number(packs)).toArray()[0];
+  const mine=row && sent(row);
+  const {version}=sql.exec("SELECT max(json_extract(delivery,'$.version')) AS version FROM trade_mail WHERE maker=? AND packs<=?",viewer,Number(packs)).one();
   return {count,first:first?{id:first.id,sender:first.maker,name:nickname(JSON.parse(first.summary)),...(first.want==='[]' && {gift:true})}:null,
-    deliveryVersion:mine?.delivery?.version,
-    reply:mine?.delivery && !mine.delivery.seen?{id:mine.id,recipient:mine.recipient,name:mine.name,declined:mine.declined,
+    deliveryVersion:version??undefined,
+    reply:mine?{id:mine.id,recipient:mine.recipient,name:mine.name,declined:mine.declined,
       ...(hasPacks(mine) && {packs:true,gift:isGift(mine)})}:null};
 }
 
 export function requestedCards(sql, viewer) {
-  return sql.exec(`SELECT DISTINCT card.value AS id FROM trades t, json_each(t.want) card
+  return sql.exec(`SELECT DISTINCT card.value AS id FROM trade_mail t, json_each(t.want) card
     WHERE t.filled=0 AND t.recipient=? AND card.value NOT LIKE 'pack:%'`, viewer).toArray().map(row=>row.id);
 }
 
@@ -105,20 +125,49 @@ function selectable(sql,row, s=JSON.parse(row.progress)) {
 }
 
 export function playerRequest(sql, viewer, target, name, nudge, packs, sets) {
-  const mine=sentRequest(sql,viewer);
-  const row=sql.exec('SELECT * FROM trades WHERE maker=? AND recipient=? AND filled=0 AND packs<=?',target.id,viewer,Number(packs)).toArray()[0];
-  const busy=!!mine && !mine.delivery;
+  const own=sql.exec(fromSender+' AND t.recipient=? AND t.filled=0 ORDER BY t.rowid DESC LIMIT ?',
+    viewer,Number(packs),target.id,tradePageSize).toArray().map(sent);
+  const mine=own[0]??sentRequest(sql,viewer);
+  const incoming=sql.exec('SELECT * FROM trade_mail WHERE maker=? AND recipient=? AND filled=0 AND packs<=? ORDER BY rowid DESC LIMIT ?',target.id,viewer,Number(packs),tradePageSize).toArray();
+  const row=incoming[0];
+  const busy=!packs && !!mine && !mine.delivery;
   const stock=viewer!==target.id && !busy?[...selectable(sql,target)]:[];
   const ready=packs && JSON.parse(target.summary).packTrading;
-  return {id:target.id,name,nudge,offer:row?{...unpack(row),name}:null,
+  return {id:target.id,name,nudge,sent:own,offers:incoming.map(o=>({...unpack(o),name,sender:target.id})),offer:row?{...unpack(row),name}:null,
     mine:mine && (packs || !hasPacks(mine)) && (mine.recipient===target.id || viewer===target.id)?mine:null,
     busy,cards:stock.filter(([id])=>!isPack(id)),
     packs:ready?stock.filter(([id])=>validPack(id,set=>sets.has(set))):undefined};
 }
 
-export function tradeList(sql, viewer, offset, packs) {
+export function tradeList(sql, viewer, offset, packs, folder) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1e7) return invalid;
-  const rows=sql.exec(`SELECT t.id,t.maker,t.give,t.want,p.summary FROM trades t JOIN players p ON p.id=t.maker
+  if(folder && packs) {
+    const counts=sql.exec(`SELECT count(*) FILTER(WHERE recipient=? AND filled=0) AS inbox,
+      count(*) FILTER(WHERE maker=? AND filled=0) AS sent,
+      count(*) FILTER(WHERE maker=? AND delivery IS NOT NULL AND json_extract(delivery,'$.seen') IS NULL) AS unread
+      FROM trade_mail WHERE recipient=? OR maker=?`,viewer,viewer,viewer,viewer,viewer).one();
+    if(folder==='sent') {
+      const rows=sql.exec(fromSender+' AND t.filled=0 ORDER BY t.rowid DESC LIMIT ? OFFSET ?',
+        viewer,1,tradePageSize+1,offset).toArray();
+      return {counts,offers:[],sent:rows.slice(0,tradePageSize).map(sent),more:rows.length>tradePageSize};
+    }
+    if(folder==='history') {
+      const rows=sql.exec(`SELECT t.*,p.summary FROM trade_mail t LEFT JOIN players p
+        ON p.id=CASE WHEN t.maker=? THEN t.recipient ELSE t.maker END
+        WHERE (t.maker=? OR t.recipient=?) AND t.filled<>0
+        ORDER BY t.finished DESC,t.rowid DESC LIMIT ? OFFSET ?`,viewer,viewer,viewer,tradePageSize+1,offset).toArray();
+      return {counts,offers:[],sent:[],history:rows.slice(0,tradePageSize).map(o=>({...unpack(o),
+        own:o.maker===viewer,other:o.maker===viewer?o.recipient:o.maker,name:o.summary?nickname(JSON.parse(o.summary)):'Player',
+        status:o.filled,finished:o.finished,unread:o.maker===viewer && !!o.delivery && !JSON.parse(o.delivery).seen})),
+        more:rows.length>tradePageSize};
+    }
+    if(folder!=='inbox')return invalid;
+    const rows=sql.exec(`SELECT t.*,p.summary FROM trade_mail t JOIN players p ON p.id=t.maker
+      WHERE t.filled=0 AND t.recipient=? ORDER BY t.rowid DESC LIMIT ? OFFSET ?`,viewer,tradePageSize+1,offset).toArray();
+    return {counts,offers:rows.slice(0,tradePageSize).map(o=>({...unpack(o),sender:o.maker,
+      name:nickname(JSON.parse(o.summary)),created:o.created})),sent:[],more:rows.length>tradePageSize};
+  }
+  const rows=sql.exec(`SELECT t.id,t.maker,t.give,t.want,p.summary FROM trade_mail t JOIN players p ON p.id=t.maker
     WHERE t.filled=0 AND t.recipient=? AND t.packs<=? ORDER BY t.rowid DESC LIMIT ? OFFSET ?`,
     viewer,Number(packs),tradePageSize+1,offset).toArray();
   return {mine:sentRequest(sql,viewer,packs),offers:rows.slice(0,tradePageSize).map(o=>({...unpack(o),sender:o.maker,name:nickname(JSON.parse(o.summary))})),
@@ -128,8 +177,8 @@ export function tradeList(sql, viewer, offset, packs) {
 // Prepare both saves before any writes. The caller commits the whole exchange in one transaction.
 function guestSave(sql,row,send,receive,value,day,deliveryId,extras,last=[]) {
   const {spares,changes}=guestBinder(sql,row.id);
-  // Only an automatic reply can follow an unconfirmed action. The queue is bounded to two moves.
-  if(changes.length && (!deliveryId || changes.length>=2)) return {error:'conflict',status:409};
+  // Pending guest moves must be acknowledged before spending again. Offline replies append in order.
+  if(changes.length && !deliveryId) return {error:'conflict',status:409};
   if(!hasSpares(spares,send)) return {error:'protected',status:409};
   const player=JSON.parse(row.details);
   const counts=countsOf(send);
@@ -201,14 +250,14 @@ function deliver(sql, maker, offer, declined, day, catalog, limit, incoming=[]) 
   const save=updatedSave(sql,maker,[],declined?give:want,value,day,catalog,limit,offer.id,extras);
   if(save.error) return save;
   save.write(sql);
-  sql.exec('UPDATE trades SET filled=?,delivery=? WHERE id=?',
-    declined?2:1,JSON.stringify({version:save.version,day,...extras}),offer.id);
+  sql.exec('UPDATE trade_mail SET filled=?,delivery=?,finished=? WHERE id=?',
+    declined?2:1,JSON.stringify({version:save.version,day,...extras}),Date.now(),offer.id);
   return {ok:true};
 }
 
 // Settle an unclaimed reply from the previous game on the owner's next login.
 export function restoreDelivery(sql, row, catalog, limit) {
-  const offer=sql.exec('SELECT * FROM trades WHERE maker=? AND filled IN (1,2) AND delivery IS NULL',row.id).toArray()[0];
+  const offer=sql.exec('SELECT * FROM trade_mail WHERE maker=? AND filled IN (1,2) AND delivery IS NULL',row.id).toArray()[0];
   if(!offer) return null;
   return deliver(sql,row,offer,offer.filled===2,new Date().toISOString().slice(0,10),catalog,limit);
 }
@@ -218,7 +267,7 @@ export function exchange(sql, row, payload, catalog, limit, sets) {
   const {action,give,want,value,recipient,id}=payload;
   if(action==='seen') {
     if(!playerId(id))return invalid;
-    const change=sql.exec("UPDATE trades SET delivery=json_set(delivery,'$.seen',1) WHERE id=? AND maker=? AND delivery IS NOT NULL",id,row.id);
+    const change=sql.exec("UPDATE trade_mail SET delivery=json_set(delivery,'$.seen',1) WHERE id=? AND maker=? AND delivery IS NOT NULL",id,row.id);
     return change.rowsWritten ? {ok:true} : closed;
   }
   if (!validTrade(payload,id=>catalog.has(id),set=>sets?.has(set))) return invalid;
@@ -228,17 +277,17 @@ export function exchange(sql, row, payload, catalog, limit, sets) {
   let offer;
   if(action==='post') {
     if(!playerId(recipient) || recipient===row.id) return invalid;
-    if(sql.exec('SELECT 1 FROM trades WHERE maker=? AND delivery IS NULL',row.id).toArray().length) return closed;
+    if(!sets && sql.exec('SELECT 1 FROM trade_mail WHERE maker=? AND filled<>3 AND delivery IS NULL LIMIT 1',row.id).toArray().length) return closed;
     const target=sql.exec('SELECT id,progress,details,summary FROM players WHERE id=?',recipient).toArray()[0];
-    if(!target || !JSON.parse(target.summary).ranked || (packs && !JSON.parse(target.summary).packTrading) ||
+    if(!target || (!JSON.parse(target.summary).ranked && !packs) || (packs && !JSON.parse(target.summary).packTrading) ||
         !hasSpares(selectable(sql,target),want)) return unavailable;
   } else {
     if(!playerId(id)) return invalid;
-    offer=sql.exec('SELECT * FROM trades WHERE id=? AND filled=0',id).toArray()[0];
+    offer=sql.exec('SELECT * FROM trade_mail WHERE id=? AND filled=0',id).toArray()[0];
     if(!offer || offer.give!==offered || offer.want!==requested) return closed;
     if(action==='accept' || action==='decline') {
       if(row.id!==offer.recipient) return closed;
-    } else if(action!=='cancel' || row.id!==offer.maker || (offer.recipient && !isGift(payload))) return closed;
+    } else if(action!=='cancel' || row.id!==offer.maker || (offer.recipient && !sets && !isGift(payload))) return closed;
   }
 
   let save;
@@ -254,11 +303,10 @@ export function exchange(sql, row, payload, catalog, limit, sets) {
     const prices=payload.prices ?? [0,0];
     if(!Array.isArray(prices) || prices.length!==2 || !prices.every(n=>Number.isSafeInteger(n) && n>=0 && Number.isSafeInteger(value+n))) return invalid;
     if((give.every(isPack) && prices[0]) || (want.every(isPack) && prices[1]))return invalid;
-    sql.exec('DELETE FROM trades WHERE maker=? AND delivery IS NOT NULL',row.id);
-    sql.exec('INSERT INTO trades(id,maker,give,want,filled,recipient,prices,held,packs) VALUES(?,?,?,?,0,?,?,?,?)',
-      crypto.randomUUID().replaceAll('-',''),row.id,offered,requested,recipient,JSON.stringify(prices),JSON.stringify(save.last),Number(packs));
+    sql.exec('INSERT INTO trade_mail(id,maker,give,want,filled,recipient,prices,held,packs,created) VALUES(?,?,?,?,0,?,?,?,?,?)',
+      crypto.randomUUID().replaceAll('-',''),row.id,offered,requested,recipient,JSON.stringify(prices),JSON.stringify(save.last),Number(packs),Date.now());
   } else if(action==='cancel') {
-    sql.exec('DELETE FROM trades WHERE id=?',id);
+    sql.exec('UPDATE trade_mail SET filled=3,finished=? WHERE id=?',Date.now(),id);
   } else {
     const sender=sql.exec('SELECT * FROM players WHERE id=?',offer.maker).one();
     const result=deliver(sql,sender,offer,action==='decline',day,catalog,limit,save?.last);

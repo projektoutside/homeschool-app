@@ -32,9 +32,10 @@ for (const engine of [chromium, webkit]) {
     };
     const checkAward = async ball => {
       await award.waitFor();
-      assert.deepEqual(await award.locator('button').allTextContents(), ['Open Pack', 'Send to Binder']);
-      const [open, send] = await award.locator('button').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
-      assert.ok(open.bottom <= send.top && send.bottom <= await p.evaluate(() => innerHeight) && open.height > send.height);
+      assert.deepEqual(await award.locator('button').allTextContents(), ['Open Pack', 'Send to Binder', 'Send as Gift', 'Trade it']);
+      const [open,send,gift,trade]=await award.locator('button').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().toJSON()));
+      assert.ok(open.right<=send.left && open.bottom<=gift.top && gift.right<=trade.left);
+      assert.ok(trade.bottom<=await p.evaluate(()=>innerHeight+1));
       const photo = stage.locator('local-photo');
       const id = (await photo.getAttribute('data-id')).split(':')[1];
       assert.notEqual(id, 'base1st');
@@ -124,7 +125,7 @@ for (const engine of [chromium, webkit]) {
     assert.doesNotMatch(await rewards.innerText(), /left/);
     await act('open-summon/0');
     assert.match(await p.locator('#dialog h2').innerText(), new RegExp(title));
-    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack', 'Cancel']);
+    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack', 'Send as Gift', 'Trade it', 'Cancel']);
     await p.locator('#dialog [value=close]').tap();
     assert.equal(await rewards.locator('.pack-option').count(), 1);
     assert.match(await rewards.locator('.pack-option').innerText(), /Master Ball · \$30\+/);

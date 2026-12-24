@@ -256,7 +256,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.match(await p.locator('.job-won').innerText(), /104 points/);
     assert.equal(await color(p.locator('.job-won h1 .pack-name')), common);
     await tap('job-pack');
-    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack','Send to Binder']);
+    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack','Send as Gift','Trade it','Send to Binder']);
     await tap('confirm');
     await page('reveal');
     await packCount(5);

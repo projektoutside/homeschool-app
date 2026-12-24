@@ -149,21 +149,24 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
 }
 .summon-award div {
   display: grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  width:min(100%,480px);
+  margin-inline:auto;
   justify-items: center;
   gap: clamp(8px, 1.5cqh, 16px);
   padding: 4px 6px 10px;
 }
 .summon-award button {
-  width: min(82%, 285px);
+  width:100%;
   min-height: clamp(42px, 6cqh, 54px);
   padding: 6px 10px;
   font: 600 clamp(16px, 4.5cqw, 20px)/1.15 var(--display);
   border-radius: 30px;
 }
 #shell .summon-award .gold {
-  width: min(100%, 348px);
-  min-height: clamp(54px, 8cqh, 74px);
-  font-size: clamp(23px, 6cqw, 32px);
+  width:100%;
+  min-height:clamp(46px,7cqh,60px);
+  font-size:clamp(18px,5cqw,25px);
   border-radius: 40px;
 }
 @keyframes summon-caption {
@@ -179,11 +182,23 @@ dialog.summon::backdrop { background: transparent; backdrop-filter: none; }
     align-items: center;
     align-content: center;
   }
-  .summon-award div { grid-area: 1 / 2 / 3 / 3; padding-block: 4px; }
+  .summon-award div { grid-area: 1 / 2 / 3 / 3; padding-block: 4px; gap:5px }
   .summon-award h2 { align-self: end; }
   .summon-award p { align-self: start; }
   .summon-award button { width: min(100%, 220px); min-height: 38px; font-size: 16px; }
   #shell .summon-award .gold { min-height: 46px; font-size: 21px; }
+}
+#shell .summon-award :is([value=gift],[value=trade]), #dialog .pack-sharing button {
+  background:linear-gradient(#34558f,#172955);border:1px solid #8bbefa;
+  color:#e6f4ff;min-height:44px;border-radius:23px;font:650 clamp(15px,4vw,18px)/1.15 var(--display)
+}
+#shell .summon-award [value=gift],#dialog .pack-sharing [data-act=gift-pack] {
+  color:#cdfff2;border-color:#68e5d3;background:linear-gradient(#216865,#11434c)
+}
+#dialog .pack-sharing {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dialog .pack-sharing button {padding:7px 5px}
+@media(max-height:500px){
+  #shell .summon-award button {width:100%;min-height:38px;padding:4px;font-size:15px}
 }
 @media (prefers-reduced-motion: reduce) {
   .summon-award { animation: none; }

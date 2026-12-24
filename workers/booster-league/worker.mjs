@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { drawPolicy, dealPack, featured } from './draw.mjs';
-import { exchange, guestChanges, latestDelivery, otherWants, playerRequest, prepareTrades, requestedCards, restoreDelivery, syncGuestBinder, tradeInbox, tradeList } from './trades.mjs';
+import { exchange, guestChanges, deliveries, otherWants, playerRequest, prepareTrades, requestedCards, restoreDelivery, syncGuestBinder, tradeInbox, tradeList } from './trades.mjs';
 import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
@@ -82,7 +82,7 @@ export class League extends DurableObject {
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
-    prepareTrades(this.sql);
+    this.ctx.storage.transactionSync(()=>prepareTrades(this.sql));
     this.sql.exec('CREATE TABLE IF NOT EXISTS guest_pack_repairs (player TEXT PRIMARY KEY, status TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS nudges (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, sent INTEGER NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE(sender,recipient))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS nudges_inbox ON nudges(recipient,dismissed,sent)');
@@ -164,12 +164,26 @@ export class League extends DurableObject {
     if(trades){
       const params=new URL(request.url).searchParams;
       if(get && params.get('inbox')==='1') return json({items:[],trades:tradeInbox(this.sql,row.id,packs)});
+      if(get && packs && params.has('desk')) {
+        const id=params.get('desk');
+        if(!playerId(id))return json({error:'invalid'},400);
+        const partner=this.sql.exec(`SELECT details FROM players WHERE id=? AND EXISTS (
+          SELECT 1 FROM trade_mail WHERE (maker=? AND recipient=?) OR (maker=? AND recipient=?))`,
+          id,row.id,id,id,row.id).toArray()[0];
+        return partner?json({id,...JSON.parse(partner.details)}):json({},404);
+      }
+      if(get && packs && params.get('players')==='1') {
+        const people=[];
+        for(const player of this.sql.exec("SELECT id,summary FROM players WHERE id<>? AND json_extract(summary,'$.packTrading')=1 ORDER BY name",row.id))
+          people.push({id:player.id,name:nickname(JSON.parse(player.summary))});
+        return json({people});
+      }
       if(get && params.has('player')){
         const id=params.get('player');
         if(!playerId(id)) return json({error:'invalid'},400);
         const target=this.sql.exec('SELECT id,summary,details,progress,progress IS NOT NULL AS account FROM players WHERE id=?',id).toArray()[0];
         const profile=target && JSON.parse(target.summary);
-        if(!profile || !hasPlayed(profile)) return json({},404);
+        if(!profile || (!hasPlayed(profile) && !(packs && profile.packTrading))) return json({},404);
         const name=nickname(profile);
         const nudge=id!==row.id && eligible(row) && eligible(target)
           ? alreadyNudged(this.sql,row.id,id) ? 'sent' : 'ready' : null;
@@ -178,7 +192,7 @@ export class League extends DurableObject {
       if(get && params.get('requested')==='1')
         return json(requestedCards(this.sql,row.id));
       if(get && params.get('wants')==='1') return json(otherWants(this.sql,row.id));
-      const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')),packs)
+      const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')),packs,params.get('folder'))
         : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit,packs?sets:null));
       if(result.error) return json({error:result.error},result.status);
       // Refresh both standings without broadcasting a pair of private trading partners.
@@ -196,11 +210,12 @@ export class League extends DurableObject {
     const changes=get && row && !account?guestChanges(this.sql,row.id):undefined;
     if(!packs && changes?.some(move=>move.send.some(isPack) || move.receive.some(isPack)))
       return json({error:'update'},409);
+    const replies=get && account && row?deliveries(this.sql,row.id,packs):undefined;
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
       changes,packTrading:packs?!!JSON.parse(row.summary).packTrading:undefined,
       repair:!account && this.sql.exec("SELECT 1 FROM guest_pack_repairs WHERE player=? AND status='pending'",row.id).toArray().length
         ? 'first-opening' : undefined,
-      delivery:account?latestDelivery(this.sql,row.id,packs)??undefined:undefined,
+      delivery:replies?.at(-1),deliveries:packs?replies:undefined,
       progress:account?JSON.parse(row.progress):null}:{version:0});
     const player=publicPlayer(payload?.player,id=>ids.has(id));
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))

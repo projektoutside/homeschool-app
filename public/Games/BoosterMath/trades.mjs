@@ -17,7 +17,7 @@ const loadError = 'Could not load trades. Check your connection and tap Refresh.
 const actionLabel = { post:'Send request', accept:'Accept trade', decline:'Decline request',
   cancel:'Cancel request' };
 const success = { post:'Request sent! Your offer is on hold.', accept:'Trade complete!', decline:'Request declined.',
-  cancel:'Request canceled. Your cards are back.' };
+  cancel:'Request canceled. Your items are back in your Binder.' };
 const giftAction = {post:'Send gift', accept:'Collect gift', decline:'Return gift', cancel:'Take gift back'};
 const giftSuccess = {post:'Gift sent! Waiting for pickup.',accept:'Gift collected! Find it in Binder → Packs.',
   decline:'Gift returned to sender.',cancel:'Your packs are back in Binder → Packs.'};
@@ -34,7 +34,7 @@ export async function playerTrades(me, player) {
     !Array.isArray(cards) || !cards.every(([id,n])=>known(id) && Number.isInteger(n) && n>=1 && n<=tradeLimit) ||
     (packs!==undefined && (!Array.isArray(packs) || !packs.every(([id,n])=>validPack(id,isLeagueSet) && Number.isInteger(n) && n>=1 && n<=tradeLimit))) ||
     (offer!==null && (!validOffer(offer) || offer.name!==name))) throw Error('invalid');
-  return {...result,offers:offer?[offer]:[]};
+  return {...result,offers:result.offers??(offer?[offer]:[])};
 }
 
 function packInfo(id) {
@@ -61,6 +61,10 @@ function printInfo(id, prices, count=1) {
 function total({cents,missing}) {
   if(!missing) return cashText(cents);
   return cents ? cashText(cents)+' + ?' : 'No price';
+}
+function timestamp(time) {
+  if(!Number.isSafeInteger(time))return '';
+  return '<time>'+new Date(time).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</time>';
 }
 function comparison({send,receive,difference}) {
   const missing=send.missing+receive.missing;
@@ -98,7 +102,10 @@ export function openTrades(dialog, me, header, exit, target, start) {
   const el = selector => dialog.querySelector(selector);
   let view='list', data, draft, action, query='', shown=16, offset=0, message='';
   let closed=false, busy=false, sequence=0, timer;
-  let confirmation='', confirmationTimer, seen;
+  let confirmation='', confirmationTimer;
+  const seen=new Set();
+  let folder='inbox', shortcut=start?.pack?start:null, people=[];
+  const sectionNames={inbox:'Inbox',sent:'Sent',history:'History'};
   function screen(title, note, body) {
     clearTimeout(confirmationTimer);
     confirmation='';
@@ -119,6 +126,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
         <button class="trade-primary" data-t="new" hidden>Trade cards</button>
         <button class="trade-primary" data-t="packs" hidden>Trade packs</button>
         <button data-t="gift" hidden>Gift packs</button></div>`:''}
+      ${target?'':'<div class="trade-tabs mail-tabs" role="group" aria-label="Trade folders"></div>'}
       <p role="status"></p><div class="trade-feed"></div>`);
     if(receipt) showConfirmation(receipt);
     renderList();
@@ -153,7 +161,14 @@ export function openTrades(dialog, me, header, exit, target, start) {
       if(data)el('#league-title .player-link').textContent=data.name;
     }
     if(!data) return;
-    const {mine,offers,more}=data;
+    const {mine,offers,more,counts,history=[]}=data;
+    const sent=data.sent?[...data.sent]:(mine?[mine]:[]);
+    if(target && mine?.delivery && !sent.length)sent.push(mine);
+    if(!target) {
+      const badges={inbox:counts?.inbox,sent:counts?.sent,history:counts?.unread};
+      el('.mail-tabs').innerHTML=Object.entries(sectionNames).map(([id,label])=>
+        `<button data-t="folder" data-folder="${id}" aria-pressed="${id===folder}">${label}${badges[id]?' · '+badges[id]:''}</button>`).join('');
+    }
     const spares=tradeStock(me.getState()), prices=availablePrices();
     const offerRow=(offer,own)=>{
       const available=own || hasSpares(spares,offer.want);
@@ -167,7 +182,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
           return '<p>Delivery pending. Check your save space and reopen the game to retry.</p>';
         label=offer.declined?name+' declined':offer.filled?(offer.name?name+' accepted':'Trade complete')
           :offer.recipient?'Waiting for '+name:'Previous public request';
-        button=offer.recipient || offer.declined || offer.filled?'':actionLabel.cancel;
+        button=offer.declined || offer.filled?'':actionLabel.cancel;
         if(gift) {
           label=offer.declined?name+' returned your gift':offer.filled?name+' collected your gift':'Gift for '+name;
           button=offer.delivery?'':giftAction.cancel;
@@ -176,11 +191,14 @@ export function openTrades(dialog, me, header, exit, target, start) {
       const boxReady = own && offer.filled && !offer.declined &&
         offer.want.some(id => !isPack(id) && sealedBoxes(me.getState()).includes(cardById[id].series));
       return `<article class="trade-row ${own?'own':''}"><div class="trade-caption">
-        <strong>${label}</strong>
-        ${own?'':'<button data-t="decline" data-offer="'+offer.id+'">'+(gift?'Return':'Decline')+'</button>'}
-        ${button?'<button data-t="review" data-offer="'+offer.id+'" '+(available?'':'disabled')+'>'+button+'</button>':''}
+        <strong>${label}</strong>${timestamp(offer.created)}
         </div>${pair(offer,own,prices)}
-        ${own && offer.recipient && !offer.delivery ? (gift?'<p>On hold until collected or returned.</p>':'<p>Your '+(packs?'offer is':'cards are')+' on hold until they accept or decline.</p>') : ''}
+        ${own && offer.recipient && !offer.delivery ? '<p>On hold. You can cancel until they reply.</p>' : ''}
+        <div class="mail-controls">
+        ${own?'':`<button data-t="decline" data-offer="${offer.id}">${gift?'Return':'Decline'}</button>`}
+        ${button?'<button data-t="review" data-offer="'+offer.id+'" '+(available?'':'disabled')+'>'+button+'</button>':''}
+        ${own || !available?'':`<button class="trade-primary" data-t="accept" data-offer="${offer.id}">${gift?'Collect':'Accept'}</button>`}
+        </div>
         ${boxReady ? '<p>Set complete! Your sealed 1999 box is in Binder → Packs.</p>' : ''}</article>`;
     };
     let hint='';
@@ -189,32 +207,52 @@ export function openTrades(dialog, me, header, exit, target, start) {
       else if(!data.busy && !data.packs) hint='Pack sharing unlocks when this player opens the updated game.';
       else if(!data.busy && !data.packs.length && !data.cards.length) hint='No items to request. You can still send a gift.';
     }
-    const empty=!offers.length && !mine && !offset;
-    feed.innerHTML=(!target && offers.length?'<h2>Received</h2>':'')+offers.map(o=>offerRow(o,false)).join('')+
+    const empty=!offers.length && !sent.length && !history.length && !offset;
+    feed.innerHTML=offers.map(o=>offerRow(o,false)).join('')+sent.map(o=>offerRow(o,true)).join('')+
+      history.map(o=>{
+        const gift=isGift(o), status=o.status===3?'Canceled':o.status===2?(gift?'Returned':'Declined'):(gift?'Collected':'Accepted');
+        return `<article class="trade-row"><div class="trade-caption"><strong>${o.own?'To':'From'} ${playerLink(o.other,o.name)}</strong>${timestamp(o.finished)}</div>
+          <b class="mail-state" data-state="${o.status}">${gift?'Gift':'Trade'} · ${status}</b>
+          ${pair(o,o.own,prices)}</article>`;
+      }).join('')+
       (offset || more ? `<div class="trade-tools"><button data-t="prev" ${offset?'':'disabled'}>Previous</button>
         <button data-t="next" ${more?'':'disabled'}>Next</button></div>` : '')+
-      (mine?(!target?'<h2>'+(mine.delivery?(isGift(mine)?'Latest gift':'Latest trade'):'Sent')+'</h2>':'')+offerRow(mine,true):'')+
-      (empty?`<div class="trade-empty"><img src="art/card-back.png" alt=""><strong>${target?'No open request right now':'No trade requests yet'}</strong>
+      (empty?`<div class="trade-empty"><img src="art/card-back.png" alt=""><strong>${target?'No open request right now':folder==='history'?'No completed exchanges yet':folder==='sent'?'Nothing waiting for a reply':'No trade requests yet'}</strong>
         ${target && data.packs && !data.busy?'<p>Trade for something you want or give packs for free.</p>':target?'':'<p>Tap a name, then Trades &amp; gifts to send a pack or swap cards and packs.</p>'}</div>`:'')+
       (hint?'<p>'+hint+'</p>':'')+
       (!signedIn && !target?'<p>Guest trades stay on this device. Keep your game data to receive trades and gifts.</p>':'');
     feed.scrollTop=pos;
-    if(mine?.delivery && !mine.delivery.seen && seen!==mine.id) {
-      seen=mine.id;
-      me.nudges.seen(seen).catch(()=>{seen=null});
-    }
+    const unread=history.filter(o=>o.unread);
+    if(mine?.delivery && !mine.delivery.seen)unread.push(mine);
+    const reading=unread.filter(o=>!seen.has(o.id));
+    if(reading.length)void Promise.all(reading.map(async({id})=>{
+      seen.add(id);
+      try {await me.nudges.seen(id);return true}
+      catch {seen.delete(id);return false}
+    })).then(results=>{
+      if(closed || !results.some(Boolean) || view!=='list' || folder!=='history')return;
+      clearTimeout(timer);
+      timer=setTimeout(refresh,200);
+    });
     if(playerId(focus?.offer)) el('[data-t="'+focus.t+'"][data-offer="'+focus.offer+'"]')?.focus({preventScroll:true});
   }
   async function refresh() {
     if(closed || view!=='list' || busy) return;
     const seq=++sequence;
     try {
-      const request=target ? playerTrades(me,target.id) : me.privateRequest('/trades?offset='+offset);
+      const request=target ? playerTrades(me,target.id) : me.privateRequest('/trades?offset='+offset+'&folder='+folder);
       const [result]=await Promise.all([request,loadMarket()]);
       if((result.mine && (!validOffer(result.mine) || (result.mine.recipient!==null &&
           (!playerId(result.mine.recipient) || !validAlias(result.mine.name))))) || !Array.isArray(result.offers) ||
-          !result.offers.every(o=>validOffer(o) && validAlias(o.name))) throw Error('invalid');
-      if(seq!==sequence || closed || view!=='list') return;
+          !result.offers.every(o=>validOffer(o) && validAlias(o.name)) ||
+          ![...(result.sent??[]),...(result.history??[])].every(o=>validOffer(o) && validAlias(o.name??'Player')) ||
+          (result.history??[]).some(o=>![1,2,3].includes(o.status)) ||
+          Object.values(result.counts??{}).some(n=>!Number.isSafeInteger(n))) throw Error('invalid');
+      if(seq!==sequence || closed || view!=='list' || busy) return;
+      if(offset && !result.offers.length && !result.sent?.length && !result.history?.length) {
+        offset=Math.max(0,offset-tradePageSize);
+        return refresh();
+      }
       if(data || message===loadError) message='';
       // A fast reply supersedes the hold notice. Ordinary refreshes leave the timer alone.
       if(result.mine?.delivery && (confirmation===success.post || confirmation===giftSuccess.post ||
@@ -224,7 +262,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
           :result.mine.declined?'Your cards are back.':'Trade complete! Cards added automatically.');
       data=result;
     } catch {
-      if(seq!==sequence || closed || view!=='list') return;
+      if(seq!==sequence || closed || view!=='list' || busy) return;
       data=null;
       message=loadError;
       el('.trade-feed').replaceChildren();
@@ -232,6 +270,65 @@ export function openTrades(dialog, me, header, exit, target, start) {
     renderList();
   }
   let pool, limits, gifting, showingPacks;
+  function showPeople() {
+    const term=normalize(query);
+    const matches=people.filter(p=>normalize(p.name).includes(term));
+    el('.trade-feed').innerHTML=matches.slice(0,shown).map(p=>
+      `<button class="mail-person" data-t="person" data-player="${p.id}"><b>${esc(p.name)}</b><span>Choose ›</span></button>`).join('')+
+      (matches.length>shown?'<button data-t="more">More players</button>':'') ||
+      '<p>No matching players. Ask your friend to open the updated game online.</p>';
+  }
+  async function recipients(hint='') {
+    const seq=++sequence;
+    view='people';
+    target=null;
+    query='';
+    shown=32;
+    gifting=shortcut.mode==='gift';
+    screen(gifting?'Send as Gift':'Trade it','CHOOSE A PLAYER',
+      `<div class="mail-pack">${itemFace(shortcut.pack)}${printInfo(shortcut.pack)}</div>
+        <input type="search" aria-label="Find a player" placeholder="Search by player name" maxlength="20" autocomplete="off">
+        <p role="status">Finding players…</p><div class="trade-feed"></div>`);
+    try {
+      const result=await me.privateRequest('/trades?players=1');
+      if(seq!==sequence || closed)return;
+      people=result.people.filter(p=>playerId(p.id) && p.id!==me.id && validAlias(p.name));
+      el('[role=status]').textContent=hint;
+      showPeople();
+    } catch {
+      if(seq===sequence && !closed)el('[role=status]').innerHTML='Connect to find players. Your pack is safe. <button data-t="retry-people">Retry</button>';
+    }
+  }
+  async function selectPerson(id) {
+    const person=people.find(p=>p.id===id);
+    if(!person)return;
+    const seq=++sequence;
+    const note=el('[role=status]');
+    note.textContent='Checking packs…';
+    try {
+      const result=await playerTrades(me,id);
+      if(closed || seq!==sequence)return;
+      if(!tradeStock(me.getState()).has(shortcut.pack)) {
+        note.textContent='Your packs changed. Pick an available pack in Binder → Packs.';
+        return;
+      }
+      if(!result.packs || result.busy){
+        note.textContent='This player is not ready to share packs yet.';
+        return;
+      }
+      if(!gifting && !result.packs.some(([pack])=>pack!==shortcut.pack)){
+        note.textContent=result.name+' has no different packs available. Choose another player.';
+        return;
+      }
+      data=result;
+      target={id,alias:data.name};
+      draft={give:[shortcut.pack],want:[],recipient:id,name:data.name};
+      if(gifting)review('post',draft);
+      else choose('want',true);
+    } catch {
+      if(!closed && seq===sequence) note.textContent='Could not load this player. Try again.';
+    }
+  }
   function begin(card, mode='cards') {
     draft={want:card?[card]:[],give:[],recipient:target.id,name:data.name};
     gifting=mode==='gift';
@@ -244,6 +341,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
     shown=16;
     const want=step==='want', state=me.getState();
     limits=want?new Map([...data.cards,...(data.packs??[])]):tradeStock(state);
+    if(shortcut)for(const id of limits.keys())if(!isPack(id) || id===shortcut.pack)limits.delete(id);
     for(const id of limits.keys())
       if((!want && draft.want.includes(id)) || (isPack(id) && (!data.packs || !validPack(id,isLeagueSet))))limits.delete(id);
     const packIds=[...limits.keys()].filter(isPack);
@@ -257,14 +355,14 @@ export function openTrades(dialog, me, header, exit, target, start) {
       <button data-t="show-cards" aria-pressed="${!showingPacks}">Cards</button>
       <button data-t="show-packs" aria-pressed="${showingPacks}">Packs</button></div>`:'';
     const title=gifting?'Gift to '+esc(data.name):want?esc(data.name)+'’s Binder':showingPacks?'Your packs':'Your Saved Binder';
-    const hint=gifting?'Choose up to 4 unopened packs. Your friend receives them for free.'
+    const hint=shortcut?'You give 1 '+esc(packInfo(shortcut.pack).set.name)+' pack. Choose what you want in return.':gifting?'Choose up to 4 unopened packs. Your friend receives them for free.'
       :showingPacks?'Tap a pack to add one. Tap again to add another.':want?'Tap to add a card. Tap again for another copy.':spareNote;
-    screen(title,gifting?'1 OF 2 · GIFT':want?'1 OF 3 · YOU GET':'2 OF 3 · YOU GIVE',
+    screen(title,shortcut?'2 OF 3 · YOU GET':gifting?'1 OF 2 · GIFT':want?'1 OF 3 · YOU GET':'2 OF 3 · YOU GIVE',
       `${tabs}<p>${hint}</p>
       ${!showingPacks || pool.length>6?`<input type="search" maxlength="64" aria-label="Search ${showingPacks?'packs':'cards'}" placeholder="${showingPacks?'Find a set or pack type':'Name, set or #number'}" autocomplete="off">`:''}
       <div class="trade-feed trade-picker"></div>
       <div class="trade-basket"><div class="trade-picked"></div><div aria-live="polite"></div>
-        <button class="trade-primary" data-t="continue">${gifting?'Review gift':want?'Choose my offer':'Review trade'}</button></div>`);
+        <button class="trade-primary" data-t="continue">${gifting?'Review gift':want&&!shortcut?'Choose my offer':'Review trade'}</button></div>`);
     results();
   }
   function results() {
@@ -311,14 +409,15 @@ export function openTrades(dialog, me, header, exit, target, start) {
       return esc(c.name+' ('+setById[c.series].code+' #'+c.num+')');
     }).join(', ')}.</p>`:'';
     const note={
-      post:'Your cards stay on hold until '+esc(offer.name)+' replies. There’s no time limit, and you can’t cancel. Cards move or return automatically.',
+      post:'Your cards stay on hold until '+esc(offer.name)+' replies. Cancel anytime before they reply in Sent.',
       decline:'Decline this request from '+esc(offer.name || '')+'? Your cards stay with you.',
       accept:'A completed trade is final. Only the cards shown will change hands.',
       cancel:'Take your cards back and remove this request.'
     };
     const gift=isGift(offer),packs=hasPacks(offer);
     if(packs) {
-      note.post='Your offer stays on hold until '+esc(offer.name)+' replies. There’s no time limit, and you can’t cancel.';
+      note.post='Your offer stays on hold until '+esc(offer.name)+' replies. Cancel anytime before they reply in Sent.';
+      note.cancel='Cancel this request and return your offer to your Binder?';
       note.decline='Decline this trade? You keep everything.';
       note.accept='This swap is final. Find unopened packs in Binder → Packs.';
     }
@@ -347,12 +446,18 @@ export function openTrades(dialog, me, header, exit, target, start) {
     const status=el('[role=status]');
     const sending=view==='nudge';
     status.textContent=sending?'Sending…':'Saving…';
-    for(const b of dialog.querySelectorAll('button')) b.disabled=true;
+    const enabled=Array.from(dialog.querySelectorAll('button:enabled'));
+    for(const b of enabled) b.disabled=true;
     try {
       const boxesBefore = sealedBoxes(me.getState()).length;
       if(sending) await me.privateRequest('/nudges',{method:'POST',body:JSON.stringify({action:'send',id:target.id})});
       else await me.trade(action,draft);
       if(closed) return;
+      if(shortcut) {
+        target=null;
+        shortcut=null;
+        folder='sent';
+      }
       message=sending?'Invitation sent!':'';
       data=null;
       offset=0;
@@ -371,14 +476,16 @@ export function openTrades(dialog, me, header, exit, target, start) {
       } else if(error.message==='closed' || error.message==='binder') {
         message=error.message==='binder'?'Their Binder changed. Choose available items again.':'This request has changed. Check the latest trades.';
         data=null;
-        list();
+        if(shortcut)void recipients(message);
+        else list();
       } else {
         status.textContent=({
           protected:'Some items are no longer available. Check your Binder.',
           busy:'Your game is still saving. Try again in a moment.',
           full:'Your save is full. Nothing was exchanged.'
         })[error.message] || 'Could not save. Check your connection and try again.';
-        for(const b of dialog.querySelectorAll('button')) b.disabled=false;
+        if(view==='list')showConfirmation(status.textContent);
+        for(const b of enabled) b.disabled=false;
       }
     } finally {
       busy=false;
@@ -387,6 +494,12 @@ export function openTrades(dialog, me, header, exit, target, start) {
   }
   function back() {
     if(busy) return;
+    if(shortcut) {
+      if(view==='people')exit('close');
+      else if(view==='review' && !gifting)choose('want',true);
+      else void recipients();
+      return;
+    }
     if(view==='list') exit();
     else if(view==='want' && start) exit('card');
     else if(view==='give' && gifting)list();
@@ -400,6 +513,11 @@ export function openTrades(dialog, me, header, exit, target, start) {
     if(b.dataset.l==='back') return back();
     if(b.dataset.l==='visit') return exit('desk',b.dataset.player);
     switch(b.dataset.t) {
+      case 'folder':
+        if(!Object.hasOwn(sectionNames,b.dataset.folder))return;
+        folder=b.dataset.folder;offset=0;data=null;message='';list();break;
+      case 'person':void selectPerson(b.dataset.player);break;
+      case 'retry-people':void recipients();break;
       case 'desk': exit('desk',target.id); break;
       case 'nudge': if(data?.nudge==='ready') invite(); break;
       case 'refresh': message=''; refresh(); break;
@@ -413,7 +531,7 @@ export function openTrades(dialog, me, header, exit, target, start) {
       case 'new':
         if(target && data?.cards.length) begin();
         break;
-      case 'more': shown+=16; results(); break;
+      case 'more': shown+=16; if(view==='people')showPeople();else results(); break;
       case 'pick':
         draft[view].push(b.dataset.card);
         if(view==='want') draft.give=draft.give.filter(id=>id!==b.dataset.card);
@@ -424,25 +542,35 @@ export function openTrades(dialog, me, header, exit, target, start) {
         results();
         break;
       case 'continue':
-        if(view==='want') choose('give',draft.want.some(isPack));
+        if(view==='want' && !shortcut) choose('give',draft.want.some(isPack));
         else review('post',draft);
         break;
+      case 'accept':
       case 'decline':
       case 'review': {
         const id=b.dataset.offer;
-        if(data.mine?.id===id) review('cancel',data.mine);
-        else review(b.dataset.t==='decline'?'decline':'accept',data.offers.find(o=>o.id===id));
+        const own=data.sent?.find(o=>o.id===id)??(data.mine?.id===id?data.mine:null);
+        if(own) {review('cancel',own);break}
+        const incoming=data.offers.find(o=>o.id===id);
+        if(!incoming)return;
+        if(b.dataset.t==='review' || (b.dataset.t==='accept' && lastCopies(me.getState(),incoming.want).length))
+          review('accept',incoming);
+        else {
+          draft=incoming;action=b.dataset.t;
+          void confirm();
+        }
         break;
       }
       case 'confirm': void confirm(); break;
     }
   }
-  if(start) {
+  if(shortcut)void recipients();
+  else if(start) {
     data=start.data;
     begin(start.card);
   } else list();
   return {click,back,playerId:target?.id,
-    search(value){query=value;shown=16;results();el('.trade-feed').scrollTop=0},
+    search(value){query=value;shown=16;if(view==='people')showPeople();else results();el('.trade-feed').scrollTop=0},
     refresh(){clearTimeout(timer);timer=setTimeout(refresh,200)},
     close(){closed=true;clearTimeout(timer);clearTimeout(confirmationTimer)}
   };

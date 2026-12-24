@@ -1,6 +1,7 @@
 import { shopOnly, availablePacks } from './base-first.mjs';
 import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
+import { packStock, validPack } from './pack-trades.mjs';
 import { playerId } from './league-rules.mjs';
 import { signedIn, pauseLeague } from './league-connection.mjs';
 import { setupTradeGlow, setupWantGlow } from './trade-glow.mjs';
@@ -394,6 +395,21 @@ function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
     html + (confirm ? btn(label, 'confirm', 'gold wide') : '');
   dialog.showModal();
 }
+function sharePack(id, mode) {
+  if (!packStock(state, 1).has(id)) return notify('This pack is no longer available.');
+  openLeague($('league'), player, null, {pack:id, mode});
+}
+function packChoices(html, open, id, dismiss = 'Cancel') {
+  modal(html, open, 'Open Pack', dismiss);
+  if (!validPack(id, set => !!setById[set]) || !packStock(state, 1).has(id)) {
+    $('dialog-body').insertAdjacentHTML('beforeend','<small>This pack stays with you because it carries practice progress.</small>');
+    return;
+  }
+  $('dialog-body').insertAdjacentHTML('beforeend',
+    '<div class="pack-sharing">' + btn('Send as Gift','gift-pack') + btn('Trade it','trade-pack') + '</div>');
+  for (const button of dialog.querySelectorAll('.pack-sharing button'))
+    button.dataset.pack = id;
+}
 function offerRetry(job, justFailed = false) {
   modal(retryDetails(job, justFailed), async () => {
     const started = await change(s => retryJob(s, job.id));
@@ -634,6 +650,12 @@ async function act(action, button) {
   if (action === 'retry-images') return retryCardImages();
   const [key, arg] = action.split('/');
   const n = Number(arg);
+  if (key === 'gift-pack' || key === 'trade-pack') {
+    if (!dialog.open || !button?.dataset.pack) return;
+    confirmAction = null;
+    dialog.close('share');
+    return sharePack(button.dataset.pack, key === 'gift-pack' ? 'gift' : 'trade');
+  }
   // Visiting the gym map alone keeps the last pack summary available.
   if (['gym', 'leaders'].includes(u.page) && ['choose', 'resume'].includes(key) &&
       state.reveal?.phase === 'results')
@@ -744,10 +766,10 @@ async function act(action, button) {
         refreshBalls();
         notify('+1 ' + item.name + ' on your desk!');
       } else {
-        modal('<h2>Pack purchased!</h2><p>Open your pack now or later in Binder → Packs.</p>', () => {
+        packChoices('<h2>Pack purchased!</h2><p>Open your pack now or later in Binder → Packs.</p>', () => {
           const index = state.summons.findIndex(p => p.pack === arg && p.product === 'booster');
           return index >= 0 ? act('open-summon/' + index) : openBinder('packs');
-        }, 'Open pack');
+        }, 'pack:booster:' + arg, 'Send to Binder');
       }
     }, label);
     if (item.kind === 'ball') refreshBalls();
@@ -1058,7 +1080,8 @@ async function act(action, button) {
       };
       if (u.page !== 'my-binder') return open();
       const stack = binderPacks(state).find(p => p.action === action);
-      if (stack) modal(confirmPack(stack.pack, stack.cards, false, stack.master), open, 'Open Pack', 'Cancel');
+      if (stack) packChoices(confirmPack(stack.pack, stack.cards, false, stack.master), open,
+        'pack:' + (stack.master ? 'master:' : key === 'open-earned' ? 'practice:' : 'booster:') + stack.pack);
       break;
     }
     case 'summon': {
@@ -1076,9 +1099,11 @@ async function act(action, button) {
       $('shell').setAttribute('aria-busy', 'false');
       configure(state.settings, 'summon');
       try {
-        const open = await playSummon(arg, item, state.settings, () => hostPaused);
+        const choice = await playSummon(arg, item, state.settings, () => hostPaused);
         // The summon transaction already saved the pack. Keeping it never awards a second copy.
-        if (open) await act('open-summon/0');
+        if (choice === 'open') await act('open-summon/0');
+        else if (choice === 'gift' || choice === 'trade')
+          sharePack('pack:' + (item.master ? 'master:' : 'booster:') + item.pack, choice);
         else notify('Saved in Binder → Packs');
       } finally {
         configure(state.settings, u.page);
@@ -1349,8 +1374,8 @@ async function act(action, button) {
     }
     case 'job-pack': {
       if (u.page !== 'unlocked' || u.reward?.style !== 'job') break;
-      modal(confirmPack(u.reward.pack, rules.collectorSize, u.reward.packs === 2),
-        () => act('reward-open'), 'Open Pack', 'Send to Binder');
+      packChoices(confirmPack(u.reward.pack, rules.collectorSize, u.reward.packs === 2),
+        () => act('reward-open'), 'pack:booster:' + u.reward.pack, 'Send to Binder');
       // Only the explicit secondary choice navigates. Escape returns to the prize.
       dialog.returnValue = '';
       dialog.addEventListener('close', () => {
@@ -1922,6 +1947,7 @@ try {
   player=await connectPlayer(gate,()=>state,notify,(updated,delivery)=>{
     state=updated;
     channel?.postMessage('updated');
+    if(!delivery && u.page==='unlocked' && u.reward?.style==='job')return openBinder('packs');
     if(!delivery || (!busy && ['home','my-binder','prints'].includes(u.page))) draw();
   },queueSave);
   setupTradeGlow(()=>state?.owned,player.privateRequest);

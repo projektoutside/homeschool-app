@@ -76,7 +76,7 @@ export async function testPackTrades(api,session,blank) {
   assert.deepEqual((await profile(bob,account.id)).packs,[]);
   assert.deepEqual(Object.keys(await request('/trades?requested=1',bob)),['code']);
   const [swap]=await list(bob);
-  assert.equal((await trade(xio,'cancel',post.version,swap)).error,'closed');
+  assert.equal((await trade(bob,'cancel',bobSave.version,swap)).error,'closed');
   const changed=await sync(bob,'Gift B',bobSave.version,[[practice,1]]);
   assert.equal((await trade(bob,'accept',changed.version,swap)).error,'protected');
   assert.equal((await trade(bob,'decline',changed.version,swap)).code,200);
@@ -93,6 +93,179 @@ export async function testPackTrades(api,session,blank) {
   assert.equal(delivered.progress.summons[0].paid,0);
   assert.equal(delivered.player.value,0);
   console.log('PASS mixed card and pack trade, paid-only stock, stale packs, decline, offline XiO delivery and Master Ball');
+
+  const maker=guest(),one=guest(),two=guest(),outsider=guest();
+  const source=await sync(maker,'Mail sender',0,[[booster,4]]);
+  const leftPlayer=await sync(one,'Mail One',0,[[practice,2]]);
+  const rightPlayer=await request('/me',two,{version:0,player:{...blank,alias:'Mail Two',points:0,value:0,cash:0,trophy:null,slots:[]},
+    spares:[],packs:[[practice,1]]});
+  await sync(outsider,'Mail reader',0,[]);
+  const people=await request('/trades?players=1',maker);
+  assert(people.people.some(p=>p.id===rightPlayer.id));
+  assert(!people.people.some(p=>p.id===source.id));
+  const folder=(who,name)=>request('/trades?folder='+name,who);
+  let version=source.version;
+  const send=async(recipient,remaining,want=[practice])=>{
+    const post=await trade(maker,'post',version,{give:[booster],want,recipient});
+    assert.equal(post.code,200);
+    const ack=await sync(maker,'Mail sender',post.version,remaining?[[booster,remaining]]:[],post.changes.at(-1).id);
+    assert.equal(ack.code,200);version=ack.version;
+    return (await folder(maker,'sent')).sent[0];
+  };
+  const pendingOne=await send(leftPlayer.id,3);
+  const pendingTwo=await send(rightPlayer.id,2);
+  assert.equal((await api('/player/'+rightPlayer.id)).code,404);
+  assert.equal((await request('/trades?desk='+rightPlayer.id,outsider)).code,404);
+  assert.equal((await request('/trades?desk='+rightPlayer.id,maker)).alias,'Mail Two');
+  const retract=await send(leftPlayer.id,1);
+  assert.equal((await folder(maker,'sent')).counts.sent,3);
+  assert.equal((await profile(maker,leftPlayer.id)).sent.length,2);
+  assert.equal((await folder(one,'inbox')).offers.length,2);
+  assert.equal((await folder(outsider,'inbox')).offers.length,0);
+  assert.equal((await trade(outsider,'cancel',1,retract)).error,'closed');
+  assert.equal((await trade(maker,'post',version,{recipient:leftPlayer.id,give:[booster,booster],want:[practice]})).error,'protected');
+  const canceled=await trade(maker,'cancel',version,retract);
+  assert.deepEqual(canceled.changes[0].receive,[booster]);
+  assert.equal((await trade(one,'accept',1,retract)).error,'closed');
+  assert.equal((await trade(maker,'cancel',version,retract)).error,'closed');
+  version=(await sync(maker,'Mail sender',canceled.version,[[booster,2]],canceled.changes[0].id)).version;
+  const extra=await send(rightPlayer.id,1,[]);
+  const last=await send(leftPlayer.id,0,[]);
+  assert.equal((await trade(one,'accept',1,pendingOne)).code,200);
+  assert.equal((await trade(two,'decline',1,pendingTwo)).code,200);
+  assert.equal((await trade(two,'decline',1,extra)).code,200);
+  assert.equal((await trade(one,'decline',1,last)).code,200);
+  const offline=await read(maker);
+  assert.deepEqual(offline.changes.map(c=>c.receive),[[practice],[booster],[booster],[booster]]);
+  const history=await folder(maker,'history');
+  assert.equal(history.counts.sent,0);
+  assert.equal(history.counts.unread,4);
+  assert.deepEqual(history.history.map(m=>m.status).sort(),[1,2,2,2,3]);
+  assert.equal((await folder(outsider,'history')).history.length,0);
+  version=(await sync(maker,'Mail sender',offline.version,[[booster,3],[practice,1]],offline.changes.at(-1).id)).version;
+  const contender=await send(rightPlayer.id,2);
+  const race=await Promise.all([trade(two,'accept',rightPlayer.version,contender),trade(maker,'cancel',version,contender)]);
+  assert.deepEqual(race.map(r=>r.code).sort(),[200,409]);
+  assert.equal((await folder(maker,'sent')).counts.sent,0);
+  assert.equal((await read(maker)).changes.length,1);
+  console.log('PASS independent holds, gift and trade folders, unranked recipient, private history, offline replies and cancel/accept race');
+  const giveOne=await trade(xio,'post',delivered.version,{give:[master],want:[],recipient:leftPlayer.id});
+  const giveTwo=await trade(xio,'post',giveOne.version,{give:[practice],want:[],recipient:rightPlayer.id});
+  const [recent,earlier]=(await folder(xio,'sent')).sent;
+  assert.equal((await trade(two,'decline',1,recent)).code,200);
+  assert.equal((await trade(one,'decline',1,earlier)).code,200);
+  const returned=await read(xio);
+  assert.deepEqual(returned.deliveries.slice(-2).map(r=>[r.id,r.version,r.cards]),
+    [[recent.id,giveTwo.version+1,[practice]],[earlier.id,giveTwo.version+2,[master]]]);
+  assert.deepEqual(returned.progress.summons,delivered.progress.summons);
+  assert.deepEqual(returned.progress.packs,delivered.progress.packs);
+  console.log('PASS ordered XiO deliveries when two people reply while the sender is offline');
+}
+
+export async function testMailUI({page,join,shot,url,engine}) {
+  const [a,b,c]=await Promise.all([393,320,412].map(width=>page({viewport:{width,height:width===320?568:852}})));
+  const tap=(p,action)=>p.locator('[data-act="'+action+'"]:visible').first().tap();
+  const press=(p,action)=>p.locator('[data-t="'+action+'"]').first().tap();
+  const folder=(p,name)=>p.locator('[data-folder="'+name+'"]').tap();
+  const inbox=async p=>{await tap(p,'league');await p.locator('[data-l=trades]').tap()};
+  async function seed(p,pack) {
+    await p.goto(url);
+    const name=await join(p);
+    const sync=p.waitForResponse(r=>r.url().endsWith('/me') && r.ok() && r.request().method()==='POST' &&
+      r.request().postDataJSON().player.points===27);
+    await p.evaluate(async pack=>{
+      await (await import('./store.mjs')).transaction(s=>{
+        s.summons=[{product:'booster',pack,left:3}];
+        s.journey.points=s.journey.lifetimePoints=27;
+      });
+      const channel=new BroadcastChannel((await import('./save-slot.mjs')).saveKey('changes'));
+      channel.postMessage('updated');channel.close();
+    },pack);
+    await sync;
+    return name;
+  }
+  const [sender,friend,other]=await Promise.all([seed(a,'sv03'),seed(b,'sv02'),seed(c,'sv05')]);
+  const count=(p,pack)=>p.evaluate(async pack=>{
+    const s=(await (await import('./store.mjs')).transaction()).state;
+    return s.summons.filter(p=>p.pack===pack).reduce((sum,p)=>sum+p.left,0);
+  },pack);
+  async function stock(p,pack,n){
+    const deadline=Date.now()+15000;
+    while(Date.now()<deadline && await count(p,pack)!==n)await p.waitForTimeout(100);
+    assert.equal(await count(p,pack),n);
+  }
+  async function offer(to,pack){
+    await tap(a,'open-summon/'+first);
+    await a.locator('#dialog [data-act=gift-pack]').waitFor();
+    await shot(a,engine+'PackOptions');
+    await tap(a,pack?'trade-pack':'gift-pack');
+    await a.locator('[aria-label="Find a player"]').fill(to);
+    await a.locator('.mail-person').filter({hasText:to}).tap();
+    if(pack) {
+      await a.locator('[data-card="pack:booster:'+pack+'"]').tap();
+      await press(a,'continue');
+    }
+    await a.locator('.trade-review').waitFor();
+    assert.equal(await a.locator('.trade-review .trade-wrapper').count(),pack?2:1);
+    await press(a,'confirm');
+    await a.getByText((pack?'Waiting for ':'Gift for ')+to,{exact:true}).waitFor();
+  }
+  await tap(a,'summon/red');
+  await a.locator('.summon-award [value=gift]').waitFor();
+  await shot(a,engine+'SummonSharing');
+  await a.locator('.summon-award [value=gift]').tap();
+  await a.locator('.mail-person').filter({hasText:friend}).waitFor();
+  await shot(a,engine+'Recipients');
+  await a.locator('[data-l=back]').tap();
+  await a.locator('#league').waitFor({state:'hidden'});
+  // Summoning prepends a stack. Use the existing set, never a guessed index.
+  const first=await a.evaluate(async()=> (await (await import('./store.mjs')).transaction()).state.summons.findIndex(s=>s.pack==='sv03'));
+  const original=await count(a,'sv03');
+  const previous=await count(a,'sv05');
+  await tap(a,'my-binder');await tap(a,'binder-tab/packs');
+  await offer(friend);
+  await a.locator('[data-l=back]').tap();
+  if(await a.locator('#league[open]').count())await a.locator('[data-l=back]').tap();
+  await offer(other,'sv05');
+  await a.locator('.trade-row.own').nth(1).waitFor();
+  await shot(a,engine+'Sent');
+  await inbox(b);
+  await b.getByText('Gift from '+sender,{exact:true}).waitFor();
+  await shot(b,engine+'Inbox');
+  await press(b,'accept');
+  await b.getByText(/Gift collected!/).waitFor();
+  await inbox(c);
+  await c.getByText('From '+sender,{exact:true}).waitFor();
+  await press(c,'accept');
+  await c.getByText(/Trade complete!/).waitFor();
+  await a.locator('.trade-row.own').first().waitFor({state:'detached'});
+  await folder(a,'history');
+  await a.locator('.mail-state').nth(1).waitFor();
+  await shot(a,engine+'History');
+  await stock(a,'sv05',previous+1);
+  await stock(a,'sv03',original-2);
+  await stock(c,'sv03',1);
+  await stock(b,'sv03',1);
+  await a.locator('[data-l=back]').tap();
+  if(await a.locator('#league[open]').count())await a.locator('[data-l=back]').tap();
+  await offer(friend,'sv02');
+  await press(a,'review');await press(a,'confirm');
+  await a.getByText(/Request canceled/).waitFor();
+  await folder(a,'history');
+  await a.getByText('Trade · Canceled').waitFor();
+  await stock(a,'sv03',original-2);
+  await a.locator('[data-l=back]').tap();
+  if(await a.locator('#league[open]').count())await a.locator('[data-l=back]').tap();
+  await offer(friend,'sv02');
+  await b.getByText('From '+sender,{exact:true}).waitFor();
+  await press(b,'decline');
+  await b.getByText(/Request declined/).waitFor();
+  await stock(a,'sv03',original-2);
+  await stock(b,'sv02',3);
+  await folder(a,'history');
+  await a.getByText('Trade · Declined').waitFor();
+  await a.getByRole('button',{name:'History',exact:true}).waitFor();
+  console.log(engine,'PASS pack shortcuts, two simultaneous recipients, instant collect/accept/decline, history and cancel',first);
 }
 
 export async function testPackUI({page,launch,join,shot,url,engine}) {

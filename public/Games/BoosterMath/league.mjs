@@ -122,7 +122,7 @@ async function fetchStandings() {
   return cardStandings(players);
 }
 
-export function openLeague(dialog,me,visitPlayer) {
+export function openLeague(dialog,me,visitPlayer,packAction) {
   let trades, availability, visitFocus, fromInbox=false;
   let tradeCheck=0;
   let entries=[],sort='value',direction=-1,query='',shown=40,view='board',person,page=0,card;
@@ -281,7 +281,11 @@ export function openLeague(dialog,me,visitPlayer) {
     const seq=++visitId;
     if(!live)scroll=el('.league-list').scrollTop;
     try{
-      const desk=await request('/player/'+id);
+      const desk=await request('/player/'+id).catch(error=>{
+        // A gift recipient may not have earned a place on the public board yet.
+        if(error.message!=='Unavailable')throw error;
+        return me.privateRequest('/trades?desk='+id);
+      });
       const result=publicPlayer(desk,isCard);
       if(!result || desk.id!==id)throw Error('Invalid desk');
       if(closed||seq!==visitId)return;
@@ -321,6 +325,7 @@ export function openLeague(dialog,me,visitPlayer) {
     trades=openTrades(dialog,me,header,(go,id)=>{
       trades.close();
       trades=null;
+      if(go==='close'){dialog.close();return}
       if(target) {
         view=go==='card'?'card':'room';
         render();
@@ -417,5 +422,6 @@ export function openLeague(dialog,me,visitPlayer) {
   const unwatch=watchLeague(live);
   if(!connected) refresh();
   if(playerId(visitPlayer))void loadDesk(visitPlayer);
+  if(packAction)showTrades(null,packAction);
   poll=setInterval(()=>{if(!closed && leagueActive() && (!connected || offline)){refresh();refreshVisit()}},15000);
 }

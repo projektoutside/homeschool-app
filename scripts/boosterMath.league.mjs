@@ -79,6 +79,12 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
    return p;
  };
  try{
+   if(process.argv.includes('--mail')) {
+     const {testMailUI}=await import('./boosterMath.packTrades.mjs');
+     await testMailUI({page,join,shot,url,engine:engine.name()});
+     assert.deepEqual(errors,[]);
+     continue;
+   }
    if(process.argv.includes('--packs')) {
      const {testPackUI}=await import('./boosterMath.packTrades.mjs');
      await testPackUI({page,launch,join,shot,url,engine:engine.name()});

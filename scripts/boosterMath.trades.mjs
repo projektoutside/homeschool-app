@@ -117,7 +117,7 @@ export async function testTrades(api,session,guest,blank) {
   assert.equal((await notices(maker)).reply,null);
   assert.equal((await profile(maker,recipient)).busy,false);
   assert.deepEqual((await read(maker)).progress,returned.progress);
-  console.log('PASS private recipient, login, independent inboxes, no sender cancellation and automatic return on decline');
+  console.log('PASS private recipient, login, independent inboxes, legacy card-only client and automatic return on decline');
 
   const bundle={give:[give,give,'base1-6','base1-7'],want:Array(4).fill(want)};
   const held=await post(4,bundle);
@@ -472,7 +472,7 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
     await click(f,'continue');
     await f.locator('[data-card="'+outgoing+'"]').click();
     await click(f,'continue');
-    await f.getByText(/no time limit/).waitFor();
+    await f.getByText(/Cancel anytime/).waitFor();
     await f.locator('.last-copy').filter({hasText:'last copy'}).waitFor();
     await click(f,'confirm');
     await f.getByText('Waiting for '+target).waitFor();
@@ -489,14 +489,12 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   assert.equal(await a.locator('#league-title').innerText(),second);
   await a.click('.guest-book');
   await a.click('[data-l=inspect][data-i="0"]');
-  await a.getByText(/already have a request/).waitFor();
-  assert.ok(await a.locator('[data-l=trade-card]').isDisabled());
+  await a.locator('[data-l=trade-card]:enabled').waitFor();
   await inbox(other,first);
   await other.locator('.trade-caption .player-link').click();
   await other.locator('.league-room #league-title').filter({hasText:first}).waitFor();
   await other.click('[data-l=back]');
   await click(other,'decline');
-  await click(other,'confirm');
   await counts(a,1,0);
   await counts(other,0,1);
   await other.getByText('Request declined.').waitFor();
@@ -509,7 +507,8 @@ export async function testGuestTradeUI({page,launch,join,shot,url,engine}) {
   }));
   await a.click('[data-act=league]');
   await a.click('[data-l=trades]');
-  await a.getByText(second+' declined',{exact:true}).waitFor();
+  await a.locator('[data-folder=history]').click();
+  await a.getByText('Trade · Declined',{exact:true}).waitFor();
   await a.setViewportSize({width:320,height:568});
   await shot(a,engine+'GuestReturn');
   assert.ok(await a.locator('.trade-feed').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
@@ -717,13 +716,13 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
     await one.locator('.trade-review').waitFor();
     assert.equal(await one.locator('.trade-difference').innerText(),'You give '+difference+' more in card value');
     assert.equal(await one.locator('.trade-side>strong').first().innerText(),cashText(offeredValue));
-    assert.match(await one.locator('.trade-review').innerText(),/on hold until .* replies.*no time limit.*can’t cancel/);
+    assert.match(await one.locator('.trade-review').innerText(),/on hold until .* replies.*Cancel anytime/);
     if(checkLayout) await layout(a,one,'Review');
     assert.deepEqual(await counts(one),[2,2,2,2,1]);
     if(checkLayout) await confirmAndCheck(one,'Request sent! Your offer is on hold.');
     else await press(one,'confirm');
     await one.getByText('Waiting for '+twoName,{exact:true}).waitFor();
-    assert.equal(await one.locator('.trade-row.own [data-t]').count(),0);
+    assert.equal(await one.locator('.trade-row.own [data-t=review]').innerText(),'Cancel request');
     await two.getByText('Review trade').waitFor();
     assert.deepEqual(await counts(one),[1,1,1,1,1]);
     await glow.waitFor();
@@ -771,11 +770,11 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await two.locator('.trade-entry small').filter({hasText:oneName}).waitFor();
   await shot(b,engine+'TradeInbox');
   await two.locator('[data-l=trades]').tap();
-  await press(two,'decline');
+  await press(two,'review');
   await back(two);
   await two.getByText('Review trade').waitFor();
   await press(two,'decline');
-  await confirmAndCheck(two,'Request declined.');
+  await two.getByText('Request declined.').waitFor();
   await one.getByText('Cards returned · 4',{exact:true}).waitFor();
   assert.equal(await one.locator('.trade-row.own [data-t]').count(),0);
   await one.waitForFunction(async id=>(await (await import('./store.mjs')).transaction()).state.owned[id].count===2,give);
@@ -892,7 +891,8 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await restored.getByText(/Could not load trades/).waitFor();
   await b.unroute('**/trades*');
   await press(restored,'refresh');
-  await restored.getByText('Cards received · 1',{exact:true}).waitFor();
+  await restored.locator('[data-folder=history]').tap();
+  await restored.getByText('Trade · Accepted',{exact:true}).first().waitFor();
   assert.deepEqual(await counts(restored),[1,1,1,1,2]);
   const desktop=await page({isMobile:false,hasTouch:false,viewport:{width:1440,height:900}});
   const third=await launch(desktop,tokens[1]);

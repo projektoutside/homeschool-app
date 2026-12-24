@@ -159,12 +159,16 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     if(!d || d.version!==remote.version || remote.id!==me?.id) return false;
     return queueSave(async()=>{
       const base=local ?? getState();
-      if(!base || d.version!==me.version+1 || base.revision<me.revision) return false;
+      const batch=(remote.deliveries??[d]).filter(move=>move.version>me.version);
+      if(!base || base.revision<me.revision || batch.at(-1)?.version!==remote.version ||
+          !batch.every((move,i)=>move.version===me.version+i+1))return false;
       const clean=base.revision===me.revision;
       const data=await transaction(s=>{
-        if(s.settings.lastTradeDelivery===d.id) return;
-        addTradeCards(s,d.cards,d.day,tradeSet,d);
-        s.settings.lastTradeDelivery=d.id;
+        const applied=batch.findIndex(move=>s.settings.lastTradeDelivery===move.id);
+        for(const move of batch.slice(applied+1)) {
+          addTradeCards(s,move.cards,move.day,tradeSet,move);
+          s.settings.lastTradeDelivery=move.id;
+        }
       },base.revision);
       if(data.conflict) return false;
       me.version=remote.version;

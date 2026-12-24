@@ -51,6 +51,8 @@ function scene(ball, item, tier, show) {
       <div>
         <button type="button" value="open" class="gold">Open Pack</button>
         <button type="button" value="keep">Send to Binder</button>
+        <button type="button" value="gift">Send as Gift</button>
+        <button type="button" value="trade">Trade it</button>
       </div>
     </section>`;
   return dialog;
@@ -184,7 +186,7 @@ export function playSummon(color, item, settings, paused) {
       stopSummonAudio();
       shell.classList.remove('summoning');
       dialog.remove();
-      resolve(dialog.returnValue === 'open');
+      resolve(dialog.returnValue || 'keep');
     };
     dialog.oncancel = e => {
       if (award.hidden) {
