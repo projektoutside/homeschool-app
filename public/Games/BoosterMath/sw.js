@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '151';
+const cacheName = prefix + '152';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -189,10 +189,10 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      // Reload older tabs so game code and cached sounds update together.
-      const upgrading = keys.some(key => key.startsWith(prefix) &&
-        Number(key.slice(prefix.length)) < Number(cacheName.slice(prefix.length)));
-      const openGames = upgrading ? await self.clients.matchAll({ type: 'window' }) : [];
+      // Builds before 152 can't handle controller changes. Newer tabs reload
+      // themselves at the desk, after the current action has finished.
+      const legacy = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 152);
+      const openGames = legacy ? await self.clients.matchAll({ type: 'window' }) : [];
       for (const key of keys)
         if (key === oldArt || (key.startsWith(prefix) && key !== cacheName))
           await caches.delete(key);

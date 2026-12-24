@@ -110,6 +110,7 @@ let player, state,
   paceTimer,
   advanceTimer,
   hostPaused = false,
+  checkForUpdate,
   confirmAction;
 const u = {
   badgeLabels: Object.fromEntries(badges.map(([key,label])=>[key,label])),
@@ -1832,7 +1833,10 @@ window.addEventListener('message', (e) => {
   hostPaused = e.data.phase !== 'resume';
   pauseLeague(hostPaused);
   $('shell').classList.toggle('host-paused', hostPaused);
-  if (!hostPaused) retryCardImages();
+  if (!hostPaused) {
+    retryCardImages();
+    checkForUpdate?.();
+  }
   refreshEnergy();
   refreshBalls();
   if (hostPaused) {
@@ -1856,14 +1860,65 @@ function useOfflineLibrary() {
     return true;
   }
 }
+function startWebUpdates() {
+  const workers = navigator.serviceWorker;
+  const script = new URL('./sw.js', location.href).href;
+  let controller = workers.controller;
+  let registration, checking = false, pending = false, retry;
+
+  async function applyWhenSafe() {
+    clearTimeout(retry);
+    if (!pending || asleep()) return;
+    await pendingSave;
+    if (!pending || asleep()) return;
+    const desk = main.querySelector('collector-desk');
+    if (!state || busy || player?.syncing || u.page !== 'home' || state.reveal ||
+        document.querySelector('dialog[open]') || desk?.editing || desk?.saving) {
+      retry = setTimeout(applyWhenSafe, 1000);
+      return;
+    }
+    pending = false;
+    location.reload();
+  }
+  function checkController() {
+    const next = workers.controller;
+    // The first install can take over from the Hub. Only refresh an older game.
+    if (next !== controller && controller?.scriptURL === script && next?.scriptURL === script)
+      pending = true;
+    controller = next;
+    if (pending) void applyWhenSafe();
+  }
+  async function check() {
+    checkController();
+    if (pending || checking || asleep() || navigator.onLine === false) return;
+    checking = true;
+    try {
+      if (!registration)
+        registration = await workers.register('./sw.js', { scope: './', updateViaCache: 'none' });
+      else if (!registration.installing)
+        await registration.update();
+    } catch {
+      // Keep the offline game playable. Retry on the next return or reconnect.
+      registration = undefined;
+    } finally {
+      checking = false;
+    }
+  }
+  workers.addEventListener('controllerchange', checkController);
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('pageshow', e => { if (e.persisted) check(); });
+  window.addEventListener('focus', check);
+  window.addEventListener('online', check);
+  check();
+  return check;
+}
 try {
   const gate=$('league');
   gate.oncancel=e=>e.preventDefault();
   gate.className='league-gate';
   gate.innerHTML='<p class="league-loading">Getting your desk ready…</p>';
   gate.showModal();
-  if (useOfflineLibrary())
-    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});
+  if (useOfflineLibrary()) checkForUpdate = startWebUpdates();
   player=await connectPlayer(gate,()=>state,notify,(updated,delivery)=>{
     state=updated;
     channel?.postMessage('updated');

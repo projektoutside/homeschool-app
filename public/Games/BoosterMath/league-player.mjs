@@ -429,5 +429,10 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       if(dirty && !timer)schedule();
     }
   }
-  return {schedule, rename, draw, trade, privateRequest, receiveDelivery, getState, get id(){return me.id},get name(){return nickname(me)}};
+  return {
+    schedule, rename, draw, trade, privateRequest, receiveDelivery, getState,
+    get syncing() { return running || blocked; },
+    get id() { return me.id; },
+    get name() { return nickname(me); },
+  };
 }
