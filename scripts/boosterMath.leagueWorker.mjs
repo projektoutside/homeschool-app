@@ -94,6 +94,20 @@ else try {
   assert.equal(new Set(deal.cards).size,10);
   assert.ok(deal.cards.every(id=>id.startsWith('sv03-')));
   assert.equal((await api('/draw', a, {pack:'base1st', size:5})).code,400);
+  const group=Array.from({length:40},(_,i)=>i%2 ? pack : {pack:'sv08',size:5});
+  assert.equal((await api('/draw',null,{packs:group})).code,401);
+  for (const invalid of [null, [], '40', [...group,pack], [null], [pack,{pack:'base1st',size:5}]])
+    assert.equal((await api('/draw',a,{packs:invalid})).code,400);
+  assert.equal((await api('/draw',a,{...pack,packs:group})).code,400);
+  const many=await api('/draw',a,{packs:group});
+  assert.equal(many.code,200);
+  assert.equal(many.deals.length,group.length);
+  many.deals.forEach((ids,i)=>{
+    assert.equal(ids.length,group[i].size);
+    assert.equal(new Set(ids).size,ids.length);
+    assert(ids.every(id=>id.startsWith(group[i].pack+'-')));
+  });
+  console.log('PASS 40 mixed packs, normal card counts, authentication and batch limits');
   const stamped = await api('/draw', a, {pack:'base1st', size:10});
   assert.equal(stamped.code, 200);
   assert.equal(new Set(stamped.cards).size, 10);

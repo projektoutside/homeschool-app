@@ -149,12 +149,19 @@ export class League extends DurableObject {
     const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);
     if(!owner)return denied();
     if(draw){
-      if(!featured(payload?.pack,payload?.size))return json({error:'invalid'},400);
+      // One rank snapshot for a bounded group of otherwise independent rolls.
+      const batch = payload?.packs;
+      if (batch !== undefined) {
+        if (!Array.isArray(batch) || !batch.length || batch.length > 40 ||
+            payload.pack !== undefined || payload.size !== undefined ||
+            !batch.every(p=>featured(p?.pack,p?.size))) return json({error:'invalid'},400);
+      } else if (!featured(payload?.pack,payload?.size)) return json({error:'invalid'},400);
       const row=this.sql.exec('SELECT summary FROM players WHERE owner=?',owner).toArray()[0];
       if(!row)return denied();
       const summary=JSON.parse(row.summary);
       // Same active population as /board. No client-supplied score, stale rank or saved multiplier.
       const policy=hasPlayed(summary)?drawPolicy(this.rankedPlayers(),summary.value):null;
+      if (batch) return json({deals:batch.map(p=>dealPack(p.pack,p.size,policy))});
       return json({cards:dealPack(payload.pack,payload.size,policy)});
     }
     // No awaits between checking the current revision and committing the new save.

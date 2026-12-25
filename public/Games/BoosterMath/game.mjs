@@ -470,26 +470,17 @@ async function openWithPrices(pack, size, edit, master = false) {
 }
 // Keep the deal policy used for a single pack. Never send personal photo choices.
 async function collectDeals(batch) {
-  const deals = [];
   const remote = new Map();
   for (const row of new Set(batch))
     remote.set(row, !setById[row.pack].cards.some(card => photoIds.has(card.id)));
-  let next = 0;
-  async function drawNext() {
-    while (next < batch.length) {
-      const i = next++;
-      const row = batch[i];
-      if (!remote.get(row)) continue;
-      try {
-        deals[i] = await player.draw(row.pack, row.cards);
-      } catch {
-        // A missing connection should not delay every pack in an offline opening.
-        remote.set(row, false);
-      }
-    }
-  }
-  await Promise.all(Array.from({length:Math.min(5, batch.length)}, drawNext));
-  return deals;
+  const requested = batch.filter(row => remote.get(row))
+    .map(row => ({pack:row.pack, size:row.cards}));
+  if (!requested.length) return [];
+  // Offline openings use the same local fallback as a single pack.
+  const packs = await player.drawBatch(requested).catch(() => null);
+  if (!Array.isArray(packs) || packs.length !== requested.length) return [];
+  let index = 0;
+  return batch.map(row => remote.get(row) ? packs[index++] : undefined);
 }
 
 async function openFast(plan, revision) {

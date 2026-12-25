@@ -374,6 +374,12 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     const result = await request('/draw', {method:'POST', guest:me.guest, body, timeout:1500});
     return result.cards;
   }
+  async function drawBatch(packs) {
+    if (!me.id || blocked || !navigator.onLine) return;
+    const body = JSON.stringify({packs});
+    const result = await request('/draw', {method:'POST', guest:me.guest, body, timeout:2500});
+    return result.deals;
+  }
   async function trade(action, offer) {
     if(blocked || !navigator.onLine) throw Error('offline');
     if(action==='decline') {
@@ -442,7 +448,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     }
   }
   return {
-    schedule, rename, draw, trade, privateRequest, receiveDelivery, getState,
+    schedule, rename, draw, drawBatch, trade, privateRequest, receiveDelivery, getState,
     get syncing() { return running || blocked; },
     get id() { return me.id; },
     get name() { return nickname(me); },
