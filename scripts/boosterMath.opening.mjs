@@ -157,8 +157,12 @@ for (const engine of [chromium, webkit]) {
             const angle = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
             if (i===3 && Math.abs(angle)>1 && turns.signs.at(-1)!==Math.sign(angle))
               turns.signs.push(Math.sign(angle));
-            if (!flight.querySelector('.card-back') && getComputedStyle(flight.querySelector('.card-face')).opacity === '1')
-              turns.widths[i] = Math.max(turns.widths[i] || 0, flight.getBoundingClientRect().width);
+            if (!flight.querySelector('.card-back') && getComputedStyle(flight.querySelector('.card-face')).opacity === '1') {
+              const card = flight.getBoundingClientRect();
+              const target = board.querySelector('.spot-target').getBoundingClientRect();
+              if (Math.abs(card.x-target.x)<2 && Math.abs(card.y-target.y)<2)
+                turns.widths[i] = Math.max(turns.widths[i] || 0, card.width);
+            }
           }
           requestAnimationFrame(frame);
         };
@@ -255,6 +259,32 @@ for (const engine of [chromium, webkit]) {
     assert.equal((await read()).reveal.items[foil].id,plain.items[foil].id);
     await act('next-card');
     await act('results-home');
+    // Open All adds a copy count before the animated card, sometimes alongside New.
+    for (const isNew of [false,true]) {
+      const centered = await page.evaluate(async isNew => {
+        const {screen} = await import('./ui.mjs');
+        const {presentPack} = await import('./card-reveal.mjs');
+        const main = document.querySelector('main');
+        document.querySelector('#shell').dataset.page = 'reveal';
+        const hits = [{id:'sv03-228',count:2,isNew}];
+        main.innerHTML = screen({}, {page:'highlights',hitPage:0,receipt:{packs:40,cards:400,sold:0,hits}});
+        const playing = presentPack(main,0,{motion:'full',quality:'light'},()=>false);
+        let visible = false;
+        while (main.querySelector('.dealing')) {
+          const face = main.querySelector('.spotlit .result-turn:not(:has(.card-back)) .card-face');
+          if (face) {
+            const card = face.getBoundingClientRect();
+            const target = main.querySelector('.spot-target').getBoundingClientRect();
+            visible ||= Math.abs(card.x-target.x)<2 && Math.abs(card.y-target.y)<2 &&
+              Math.abs(card.width-target.width)<2 && getComputedStyle(face).opacity==='1';
+          }
+          await new Promise(requestAnimationFrame);
+        }
+        await playing;
+        return visible && !main.querySelector('.result-origin [style*="transform"]');
+      },isNew);
+      assert.ok(centered,'Open All centers the card and leaves badges in place');
+    }
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'foil drag, seven finishes, ordered flips, holo spotlights, Binder, all three exits, rotation, resume and reduced motion passed');
   } finally {

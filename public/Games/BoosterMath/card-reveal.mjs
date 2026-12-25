@@ -219,8 +219,8 @@ function flyToCenter(origin, target, amount) {
   return `translate(-50%, -50%) translate3d(${dx * amount}px,${dy * amount}px,0) scale(${scale})`;
 }
 
-function drawShowcase(light, origin, kind, time, duration) {
-  const flight = origin.firstElementChild;
+function drawShowcase(light, flight, kind, time, duration) {
+  const origin = flight.parentElement;
   const charge = ease(time, 0, 760);
   const up = ease(time, 700, 1250);
   const down = ease(time, duration - 370, duration);
@@ -274,18 +274,20 @@ export async function presentPack(main, start, settings, paused) {
   let current = 0, clock = -290, last, opened = false;
   const queue = slots.map(slot => {
     const {finish:kind, id} = slot.dataset;
-    const turn = slot.querySelector('.result-turn');
+    // The New and copy-count badges share this pocket but stay in the grid.
+    const flight = slot.querySelector('.result-flight');
+    const turn = flight.querySelector('.result-turn');
     const special = fast || (isShowcase(kind) && !highlighted.has(id));
     if (special) highlighted.add(id);
     slot.classList.add('pending');
     turn.append(back.cloneNode(true));
-    return { slot, turn, kind, id, special, duration: special ? (kind === 'supernova' ? 2450 : 2210) : 195 };
+    return { slot, flight, turn, kind, id, special, duration: special ? (kind === 'supernova' ? 2450 : 2210) : 195 };
   });
-  function settle({slot,turn}) {
+  function settle({slot,flight,turn}) {
     slot.classList.remove('pending','spotlit','flipping');
     turn.querySelector('.card-back')?.remove();
     turn.removeAttribute('style');
-    turn.parentElement.removeAttribute('style');
+    flight.removeAttribute('style');
   }
   const progress = n => {
     meter.firstElementChild.textContent = (start + n) + ' / ' + (start + slots.length);
@@ -310,7 +312,7 @@ export async function presentPack(main, start, settings, paused) {
       clock += delta * (fast ? 2.25 : 1);
       if (clock < 0) continue;
       const item = queue[current];
-      const {slot, turn, kind, special, id, duration} = item;
+      const {flight, slot, turn, kind, special, id, duration} = item;
       if (!slot.classList.contains('flipping')) {
         slot.classList.add('flipping');
         if (special) {
@@ -325,7 +327,7 @@ export async function presentPack(main, start, settings, paused) {
         }
       }
       const flip = special ? ease(clock, 740, 1260) : ease(clock, 0, duration);
-      if (special) drawShowcase(light, turn.closest('.result-origin'), kind, clock, duration);
+      if (special) drawShowcase(light, flight, kind, clock, duration);
       turn.style.transform = `rotateY(${180 * (1 - flip)}deg) rotateX(${sin(PI * flip) * -7}deg)`;
       turn.style.setProperty('--glint', (-110 + 220 * (special ? ease(clock,1080,1660) : flip)) + '%');
       if (!opened && flip >= .5) {
