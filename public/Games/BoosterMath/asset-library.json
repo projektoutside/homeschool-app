@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generated": "2026-12-16T08:06:22.942Z",
+  "generated": "2026-12-25T18:17:02.120Z",
   "note": "Supplied card and packaging images matched to the game catalog. Cards without photos use catalog art or a labeled sleeve.",
   "sources": [
     {
@@ -16,6 +16,11 @@
       "kind": "attachment",
       "files": 1,
       "credit": "PriceCharting, English 1999 1st Edition Charizard wrapper photo supplied by the user"
+    },
+    {
+      "kind": "download",
+      "files": 102,
+      "credit": "1999 1st Edition Base Set card scans from TCGplayer product images, mapped via TCGdex 1st-edition variant IDs"
     }
   ],
   "assets": [
@@ -154,26 +159,638 @@
       "kind": "pack",
       "file": "assets/library/packaging/pack/swsh7.jpg",
       "thumb": "assets/library/packaging/pack/swsh7.thumb.webp"
+    },
+    {
+      "id": "base1st-1",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/1.jpg",
+      "thumb": "assets/library/cards/en/base1st/1.thumb.webp"
+    },
+    {
+      "id": "base1st-10",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/10.jpg",
+      "thumb": "assets/library/cards/en/base1st/10.thumb.webp"
+    },
+    {
+      "id": "base1st-100",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/100.jpg",
+      "thumb": "assets/library/cards/en/base1st/100.thumb.webp"
+    },
+    {
+      "id": "base1st-101",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/101.jpg",
+      "thumb": "assets/library/cards/en/base1st/101.thumb.webp"
+    },
+    {
+      "id": "base1st-102",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/102.jpg",
+      "thumb": "assets/library/cards/en/base1st/102.thumb.webp"
+    },
+    {
+      "id": "base1st-11",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/11.jpg",
+      "thumb": "assets/library/cards/en/base1st/11.thumb.webp"
+    },
+    {
+      "id": "base1st-12",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/12.jpg",
+      "thumb": "assets/library/cards/en/base1st/12.thumb.webp"
+    },
+    {
+      "id": "base1st-13",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/13.jpg",
+      "thumb": "assets/library/cards/en/base1st/13.thumb.webp"
+    },
+    {
+      "id": "base1st-14",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/14.jpg",
+      "thumb": "assets/library/cards/en/base1st/14.thumb.webp"
+    },
+    {
+      "id": "base1st-15",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/15.jpg",
+      "thumb": "assets/library/cards/en/base1st/15.thumb.webp"
+    },
+    {
+      "id": "base1st-16",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/16.jpg",
+      "thumb": "assets/library/cards/en/base1st/16.thumb.webp"
+    },
+    {
+      "id": "base1st-17",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/17.jpg",
+      "thumb": "assets/library/cards/en/base1st/17.thumb.webp"
+    },
+    {
+      "id": "base1st-18",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/18.jpg",
+      "thumb": "assets/library/cards/en/base1st/18.thumb.webp"
+    },
+    {
+      "id": "base1st-19",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/19.jpg",
+      "thumb": "assets/library/cards/en/base1st/19.thumb.webp"
+    },
+    {
+      "id": "base1st-2",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/2.jpg",
+      "thumb": "assets/library/cards/en/base1st/2.thumb.webp"
+    },
+    {
+      "id": "base1st-20",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/20.jpg",
+      "thumb": "assets/library/cards/en/base1st/20.thumb.webp"
+    },
+    {
+      "id": "base1st-21",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/21.jpg",
+      "thumb": "assets/library/cards/en/base1st/21.thumb.webp"
+    },
+    {
+      "id": "base1st-22",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/22.jpg",
+      "thumb": "assets/library/cards/en/base1st/22.thumb.webp"
+    },
+    {
+      "id": "base1st-23",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/23.jpg",
+      "thumb": "assets/library/cards/en/base1st/23.thumb.webp"
+    },
+    {
+      "id": "base1st-24",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/24.jpg",
+      "thumb": "assets/library/cards/en/base1st/24.thumb.webp"
+    },
+    {
+      "id": "base1st-25",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/25.jpg",
+      "thumb": "assets/library/cards/en/base1st/25.thumb.webp"
+    },
+    {
+      "id": "base1st-26",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/26.jpg",
+      "thumb": "assets/library/cards/en/base1st/26.thumb.webp"
+    },
+    {
+      "id": "base1st-27",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/27.jpg",
+      "thumb": "assets/library/cards/en/base1st/27.thumb.webp"
+    },
+    {
+      "id": "base1st-28",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/28.jpg",
+      "thumb": "assets/library/cards/en/base1st/28.thumb.webp"
+    },
+    {
+      "id": "base1st-29",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/29.jpg",
+      "thumb": "assets/library/cards/en/base1st/29.thumb.webp"
+    },
+    {
+      "id": "base1st-3",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/3.jpg",
+      "thumb": "assets/library/cards/en/base1st/3.thumb.webp"
+    },
+    {
+      "id": "base1st-30",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/30.jpg",
+      "thumb": "assets/library/cards/en/base1st/30.thumb.webp"
+    },
+    {
+      "id": "base1st-31",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/31.jpg",
+      "thumb": "assets/library/cards/en/base1st/31.thumb.webp"
+    },
+    {
+      "id": "base1st-32",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/32.jpg",
+      "thumb": "assets/library/cards/en/base1st/32.thumb.webp"
+    },
+    {
+      "id": "base1st-33",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/33.jpg",
+      "thumb": "assets/library/cards/en/base1st/33.thumb.webp"
+    },
+    {
+      "id": "base1st-34",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/34.jpg",
+      "thumb": "assets/library/cards/en/base1st/34.thumb.webp"
+    },
+    {
+      "id": "base1st-35",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/35.jpg",
+      "thumb": "assets/library/cards/en/base1st/35.thumb.webp"
+    },
+    {
+      "id": "base1st-36",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/36.jpg",
+      "thumb": "assets/library/cards/en/base1st/36.thumb.webp"
+    },
+    {
+      "id": "base1st-37",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/37.jpg",
+      "thumb": "assets/library/cards/en/base1st/37.thumb.webp"
+    },
+    {
+      "id": "base1st-38",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/38.jpg",
+      "thumb": "assets/library/cards/en/base1st/38.thumb.webp"
+    },
+    {
+      "id": "base1st-39",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/39.jpg",
+      "thumb": "assets/library/cards/en/base1st/39.thumb.webp"
+    },
+    {
+      "id": "base1st-4",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/4.jpg",
+      "thumb": "assets/library/cards/en/base1st/4.thumb.webp"
+    },
+    {
+      "id": "base1st-40",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/40.jpg",
+      "thumb": "assets/library/cards/en/base1st/40.thumb.webp"
+    },
+    {
+      "id": "base1st-41",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/41.jpg",
+      "thumb": "assets/library/cards/en/base1st/41.thumb.webp"
+    },
+    {
+      "id": "base1st-42",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/42.jpg",
+      "thumb": "assets/library/cards/en/base1st/42.thumb.webp"
+    },
+    {
+      "id": "base1st-43",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/43.jpg",
+      "thumb": "assets/library/cards/en/base1st/43.thumb.webp"
+    },
+    {
+      "id": "base1st-44",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/44.jpg",
+      "thumb": "assets/library/cards/en/base1st/44.thumb.webp"
+    },
+    {
+      "id": "base1st-45",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/45.jpg",
+      "thumb": "assets/library/cards/en/base1st/45.thumb.webp"
+    },
+    {
+      "id": "base1st-46",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/46.jpg",
+      "thumb": "assets/library/cards/en/base1st/46.thumb.webp"
+    },
+    {
+      "id": "base1st-47",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/47.jpg",
+      "thumb": "assets/library/cards/en/base1st/47.thumb.webp"
+    },
+    {
+      "id": "base1st-48",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/48.jpg",
+      "thumb": "assets/library/cards/en/base1st/48.thumb.webp"
+    },
+    {
+      "id": "base1st-49",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/49.jpg",
+      "thumb": "assets/library/cards/en/base1st/49.thumb.webp"
+    },
+    {
+      "id": "base1st-5",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/5.jpg",
+      "thumb": "assets/library/cards/en/base1st/5.thumb.webp"
+    },
+    {
+      "id": "base1st-50",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/50.jpg",
+      "thumb": "assets/library/cards/en/base1st/50.thumb.webp"
+    },
+    {
+      "id": "base1st-51",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/51.jpg",
+      "thumb": "assets/library/cards/en/base1st/51.thumb.webp"
+    },
+    {
+      "id": "base1st-52",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/52.jpg",
+      "thumb": "assets/library/cards/en/base1st/52.thumb.webp"
+    },
+    {
+      "id": "base1st-53",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/53.jpg",
+      "thumb": "assets/library/cards/en/base1st/53.thumb.webp"
+    },
+    {
+      "id": "base1st-54",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/54.jpg",
+      "thumb": "assets/library/cards/en/base1st/54.thumb.webp"
+    },
+    {
+      "id": "base1st-55",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/55.jpg",
+      "thumb": "assets/library/cards/en/base1st/55.thumb.webp"
+    },
+    {
+      "id": "base1st-56",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/56.jpg",
+      "thumb": "assets/library/cards/en/base1st/56.thumb.webp"
+    },
+    {
+      "id": "base1st-57",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/57.jpg",
+      "thumb": "assets/library/cards/en/base1st/57.thumb.webp"
+    },
+    {
+      "id": "base1st-58",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/58.jpg",
+      "thumb": "assets/library/cards/en/base1st/58.thumb.webp"
+    },
+    {
+      "id": "base1st-59",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/59.jpg",
+      "thumb": "assets/library/cards/en/base1st/59.thumb.webp"
+    },
+    {
+      "id": "base1st-6",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/6.jpg",
+      "thumb": "assets/library/cards/en/base1st/6.thumb.webp"
+    },
+    {
+      "id": "base1st-60",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/60.jpg",
+      "thumb": "assets/library/cards/en/base1st/60.thumb.webp"
+    },
+    {
+      "id": "base1st-61",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/61.jpg",
+      "thumb": "assets/library/cards/en/base1st/61.thumb.webp"
+    },
+    {
+      "id": "base1st-62",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/62.jpg",
+      "thumb": "assets/library/cards/en/base1st/62.thumb.webp"
+    },
+    {
+      "id": "base1st-63",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/63.jpg",
+      "thumb": "assets/library/cards/en/base1st/63.thumb.webp"
+    },
+    {
+      "id": "base1st-64",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/64.jpg",
+      "thumb": "assets/library/cards/en/base1st/64.thumb.webp"
+    },
+    {
+      "id": "base1st-65",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/65.jpg",
+      "thumb": "assets/library/cards/en/base1st/65.thumb.webp"
+    },
+    {
+      "id": "base1st-66",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/66.jpg",
+      "thumb": "assets/library/cards/en/base1st/66.thumb.webp"
+    },
+    {
+      "id": "base1st-67",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/67.jpg",
+      "thumb": "assets/library/cards/en/base1st/67.thumb.webp"
+    },
+    {
+      "id": "base1st-68",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/68.jpg",
+      "thumb": "assets/library/cards/en/base1st/68.thumb.webp"
+    },
+    {
+      "id": "base1st-69",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/69.jpg",
+      "thumb": "assets/library/cards/en/base1st/69.thumb.webp"
+    },
+    {
+      "id": "base1st-7",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/7.jpg",
+      "thumb": "assets/library/cards/en/base1st/7.thumb.webp"
+    },
+    {
+      "id": "base1st-70",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/70.jpg",
+      "thumb": "assets/library/cards/en/base1st/70.thumb.webp"
+    },
+    {
+      "id": "base1st-71",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/71.jpg",
+      "thumb": "assets/library/cards/en/base1st/71.thumb.webp"
+    },
+    {
+      "id": "base1st-72",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/72.jpg",
+      "thumb": "assets/library/cards/en/base1st/72.thumb.webp"
+    },
+    {
+      "id": "base1st-73",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/73.jpg",
+      "thumb": "assets/library/cards/en/base1st/73.thumb.webp"
+    },
+    {
+      "id": "base1st-74",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/74.jpg",
+      "thumb": "assets/library/cards/en/base1st/74.thumb.webp"
+    },
+    {
+      "id": "base1st-75",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/75.jpg",
+      "thumb": "assets/library/cards/en/base1st/75.thumb.webp"
+    },
+    {
+      "id": "base1st-76",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/76.jpg",
+      "thumb": "assets/library/cards/en/base1st/76.thumb.webp"
+    },
+    {
+      "id": "base1st-77",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/77.jpg",
+      "thumb": "assets/library/cards/en/base1st/77.thumb.webp"
+    },
+    {
+      "id": "base1st-78",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/78.jpg",
+      "thumb": "assets/library/cards/en/base1st/78.thumb.webp"
+    },
+    {
+      "id": "base1st-79",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/79.jpg",
+      "thumb": "assets/library/cards/en/base1st/79.thumb.webp"
+    },
+    {
+      "id": "base1st-8",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/8.jpg",
+      "thumb": "assets/library/cards/en/base1st/8.thumb.webp"
+    },
+    {
+      "id": "base1st-80",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/80.jpg",
+      "thumb": "assets/library/cards/en/base1st/80.thumb.webp"
+    },
+    {
+      "id": "base1st-81",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/81.jpg",
+      "thumb": "assets/library/cards/en/base1st/81.thumb.webp"
+    },
+    {
+      "id": "base1st-82",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/82.jpg",
+      "thumb": "assets/library/cards/en/base1st/82.thumb.webp"
+    },
+    {
+      "id": "base1st-83",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/83.jpg",
+      "thumb": "assets/library/cards/en/base1st/83.thumb.webp"
+    },
+    {
+      "id": "base1st-84",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/84.jpg",
+      "thumb": "assets/library/cards/en/base1st/84.thumb.webp"
+    },
+    {
+      "id": "base1st-85",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/85.jpg",
+      "thumb": "assets/library/cards/en/base1st/85.thumb.webp"
+    },
+    {
+      "id": "base1st-86",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/86.jpg",
+      "thumb": "assets/library/cards/en/base1st/86.thumb.webp"
+    },
+    {
+      "id": "base1st-87",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/87.jpg",
+      "thumb": "assets/library/cards/en/base1st/87.thumb.webp"
+    },
+    {
+      "id": "base1st-88",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/88.jpg",
+      "thumb": "assets/library/cards/en/base1st/88.thumb.webp"
+    },
+    {
+      "id": "base1st-89",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/89.jpg",
+      "thumb": "assets/library/cards/en/base1st/89.thumb.webp"
+    },
+    {
+      "id": "base1st-9",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/9.jpg",
+      "thumb": "assets/library/cards/en/base1st/9.thumb.webp"
+    },
+    {
+      "id": "base1st-90",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/90.jpg",
+      "thumb": "assets/library/cards/en/base1st/90.thumb.webp"
+    },
+    {
+      "id": "base1st-91",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/91.jpg",
+      "thumb": "assets/library/cards/en/base1st/91.thumb.webp"
+    },
+    {
+      "id": "base1st-92",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/92.jpg",
+      "thumb": "assets/library/cards/en/base1st/92.thumb.webp"
+    },
+    {
+      "id": "base1st-93",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/93.jpg",
+      "thumb": "assets/library/cards/en/base1st/93.thumb.webp"
+    },
+    {
+      "id": "base1st-94",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/94.jpg",
+      "thumb": "assets/library/cards/en/base1st/94.thumb.webp"
+    },
+    {
+      "id": "base1st-95",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/95.jpg",
+      "thumb": "assets/library/cards/en/base1st/95.thumb.webp"
+    },
+    {
+      "id": "base1st-96",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/96.jpg",
+      "thumb": "assets/library/cards/en/base1st/96.thumb.webp"
+    },
+    {
+      "id": "base1st-97",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/97.jpg",
+      "thumb": "assets/library/cards/en/base1st/97.thumb.webp"
+    },
+    {
+      "id": "base1st-98",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/98.jpg",
+      "thumb": "assets/library/cards/en/base1st/98.thumb.webp"
+    },
+    {
+      "id": "base1st-99",
+      "kind": "card",
+      "file": "assets/library/cards/en/base1st/99.jpg",
+      "thumb": "assets/library/cards/en/base1st/99.thumb.webp"
     }
   ],
   "counts": {
-    "assets": 22,
-    "cards": 0,
+    "assets": 124,
+    "cards": 102,
     "packaging": 22,
-    "englishCards": 0,
+    "englishCards": 102,
     "japaneseCards": 0,
     "variants": 4
   },
   "coverage": {
     "cards": {
       "total": 34902,
-      "matched": 0,
-      "missing": 34902,
+      "matched": 102,
+      "missing": 34800,
       "english": {
         "sets": 203,
         "total": 21541,
-        "matched": 0,
-        "missing": 21541,
+        "matched": 102,
+        "missing": 21439,
         "percent": 0
       },
       "japanese": {

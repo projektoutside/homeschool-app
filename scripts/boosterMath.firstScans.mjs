@@ -28,10 +28,21 @@ for(const engine of [chromium,webkit]) {
       await p.tap('.print-help summary');
       await p.locator('[data-first-batch]').scrollIntoViewIfNeeded();
     }
-    async function checkPages(preview) {
+    async function checkPages(preview, installed = false) {
       const rows=[];
       for(let i=0;i<5;i++) {
         const tiles=p.locator('[data-entry]');
+        if (installed) {
+          await p.waitForFunction(()=>[...document.querySelectorAll('[data-entry]')].every(tile=>tile.querySelector('local-photo img')));
+          const decoded=await tiles.evaluateAll(tiles=>Promise.all(tiles.map(async tile=>{
+            const img=tile.querySelector('local-photo img');
+            img.loading='eager';
+            await img.decode();
+            const n=tile.dataset.entry.split('-')[1];
+            return img.naturalWidth>0 && img.src.endsWith('/base1st/'+n+'.thumb.webp');
+          })));
+          assert.ok(decoded.every(Boolean),'the grid loads a matching thumbnail per print');
+        }
         rows.push(...await tiles.evaluateAll(els=>els.map(el=>[
           el.dataset.entry,el.querySelector('card-market').dataset.card,
           el.querySelector('local-photo')?.dataset.id,!!el.querySelector('.edition-ribbon')
@@ -40,7 +51,25 @@ for(const engine of [chromium,webkit]) {
       }
       assert.deepEqual(rows,firstNumbers.map(n=>['base1st-'+n,'base1st-'+n,(preview?'base1-':'base1st-')+n,preview]));
     }
-    await p.goto(root+'Games/BoosterMath/index.html');
+    const start=root+'Games/BoosterMath/index.html';
+    await p.goto(start);
+    await openScans();
+    const count=await p.locator('[data-first-count]').textContent();
+    if (count!=='0 of 102 scans') {
+      assert.equal(count,'102 of 102 scans');
+      await p.tap('[data-options]');
+      await checkPages(false,true);
+      await p.click('[data-entry="base1st-102"]');
+      await p.waitForFunction(()=>{
+        const img=document.querySelector('.gallery-dialog local-photo[data-size=full] img');
+        return img?.complete && img.naturalWidth>0 && img.src.endsWith('/base1st/102.jpg');
+      });
+      await p.locator('.gallery-dialog [data-close]').click();
+      console.log(engine.name(),'PASS bundled 102 scans, matching thumbnails, price IDs and full view');
+    }
+    // Exercise the import fallback independently of which scans ship with the game.
+    await p.route('**/asset-library.json',route=>route.fulfill({json:{version:2,assets:[]}}));
+    await p.reload();
     await openScans();
     assert.equal(await p.locator('[data-first-count]').textContent(),'0 of 102 scans');
     for(const [width,height] of [[320,480],[844,390],[1024,1366],[1440,900],[390,844]]) {
@@ -72,7 +101,7 @@ for(const engine of [chromium,webkit]) {
       s.journey.points=15000;
       s.owned['base1-4']={count:3,date:'2026-12-20'};
       buyReward(s,'base1st');
-      const deal=Array.from({length:10},(_,i)=>'base1st-'+(i+1));
+      const deal=[43,44,45,4,46,47,23,24,25,26].map(n=>'base1st-'+n);
       openSummon(s,0,()=>.5,photoIds,undefined,deal);
       Object.assign(s.reveal,{phase:'reveal',flipped:true,index:3});
       const root=document.createElement('template');
