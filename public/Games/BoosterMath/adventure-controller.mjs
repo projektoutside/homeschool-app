@@ -220,9 +220,6 @@ export function adventureController({
       case 'level':
         await launch(u.op, Number(arg), u.practice ? 'practice' : 'timed');
         break;
-      case 'sevens':
-        await launch('mul', 1, 'sevens');
-        break;
       case 'next-level': {
         const next = nextGymStage(j);
         if (u.page === 'finish' && next)
@@ -233,7 +230,7 @@ export function adventureController({
         const replay = j.last || u.replay;
         const stage = gymStage(replay?.gymLevel);
         if (stage) await launch(stage.ops[0], stage.depth, 'timed', stage.level);
-        else if (replay) await launch(replay.mode, replay.depth, replay.style, replay.gymLevel);
+        else if (replay && replay.style !== 'sevens') await launch(replay.mode, replay.depth, replay.style, replay.gymLevel);
         else route('choose');
         break;
       }

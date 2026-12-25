@@ -62,7 +62,7 @@ Beating Master Skye opens **Ember Isle**. Get four out of five right on each of 
 
 Beat Master Kai to visit **Starfall**. Clear levels 22–27 with four out of five right on each sky island. At the observatory, **Master Nova** asks for eight out of ten on level 28. The questions build up to totals of 2,000 and factors of 35.
 
-Choose **Free Play** for timed rounds, ten-question practice, the ×7 challenge and the original lessons.
+Choose **Free Play** for timed rounds, ten-question practice and the original lessons.
 
 ## Points and discoveries
 
@@ -128,13 +128,15 @@ For example, 10% Luck moves a tenth of each eligible pack group up one step. The
 
 Completing any card set earns one factory-sealed **1999 1st Edition Booster Box**. A final pull or a completed trade counts. The game uses the existing set history, so past completions count too. Selling or trading cards and finding them again cannot earn another box for that set.
 
-Choose **View box** on the pack results screen or go to **Binder → Packs** to preview the reward and inspect four photos. The 36-pack box stays sealed while openings are paused. Existing box receipts and older unopened packs are preserved. Existing cards remain in the collection.
+Version 1.0.58 clears previous 1st Edition cards, sealed packs and opening history once per save, including guest saves on their next updated launch. Unclaimed set rewards remain available. The league retires affected requests and returns unrelated held items. Challenges and Achievements have been retired. Previously earned points stay in the wallet.
+
+Choose **View box** on the pack results screen or go to **Binder → Packs** to preview the reward and inspect four photos. **Open box** puts 36 packs in the Binder once per completed set. These packs stay with the player who earned them.
 
 Use **Pack design** in the pack preview to cycle through Charizard, Blastoise and Venusaur. Regular Base Set and 1st Edition each use their own supplied wrapper photo and remember their design separately on this device.
 
-**Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group, excluding shop-only packs. New Master Ball packs keep a separate Binder stack. At opening, one Ultra Rare or better with a starting value of at least $30 is kept even with Auto Sell. A missing price list leaves the pack sealed. The guarantee can use an unscanned card from the same set if custom photos lack a qualifying print. Tap any wrapper photo to enlarge it. Selecting a set for practice leaves these odds unchanged.
+**Poke Shop → Card Packs → Ball odds** shows the chances for each pack rarity. The game picks a set uniformly within the winning group, excluding 1st Edition packs. New Master Ball packs keep a separate Binder stack. At opening, one Ultra Rare or better with a starting value of at least $30 is kept even with Auto Sell. A missing price list leaves the pack sealed. The guarantee can use an unscanned card from the same set if custom photos lack a qualifying print. Tap any wrapper photo to enlarge it. Selecting a set for practice leaves these odds unchanged.
 
-The English 1999 1st Edition Base Set is shop only. One 10-card pack costs **15,000 points** and spends no cash. Only the purchased quantity in the booster stack can be opened. Practice, jobs, balls and gyms exclude this set. Previously scheduled 1st Edition jobs keep their progress and award the 30th Anniversary pack instead.
+The English 1999 1st Edition Base Set is available only from a set-completion box or for **15,000 points** per 10-card pack. Unopened 1st Edition packs cannot be gifted or traded. Players can trade newly collected individual cards. Practice, jobs, balls and gyms exclude this set. Previously scheduled 1st Edition jobs keep their progress and award the 30th Anniversary pack instead.
 
 Open **Pokédex → 1999 1st Edition Base Set → Filters → Add your own photos**. Use JPG, PNG or WebP files numbered `001` through `102` (up to 12 MB each). Choose the button that matches the photos you have.
 
@@ -232,7 +234,7 @@ The app catalog entry lives in `src/data/content/math.ts`. The normal catalog bu
 | `sprint.mjs`, `vault.mjs` | Seeded facts, answer replay, round settlement, local wallet, mastery and verified reward receipts |
 | `adventure-controller.mjs`, `adventure-view.mjs`, `sphere.mjs`, `adventure.css` | Countdown, pause, feedback, results, reveal, ball art, progress and point shop |
 | `math.mjs` | Deterministic problems, distractors, fraction reduction, explanations and counting models across eight modes and five difficulties |
-| `progress.mjs` | Round transitions, achievements, quests, inventory, mastery, imports and schema migration |
+| `progress.mjs` | Round transitions, quests, inventory, mastery, imports and schema migration |
 | `store.mjs` | IndexedDB transactions and a revision check for concurrent edits |
 | `game.mjs`, `ui.mjs`, `game.css` | Navigation, accessible controls, gestures, persistent feedback, album views and animated presentations |
 | `audio.mjs` | Local ElevenLabs samples, separate volume controls, host mute/volume and lifecycle handling |

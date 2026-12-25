@@ -1,7 +1,6 @@
 import {
   levels,
   modes,
-  challenges,
   rules,
   productFor,
   ballStyles,
@@ -18,7 +17,7 @@ import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
-import { badges, commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage, sealedBoxes, boxPackCount } from './progress.mjs';
+import { commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage, sealedBoxes, boxPackCount } from './progress.mjs';
 import {bonusDesign} from './adventure-view.mjs';
 import { cardBalances, cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
@@ -156,10 +155,7 @@ function modeScreen(s, u) {
       .join('')}</div>` +
     (u.style === 'practice'
       ? btn('Practice my weakest skill', 'weak', 'wide')
-      : '<div class="desk-extras">' +
-        btn(icon('practice') + ' Practice', 'practice') +
-        btn(icon('jobs') + ' Challenges', 'challenges') +
-        '</div>')
+      : btn(icon('practice') + ' Practice', 'practice', 'wide'))
   );
 }
 function difficulty(s, u) {
@@ -192,7 +188,7 @@ function packGallery(s, dex = false) {
       }
       const item = offer(id);
       return btn(art + packPrice(item), 'preview-booster/' + id, 'pack-option',
-        `aria-label="${name} · ${tier.name} · ${item.cost ? pointPrice(item.cost) + ' · Shop only' : cashText(item.cashCents) + ' cash'}" aria-pressed="${s.selected === id}"`);
+        `aria-label="${name} · ${tier.name} · ${item.cost ? pointPrice(item.cost) + ' · Shop or full set' : cashText(item.cashCents) + ' cash'}" aria-pressed="${s.selected === id}"`);
     });
     return `<section style="--accent:${tier.color}">
       <h2>${tier.name}${odds ? '<small>' + odds + '</small>' : ''}</h2>
@@ -236,7 +232,7 @@ export function inspectBooster(id) {
     <h2>${packLabel(id)}</h2>
     ${productArt(productFor('booster'), id, true)}
     ${variantButton('pack:'+id,'Pack design')}
-    <small>${tier.name} · ${shopOnly(id) ? 'Shop only' : 'US market · ' + packPriceDate}</small>
+    <small>${tier.name} · ${shopOnly(id) ? 'Shop or full set' : 'US market · ' + packPriceDate}</small>
   </div>`;
 }
 function cardBack(setId, style = 'card-back') {
@@ -310,7 +306,7 @@ function round(s, u) {
     ok = r.feedback === 'correct',
     retry = r.feedback === 'retry';
   const help = s.settings.hints || retry ? btn('Hint', 'hint', 'link', 'aria-haspopup="dialog"') : '';
-  const tools = ok ? (u.roundMilestone || '') : help + guideButton(q.kind, guideNumbers(q), q.id);
+  const tools = ok ? '' : help + guideButton(q.kind, guideNumbers(q), q.id);
   const last = r.job && !ok && r.goal - r.done === 1;
   const equation = q.expression.includes('?') || q.kind === 'missing' ? q.expression : q.expression + ' = ?';
   const prompt = ok && !(q.kind === 'fraction' && r.depth === 0)
@@ -323,7 +319,7 @@ function round(s, u) {
   return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? gradeBadge(r.job.grade) : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
     <div class="round-art scene-art" data-series="${set.id}">${shaded || (r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set))}
       ${last ? '<span class="last-question" role="status">Last question!</span>' : ''}</div>
-    <section class="equation"><small role="status">${ok ? '+' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : r.style === 'timed' ? 'Pace goal · ' + r.pace + ' seconds' : 'Math challenge'}</small><h1>${prompt}</h1></section>
+    <section class="equation"><small role="status">${ok ? '+' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : 'Solve the problem'}</small><h1>${prompt}</h1></section>
     ${
       ok
         ? correctMessage(q.answer)
@@ -631,7 +627,7 @@ export function boxPreview(earnedFor) {
     <div class="box-angles" role="group" aria-label="Box views">${boxViews.map(([key,label],i)=>
       btn(boxPhoto(key),'box-view/'+i,'',`aria-label="${label}" aria-pressed="${i===0}"`)).join('')}</div>
     <strong>Factory sealed · ${boxPackCount} packs</strong>
-    <p>Complete any set to earn one box. Box opening is paused. Earned boxes stay safe in your Binder.</p>
+    <p>${earnedFor ? 'Open the box to add all 36 packs to your Binder. Open them whenever you like.' : 'Complete a set to earn one box. Each set earns one box.'}</p>
   </section>`;
 }
 function sealedPacks(s) {
@@ -639,7 +635,7 @@ function sealedPacks(s) {
   const boxes=sealedBoxes(s);
   const prize=btn(`${boxPhoto('sealed')}<span class="box-caption">
       <small>${boxes.length ? 'Set reward · Factory sealed' : 'Complete any set to earn'}</small><b>1999 1st Edition Booster Box</b>
-      <span>${boxes.length ? boxes.length + (boxes.length === 1 ? ' box' : ' boxes') + ' · Opening paused' : 'One per set · Preview reward'}</span>
+      <span>${boxes.length ? boxes.length + (boxes.length === 1 ? ' box' : ' boxes') + ' · Open box' : 'One per set · Preview reward'}</span>
     </span><span aria-hidden="true">›</span>`, 'set-box', 'set-box', 'aria-haspopup="dialog"');
   if (!boxes.length && !stacks.length) return prize + `<div class="binder-empty">${icon('packs')}
     <p>No unopened packs yet.</p>${btn('Find a job', 'jobs', 'gold')}</div>`;
@@ -1096,22 +1092,6 @@ export function fullInspect(s, u) {
     <div><p>${u.showBack ? 'Card back' : escapeText(cardSourceText(c, true))}</p>${details ? `<p class="lightbox-meta">${escapeText(details)}</p>` : ''}</div>
   </div>`;
 }
-function achievementView(s) {
-  return (
-    heading(
-      'Achievements',
-      'Milestones',
-      s.badges.length + ' of ' + badges.length + ' earned',
-    ) +
-    '<div class="duo">' + btn('My progress','journey','gold') + btn('My balls','vault') + '</div>' +
-    badges
-      .map(
-        ([id, name]) =>
-          `<div class="medal" data-earned="${s.badges.includes(id)}">${icon(s.badges.includes(id) ? 'star' : 'lock')} <span>${name}</span><small>${s.badges.includes(id) ? 'Earned' : 'Locked'}</small></div>`,
-      )
-      .join('')
-  );
-}
 function dashboard(s) {
   const recent = s.history.slice(-10),
     prior = s.history.slice(-20, -10),
@@ -1134,7 +1114,7 @@ function dashboard(s) {
       )
       .join('')}</div>` +
     btn('Practice my weakest skill', 'weak', 'gold wide') +
-    btn('Achievements', 'achievements', 'wide')
+    btn('My progress', 'journey', 'wide')
   );
 }
 function settings(s) {
@@ -1216,34 +1196,9 @@ export function screen(s, u) {
       return detail(s, u);
     case 'jobs':
       return jobBoard(s, u);
-    case 'achievements':
-      return achievementView(s);
     case 'dashboard':
       return dashboard(s);
     case 'settings':
       return settings(s);
-    case 'challenges':
-      return (
-        heading(
-          'Challenges',
-          'Skill trials',
-          'Personal best · ' + s.best + ' / 10 first try',
-        ) +
-        challenges
-          .map(([id, name, desc]) =>
-            tile(name, 'challenge/' + id, icon('jobs'), desc),
-          )
-          .join('') +
-        select(
-          'Pace goal',
-          'pace',
-          [
-            [60, '1 minute'],
-            [120, '2 minutes'],
-            [300, '5 minutes'],
-          ],
-          u.pace,
-        )
-      );
   }
 }

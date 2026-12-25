@@ -3,7 +3,6 @@ import { packLabel, productArt, prizeArt } from './products.mjs';
 import { icon } from './collectibles.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import {
-  badges,
   pace,
   combos,
   difficulties,
@@ -61,7 +60,6 @@ const top = (label, action, title, right = '') =>
   `<div class="quest-top">${button('‹', action, 'back', `aria-label="${label}"`)}<h1>${title}</h1>${right}</div>`;
 const info = (label, value) =>
   `<span><small>${label}</small><b>${value}</b></span>`;
-const badgeName = (id) => badges.find(([k]) => id === k)?.[1];
 const cm = (s, op) => s.stats[op].first;
 const progressLine = (title, text, n, max) =>
   `<div class="quest-meter"><b>${title}</b><strong>${Math.min(n, max)}/${max}</strong>${bar(title, n, max)}<small>${text}</small></div>`;
@@ -202,7 +200,7 @@ function choose(s, u) {
         );
       })
       .join('')}</div>
-    <div class="run-more">${button('×7 Challenge', 'sevens')}${button('More math', 'lessons')}</div>
+    <div class="run-more">${button('More math', 'lessons')}</div>
     ${button(`${playerEmblem(j)}<span>My balls<small>${j.owned.length} / ${allBalls.length} designs</small></span><b>›</b>`, 'vault', 'run-prize')}`,
     'run-picker',
   );
@@ -263,7 +261,7 @@ function board(s, u) {
   const title =
     stage ? 'Level ' + stage.level + ' · ' + stage.name :
     r.style === 'sevens'
-      ? '×7 challenge'
+      ? '×7 facts'
       : modes[r.mode][0] + ' · ' + difficulties[r.depth].name;
   const status = old
     ? q.ok
@@ -360,7 +358,7 @@ function finish(s, u) {
     v = j.last;
   if (!v)
     return page(
-      `<h1>Time’s up!</h1><p>Answer a question to score points.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change Challenge', 'choose')}${button('Home', 'home')}`,
+      `<h1>Time’s up!</h1><p>Answer a question to score points.</p>${button('Play Again', 'retry-run', 'gold')}${button('Change round', 'choose')}${button('Home', 'home')}`,
       'run-picker',
     );
   const stage = stageForRun(v);
@@ -376,14 +374,12 @@ function finish(s, u) {
   const notes = [
     v.correct >= 5 && !v.prize && 'Booster pack',
     v.gift && !wonGymMaster(v) && bonusDesign(v.gift),
-    ...v.awards.map(badgeName),
     ...v.items.map((id) => goods[id]?.name),
     ...v.trophies.map((id) => byId[id].name),
     ...v.sets.map((i) => sets[i] + ' +' + pace.setPoints),
-    ...v.badges.map((k) => u.badgeLabels[k]),
   ].filter(Boolean);
   return page(
-    `<div class="finish-title"><small>${stage ? 'Level ' + stage.level + ' · ' + stage.name : v.style === 'sevens' ? '×7 challenge' : modes[v.mode][0] + ' · ' + difficulties[v.depth].name}</small>
+    `<div class="finish-title"><small>${stage ? 'Level ' + stage.level + ' · ' + stage.name : v.style === 'sevens' ? '×7 facts' : modes[v.mode][0] + ' · ' + difficulties[v.depth].name}</small>
     <h1>${result || (v.perfect ? 'Perfect Round' : v.record && v.prior ? 'Personal Best' : 'Round complete')}</h1>
     ${stage ? '<small>' + message + '</small>' : ''}
     <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
@@ -395,7 +391,7 @@ function finish(s, u) {
     <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold')
       : nextMap ? button('Next Map', 'gym-map/' + (stage.map + 1), 'gold') : ''}${passed
       ? button('Gym Map', 'gym', next || nextMap ? '' : 'gold') + button('Replay', 'retry-run')
-      : button('Play Again', 'retry-run', 'gold') + (stage ? button('Gym Map', 'gym') : button('Change Challenge', 'choose'))}${button('Home', 'home')}</div>`,
+      : button('Play Again', 'retry-run', 'gold') + (stage ? button('Gym Map', 'gym') : button('Change round', 'choose'))}${button('Home', 'home')}</div>`,
     stage ? 'finish gym-finish' + gymMaps[stage.map].theme : 'finish',
   );
 }
@@ -405,7 +401,7 @@ function ballRow(scope, value) {
 }
 export function packOdds(j) {
   const {total} = deskLuck(j?.charms);
-  return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls give Mythical packs with a guaranteed $30+ card that skips Auto Sell. The 1999 1st Edition pack is shop only.</p>
+  return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls give Mythical packs with a guaranteed $30+ card that skips Auto Sell. Get 1999 1st Edition packs for 15,000 points each or earn 36 for completing a set.</p>
     <table class="pack-odds">
       <thead><tr><th scope="col">Pack</th>${mysteryBalls.map(b =>
         `<th scope="col" aria-label="${b.name}">${counterBall(b.counter, 'pack-table')}${b.name.split(' ')[0]}</th>`
@@ -479,7 +475,7 @@ function journey(s) {
   return page(
     top('Home', 'home', 'My progress', lootButton()) +
       `<div class="wallet"><b>${j.rounds} rounds</b><b>${next} to a ${tiers[tier].name} gift</b></div>
-    ${button('Play the ×7 challenge', 'sevens', 'gold')}
+    ${button('My balls', 'vault', 'gold')}
     <h2>Mastery trophies</h2><div class="mastery-grid">${operators
       .map((op, i) => {
         const count = cm(s, op),
@@ -492,8 +488,6 @@ function journey(s) {
         return `<div>${sphere(trophies[i])}${progressLine(modes[op][0] + ' · ' + rank(count), 'First tries · Best ' + best, count, masterySteps[rank(count)] || trophyGoal)}</div>`;
       })
       .join('')}</div>
-    <h2>Badges · +${rules.badgePoints} points</h2>
-    ${badges.map(([id, name, desc, total, count]) => progressLine((j.awards.includes(id) ? '★ ' : '') + name, desc, count(s), total)).join('')}
     ${button('Jobs', 'jobs')}${button('Point shop', 'market')}`,
   );
 }

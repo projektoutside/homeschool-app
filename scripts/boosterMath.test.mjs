@@ -121,9 +121,9 @@ test('retry, practice, points, levels and local-day reset', () => {
   assert.equal(s.attempts, 6);
   assert.equal(s.stats.add.first, 4);
   assert.equal(s.packs.length, 0);
-  assert.equal(s.journey.points, 90);
+  assert.equal(s.journey.points, 75);
   assert.equal(s.gems, 0);
-  assert.equal(s.journey.lifetimePoints, 90);
+  assert.equal(s.journey.lifetimePoints, 75);
   s.daily.date = '2000-01-01';
   updateDay(s);
   assert.deepEqual(s.daily.claimed, []);
@@ -317,10 +317,10 @@ test('a missing card is never forced and set completion still pays exactly once'
     }
     assert.equal(completed, 1);
     assert.equal(Object.keys(s.owned).length, set.cards.length);
-    assert.ok(s.badges.includes('album'));
+    assert.deepEqual(s.badges, []);
   }
 });
-test('optional challenges and ordered adventure advance on completion', () => {
+test('retired rounds cannot start or resume, ordered adventure still works', () => {
   for (const style of [
     'ten',
     'mix',
@@ -337,6 +337,14 @@ test('optional challenges and ordered adventure advance on completion', () => {
       style,
       stage: style === 'adventure' ? 0 : null,
     });
+    if (style !== 'adventure') {
+      assert.equal(s.session,null);
+      s.session={style,goal:10,feedback:'correct',done:10,pack:'base1st'};
+      const restored=migrate(s);
+      assert.equal(restored.session,null);
+      assert.deepEqual(restored.packs,[]);
+      continue;
+    }
     const goal = s.session.goal;
     for (let i = 0; i < goal; i++) solve(s);
     assert.equal(s.packs.length, 1);

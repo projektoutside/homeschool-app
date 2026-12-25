@@ -491,7 +491,7 @@ test('consecutive misses cost 1, 2, 3 seconds, reset on a correct answer and can
   assert.equal(end(s, r), undefined);
   assert.equal(s.journey.rounds, 1);
 });
-test('old timed saves, practice and sevens keep their original scoring', () => {
+test('timed and practice scoring survives, retired sevens sessions close', () => {
   for (const style of ['timed', 'practice', 'sevens']) {
     const s = fresh(),
       r = begin(s, 'mul', 1, style);
@@ -503,6 +503,7 @@ test('old timed saves, practice and sevens keep their original scoring', () => {
     solve(r, true, 19999);
     freeze(r, r.since + 59999);
     const after = migrate(structuredClone(s)).journey.run;
+    if (style === 'sevens') { assert.equal(after,null); continue; }
     assert.equal(scoreRun(after).penaltyTime, 0);
     assert.equal(scoreRun(after).combo, 3);
     assert.equal(validRun({ ...r, clockVersion: 999 }), false);
@@ -631,7 +632,7 @@ test('idle, corrupt, legacy, paused and practice saves never mint a second prize
   assert.equal(v.points, 305);
   assert.ok(v.perfect);
   assert.equal(v.drop, null);
-  assert.equal(v.earned, 305 + 10 * 3 + 3 * 15);
+  assert.equal(v.earned, 305 + 10 * 3);
   assert.equal(s.journey.points, 120 + v.earned);
   assert.ok(!end(s, r));
   const again = begin(s, 'sub', 1, 'practice');
@@ -695,7 +696,7 @@ test('exact drop boundaries, secret variant, crafting, mastery and purchasing', 
       assert.ok(!craft(s, b.id));
     }
   }
-  assert.equal(j.points, 450 + 2 * 15);
+  assert.equal(j.points, 450);
   assert.deepEqual(j.sets, [0, 1, 2]);
   assert.ok(wear(j, 'b01'));
   for (const op of operators)
@@ -732,9 +733,8 @@ test('sevens mastery, zero duplicate grants and guaranteed rarity milestones', (
     assert.ok(valid(s));
   }
   assert.equal(s.journey.improved, 1);
-  assert.ok(
-    s.journey.awards.includes('pb') && s.journey.awards.includes('sevens'),
-  );
+  assert.deepEqual(s.journey.awards, []);
+  assert.deepEqual(s.packs, []);
   assert.equal(s.journey.sevens.length, 12);
   assert.equal(s.journey.owned.includes('master2'), true);
   assert.equal(pace.seconds, 60);

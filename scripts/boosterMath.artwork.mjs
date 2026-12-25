@@ -21,7 +21,7 @@ const CDN_LOW = makePng(245, 337, [30, 80, 180]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function roundSetup(p) {
-  for (const id of ['jobs', 'challenges', 'challenge/ten', 'mode/add', 'depth/0'])
+  for (const id of ['jobs', 'lessons', 'mode/add', 'depth/0'])
     await click(p, id);
 }
 async function click(p, id) {

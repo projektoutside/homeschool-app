@@ -23,20 +23,21 @@ test('a final pull earns a sealed display box once even after selling and tradin
   const before = s.journey.points;
   openSummon(s, 0, () => 0, new Set(), undefined, ids.slice(0, rules.collectorSize));
   assert.equal(s.reveal.completed, true);
-  assert.deepEqual(s.badges, ['pack', 'rare', 'album']);
-  assert.equal(s.journey.points, before + rules.completionPoints + rules.badgePoints * s.badges.length);
+  assert.deepEqual(s.badges, []);
+  assert.equal(s.journey.points, before + rules.completionPoints);
   assert.deepEqual(s.summons, []);
   const kept = reload(s);
   kept.reveal = null;
   assert.deepEqual(sealedBoxes(kept), ['base1']);
-  assert.equal(openSetBox(kept, 'base1'), false);
-  assert.deepEqual(kept.summons, []);
+  assert.ok(openSetBox(kept, 'base1'));
+  assert.deepEqual(kept.summons, [{...pack('base1st',36),granted:36}]);
+  assert.equal(openSetBox(reload(kept), 'base1'), false);
   assert.ok(sellCard(kept, ids[0]));
   addTradeCards(kept, [ids[0]], '2026-12-22', () => ({ id:'base1', cards:ids }));
-  assert.deepEqual(sealedBoxes(reload(kept)), ['base1']);
+  assert.deepEqual(sealedBoxes(reload(kept)), []);
 });
 
-test('shop-only packs spend exactly 15,000 points and never unlock old free stock', () => {
+test('shop packs spend exactly 15,000 points and never unlock old free stock', () => {
   const s = fresh();
   s.packs.push({id:'base1st',xp:0});
   s.summons = [pack('base1st', 35)];
@@ -68,7 +69,7 @@ test('shop-only packs spend exactly 15,000 points and never unlock old free stoc
   assert.equal(kept.reveal,null);
   assert.equal(kept.summons[0].left,35);
   assert.deepEqual(binderPacks(reload(kept)),[]);
-  kept.summons[0].paid=36;
+  kept.summons[0].granted=36;
   assert.equal(valid(kept),false);
 });
 
@@ -87,20 +88,28 @@ test('every real set earns the same box, including earlier completions and a fin
   for (const id of ids.slice(1)) s.settings.dexHistory[id] = true;
   for (const {id} of setById.base1.cards) s.settings.dexHistory[id] = true;
   s.settings.completedSets = ['sv03'];
+  for (const {id} of setById.sv03.cards) s.settings.dexHistory[id] = true;
   s.summons = [pack('base1st', 2), pack('base1', 5)];
   const old = reload(s);
   assert.deepEqual(sealedBoxes(old), ['sv03', 'base1']);
   addTradeCards(old, [ids[0]], '2026-12-22', () => ({ id:'base1st', cards:ids }));
   assert.deepEqual(sealedBoxes(old), ['sv03', 'base1', 'base1st']);
-  assert.equal(openSetBox(old, 'sv03'), false);
-  assert.deepEqual(old.summons, [pack('base1st', 2), pack('base1', 5)]);
+  assert.ok(openSetBox(old, 'sv03'));
+  assert.deepEqual(old.summons, [{...pack('base1st',38),granted:36}, pack('base1', 5)]);
+  for (let i=0; i<36; i++) {
+    openSummon(old,0);
+    assert.equal(old.reveal.pack,'base1st');
+    old.reveal=null;
+  }
+  openSummon(old,0);
+  assert.equal(old.reveal,null);
   const complete = fresh();
   complete.settings.completedSets = sets.map(set => set.id);
-  for (const {id} of sets) assert.equal(openSetBox(complete, id), false, id);
-  assert.deepEqual(complete.summons, []);
-  assert.deepEqual(sealedBoxes(reload(complete)), complete.settings.completedSets);
-  complete.settings.openedSetBoxes = ['base1'];
-  assert.equal(sealedBoxes(reload(complete)).includes('base1'), false);
+  assert.equal(openSetBox(complete,'base1'),false); // No discoveries to prove the receipt.
+  for (const {cards} of sets) for (const {id} of cards) complete.settings.dexHistory[id]=true;
+  for (const {id} of sets) assert.ok(openSetBox(complete, id), id);
+  assert.equal(complete.summons[0].granted,36*sets.length);
+  assert.deepEqual(sealedBoxes(reload(complete)), []);
 });
 
 function legacyOpening() {
@@ -150,6 +159,7 @@ test('uncertain, protected, traded, sold or new shop pulls stay untouched', () =
 test('invalid box receipts and full pack stacks do not grant packs or lose the seal', () => {
   const s = fresh();
   s.settings.completedSets = ['base1'];
+  for (const {id} of setById.base1.cards) s.settings.dexHistory[id]=true;
   assert.equal(openSetBox(s, 'unknown'), false);
   for (const invalid of ['base1', ['base1','base1'], ['unknown'], ['base1st'], null]) {
     s.settings.openedSetBoxes = invalid;

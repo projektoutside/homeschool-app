@@ -168,18 +168,5 @@ export const rules = {
   answerPoints: 10,
   practicePoints: 25,
   roundBonus: 2,
-  challengePoints: 50,
   completionPoints: 100,
-  badgePoints: 15,
 };
-export const challenges = [
-  ['ten', 'Ten-question trail', 'Finish ten questions in one round.'],
-  ['mix', 'Mixed circuit', 'Switch operations across ten questions.'],
-  ['accuracy', 'Accuracy run', 'Aim for eight first-try answers out of ten.'],
-  ['best', 'Personal best', 'Beat your highest first-try score.'],
-  [
-    'timed',
-    'Pace challenge',
-    'Choose a personal time goal. Finish at your own pace.',
-  ],
-];

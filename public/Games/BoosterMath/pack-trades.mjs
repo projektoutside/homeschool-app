@@ -11,12 +11,12 @@ export function validPack(id, knownSet) {
   if (!isPack(id)) return false;
   const parts = id.split(':');
   const [,kind,set] = parts;
-  return parts.length === 3 && knownSet(set) && (kind === 'booster' ||
-    (kind === 'practice' && !shopOnly(set)) || (kind === 'master' && masterSets.has(set)));
+  return parts.length === 3 && !shopOnly(set) && knownSet(set) && (kind === 'booster' ||
+    kind === 'practice' || (kind === 'master' && masterSets.has(set)));
 }
 
 function available(item) {
-  if (!item || !productFor(item.product) || !Number.isSafeInteger(item.left) || item.left < 1 ||
+  if (!item || shopOnly(item.pack) || !productFor(item.product) || !Number.isSafeInteger(item.left) || item.left < 1 ||
       (item.master && (item.master !== true || item.product !== 'booster' || !masterSets.has(item.pack)))) return 0;
   const n = availablePacks(item);
   return Number.isSafeInteger(n) && n > 0 && n <= item.left ? n : 0;
@@ -38,6 +38,7 @@ export function packStock(s, limit) {
 
 export function removePack(s,id) {
   const [,kind,set] = id.split(':');
+  if (shopOnly(set)) throw Error('protected');
   if (kind === 'practice') {
     const index = s.packs.findIndex(p => p.id === set && p.xp === 0);
     if (index < 0) throw Error('protected');
@@ -47,12 +48,12 @@ export function removePack(s,id) {
   const index = s.summons.findIndex(p => p.pack === set && !!p.master === (kind === 'master') && available(p));
   if (index < 0) throw Error('protected');
   const stack = s.summons[index];
-  if (shopOnly(set)) stack.paid--;
   if (!--stack.left) s.summons.splice(index,1);
 }
 
 export function addPack(s,id) {
   const [,kind,pack] = id.split(':');
+  if (shopOnly(pack)) throw Error('protected');
   if (kind === 'practice') {
     s.packs.push({id:pack,xp:0});
     return;
@@ -65,5 +66,4 @@ export function addPack(s,id) {
   }
   if (!Number.isSafeInteger(stack.left) || stack.left >= 1e9) throw Error('invalid');
   stack.left++;
-  if (shopOnly(pack)) stack.paid = (stack.paid ?? 0) + 1;
 }

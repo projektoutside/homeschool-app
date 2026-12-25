@@ -5,7 +5,8 @@ import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
-import { firstSet } from '../../public/Games/BoosterMath/base-first.mjs';
+import { hasFirstInventory, resetLeague } from './first-reset.mjs';
+import { firstId, firstSet } from '../../public/Games/BoosterMath/base-first.mjs';
 import { isPack, packStock } from '../../public/Games/BoosterMath/pack-trades.mjs';
 import { tradeLimit } from '../../public/Games/BoosterMath/trade-rules.mjs';
 
@@ -82,7 +83,10 @@ export class League extends DurableObject {
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
-    this.ctx.storage.transactionSync(()=>prepareTrades(this.sql));
+    this.ctx.storage.transactionSync(()=>{
+      prepareTrades(this.sql);
+      resetLeague(this.sql,ids,limit);
+    });
     this.sql.exec('CREATE TABLE IF NOT EXISTS guest_pack_repairs (player TEXT PRIMARY KEY, status TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS nudges (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, sent INTEGER NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE(sender,recipient))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS nudges_inbox ON nudges(recipient,dismissed,sent)');
@@ -118,7 +122,9 @@ export class League extends DurableObject {
       return new Response(null,{status:101,webSocket:client});
     }
     if(get && path==='/board'){
-      return json([...this.rankedPlayers()]);
+      const response=json([...this.rankedPlayers()]);
+      response.headers.set('X-Booster-Rules','first-reset-v1');
+      return response;
     }
     const id=path.slice(8);
     if(get && path.startsWith('/player/') && playerId(id)){
@@ -133,7 +139,9 @@ export class League extends DurableObject {
     if(!key)return denied();
     const account=key[1]==='XiO';
     // Old app bundles only understand card IDs in offers and delivery receipts.
-    const packs=request.headers.get('Accept')==='application/json; packs=1';
+    const accept=request.headers.get('Accept');
+    const current=accept==='application/json; packs=1; first=2' || accept==='application/json; first=2';
+    const packs=accept==='application/json; packs=1' || accept==='application/json; packs=1; first=2';
     const token=await digest(key[2]);
     const payload=!get && await request.json().catch(()=>null);
     const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);
@@ -220,6 +228,14 @@ export class League extends DurableObject {
     const player=publicPlayer(payload?.player,id=>ids.has(id));
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))
       return json({error:'invalid'},400);
+    // Older builds must never republish a pre-reset collection or a legacy pack receipt.
+    const save=account && payload.progress;
+    const restricted=save && Array.isArray(save.summons) ? save.summons.filter(p=>p?.pack===firstId) : [];
+    if (hasFirstInventory(save,player)) {
+      if (!current || (save && save.settings?.firstReset!==true)) return json({error:'update'},409);
+      if (restricted.some(p=>p.product!=='booster' || p.master || p.paid || !Number.isSafeInteger(p.granted) ||
+          p.granted<1 || p.granted!==p.left)) return json({error:'invalid'},400);
+    }
     if(account && (JSON.stringify(payload.progress.settings?.wants??[])!==JSON.stringify(player.wants) ||
        player.wants.some(id=>payload.progress.owned?.[id])))return json({error:'invalid'},400);
     if((row?.version??0)!==payload.version)return json({error:'conflict'},409);

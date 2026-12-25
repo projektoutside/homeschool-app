@@ -18,7 +18,7 @@ const origin='http://127.0.0.1:5196';
 const address=(await local.ready).origin;
 const api=async (path,key,data,extra={})=> {
   const response=await fetch(address+path,{method:data?'POST':'GET',
-    headers:{origin,'content-type':'application/json',authorization:key||'',...extra},body:data?JSON.stringify(data):undefined});
+    headers:{origin,'content-type':'application/json',authorization:key||'',Accept:'application/json; first=2',...extra},body:data?JSON.stringify(data):undefined});
   return {code:response.status,...(response.status===403?{}:await response.json())};
 };
 if(process.argv.includes('--ui')){
@@ -38,6 +38,9 @@ else try {
   assert.equal((await api('/player/'+registered.id)).code,404);
   const wanted=async key=>Object.values(await api('/trades?wants=1',key)).filter(value=>typeof value==='string');
   assert.equal((await api('/trades?wants=1')).code,401);
+  const stale=await api('/me',guest(),{version:0,player:{...blank,slots:['base1st-4']},spares:[['base1st-4',1]]},
+    {Accept:'application/json; packs=1'});
+  assert.equal(stale.error,'update');
   const chooser=guest();
   const picks=['base1st-4','base1-4','ja_S12a-001','base1-102'];
   const choose=(wants,extra={})=>api('/me',chooser,{version:0,player:{...blank,alias:'Dream List',wants,...extra}});

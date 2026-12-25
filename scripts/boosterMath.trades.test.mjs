@@ -11,13 +11,18 @@ const four = ['a','b','b','a'];
 test('one sealed pack per item, keeping practice, Master Ball and shop receipts separate',()=>{
   const s=fresh(), other=fresh();
   s.summons=[
-    {product:'booster',pack:'base1st',left:4,paid:1},
+    {product:'booster',pack:'base1st',left:4,granted:4},
+    {product:'booster',pack:'sv02',left:1},
     {product:'booster',pack:'30th',left:1,master:true},
     {product:'tin',pack:'30th',left:1},
     {product:'booster',pack:'30th',left:6}
   ];
   s.packs=[{id:'30th',xp:5},{id:'30th',xp:0}];
-  const items=['pack:booster:base1st','pack:master:30th','pack:booster:30th','pack:practice:30th'];
+  const blocked='pack:booster:base1st';
+  assert.equal(canTrade(s,[blocked]),false);
+  assert.equal(validTrade({give:[blocked],want:[]},()=>true,()=>true),false);
+  assert.throws(()=>addTradeCards(other,[blocked]),/protected/);
+  const items=['pack:booster:sv02','pack:master:30th','pack:booster:30th','pack:practice:30th'];
   assert.deepEqual([...packStock(s,4).values()],[1,1,4,1]);
   assert.equal(canTrade(s,[items[0],items[0]]),false);
   assert.ok(validTrade({give:items,want:[]},()=>false,()=>true));
@@ -26,7 +31,7 @@ test('one sealed pack per item, keeping practice, Master Ball and shop receipts 
   assert.equal(tradeValues(items,['a'],()=>101).send.cents,0);
   assert.equal(tradeValues(items,['a'],()=>101).difference,null);
   removeTradeCards(s,items);
-  assert.equal(s.summons[0].paid,0);
+  assert.equal(s.summons[0].granted,4);
   assert.deepEqual(s.packs,[{id:'30th',xp:5}]);
   assert.deepEqual([...packStock(s,4)],[[items[2],4]]);
   assert.throws(()=>removeTradeCards(s,items),/protected/);
@@ -34,7 +39,7 @@ test('one sealed pack per item, keeping practice, Master Ball and shop receipts 
   assert.ok(valid(s) && valid(other));
   assert.deepEqual(other.owned,{});
   assert.equal(other.summons[1].master,true);
-  assert.equal(other.summons[0].paid,1);
+  assert.equal(other.summons[0].pack,'sv02');
   assert.equal(other.summons[2].master,undefined);
   assert.deepEqual(other.packs,[{id:'30th',xp:0}]);
   openPack(other,'30th');
@@ -42,7 +47,7 @@ test('one sealed pack per item, keeping practice, Master Ball and shop receipts 
   other.reveal=null;
   openSummon(other,0);
   assert.equal(other.reveal.items.length,10);
-  assert.equal(other.settings.firstShopOpened,true);
+  assert.equal(other.reveal.pack,'sv02');
   assert.equal(packStock(other,4).has(items[0]),false);
 });
 

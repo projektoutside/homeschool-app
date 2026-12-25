@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { fresh, valid } from '../public/Games/BoosterMath/progress.mjs';
 
 const booster='pack:booster:sv03', practice='pack:practice:sv03';
-const master='pack:master:30th', first='pack:booster:base1st', card='base1-1';
+const master='pack:master:30th', regular='pack:booster:sv02', card='base1-1';
 
 export async function testPackTrades(api,session,blank) {
-  const request=(path,key,body)=>api(path,key,body,{Accept:'application/json; packs=1'});
+  const request=(path,key,body)=>api(path,key,body,{Accept:'application/json; packs=1; first=2'});
   const guest=()=> 'Guest '+crypto.randomUUID()+crypto.randomUUID();
   const alice=guest(),bob=guest(),third=guest();
   const sync=(key,alias,version,packs,receipt)=>request('/me',key,{version,packs,receipt,
@@ -17,7 +17,7 @@ export async function testPackTrades(api,session,blank) {
   const old=await api('/me',third,{version:0,player:{...blank,alias:'Old client',points:8},spares:[]});
   const stock=[[booster,4],[practice,1],[master,1]];
   for(const bad of [[[master,5]],[[booster,-1]],[[master,1],[master,1]],[[card,1]],
-    [['pack:practice:base1st',1]],[['pack:master:sv03',1]],[['pack:booster:unknown',1]],[[booster+':x',1]]])
+    [['pack:booster:base1st',1]],[['pack:practice:base1st',1]],[['pack:master:sv03',1]],[['pack:booster:unknown',1]],[[booster+':x',1]]])
     assert.equal((await sync(alice,'Gift A',0,bad)).code,400);
   const a=await sync(alice,'Gift A',0,stock);
   const b=await sync(bob,'Gift B',0,[]);
@@ -25,10 +25,11 @@ export async function testPackTrades(api,session,blank) {
   assert.deepEqual((await profile(bob,a.id)).cards,[]);
   assert.equal((await api('/trades?player='+a.id,bob)).packs,undefined);
   assert.doesNotMatch(JSON.stringify(await api('/player/'+a.id)),/pack:/);
+  assert.equal((await trade(alice,'post',1,{give:[booster],want:['pack:booster:base1st'],recipient:b.id})).code,400);
   const gift={give:[booster,booster,master,practice],want:[],recipient:b.id};
   assert.equal((await trade(alice,'post',1,gift)).error,'invalid');
   assert.deepEqual((await profile(alice,old.id)).packs,[]);
-  for(const give of [[booster,card],[...gift.give,booster],[],['pack:master:sv03'],['pack:booster:x']])
+  for(const give of [['pack:booster:base1st'],[booster,card],[...gift.give,booster],[],['pack:master:sv03'],['pack:booster:x']])
     assert.equal((await trade(alice,'gift',1,{...gift,give})).code,400);
   assert.equal((await trade(alice,'gift',1,{...gift,give:[master,master]})).error,'protected');
   assert.equal((await trade(alice,'gift',1,{...gift,prices:[0,100]})).code,400);
@@ -56,16 +57,16 @@ export async function testPackTrades(api,session,blank) {
   const xio='XiO '+(await session('tester2')).token;
   const account=await read(xio);
   const progress=fresh();
-  progress.summons=[{pack:'base1st',product:'booster',left:3,paid:1}];
+  progress.summons=[{pack:'base1st',product:'booster',left:3,granted:3},{pack:'sv02',product:'booster',left:1}];
   progress.owned[card]={count:1,date:'2026-12-24'};
   progress.settings.binderCards=[card];
   const updated=await request('/me',xio,{version:account.version,player:{...account.player,slots:[card],value:0},progress});
-  assert.deepEqual((await profile(alice,account.id)).packs,[[first,1]]);
+  assert.deepEqual((await profile(alice,account.id)).packs,[[regular,1]]);
   const bobSave=await sync(bob,'Gift B',2,stock,received[0].id);
-  const mixed={give:[first,card],want:[practice,master],recipient:b.id};
-  assert.equal((await trade(xio,'post',updated.version,{...mixed,give:[first,first]})).error,'protected');
+  const mixed={give:[regular,card],want:[practice,master],recipient:b.id};
+  assert.equal((await trade(xio,'post',updated.version,{...mixed,give:[regular,regular]})).error,'protected');
   const post=await trade(xio,'post',updated.version,mixed);
-  assert.equal(post.progress.summons[0].paid,0);
+  assert.equal(post.progress.summons[0].granted,3);
   assert.deepEqual(post.progress.owned,{});
   assert.deepEqual((await profile(bob,account.id)).packs,[]);
   assert.deepEqual(Object.keys(await request('/trades?requested=1',bob)),['code']);
@@ -84,9 +85,9 @@ export async function testPackTrades(api,session,blank) {
   assert.ok(valid(delivered.progress));
   assert.deepEqual(delivered.progress.packs,[{id:'sv03',xp:0}]);
   assert.deepEqual(delivered.progress.summons[1],{product:'booster',pack:'30th',left:1,master:true});
-  assert.equal(delivered.progress.summons[0].paid,0);
+  assert.equal(delivered.progress.summons[0].granted,3);
   assert.equal(delivered.player.value,0);
-  console.log('PASS mixed card and pack trade, paid-only stock, stale packs, decline, offline XiO delivery and Master Ball');
+  console.log('PASS mixed card and pack trade, restricted stock, stale packs, decline, offline XiO delivery and Master Ball');
 
   const maker=guest(),one=guest(),two=guest(),outsider=guest();
   const source=await sync(maker,'Mail sender',0,[[booster,4]]);
@@ -320,7 +321,7 @@ export async function testMailUI({page,join,shot,url,engine}) {
   await folder(a,'history');
   await a.getByText('Trade · Declined').waitFor();
   await a.getByRole('button',{name:'History',exact:true}).waitFor();
-  console.log(engine,'PASS instant gift, receipt, separate trade, accept, decline, history and cancel',first);
+  console.log(engine,'PASS instant gift, receipt, separate trade, accept, decline, history and cancel',regular);
 }
 
 export async function testPackUI({page,launch,join,shot,url,engine}) {
@@ -343,7 +344,7 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
           s.summons=[{product:'booster',pack:'sv03',left:5},{product:'booster',pack:'30th',left:1,master:true}];
           s.packs=[{id:'sv03',xp:0}];
         } else {
-          s.summons=[{product:'booster',pack:'base1st',left:2,paid:1}];
+          s.summons=[{product:'booster',pack:'sv02',left:1}];
           s.owned['base1-1']={count:1,date:'2026-12-24'};
           s.settings.binderCards=['base1-1'];
         }
@@ -412,7 +413,7 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
   await shot(b,engine+'GiftInbox');
   await press(other,'read');
   await other.locator('[data-t=read]').waitFor({state:'detached'});
-  assert.deepEqual(await stock(other),{[booster]:2,[first]:1,[practice]:1,[master]:1,cards:1,points:23});
+  assert.deepEqual(await stock(other),{[booster]:2,[regular]:1,[practice]:1,[master]:1,cards:1,points:23});
   await a.reload();
   await a.waitForSelector('collector-desk');
   assert.equal(await balance(),5);
@@ -422,7 +423,7 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
   await press(other,'packs');
   await pick(other,booster);
   await press(other,'continue');
-  await pick(other,first);
+  await pick(other,regular);
   await press(other,'show-cards');
   await pick(other,card);
   await press(other,'continue');
@@ -440,7 +441,7 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
   await layout('PackReview');
   await press(a,'confirm');
   await a.getByText(/Trade complete!/).waitFor();
-  assert.deepEqual(await stock(a),{[booster]:2,[first]:1,cards:1,points:23});
+  assert.deepEqual(await stock(a),{[booster]:2,[regular]:1,cards:1,points:23});
   other=await openB();
   await other.waitForSelector('collector-desk');
   await other.locator('[data-piece=league][data-nudges]').waitFor();
@@ -469,7 +470,7 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
   assert.deepEqual(await stock(other),{[booster]:4,[practice]:1,cards:0,points:23});
   const deadline=Date.now()+10000;
   while(!(await stock(a))[master] && Date.now()<deadline)await a.waitForTimeout(100);
-  assert.deepEqual(await stock(a),{[booster]:1,[master]:1,[first]:1,cards:1,points:23});
+  assert.deepEqual(await stock(a),{[booster]:1,[master]:1,[regular]:1,cards:1,points:23});
   await other.locator('[data-l=back]').tap();
   await other.locator('[data-l=back]').tap();
   await other.locator('[data-piece=binder][data-act=my-binder]').tap();

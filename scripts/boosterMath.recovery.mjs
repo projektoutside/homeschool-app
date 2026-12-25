@@ -66,7 +66,7 @@ try {
   });
   await click(p, 'confirm');
   await peer.goto(url);
-  for (const action of ['jobs', 'challenges', 'challenge/ten', 'mode/add', 'depth/0'])
+  for (const action of ['jobs', 'lessons', 'mode/add', 'depth/0'])
     await Promise.all([click(p, action), click(peer, action)]);
   await drag(p, p.locator('.carousel'), false);
   await p.waitForFunction(
@@ -143,14 +143,12 @@ try {
   await p.locator('.answer').first().waitFor();
   await click(p, 'home');
   await click(p, 'jobs');
-  await click(p, 'challenges');
-  await p.locator('[data-field=pace]').selectOption('60');
-  await click(p, 'challenge/timed');
+  await click(p, 'lessons');
   await click(p, 'confirm');
   await click(p, 'mode/add');
   await click(p, 'depth/0');
   await click(p, 'start');
-  assert.match(await p.locator('.round-head small').innerText(), /Pace goal/i);
+  await p.locator('.answer').first().waitFor();
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', {
@@ -165,7 +163,7 @@ try {
   await p.locator('.answer').first().waitFor();
   const elapsed = Date.now() - began;
   console.log(
-    'Recovered concurrent pack, seam swipe, discovery flip and next swipe; invalid import, reset cancellation, packs, timed goal passed. Warm slow-network 4x CPU reload to answers: ' +
+    'Recovered concurrent pack, seam swipe, discovery flip and next swipe; invalid import, reset cancellation, packs, lesson passed. Warm slow-network 4x CPU reload to answers: ' +
       elapsed +
       ' ms.',
   );

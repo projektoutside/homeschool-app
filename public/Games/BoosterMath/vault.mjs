@@ -13,7 +13,6 @@ import {
   secrets,
   trophies,
   byId,
-  badges,
   pace,
   guaranteed,
   secretEvery,
@@ -23,7 +22,7 @@ import {
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
 import { rules, boosterSets, rewardSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
-import { shopOnly, rewardPack } from './base-first.mjs';
+import { firstId, shopOnly, rewardPack } from './base-first.mjs';
 import { validCharms, offer, canBuy } from './luck.mjs';
 import { starterProps } from './desk-art.mjs';
 
@@ -121,12 +120,6 @@ export function checkGoals(s) {
       creditPoints(j, pace.setPoints);
     }
   }
-  for (const [id, , , goal, count] of badges) {
-    if (count(s) >= goal && !j.awards.includes(id)) {
-      j.awards.push(id);
-      creditPoints(j, rules.badgePoints);
-    }
-  }
   for (const [id, ready] of [
     ['night', j.lifetimePoints >= 900],
     ['boreal', j.sets.length > 0],
@@ -179,10 +172,11 @@ export function buyReward(s, id, random = randomBelow, now = Date.now()) {
     j.charms.items[id] = {};
   } else if (item.kind === 'ball') {
     delete j.ballCooldowns[id];
+  } else if (id === firstId) {
+    if (!grantFirstPacks(s, 1)) return false;
   } else {
     if (!item.cost) j.cashCents -= item.cashCents;
-    const stack = storePack(s, id, productFor('booster'), 1);
-    if (shopOnly(id)) stack.paid = (stack.paid ?? 0) + 1;
+    storePack(s, id, productFor('booster'), 1);
   }
   j.points -= item.cost;
   return true;
@@ -244,6 +238,14 @@ export function lessonReward(s, lesson) {
 export function addReward(s, pack, product, quantity = 1, master = false) {
   if (!shopOnly(pack)) return storePack(s, pack, product, quantity, master);
 }
+// Only a purchase or a redeemed set receipt can increase the openable quantity.
+export function grantFirstPacks(s, count) {
+  const stack = s.summons.find(p => p.pack === firstId && p.product === 'booster' && !p.master);
+  if (stack && stack.left > 1e9 - count) return false;
+  const item = storePack(s, firstId, productFor('booster'), count);
+  item.granted = (item.granted ?? 0) + count;
+  return true;
+}
 function storePack(s, pack, product, quantity, master = false) {
   const index = s.summons.findIndex(item => item.pack === pack && item.product === product.id && !!item.master === master);
   const item = index < 0
@@ -278,9 +280,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
     j.last = null;
     return null;
   }
-  const start = j.points,
-    awards = j.awards.length,
-    badgesBefore = s.badges.length;
+  const start = j.points;
   const items = j.items.length,
     sets = j.sets.length,
     owned = j.owned.length;
@@ -321,7 +321,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
   creditPoints(j, score.correct * (r.style === 'timed' ? pace.timedBonus : pace.practiceBonus));
   if (loot.drop) {
     loot.prize = awardGymPrize(s, random);
-  } else if (score.correct >= 5) {
+  } else if (r.style !== 'sevens' && score.correct >= 5) {
     s.packs.push({ id: rewardPack(s.selected), xp: 0 });
   }
   checkGoals(s);
@@ -343,13 +343,13 @@ export function finishRun(s, seed, now, random = randomBelow) {
     // Retain the v1 receipt format for older offline clients.
     xp: 0,
     from: 0,
-    awards: j.awards.slice(awards),
+    awards: [],
     items: j.items.slice(items),
     sets: j.sets.slice(sets),
     trophies: j.owned.slice(owned).filter((id) => byId[id].op),
     revealed: !loot.drop,
     ...loot,
-    badges: s.badges.slice(badgesBefore),
+    badges: [],
   };
   return j.last;
 }
@@ -358,7 +358,8 @@ const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const amount = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 1e10;
 const list = (v, check) =>
   Array.isArray(v) && new Set(v).size === v.length && v.every(check);
-const award = (id) => badges.some(([key]) => id === key);
+// Accept historical records from before achievements were retired.
+const award = id => ['plus','combo','perfect','sevens','ten','set','pb','quick','rebound'].includes(id);
 // Retired purchases remain valid on old saves but cannot be equipped or sold again.
 const retiredSlots = new Map([['pilot','avatar'],['champion','avatar'],['light','decor']]);
 const cosmetic = (id) =>

@@ -159,9 +159,9 @@ for (const engine of [chromium, firefox]) {
     assert.deepEqual(await f.evaluate(() => window.linkRates), [1, 1, 1]);
     const earned = await f.evaluate(async () => {
       const { state } = await (await import('./store.mjs')).transaction();
-      return state.badges.includes('answer') && state.journey.lifetimePoints >= 100;
+      return state.badges.length === 0 && state.journey.lifetimePoints > 0;
     });
-    assert.ok(earned, 'Silent milestones still award points and badges');
+    assert.ok(earned, 'Answers still earn points without achievement payouts');
     await f.locator('#nav [data-act=home]').tap();
     await playing();
     await f.evaluate(() => { window.played.length = 0; });

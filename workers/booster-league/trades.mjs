@@ -1,6 +1,7 @@
 import { addTradeCards, tradeStock, countsOf, hasSpares, lastCopies, removeTradeCards, restorePockets, tradeCards, tradeLimit, validTrade, tradePageSize } from '../../public/Games/BoosterMath/trade-rules.mjs';
 import { hasPacks, isGift, isPack, validPack } from '../../public/Games/BoosterMath/pack-trades.mjs';
 import { nickname, playerId } from '../../public/Games/BoosterMath/league-rules.mjs';
+import { firstItem } from '../../public/Games/BoosterMath/first-reset.mjs';
 import { rewardGift } from '../../public/Games/BoosterMath/energy.mjs';
 
 const unpack = ({id,give,want}) => ({id,give:JSON.parse(give),want:JSON.parse(want)});
@@ -87,10 +88,10 @@ function sentRequest(sql,maker,packs=true) {
 }
 
 export function deliveries(sql, viewer, packs) {
-  const rows=sql.exec(`SELECT id,give,want,filled,delivery FROM trade_mail
+  const rows=sql.exec(`SELECT id,give,want,filled,delivery,packs FROM trade_mail
     WHERE ${deliveryOwner} AND delivery IS NOT NULL AND packs<=?
-    ORDER BY json_extract(delivery,'$.version') DESC LIMIT 100`,viewer,viewer,Number(packs)).toArray();
-  return rows.reverse().map(row=>({...JSON.parse(row.delivery),id:row.id,cards:JSON.parse(row.filled===1?row.want:row.give)}));
+    ORDER BY json_extract(delivery,'$.version') DESC LIMIT 100`,viewer,viewer,packs?2:0).toArray();
+  return rows.reverse().map(row=>({...JSON.parse(row.delivery),id:row.id,cards:JSON.parse(row.filled===1?row.want:row.give).filter(id=>row.packs!==2 || !firstItem(id))}));
 }
 
 export function tradeInbox(sql, viewer, packs) {
@@ -161,7 +162,7 @@ export function tradeList(sql, viewer, offset, packs, folder, gifts=false) {
     if(folder==='history') {
       const rows=sql.exec(`SELECT t.*,p.summary FROM trade_mail t LEFT JOIN players p
         ON p.id=CASE WHEN t.maker=? THEN t.recipient ELSE t.maker END
-        WHERE (t.maker=? OR t.recipient=?) AND t.filled<>0
+        WHERE (t.maker=? OR t.recipient=?) AND t.filled<>0 AND t.packs<=1
         ORDER BY t.finished DESC,t.rowid DESC LIMIT ? OFFSET ?`,viewer,viewer,viewer,tradePageSize+1,offset).toArray();
       return {counts,offers:[],sent:[],history:rows.slice(0,tradePageSize).map(o=>({...unpack(o),
         own:o.maker===viewer,other:o.maker===viewer?o.recipient:o.maker,name:o.summary?nickname(JSON.parse(o.summary)):'Player',
@@ -249,7 +250,7 @@ function updatedSave(sql, row, send, receive, value, day, catalog, limit, delive
 }
 
 const finishes=last=>last.filter(c=>c.holo).map(c=>c.id);
-function deliver(sql, maker, offer, declined, day, catalog, limit, incoming=[]) {
+export function deliver(sql, maker, offer, declined, day, catalog, limit, incoming=[]) {
   const {give,want}=unpack(offer);
   const prices=JSON.parse(offer.prices ?? '[0,0]');
   // Use the sender's estimates from posting, never a price supplied by the recipient.

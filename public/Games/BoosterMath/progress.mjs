@@ -1,4 +1,5 @@
-import { modes, levels, rules, challenges, productFor, ballStyles, prizeAt } from './catalog.mjs';
+import { modes, levels, rules, productFor, ballStyles, prizeAt } from './catalog.mjs';
+import { resetFirst, retireRounds } from './first-reset.mjs';
 import { firstId, shopOnly, rewardPack, availablePacks } from './base-first.mjs';
 import { extraCopies, protectedCard } from './trade-rules.mjs';
 import { validWants, wantLimit } from './league-rules.mjs';
@@ -20,7 +21,7 @@ import { drawWithLuck, holoSlot, packPools, validPullLuck } from './pack-odds.mj
 import { starterProps, ornaments } from './desk-art.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import { ballWait } from './ball-cooldowns.mjs';
-import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, restoreBallSlots, addReward, validGymPrize} from './vault.mjs';
+import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, restoreBallSlots, grantFirstPacks, addReward, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -82,6 +83,7 @@ export function fresh() {
       autoToss: false,
       autoSellTiers: [],
       autoSellCents: 0,
+      firstReset: true,
       completedSets: [],
       openedSetBoxes: [],
       dexHistory: {},
@@ -100,29 +102,12 @@ export function settle(s,seed,now,random) {
   const start = s.journey.points;
   const receipt=finishRun(s,seed,now,random);
   if (!receipt) return receipt;
-  const count=s.badges.length;
-  milestones(s);
   checkGoals(s);
   receipt.earned = s.journey.points - start;
-  receipt.badges=s.badges.slice(count);
   return receipt;
 }
-export const badges = [
-  ['answer', 'First light', (s) => s.solved > 0],
-  ['pack', 'Seal breaker', (s) => s.opened > 0],
-  ['rare', 'Ten discoveries', (s) => Object.keys(s.owned).length >= 10],
-  ['add', 'Addition star', (s) => s.stats.add.solved >= 10],
-  ['mul', 'Mountain master', (s) => s.stats.mul.solved >= 20],
-  ['hundred', 'Century scholar', (s) => s.solved >= 100],
-  ['album', 'Set complete', (s) => !!s.reveal?.completed],
-];
-export function milestones(s) {
-  for (const [id, , earned] of badges)
-    if (!s.badges.includes(id) && earned(s)) {
-      s.badges.push(id);
-      creditPoints(s.journey, rules.badgePoints);
-    }
-}
+// Read badges from older saves without creating new awards.
+const oldBadges = ['answer','pack','rare','add','mul','hundred','album'];
 export function acceptJob(s, id, now = Date.now()) {
   const job = availableJob(s.settings.jobs, id, now);
   return beginJob(s, job, now, now);
@@ -165,6 +150,7 @@ export function start(
     s.journey.run ||
     s.reveal ||
     !packOk(pack) || shopOnly(pack) ||
+    !['learn', 'practice', 'adventure'].includes(style) ||
     !Object.hasOwn(modes, mode) ||
     !levels[depth]
   )
@@ -185,7 +171,7 @@ export function start(
     misses: 0,
     done: 0,
     first: 0,
-    goal: challenges.some(([id]) => id === style) ? 10 : rules.round,
+    goal: rules.round,
   };
 }
 export function answer(s, seed, choice) {
@@ -227,7 +213,6 @@ export function answer(s, seed, choice) {
   if (!r.misses) r.first++;
   s.history.push({ mode: r.mode, first: !r.misses, date: localDay() });
   s.history = s.history.slice(-100);
-  milestones(s);
   return true;
 }
 export function advance(s) {
@@ -253,16 +238,6 @@ export function advance(s) {
   } else if (r.style === 'practice') bonus = rules.practicePoints;
   else {
     bonus = rules.roundBonus;
-    if (r.goal === 10) {
-      bonus += rules.challengePoints;
-      if (
-        (r.style === 'accuracy' && r.first >= 8) ||
-        (r.style === 'best' && r.first > s.best) ||
-        (r.style === 'timed' && Date.now() - r.started <= r.pace * 1000)
-      )
-        bonus += 15;
-      s.best = Math.max(s.best, r.first);
-    }
     if (r.stage !== null && r.stage === s.stage) s.stage++;
     s.packs.push({ id: r.pack, xp: 0 });
   }
@@ -296,14 +271,14 @@ export function summon(s, color, random = Math.random, now = Date.now()) {
 export const boxPackCount = 36;
 export function sealedBoxes(s) {
   const opened = new Set(s.settings.openedSetBoxes);
-  return s.settings.completedSets.filter(id => packOk(id) && !opened.has(id));
+  const earned = new Set(s.settings.completedSets);
+  if (s.settings.firstBoxEarned) earned.add(firstId);
+  return [...earned].filter(id => packOk(id) && !opened.has(id) &&
+    (id === firstId && s.settings.firstBoxEarned || setById[id].cards.every(card => unlocked(s, card.id))));
 }
 export function openSetBox(s, earnedFor) {
-  if (shopOnly(firstId) || !sealedBoxes(s).includes(earnedFor) || !setById[firstId]) return false;
-  const stack = s.summons.find(p => p.pack === firstId && p.product === 'booster');
-  if (stack && stack.left > 1e9 - boxPackCount) return false;
+  if (!sealedBoxes(s).includes(earnedFor) || !setById[firstId] || !grantFirstPacks(s, boxPackCount)) return false;
   (s.settings.openedSetBoxes ??= []).push(earnedFor);
-  addReward(s, firstId, productFor('booster'), boxPackCount);
   return true;
 }
 export function openSummon(s, index, random = Math.random, photos = new Set(), prices, deal) {
@@ -317,7 +292,7 @@ export function openSummon(s, index, random = Math.random, photos = new Set(), p
     .sort((a,b) => cardCents(prices,a.id) - cardCents(prices,b.id)) : null;
   if (premium && !premium.length) return false;
   if (shopOnly(item.pack)) {
-    item.paid--;
+    item.granted--;
     s.settings.firstShopOpened = true;
   }
   item.left--;
@@ -686,7 +661,6 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
     phase: 'opening',
     flipped: false,
   };
-  milestones(s);
 }
 function markHolo(s, item) {
   item.holo = true;
@@ -765,11 +739,12 @@ export function valid(s) {
     !s.summons.every(p => record(p) && packOk(p.pack) && productFor(p.product) && nat(p.left) && p.left > 0 &&
       (p.master === undefined || (p.master === true && p.product === 'booster' &&
         ballStyles.find(ball => ball.id === 'purple').boosters.some(tier => tier.sets.includes(p.pack)))) &&
+      (p.granted === undefined || (p.pack === firstId && p.product === 'booster' && nat(p.granted) && p.granted <= p.left)) &&
       (p.paid === undefined || (p.pack === firstId && p.product === 'booster' && nat(p.paid) && p.paid <= p.left))) ||
     !Array.isArray(s.favorites) ||
     !s.favorites.every((id) => has(s.owned, id)) ||
     !Array.isArray(s.badges) ||
-    !s.badges.every((id) => badges.some((b) => b[0] === id))
+    !s.badges.every(id => oldBadges.includes(id))
   )
     return false;
   const d = s.daily,
@@ -798,7 +773,7 @@ export function valid(s) {
     !Array.isArray(t.completedSets) || t.completedSets.some(id => !has(setById, id)) ||
     t.completedSets.length !== new Set(t.completedSets).size ||
     (t.openedSetBoxes !== undefined && (!Array.isArray(t.openedSetBoxes) ||
-      t.openedSetBoxes.some(id => !packOk(id) || !t.completedSets.includes(id)) ||
+      t.openedSetBoxes.some(id => !packOk(id) || (!t.completedSets.includes(id) && !(id === firstId && t.firstBoxEarned === true))) ||
       new Set(t.openedSetBoxes).size !== t.openedSetBoxes.length)) ||
     (t.autoToss && (t.autoSellTiers.length > 0 || t.autoSellCents > 0)) ||
     t.autoSellTiers.length !== new Set(t.autoSellTiers).size ||
@@ -826,7 +801,6 @@ export function valid(s) {
         'job',
         'practice',
         'adventure',
-        ...challenges.map((c) => c[0]),
       ].includes(r.style) ||
       !(r.stage === null || nat(r.stage, 17)) ||
       !nat(r.seed, 4294967295) ||
@@ -1057,6 +1031,8 @@ export function migrate(data) {
     jobs.push(data.settings.jobRetry?.job, data.session?.job, data.session);
     for (const entry of jobs) if (shopOnly(entry?.pack)) entry.pack = rewardPack(entry.pack);
   }
+  // Retired ten-question sessions cannot be resumed or paid out. Keep points already earned.
+  retireRounds(data);
   const oldDex = record(data?.settings) && data.settings.dexHistory === undefined;
   if (oldDex) data.settings.dexHistory = {};
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
@@ -1094,5 +1070,6 @@ export function migrate(data) {
   restoreBallSlots(data.journey);
   if (!data.journey.packLog && data.opened && packOk(data.reveal?.pack))
     recordPack(data, data.reveal.pack, data.reveal.product);
+  resetFirst(data);
   return data;
 }

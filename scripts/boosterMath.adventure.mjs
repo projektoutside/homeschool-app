@@ -50,9 +50,8 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.waitForSelector('#shell[aria-busy=false]');
     };
     const page = (id) => p.waitForSelector('#shell[data-page=' + id + ']');
-    const achievements = async () => {
+    const jobs = async () => {
       await tap('jobs');
-      await tap('achievements');
     };
     const text = (sel) => p.locator(sel).first().innerText();
     const shot = async (label) => {
@@ -216,7 +215,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.match(await text('.run-data'), /100%/);
     await p.reload();
     await page('home');
-    await achievements();
+    await jobs();
     await tap('vault');
     assert.equal(await text('[data-act=last-result]'), 'Last round');
     await tap('last-result');
@@ -233,7 +232,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('home');
     assert.equal(await energy(), '7/10', 'two starts and a retry, with no charge to resume');
     assert.deepEqual(await counters(), expected.map((n) => '×' + n));
-    await achievements();
+    await jobs();
     await tap('vault');
     await shot('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
@@ -273,12 +272,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('play');
     await tap('subject/math');
     await tap('choose');
-    await tap('sevens');
-    for (let i = 0; i < 12; i++) await answer();
-    await page('finish');
-    await noDraw();
-    assert.match(await text('.round-medals'), /Lucky seven/);
-    await tap('choose');
+    assert.equal(await p.locator('[data-act=sevens]').count(), 0);
     await tap('home');
     await tap('shop');
     await tap('market');
@@ -298,7 +292,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await tap('results-album');
     await tap('jobs');
     assert.ok(await p.locator('.job-offer').count() >= 2);
-    await tap('achievements');
+    await tap('vault');
     await tap('journey');
     await shot('journey');
     await tap('home');
@@ -308,7 +302,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await p.locator('#shell').getAttribute('data-sleeve'),
       'frost',
     );
-    await achievements();
+    await jobs();
     await tap('vault');
     assert.match(await text('.wallet'), /0\/25/);
     await tap('home');
@@ -368,7 +362,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await page('home');
         assert.equal(await energy(), '0/10', 'the leader used the regenerated bolt');
         const credited = await counters();
-        await achievements();
+        await jobs();
         await tap('vault');
         assert.equal(await text('[data-act=last-result]'), 'Reveal your design');
         await tap('last-result');
@@ -404,14 +398,14 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await boxes.count(), lastLevel === 7 ? 1 : 0, 'only actual gym prizes are listed');
     assert.equal(await visible('claim/leo').count(), 0);
     await tap('home');
-    await achievements();
+    await jobs();
     await tap('vault');
     assert.deepEqual(await p.locator('.ball-row b').allTextContents(), expected.map(n => '×' + n));
     console.log(engine.name(), 'gym lock, pause, reload and progression passed');
     assert.deepEqual(errors, []);
     console.log(
       engine.name(),
-      'timed pause and recover, practice, replay, sevens, loot, shop, inventory, sleeve, jobs and 10 viewport widths passed',
+      'timed pause and recover, practice, replay, loot, shop, inventory, sleeve, jobs and 10 viewport widths passed',
     );
     if (engine === chromium) {
       // Resume just before Skye's challenge and play through to the third map.
@@ -471,7 +465,7 @@ for (const engine of [chromium, webkit, firefox]) {
         });
       await tap('confirm');
       await page('home');
-      await achievements();
+      await jobs();
       await tap('vault');
       for (const id of ['b00', 'b01', 'b02', 'b03', 'b04', 'b05'])
         await tap('craft/' + id);
@@ -497,7 +491,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await answer();
       await tap('hold');
       await tap('home');
-      await achievements();
+      await jobs();
       await tap('vault');
       assert.equal(await visible('wear/b05').innerText(), 'Unequip');
       assert.deepEqual(errors, []);

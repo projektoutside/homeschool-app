@@ -165,7 +165,7 @@ test('auto-toss pays for new extras once even when one print repeats within a pa
     openPack(s, 'base1', () => 0, new Set([id]));
     assert.equal(s.reveal.items.filter(i => i.tossed).length, gain);
     assert.equal(s.owned[id].count, 5 + (star ? 2 : 0) - gain);
-    assert.equal(migrate(structuredClone(s)).journey.points, 15 + gain, 'first pack badge and sales');
+    assert.equal(migrate(structuredClone(s)).journey.points, gain, 'only sales earn points');
     assert.ok(valid(s));
   }
   const s = fresh();
@@ -176,7 +176,7 @@ test('auto-toss pays for new extras once even when one print repeats within a pa
   s.summons.push({ pack: 'base1', product: 'booster', left: 1 });
   openSummon(s, 0, () => 0, new Set([id]));
   assert.equal(s.owned[id].count, 3);
-  assert.equal(s.journey.points, 15 + 10);
+  assert.equal(s.journey.points, 10);
   assert.ok(valid(s));
 });
 
@@ -436,10 +436,10 @@ test('price rules use the highest finish in USD, strict limits, optional tiers a
     if (protect === 'star') s.favorites.push(id);
     s.packs.push({id:'base1',xp:0});
     openPack(s,'base1',()=>0,new Set([id]),high === null ? undefined : new Map([[id,{low:0.01,high}]]));
-    assert.equal(s.journey.points,15 + expected);
+    assert.equal(s.journey.points,expected);
     assert.equal(s.journey.cashCents,expected);
     assert.equal(s.reveal.items.filter(item=>item.tossed).length,expected);
-    assert.equal(migrate(structuredClone(s)).journey.points,15 + expected);
+    assert.equal(migrate(structuredClone(s)).journey.points,expected);
   }
 });
 
@@ -461,11 +461,11 @@ test('Auto Sell only sells selected new pulls, including the first, exactly once
       openSummon(s, 0, () => 0, new Set([id]), new Map([[id, { low: 0.29, high: 1 }]]));
       const sales = ['first','existing'].includes(rule) ? 10 : 0;
       assert.equal(s.journey.cashCents,29 * sales);
-      assert.equal(s.journey.points, 15 + sales, id + ' ' + rule);
+      assert.equal(s.journey.points, sales, id + ' ' + rule);
       assert.equal(s.owned[id]?.count ?? 0, before + 10 - sales);
       assert.equal(s.reveal.items.filter(i => i.tossed).length, sales);
       assert.ok(unlocked(migrate(structuredClone(s)),id));
-      assert.equal(migrate(structuredClone(s)).journey.points, 15 + sales);
+      assert.equal(migrate(structuredClone(s)).journey.points, sales);
       assert.ok(valid(s));
     }
   }

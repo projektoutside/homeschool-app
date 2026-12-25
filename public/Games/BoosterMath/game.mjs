@@ -43,6 +43,8 @@ import {
   openSummon,
   setWanted,
   sealedBoxes,
+  openSetBox,
+  boxPackCount,
   commonExtras,
   cardCents,
   collectionValue,
@@ -99,7 +101,6 @@ import { playSummon } from './summon.mjs';
 import { bindOpening } from './pack-opening.mjs';
 import { presentCard, presentPack, readyCard } from './card-reveal.mjs';
 import {adventureController} from './adventure-controller.mjs';
-import {badges} from './progress.mjs';
 const $ = (id) => document.getElementById(id),
   main = $('main'),
   dialog = $('dialog');
@@ -108,19 +109,16 @@ let player, state,
   noticeTimer,
   tearPack,
   clearJobChain,
-  paceTimer,
   advanceTimer,
   hostPaused = false,
   checkForUpdate,
   confirmAction;
 const u = {
-  badgeLabels: Object.fromEntries(badges.map(([key,label])=>[key,label])),
   page: 'home',
   mode: 'add',
   depth: 0,
   style: 'learn',
 
-  pace: 120,
   stage: null,
 };
 const asleep = () => document.hidden || hostPaused;
@@ -313,25 +311,6 @@ function draw(releaseLink = false) {
   adventure.update();
   configure(state.settings, u.page);
   scheduleAdvance();
-  clearInterval(paceTimer);
-  if (u.page === 'round' && state.session?.style === 'timed') {
-    const label = main.querySelector('.round-head small'),
-      r = state.session;
-    const update = () => {
-      const left = Math.max(
-        0,
-        r.pace - Math.floor((Date.now() - r.started) / 1000),
-      );
-      label.textContent = left
-        ? 'Pace goal · ' +
-          Math.floor(left / 60) +
-          ':' +
-          String(left % 60).padStart(2, '0')
-        : 'Keep going at your pace';
-    };
-    update();
-    paceTimer = setInterval(update, 1000);
-  }
 }
 async function sync() {
   const data = await transaction();
@@ -357,7 +336,6 @@ function change(edit) {
   return queueSave(() => persist(edit));
 }
 async function persist(edit) {
-  const oldBadge = state.badges.length;
   const r = await transaction(edit, state.revision);
   state = r.state;
   if (r.conflict) {
@@ -369,17 +347,6 @@ async function persist(edit) {
   }
   player?.schedule();
   channel?.postMessage('updated');
-  if (u.page === 'board') return r.result;
-  // The round already plays answer or chain feedback. Keep milestones visual here.
-  const announce = u.page !== 'round';
-  let milestone;
-  if (state.badges.length > oldBadge) {
-    if (announce) cue('badge');
-    milestone = 'Achievement earned · +' + (state.badges.length - oldBadge) * rules.badgePoints + ' points';
-  }
-  // Use the empty tool row during feedback so the grade and progress stay visible.
-  if (u.page === 'round' && state.session?.feedback === 'correct') u.roundMilestone = milestone;
-  else if (milestone) notify(milestone);
   return r.result;
 }
 let refreshPending = false;
@@ -403,7 +370,9 @@ function sharePack(id, mode) {
 function packChoices(html, open, id, dismiss = 'Cancel') {
   modal(html, open, 'Open Pack', dismiss);
   if (!validPack(id, set => !!setById[set]) || !packStock(state, 1).has(id)) {
-    $('dialog-body').insertAdjacentHTML('beforeend','<small>This pack stays with you because it carries practice progress.</small>');
+    const note = shopOnly(id.split(':')[2]) ? '1st Edition packs cannot be gifted or traded.'
+      : 'This pack stays with you because it carries practice progress.';
+    $('dialog-body').insertAdjacentHTML('beforeend','<small>' + note + '</small>');
     return;
   }
   $('dialog-body').insertAdjacentHTML('beforeend',
@@ -630,9 +599,7 @@ const pages = [
   'collection',
   'jobs',
   'dashboard',
-  'achievements',
   'settings',
-  'challenges',
 ];
 async function act(action, button) {
   if (action === 'model' && button?.hasAttribute('data-guide')) {
@@ -1047,7 +1014,11 @@ async function act(action, button) {
     case 'set-box': {
       if(u.page!=='my-binder' || u.binderTab!=='packs') break;
       const earnedFor=sealedBoxes(state).at(-1);
-      modal(boxPreview(earnedFor));
+      modal(boxPreview(earnedFor), earnedFor ? async () => {
+        const opened = await change(s => openSetBox(s, earnedFor));
+        openBinder('packs');
+        notify(opened ? boxPackCount + ' packs added to your Binder!' : 'Box unavailable. Check your packs again.');
+      } : undefined, 'Open box · 36 packs');
       dialog.querySelector('[value=close]').focus({preventScroll:true});
       break;
     }
@@ -1259,10 +1230,6 @@ async function act(action, button) {
       route('difficulty');
       break;
     }
-    case 'challenge':
-      begin(arg, arg === 'mix' ? 'mixed' : 'add');
-      if (arg === 'mix' && !state.session && !state.reveal) route('difficulty');
-      break;
     case 'mode':
       u.mode = arg;
       route('difficulty');
@@ -1716,8 +1683,7 @@ document.addEventListener('change', async (e) => {
     }
     return;
   }
-  if (id === 'pace') u.pace = Number(value);
-  else if (id !== 'search') {
+  if (id !== 'search') {
     u[id] = value;
     u.albumPage = 0;
     u.filters = true;

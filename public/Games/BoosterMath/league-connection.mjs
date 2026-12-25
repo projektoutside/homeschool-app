@@ -27,7 +27,7 @@ export const accountScope=ticket?.scope;
 export async function request(path, {method='GET', body, guest, keepalive=false, timeout=9000}={}) {
   const headers={};
   if(path==='/me'||path==='/draw'||path==='/nudges'||path==='/trades'||path.startsWith('/trades?')){
-    headers.Accept='application/json; packs=1';
+    headers.Accept='application/json; packs=1; first=2';
     if(signedIn){
       if(!ticket || ticket.expires<Date.now()+30000){
         // Optional pack draws must not pause gameplay waiting for a new sign-in ticket.

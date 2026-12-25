@@ -75,7 +75,7 @@ for (const engine of [chromium, webkit]) {
       );
     };
     async function roundSetup() {
-      for (const id of ['jobs', 'challenges', 'challenge/ten', 'mode/add', 'depth/0'])
+      for (const id of ['jobs', 'lessons', 'mode/add', 'depth/0'])
         await act(id);
     }
     const act = async (id) => {
