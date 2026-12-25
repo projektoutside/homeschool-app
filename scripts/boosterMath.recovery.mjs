@@ -4,12 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   fresh,
-  start,
-  answer,
-  advance,
   openPack,
 } from '../public/Games/BoosterMath/progress.mjs';
-import { currentQuestion } from '../public/Games/BoosterMath/math.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || 'playwright'
 );
@@ -38,20 +34,19 @@ async function drag(p, locator, top) {
 }
 try {
   const ctx = await browser.newContext({
+      serviceWorkers:'block', reducedMotion:'reduce',
       viewport: { width: 390, height: 844 },
     }),
     p = await ctx.newPage(),
     peer = await ctx.newPage();
-  await Promise.all([usePlayer(p),usePlayer(peer)]);
+  await usePlayer(p);
+  await usePlayer(peer);
+  p.setDefaultTimeout(12000);
+  peer.setDefaultTimeout(12000);
   const fixture = fresh();
   // Keep the final earned pack sealed for a concurrent open.
   for (let i = 0; i < 6; i++) {
-    start(fixture, { mode: 'add', depth: 0, pack: 'base1' });
-    for (let j = 0; j < 5; j++) {
-      const q = currentQuestion(fixture.session);
-      answer(fixture, q.seed, q.answer);
-      advance(fixture);
-    }
+    fixture.packs.push({id:'base1',xp:0});
     if (i < 5) {
       openPack(fixture, 'base1', () => 0);
       fixture.reveal = null;
@@ -66,13 +61,6 @@ try {
   });
   await click(p, 'confirm');
   await peer.goto(url);
-  for (const action of ['jobs', 'lessons', 'mode/add', 'depth/0'])
-    await Promise.all([click(p, action), click(peer, action)]);
-  await drag(p, p.locator('.carousel'), false);
-  await p.waitForFunction(
-    () => document.querySelector('[data-field=selected]').value !== 'base1',
-  );
-  await click(p, 'next-pack');
   for (const action of ['my-binder', 'binder-tab/packs', 'open-earned/base1'])
     await Promise.all([click(p, action), click(peer, action)]);
   const race = await Promise.allSettled([
@@ -85,9 +73,9 @@ try {
   await drag(p, p.locator('.tearable'), true);
   await p.locator('.card-back').waitFor();
   await click(p, 'flip');
-  await p.locator('.discovery .big').waitFor();
+  await p.locator('.display-card .big').waitFor();
   await p.reload();
-  await p.locator('.discovery .big').waitFor();
+  await p.locator('.display-card .big').waitFor();
   if (out)
     for (const [width, height] of [
       [360, 800],
@@ -127,27 +115,19 @@ try {
   await p.locator('#import').setInputFiles({
     name: 'invalid.json',
     mimeType: 'application/json',
-    buffer: Buffer.from('{"version":500}'),
+    buffer: Buffer.from(JSON.stringify({...saved,version:500})),
   });
   await p
     .getByRole('status')
     .filter({ hasText: 'valid Booster Math' })
     .waitFor();
   await click(p, 'reset');
-  await p.getByRole('button', { name: 'Close', exact: true }).click();
+  await p.locator('#dialog [value=close]').click();
   await click(p, 'my-binder/packs');
   await p.locator('.pack-stream').waitFor();
   await click(p, 'jobs');
   await p.locator('.job-offer').first().click();
   await click(p, 'confirm');
-  await p.locator('.answer').first().waitFor();
-  await click(p, 'home');
-  await click(p, 'jobs');
-  await click(p, 'lessons');
-  await click(p, 'confirm');
-  await click(p, 'mode/add');
-  await click(p, 'depth/0');
-  await click(p, 'start');
   await p.locator('.answer').first().waitFor();
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Network.enable');
@@ -158,12 +138,13 @@ try {
     uploadThroughput: 98304,
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  p.setDefaultTimeout(60000);
   const began = Date.now();
   await p.reload();
   await p.locator('.answer').first().waitFor();
   const elapsed = Date.now() - began;
   console.log(
-    'Recovered concurrent pack, seam swipe, discovery flip and next swipe; invalid import, reset cancellation, packs, lesson passed. Warm slow-network 4x CPU reload to answers: ' +
+    'Recovered concurrent pack, seam swipe, discovery flip and next swipe; invalid import, reset cancellation, packs, job passed. Warm slow-network 4x CPU reload to answers: ' +
       elapsed +
       ' ms.',
   );

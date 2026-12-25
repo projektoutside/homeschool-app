@@ -18,7 +18,7 @@ import {
   productFor,
   boosterTier,
 } from './catalog.mjs';
-import { openingPlan, openingBatches, openBatch, recordPulls, newReceipt, highlightPages } from './fast-open.mjs';
+import { openingPlan, openingBatches, openBatch, recordPulls, newReceipt, highlightPages, collectPicks } from './fast-open.mjs';
 import { binderPacks, productKey, productArt, packLabel } from './products.mjs';
 import { buyPacks, maxPacks, buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
@@ -383,6 +383,7 @@ function welcomeSeason() {
   const game = state.settings.restartId || 'start';
   if (localStorage.getItem(key) === game) return;
   const gate = $('league');
+  const claimed = state.journey.pikachuPackClaimed;
   gate.className = 'league-gate season-gate';
   gate.innerHTML = `<form class="league-form season-welcome" method="dialog">
     <div class="season-medal" aria-hidden="true"><i></i></div>
@@ -391,11 +392,11 @@ function welcomeSeason() {
     <div class="season-prize">
       <strong>Unlock Pikachu for ${offer('lightning').cost.toLocaleString('en-US')} points</strong>
       <section class="season-bonus">
-        <span class="season-pack" aria-hidden="true">${productArt(productFor('booster'), firstId)}</span>
+        ${claimed ? '' : `<span class="season-pack" aria-hidden="true">${productArt(productFor('booster'), firstId)}</span>`}
         <div><b>+2</b> max energy</div>
-        <div><b>+1</b> 1999 1st Edition Base Set pack</div>
+        ${claimed ? '' : '<div><b>+1</b> 1999 1st Edition Base Set pack</div>'}
       </section>
-      <small>Find it in Packs. You can’t gift or trade it.</small>
+      <small>${claimed ? 'You already received your free pack for this game.' : 'One free pack per game. You can’t gift or trade it.'}</small>
     </div>
     <button class="league-go" autofocus>Let’s play!</button>
   </form>`;
@@ -663,9 +664,9 @@ async function reviewCollection(mode) {
   dialog.querySelector('[value=close]').focus({preventScroll:true});
 }
 
-function openBinder(tab = 'saved', page = 0, packPicks = []) {
+function openBinder(tab = 'saved', page = 0, packPicks, pullSet = packPicks?.keys().next().value) {
   u.collectionScroll = u.collectionLimit = 0;
-  Object.assign(u, { binderTab:tab, binderPage:page, packPicks, pickSlot:null, arranging:false, moving:null, moveFrom:null, lastMove:null });
+  Object.assign(u, { binderTab:tab, binderPage:page, packPicks, pullSet, pickSlot:null, arranging:false, moving:null, moveFrom:null, lastMove:null });
   route('my-binder');
 }
 function cancelMove() {
@@ -854,6 +855,7 @@ async function act(action, button) {
       const fromShop = desk?.shop.open;
       if (fromShop) desk.shop.close();
       if (!enough) return act('jobs');
+      const claimed = state.journey.pikachuPackClaimed;
       if (!await change(s => buyReward(s,arg))) {
         draw();
         if (item.kind === 'ball' && !ballWait(state.journey, arg)) return notify(item.name + ' is ready!');
@@ -867,7 +869,7 @@ async function act(action, button) {
         const room = main.querySelector('collector-desk');
         room.querySelector('[data-piece="figure"] desk-companion').activate({
           purchase: true,
-          onComplete: showPikachuPrize,
+          onComplete: claimed ? () => notify('Pikachu unlocked! +2 max energy') : showPikachuPrize,
         });
       } else if (item.kind === 'prop') {
         refreshBalls();
@@ -889,7 +891,10 @@ async function act(action, button) {
     if (key === 'collection' && !['collection', 'detail'].includes(u.page)) {
       resetAlbum();
       // Open a set the player has started without changing their practice pack.
-      if (!setById[state.selected].cards.some(card => state.owned[card.id])) {
+      if (u.page === 'my-binder' && u.binderTab === 'pulls') {
+        u.albumSet = u.pullSet;
+        u.archive = u.pullSet === 'archive';
+      } else if (!setById[state.selected].cards.some(card => state.owned[card.id])) {
         const latest = Object.keys(state.owned).at(-1);
         if (latest) {
           u.albumSet = cardById[latest].series;
@@ -1094,6 +1099,8 @@ async function act(action, button) {
       modal(salePreview(state, arg), async () => {
         if (revision !== state.revision) return notify('Your cards changed. Check the sale again.');
         if (!await change(s => sellCard(s, arg, cents))) return notify('Card kept. Check your binder.');
+        const pulls = u.packPicks?.get(u.pullSet);
+        if (pulls?.has(arg)) pulls.set(arg, pulls.get(arg) - 1);
         u.lastMove = null;
         draw();
         u.binderPage = Number(main.querySelector('.book-leaf')?.dataset.index || 0);
@@ -1194,7 +1201,7 @@ async function act(action, button) {
     case 'hits-album': {
       if (u.page !== 'highlights') break;
       if (key === 'hits-home') return route('home');
-      if (key === 'hits-album') return openBinder('all', 0, [...u.receipt.picks]);
+      if (key === 'hits-album') return openBinder('pulls', 0, u.receipt.picks, u.receipt.pages[u.hitPage]?.pack);
       const earnedBox = u.receipt.completed && sealedBoxes(state).length;
       openBinder('packs');
       if (earnedBox) await act('set-box');
@@ -1557,17 +1564,18 @@ async function act(action, button) {
       if (state.reveal?.phase !== 'results') break;
       const earnedBox=state.reveal.completed && sealedBoxes(state).includes(state.reveal.pack);
       const picks = await change(s => {
-        const { pack, items } = s.reveal;
+        const { pack } = s.reveal;
+        const kept = collectPicks(new Map(), s.reveal);
         if (key === 'results-album' && pack !== 'archive' && !shopOnly(pack)) s.selected = pack;
         s.reveal = null;
-        return items.filter(i => !i.tossed).map(i => i.id);
+        return kept;
       });
       if (key === 'results-home') route('home');
       else if (key === 'results-packs') {
         openBinder('packs');
         if(earnedBox) await act('set-box');
       }
-      else openBinder(picks.some(id => !state.settings.binderCards.includes(id)) ? 'all' : 'saved', 0, picks);
+      else openBinder('pulls', 0, picks);
       break;
     }
     case 'card':
@@ -1685,7 +1693,8 @@ async function act(action, button) {
       modal(
         '<h2>Start a new game?</h2><p>You keep your player name. This permanently clears your cards, packs, points, upgrades, saved photos, room and trade inbox ' +
         (signedIn ? 'on all your XiO devices.' : 'for this guest.') +
-        ' Your cash resets to $' + startingCash / 100 + '. This cannot be undone.</p>',
+        ' Your cash resets to $' + startingCash / 100 + '. This cannot be undone.</p>' +
+        '<p>Unlock Pikachu for 500 points in your new game to get one free 1999 pack.</p>',
         async () => {
           await change(s => {
             const next = fresh();
@@ -1767,6 +1776,12 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target,
     id = el.dataset.field;
+  if (el.matches('[data-pull-set]') && u.page === 'my-binder' && u.binderTab === 'pulls' &&
+      u.packPicks.has(el.value)) {
+    openBinder('pulls', 0, u.packPicks, el.value);
+    main.querySelector('[data-pull-set]')?.focus({preventScroll:true});
+    return;
+  }
   if (el.dataset.jobFilter && u.page === 'jobs') {
     const key = el.dataset.jobFilter;
     const filters = u.jobFilters ??= {};
@@ -1794,9 +1809,10 @@ document.addEventListener('change', async (e) => {
         '<h2>Import this save?</h2><p>This replaces your game progress ' +
           (signedIn ? 'for your XiO account on every device.' : 'on this device.') + '</p>',
         async () => {
-          await change((s) =>
-            Object.assign(s, imported, { revision: s.revision }),
-          );
+          await change(s => {
+            if (s.journey.pikachuPackClaimed) imported.journey.pikachuPackClaimed = true;
+            Object.assign(s, imported, { revision: s.revision });
+          });
           resume();
           notify('Save imported');
         },

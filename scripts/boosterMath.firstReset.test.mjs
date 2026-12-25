@@ -108,6 +108,16 @@ test('new markers persist through saves, skip repeats, and include incoming trad
   assert.equal(valid(loaded),false);
 });
 
+test('a stale completion flag cannot earn a box for an incomplete retired set',()=>{
+  const old=oldGame();
+  old.settings.completedSets.push('base1st');
+  delete old.owned[first];
+  old.settings.trophyCard=null;
+  old.settings.binderCards[0]=null;
+  old.favorites=[base];
+  assert.equal(openSetBox(migrate(old),'base1st'),false);
+});
+
 test('old completed set keeps one box without counting as an open pack or a discovery',()=>{
   const old=oldGame();
   old.settings.completedSets.push('base1st');

@@ -433,6 +433,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
           if(saved.journey.giftEnergy)s.journey.giftEnergy=saved.journey.giftEnergy;
         }
         s.settings.dexHistory=saved.settings.dexHistory;
+        if (saved.settings.newCards) s.settings.newCards=saved.settings.newCards;
         s.settings.binderCards=saved.settings.binderCards;
         s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);
         s.settings.completedSets=saved.settings.completedSets;

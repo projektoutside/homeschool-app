@@ -446,6 +446,7 @@ main:has(.card-stream catalog-photo[data-unavailable]) .retry-stream { display: 
   font: 800 12px/1 var(--body);
 }
 .book-leaf .pocket .album-card > small { display: none; }
+.card-stream .album-card:has([data-foil=holo]) > small { top: 19%; }
 #grid .book-leaf card-market {
   padding: 2px 0 0;
   font-size: clamp(11px, 11cqw, 14px);

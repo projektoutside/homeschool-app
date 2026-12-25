@@ -250,6 +250,14 @@
 .binder-rule b, .binder-tip { color: #a0f3ed; font-size: 14px; }
 .binder-tip { text-align: center; margin: 0; }
 .binder-rule button { flex: 1; }
+.pull-source b { flex: none; }
+.pull-source .pack-name { text-align: right; overflow-wrap: anywhere; }
+.pull-source select { flex: 1; min-width: 0; font-size: 16px; }
+.pull-source:has(select) { padding: 3px 5px; }
+@media (max-width: 359px) {
+  .pull-source:has(select) b { display: none; }
+}
+.pull-source .retry-stream { display: none; flex: 0 0 38px; }
 .binder-rule small, .toss-preview small { display: block; font-size: 13px; color: #dcd9ee; }
 .binder-actions {
   justify-content: center;

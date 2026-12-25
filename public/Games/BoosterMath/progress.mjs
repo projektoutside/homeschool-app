@@ -206,9 +206,9 @@ export const boxPackCount = 36;
 export function sealedBoxes(s) {
   const opened = new Set(s.settings.openedSetBoxes);
   const earned = new Set(s.settings.completedSets);
-  if (s.settings.firstBoxEarned) earned.add(firstId);
-  return [...earned].filter(id => packOk(id) && !opened.has(id) &&
-    (id === firstId && s.settings.firstBoxEarned || setById[id].cards.every(card => unlocked(s, card.id))));
+  if (s.settings.firstBoxEarned === true) earned.add(firstId);
+  return [...earned].filter(id => packOk(id) && !opened.has(id) && setById[id].cards.length > 0 &&
+    (id === firstId && s.settings.firstBoxEarned === true || setById[id].cards.every(card => unlocked(s, card.id))));
 }
 export function openSetBox(s, earnedFor) {
   if (!sealedBoxes(s).includes(earnedFor) || !setById[firstId] || !grantFirstPacks(s, boxPackCount)) return false;
@@ -551,9 +551,12 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
   const hadMissing = available.some(c => !unlocked(s, c.id));
   const items = [];
   const profile = packPools(set, available);
+  // Pending catalog updates can have an inventory ID before joining the Pokédex.
+  const inChecklist = id => typeof id === 'string' && cardById[id]?.series === pack &&
+    set.cards.includes(cardById[id]);
   // Accept only a full, unique deal from the right set. Offline and custom decks roll locally.
   const verified = Array.isArray(deal) && deal.length === size && !scans.length &&
-    new Set(deal).size === size && deal.every(id => typeof id === 'string' && cardById[id]?.series === pack) &&
+    new Set(deal).size === size && deal.every(inChecklist) &&
     (pack !== firstId || deal.filter(id => rarityInfo(id)?.tier === 'rare').length === 1);
   const ids = drawWithLuck(s.settings, profile, size, random, photos, verified ? deal.slice() : undefined);
   let guaranteed;
@@ -570,7 +573,7 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
   }
   const holo = holoSlot(ids, profile, random, photos);
   // Check the final pull after every bonus and finish, before crediting cards or sales.
-  if (ids.length !== size || ids.some(id => cardById[id]?.series !== pack))
+  if (ids.length !== size || !ids.every(inChecklist))
     throw Error('Card does not belong to this pack');
   for (const id of ids) {
     const isNew = !unlocked(s, id);

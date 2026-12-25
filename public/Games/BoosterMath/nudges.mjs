@@ -46,23 +46,36 @@ export function createNudges(notify,receiveDelivery,request) {
       button.removeAttribute('aria-description');
     }
   }
-  function update(items,trades=inbox.trades) {
+  let waitingForWelcome = false;
+  function announce(items,trades,previous) {
     const first=items[0];
     if(button && !document.querySelector('dialog[open]')) {
-      if(trades.gift && trades.gift.id!==inbox.trades.gift?.id) {
+      if(trades.gift && trades.gift.id!==previous.trades.gift?.id) {
         const {packs,name,sender}=trades.gift;
         const label=packs.length===1?'a Pokémon pack':packs.length+' Pokémon packs';
         const set=packs.length===1?setById[packs[0].split(':')[2]].name+' · ':'';
         notify('You’ve been gifted '+label+' by '+name+'! '+set+'Binder → Packs',sender);
-      } else if(trades.first && trades.first.id!==inbox.trades.first?.id)
+      } else if(trades.first && trades.first.id!==previous.trades.first?.id)
         notify(trades.first.name+(trades.first.gift?' sent you a gift! ':' sent a trade request. ')+(playerId(trades.first.sender)?'Visit player':'Open the leaderboard.'),trades.first.sender);
-      else if(trades.reply && trades.reply.id!==inbox.trades.reply?.id)
+      else if(trades.reply && trades.reply.id!==previous.trades.reply?.id)
         notify(trades.reply.gift?(trades.reply.declined?'Gift returned to Binder → Packs.':'Your gift was collected!')
           :trades.reply.packs?(trades.reply.declined?'Trade declined. Your offer is back.':'Trade accepted! Check your Binder.')
           :trades.reply.declined?'Trade declined. Your cards are back.':'Trade accepted! Cards added to your collection.');
-      else if(first && !inbox.items.some(n=>n.id===first.id))
+      else if(first && !previous.items.some(n=>n.id===first.id))
         notify(first.name+' invited you to see their cards. Visit player',first.sender);
     }
+  }
+  function update(items,trades=inbox.trades) {
+    // A returning player can receive mail before dismissing the season welcome.
+    const welcome = document.querySelector('dialog.season-gate[open]');
+    if (welcome && !waitingForWelcome) {
+      waitingForWelcome = true;
+      const previous = {items:inbox.items, trades:inbox.trades};
+      welcome.addEventListener('close', () => {
+        waitingForWelcome = false;
+        announce(inbox.items,inbox.trades,previous);
+      }, {once:true});
+    } else if (!waitingForWelcome) announce(items,trades,inbox);
     inbox.items=items;
     inbox.trades=trades;
     badge();

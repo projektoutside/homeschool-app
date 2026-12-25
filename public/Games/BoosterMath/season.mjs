@@ -4,7 +4,7 @@ import { newBoard } from './jobs.mjs';
 import { resetVersion } from './first-reset.mjs';
 
 // One starting save for a new player, a new season and a voluntary restart.
-export const season = 2;
+export const season = 3;
 export const startingCash = 10000;
 export const defaultSet = 'base1';
 export const defaultHomeMusic = 28;

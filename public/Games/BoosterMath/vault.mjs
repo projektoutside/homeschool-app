@@ -131,7 +131,8 @@ export function buyReward(s, id, random = randomBelow, now = Date.now()) {
   if (!item || !canBuy(j, item, now)) return false;
   if (item.kind === 'pack') return buyPacks(s, id, 1);
   if (item.kind === 'power') {
-    if (!grantFirstPacks(s, 1)) return false;
+    if (!j.pikachuPackClaimed && !grantFirstPacks(s, 1)) return false;
+    j.pikachuPackClaimed = true;
     unlockLightning(j, now);
   } else if (item.kind === 'prop') {
     j.charms.items[id] = {};
@@ -347,6 +348,7 @@ export function validJourney(j) {
     obj(j) &&
     j.version === 1 &&
     validEnergy(j) &&
+    (j.pikachuPackClaimed === undefined || j.pikachuPackClaimed === true) &&
     Number.isSafeInteger(j.cashCents) && j.cashCents >= 0 &&
     [
       'points',

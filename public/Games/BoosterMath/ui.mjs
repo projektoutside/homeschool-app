@@ -391,10 +391,10 @@ function highlightResults(u) {
     <header><div><small>${pack ? 'Highlights' : 'Fast reveal'}</small><h1>${pack ? packLabel(pack) : title}</h1>
       <p>${pack ? v.packs.toLocaleString('en-US') + ' packs total · ' : ''}${stats}</p></div>${arrows}</header>
     <div class="result-stage">
-      <div class="results"${pack ? ' data-series="' + escapeText(pack) + '"' : ''}>${items.length ? resultSlots(items) : '<div class="no-hits"><h2>No highlights this time</h2><p>Check All Cards for your collection.</p></div>'}</div>
+      <div class="results"${pack ? ' data-series="' + escapeText(pack) + '"' : ''}>${items.length ? resultSlots(items) : '<div class="no-hits"><h2>No highlights this time</h2><p>See your pulls by set.</p></div>'}</div>
       ${pack ? '<template class="result-back">' + cardBack(pack) + '</template>' : ''}
     </div>
-    <footer>${btn('All Cards','hits-album','gold')}${btn(v.completed ? 'View box' : 'More Packs','hits-packs','more-packs')}${btn('Home','hits-home')}</footer>
+    <footer>${btn('My pulls','hits-album','gold')}${btn(v.completed ? 'View box' : 'More Packs','hits-packs','more-packs')}${btn('Home','hits-home')}</footer>
   </section>`;
 }
 
@@ -521,8 +521,9 @@ function cardGrid(s, u, filtered, binder = false) {
   const savedPage = binder && (!u.binderTab || u.binderTab === 'saved');
   const arranging = savedPage && u.arranging;
   const picking = binder && u.pickSlot != null;
-  const scrolling = binder && u.binderTab === 'all';
-  const saved = !scrolling && new Set(s.settings.binderCards);
+  const pulls = binder && u.binderTab === 'pulls' && u.packPicks.get(u.pullSet);
+  const scrolling = binder && (u.binderTab === 'all' || !!pulls);
+  const saved = (!scrolling || pulls) && new Set(s.settings.binderCards);
   const showActions = binder && !arranging && !picking;
   const hasCards = savedPage && Object.keys(s.owned).length > 0;
   const last = Math.max(0, Math.ceil(filtered.length / perPage) - 1);
@@ -541,6 +542,7 @@ function cardGrid(s, u, filtered, binder = false) {
           'aria-label="' + (arranging && u.moving ? 'Move to empty pocket ' : 'Empty pocket ') + (index + 1) + '" ' + (locked ? 'disabled' : ''));
       }
       const own = s.owned[c.id];
+      const copies = pulls ? Math.min(pulls.get(c.id), own.count) : own?.count;
       const rarity = rarityLabel(c);
       const favorite = s.favorites.includes(c.id);
       const kept = saved && saved.has(c.id);
@@ -550,13 +552,13 @@ function cardGrid(s, u, filtered, binder = false) {
           escapeText(c.name) +
           '</span>' +
           (showActions || scrolling ? '' : marketLine(c)) +
-          `<small data-copies="${own?.count > 1 ? '×' + own.count : ''}">${favorite ? icon('star') : ''}${own ? 'Owned ×' + own.count : 'Missing'}</small>`,
+          `<small data-copies="${copies > 1 ? '×' + copies : ''}">${favorite ? icon('star') : ''}${pulls ? 'Pulled ×' + copies : own ? 'Owned ×' + copies : 'Missing'}</small>`,
         arranging ? 'place/' + slot : (picking ? 'choose-print/' : 'card/') + escapeText(c.id),
         'album-card ' + (own ? '' : 'unowned') + (arranging && u.moving === c.id ? ' moving' : '') +
           (kept ? ' kept' : ''),
         'aria-label="' +
           escapeText(
-            '#' +
+            (pulls ? setById[c.series].name + ' · Pulled ×' + copies + ' · ' : '') + '#' +
               c.num +
               ' · ' +
               c.name +
@@ -609,14 +611,13 @@ function cardGrid(s, u, filtered, binder = false) {
 function binderData(s, u) {
   const saved = s.settings.binderCards.filter(Boolean);
   const picked = new Set(saved);
-  const owned = Object.keys(s.owned).reverse().filter(id => !picked.has(id));
-  const ids = u.packPicks?.length
-    ? [...new Set([...u.packPicks.filter(id => Object.hasOwn(s.owned, id) && !picked.has(id)), ...owned])]
-    : owned;
+  const ids = Object.keys(s.owned).reverse().filter(id => !picked.has(id));
   const extras = commonExtras(s);
   const count = extras.reduce((sum, row) => sum + row.count, 0);
   const tab = u.binderTab || 'saved';
-  const shown = tab === 'stars' ? s.favorites : tab === 'extras' ? extras.map(row => row.id)
+  const shown = tab === 'pulls' ? [...u.packPicks.get(u.pullSet)]
+    .filter(([id, n]) => n > 0 && s.owned[id] && cardById[id].series === u.pullSet).map(([id]) => id)
+    : tab === 'stars' ? s.favorites : tab === 'extras' ? extras.map(row => row.id)
     : tab === 'all' ? ids : s.settings.binderCards;
   return { ids, saved, count, tab, shown };
 }
@@ -704,7 +705,10 @@ export function confirmPack(pack, cards, pair = false, master = false) {
 
 export function binderGrid(s, u, { ids, tab, shown, saved } = binderData(s, u)) {
   if (tab === 'packs') return sealedPacks(s);
-  if (tab === 'all' && shown.length)
+  if (tab === 'pulls' && !shown.length)
+    return '<div class="binder-empty"><p>No cards kept from this set in this opening.</p>' +
+      btn('View all cards', 'binder-tab/all', 'gold') + '</div>';
+  if ((tab === 'all' || tab === 'pulls') && shown.length)
     return collectionTiles(s, u, shown.slice(0, u.collectionLimit || batchSize));
   if (shown.length || tab === 'saved')
     return cardGrid(s, u, shown.map(id => id ? cardById[id] : null), true);
@@ -742,6 +746,12 @@ function myBinder(s, u) {
   let tools;
   if (packs) {
     tools = tabsBar;
+  } else if (tab === 'pulls') {
+    const sets = [...u.packPicks.keys()].map(id => [id, setById[id].name]);
+    const source = sets.length === 1 ? packLabel(u.pullSet)
+      : `<select data-pull-set aria-label="Opened set">${options(sets, u.pullSet)}</select>`;
+    tools = tabsBar + `<div class="binder-rule pull-source"><b>Just opened</b>${source}
+      ${btn('↻', 'retry-images', 'retry-stream', 'aria-label="Retry images"')}</div>`;
   } else if (arranging && u.moving) {
     const card = cardById[u.moving];
     const savedCard = saved.includes(card.id);
@@ -785,8 +795,8 @@ function myBinder(s, u) {
     ${tools}
     </div>
     <div id="grid" data-size="large" ${packs ? 'class="pack-stream" role="region" aria-label="Unopened packs" tabindex="0"'
-      : tab === 'all' && data.shown.length
-      ? 'class="card-stream" role="region" aria-label="All cards" tabindex="0"' : ''}>${binderGrid(s, u, data)}</div>`;
+      : (tab === 'all' || tab === 'pulls') && data.shown.length
+      ? 'class="card-stream" role="region" aria-label="' + (tab === 'pulls' ? 'Cards from this opening' : 'All cards') + '" tabindex="0"' : ''}>${binderGrid(s, u, data)}</div>`;
 }
 
 export function binderSortOptions() {

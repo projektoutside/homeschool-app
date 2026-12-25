@@ -436,7 +436,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await sold.getAttribute('data-collected'),'true');
     assert.equal(await brightness('base1-45'),'none');
     await sold.tap();
-    assert.match(await page.locator('.viewer-stats').innerText(),/Unlocked · Sold/);
+    assert.match(await page.locator('.viewer-stats').innerText(),/Unlocked · Not owned/);
     assert.equal((await progress()).owned['base1-45'],undefined);
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'earned rewards, card backs, binder, first-copy sales, reload and Pokédex passed');

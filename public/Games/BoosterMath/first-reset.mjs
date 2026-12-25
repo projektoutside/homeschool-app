@@ -1,4 +1,4 @@
-import { firstId } from './base-first.mjs';
+import { firstId, firstNumbers } from './base-first.mjs';
 
 export const resetVersion = 4;
 export const resetCashCents = 10000;
@@ -18,6 +18,11 @@ export function resetFirst(s) {
   if (t.firstReset === resetVersion) return;
   // The 1.0.59 reset is a one-time balance change, never a floor on player spending.
   if (s.journey && !(t.firstReset >= 3)) s.journey.cashCents = resetCashCents;
+  // Verify the original checklist before retiring these prints.
+  const complete = t.completedSets?.includes(firstId) && firstNumbers.every(number => {
+    const id = firstId + '-' + number;
+    return s.owned[id]?.count > 0 || t.dexHistory?.[id] === true;
+  });
   for (const id of Object.keys(s.owned)) if (firstCard(id)) delete s.owned[id];
   for (const id of Object.keys(t.dexHistory ?? {})) if (firstCard(id)) delete t.dexHistory[id];
   for (const id of Object.keys(t.newCards ?? {})) if (firstCard(id)) delete t.newCards[id];
@@ -35,7 +40,7 @@ export function resetFirst(s) {
   }
   // A box already earned belongs to its player even after the set becomes incomplete.
   if (t.completedSets?.includes(firstId)) {
-    t.firstBoxEarned = true;
+    if (complete || t.openedSetBoxes?.includes(firstId)) t.firstBoxEarned = true;
     t.completedSets = t.completedSets.filter(id => id !== firstId);
   }
   delete t.firstShopOpened;

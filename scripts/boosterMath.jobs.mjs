@@ -256,7 +256,7 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.match(await p.locator('.job-won').innerText(), /104 points/);
     assert.equal(await color(p.locator('.job-won h1 .pack-name')), common);
     await tap('job-pack');
-    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack','Send as Gift','Trade it','Send to Binder']);
+    assert.deepEqual(await p.locator('#dialog button').allTextContents(), ['Open Pack','Open All · 5 packs','Send as Gift','Trade it','Send to Binder']);
     await tap('confirm');
     await page('reveal');
     await packCount(5);
@@ -325,7 +325,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await page('home');
     await tap('my-binder');
     await tap('binder-tab/packs');
-    assert.match(await p.locator('.pack-stream button').first().innerText(), /Stellar Crown/);
+    assert.match(await p.locator('.pack-stream .pack-option').first().innerText(), /Stellar Crown/);
     assert.equal(await color(button('open-summon/1').locator('.pack-name')), common);
     const saved = await read();
     assert.equal(saved.journey.energy.bolts, 8);

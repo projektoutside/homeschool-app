@@ -686,6 +686,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await player(one,twoName);
   const viewer=await page({isMobile:false,hasTouch:false,viewport:{width:1440,height:900}});
   const binder=await launch(viewer,tokens[1]);
+  await binder.click('.season-welcome button');
   await binder.click('[data-act=my-binder]');
   const exact='[data-act="card/'+want+'"]';
   const glow=binder.locator(exact+' .card-face[data-requested]');
@@ -733,6 +734,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await post(true);
   const returning=await page();
   const inbox=await launch(returning,tokens[1]);
+  await inbox.click('.season-welcome button');
   await inbox.locator('[data-act=league][data-nudges="1"]').waitFor();
   await inbox.locator('#notice [data-act=visit-player]').filter({hasText:oneName}).tap();
   await inbox.locator('.league-room').waitFor();
@@ -884,6 +886,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   await back(one);
   await one.waitForSelector('collector-desk');
   const restored=await launch(b,tokens[0]);
+  await restored.click('.season-welcome button');
   await restored.waitForSelector('collector-desk');
   assert.deepEqual(await counts(restored),[1,1,1,1,2]);
   await b.route('**/trades*',route=>route.abort());
@@ -896,6 +899,7 @@ export async function testTradeUI({page,launch,join,shot,url,engine}) {
   assert.deepEqual(await counts(restored),[1,1,1,1,2]);
   const desktop=await page({isMobile:false,hasTouch:false,viewport:{width:1440,height:900}});
   const third=await launch(desktop,tokens[1]);
+  await third.click('.season-welcome button');
   await third.waitForSelector('collector-desk');
   assert.deepEqual(await counts(third),[1,1,1,1,1]);
   await third.click('[data-act=league]');

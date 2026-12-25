@@ -189,8 +189,8 @@ test('Android relative base path does not become a React Router basename', async
 test('Android release version advances beyond the published internal test', async () => {
   const appBuild = await readSource('android/app/build.gradle');
 
-  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 66);
-  assert.match(appBuild, /versionName\s+"1\.0\.65"/);
+  assert.ok(Number(appBuild.match(/versionCode\s+(\d+)/)?.[1]) > 67);
+  assert.match(appBuild, /versionName\s+"1\.0\.66"/);
 });
 
 test('Android supports an offline build and a connected build using the shared Hub wallet', async () => {

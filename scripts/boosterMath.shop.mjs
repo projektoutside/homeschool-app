@@ -263,6 +263,32 @@ for (const engine of [chromium,webkit]) {
     assert.equal(await p.locator('.desk-energy b').innerText(),'12/12');
     await act('energy');
     assert.equal(await p.locator('.energy-shop button:disabled').count(),2);
+    await p.reload();
+    await home();
+    await act('settings');
+    await act('reset');
+    await act('confirm');
+    await tap('.season-welcome button');
+    const restarted = await state();
+    assert.equal(restarted.journey.pikachuPackClaimed,undefined);
+    assert.equal(restarted.journey.cashCents,10000);
+    assert.deepEqual(restarted.summons,[]);
+    await p.evaluate(async()=>{
+      await (await import('./store.mjs')).transaction(s=>{s.journey.lifetimePoints=s.journey.points=500});
+    });
+    await p.reload();
+    await home();
+    await desk('luck');
+    await act('shop-offer/lightning');
+    assert.match(await p.locator('#dialog').innerText(),/1 sealed 1999/);
+    await act('confirm');
+    await prize.waitFor();
+    assert.equal((await state()).journey.points,0);
+    const newPack = [{product:'booster',pack:'base1st',left:1,granted:1}];
+    assert.deepEqual((await state()).summons,newPack);
+    await p.reload();
+    await home();
+    assert.deepEqual((await state()).summons,newPack);
     assert.deepEqual(issues,[]);
     console.log(engine.name(),'all purchasable props, energy upgrades, cancel, hide, save, odds, ball, pack and balance passed');
   } finally { await browser.close(); }

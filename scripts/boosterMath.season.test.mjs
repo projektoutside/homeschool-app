@@ -52,6 +52,7 @@ test('every new game starts at $100 and only the initial 500-point unlock adds a
     assert.equal(buyReward(s,'lightning'),false);
     assert.ok(upgradeLightning(j,0));
     const loaded=migrate(structuredClone(s));
+    assert.equal(loaded.journey.pikachuPackClaimed,true);
     assert.deepEqual(loaded.summons,[{pack:'base1st',product:'booster',left:1,granted:1}]);
     const id='pack:booster:base1st';
     assert.equal(validPack(id,()=>true),false);
@@ -62,6 +63,17 @@ test('every new game starts at $100 and only the initial 500-point unlock adds a
     assert.deepEqual(loaded.summons,[]);
     assert.ok(valid(loaded));
   }
+});
+
+test('restoring an earlier save in the same game does not award another personal pack or affect purchases',()=>{
+  const s=fresh();
+  s.journey.points=s.journey.lifetimePoints=15500;
+  s.journey.pikachuPackClaimed=true;
+  assert.ok(buyReward(s,'lightning'));
+  assert.deepEqual(s.summons,[]);
+  assert.ok(buyReward(s,'base1st'));
+  assert.equal(s.journey.points,0);
+  assert.equal(migrate(structuredClone(s)).summons[0].granted,1);
 });
 
 test('a full stack cannot charge the player for a missing unlock pack',()=>{

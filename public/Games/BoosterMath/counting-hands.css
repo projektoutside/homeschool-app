@@ -11,6 +11,10 @@
   aspect-ratio: 520 / 288;
   position: relative;
 }
+/* Use the guide's vertical padding to keep all ten tap targets at least 24px. */
+@container (min-height: 143px) and (min-width: 272px) {
+  .hand-pad { min-width: 272px; }
+}
 .hand-pad canvas {
   display: block;
   width: 100%;

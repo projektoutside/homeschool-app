@@ -238,6 +238,8 @@
   transform: none;
 }
 #shell .job-wrapper .job-target { height: 100%; }
+/* Keep the same space when the question button becomes the solved equation. */
+#shell[data-page=round] .equation h1 { min-height: 44px; display: grid; align-items: center; }
 #shell .job-target.resonating {
   filter: drop-shadow(-2px 0 #63faff) drop-shadow(2px 0 #ff64da);
 }

@@ -98,7 +98,7 @@ function propShelf(j, items) {
         <span><b>${item.name}</b><span>+${item.luck}% Luck</span><small>${note} ›</small></span>
       </button>
       <div class="bolt-upgrades">
-        ${!j.lightning ? `<b>⚡ Attack &amp; +${extraBolts} energy</b><small>+1 First Edition pack</small>
+        ${!j.lightning ? `<b>⚡ Attack &amp; +${extraBolts} energy</b><small>${j.pikachuPackClaimed ? 'Free pack claimed' : '+1 First Edition pack'}</small>
           <button type="button" data-act="shop-offer/lightning">Unlock · ${points(offer('lightning').cost)}</button>`
         : `<div><b>⚡ +${extraBolts} max energy</b><b>${lightningMinutes(level)} min / bolt</b>
           <span class="bolt-steps" aria-hidden="true">${steps}</span>
@@ -138,7 +138,9 @@ export function rewardPreview(item, j) {
   } else if (kind === 'power') {
     const max = maxEnergy + extraBolts;
     text = `<b class="unlock-cost">★ ${cost.toLocaleString('en-US')} points</b>
-      Tap Pikachu for a lightning attack!<br><b>+${extraBolts} max energy</b> · Start at ${max}/${max}.<br><b>1 sealed 1999 1st Edition Base Set pack</b><br>You can’t gift or trade this pack.`;
+      Tap Pikachu for a lightning attack!<br><b>+${extraBolts} max energy</b> · Start at ${max}/${max}.<br>
+      ${j.pikachuPackClaimed ? 'You already received your free pack for this game.' :
+        '<b>1 sealed 1999 1st Edition Base Set pack</b><br>Once per game. You can’t gift or trade this pack.'}`;
   } else text = `<span data-ball-wait="${id}"></span>`;
   const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
   return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${kind === 'upgrade' ? 'Upgrade Pikachu' : name}</h2><p>${text}</p>

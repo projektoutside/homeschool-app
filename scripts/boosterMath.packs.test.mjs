@@ -33,6 +33,21 @@ test('all shop sets reject unrelated deals in single and mixed openings with all
   assert(valid(s));
 });
 
+test('a pending print with the correct set prefix cannot be dealt before it joins the Pokédex', () => {
+  const s = fresh();
+  s.summons = [{pack:'sv03', product:'booster', left:1}];
+  const id = 'sv03-pending';
+  cardById[id] = {id, series:'sv03', num:'pending', name:'Pending'};
+  try {
+    const deal = [id, ...setById.sv03.cards.slice(0, 9).map(card=>card.id)];
+    openSummon(s, 0, () => .72, new Set(), undefined, deal);
+    checkPull(s, 'sv03', 10);
+    assert.equal(s.owned[id], undefined);
+  } finally {
+    delete cardById[id];
+  }
+});
+
 function checkPull(s, id, size) {
   assert.equal(s.reveal.pack, id);
   assert.equal(s.reveal.items.length, size);

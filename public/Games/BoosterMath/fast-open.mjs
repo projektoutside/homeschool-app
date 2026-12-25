@@ -55,7 +55,16 @@ export function openBatch(s, batch, prices, deals, photos, random = Math.random)
 }
 
 export function newReceipt() {
-  return {packs:0, cards:0, sold:0, completed:0, highlights:new Map(), picks:new Set()};
+  return {packs:0, cards:0, sold:0, completed:0, highlights:new Map(), picks:new Map()};
+}
+
+// Group every kept print, including saved duplicates and sets with no highlights.
+export function collectPicks(picks, reveal) {
+  const counts = picks.get(reveal.pack) ?? new Map();
+  picks.set(reveal.pack, counts);
+  for (const {id, tossed} of reveal.items)
+    if (!tossed) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return picks;
 }
 
 // Keep the opening order between sets and rank hits only within their own set.
@@ -78,12 +87,12 @@ export function highlightPages(receipt) {
 // A receipt never changes the save. Show repeated hits together, with their copy counts.
 export function recordPulls(receipt, reveals, prices) {
   for (const reveal of reveals) {
+    collectPicks(receipt.picks, reveal);
     receipt.packs++;
     if (reveal.completed) receipt.completed++;
     for (const card of reveal.items) {
       receipt.cards++;
       if (card.tossed) receipt.sold++;
-      else receipt.picks.add(card.id);
       const cents = cardCents(prices, card.id);
       const rarity = rarityInfo(card.id);
       if (cents < 1000 && rarity?.tier !== 'ultra' &&

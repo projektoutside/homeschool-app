@@ -1,5 +1,11 @@
 # Booster Math
 
+Season 3 starts each player at $100 with zero points, cards and packs. Names stay the same. Previous trades and gifts do not carry over.
+
+After a reveal, **Binder** or **My pulls** shows only cards kept from that opening. For several sets, use the set selector. Counts in this view show copies from this opening. **All cards** returns to the full unsaved collection.
+
+The 500-point Pikachu unlock gives one personal 1999 1st Edition Base Set pack per game. Later upgrades give no extra packs. Starting a new game clears progress and lets you earn the unlock pack again. The shop charges 15,000 points per pack. Discover every print in any one Pokédex set to earn a sealed 36-pack box once for that set, including discoveries made by trading. Sold and traded cards stay unlocked. First Edition packs cannot be gifted or traded.
+
 Open **Games → Booster Math** in Homeschool Hub. Choose **Jobs** for math challenges or **Lets Rip!** for your unopened packs. **More Packs** returns to that same list after the reveal. **Binder** and **Home** are still available.
 
 The leaderboard ranks players by the current total value of their cards. Equal values share a rank. Sorting by Cash or Points, reversing the order and searching change only which rows you see and how they are ordered.

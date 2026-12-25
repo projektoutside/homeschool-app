@@ -145,7 +145,8 @@ test('highlights group repeats, omit routine pulls and keep valuable ones', () =
   const receipt=newReceipt();
   const a='base1-99', b='base1-100';
   const prices=new Map([[a,{low:9.99}],[b,{low:10}]]);
-  recordPulls(receipt,[{items:[{id:a},{id:b},{id:b}]}],prices);
+  recordPulls(receipt,[{pack:'base1',items:[{id:a},{id:b},{id:b}]}],prices);
+  assert.deepEqual([...receipt.picks.get('base1')],[[a,1],[b,2]]);
   assert.equal(receipt.cards,3);
   assert.equal(receipt.highlights.size,1);
   assert.equal(receipt.highlights.get(b).count,2);
@@ -160,6 +161,9 @@ test('Open All shows one set per page even when every First Edition card is wort
   const prices = new Map(pulls.flatMap(({pack,items}) => items.map(({id}, i) =>
     [id, {low:(pack === 'base1st' ? 1000 : 10) + i}])));
   recordPulls(receipt, pulls, prices);
+  assert.deepEqual([...receipt.picks.keys()], ['sv03','base1st','base1']);
+  assert.equal(receipt.picks.get('base1st').get('base1-4'), undefined);
+  assert.equal(receipt.picks.get('sv03').get(pulls[0].items[0].id),2);
   const pages = highlightPages(receipt);
   assert.deepEqual(pages.map(p => [p.pack, p.items.length]), [
     ['sv03',10], ['sv03',1], ['base1st',10], ['base1st',1], ['base1',10], ['base1',1],

@@ -86,7 +86,13 @@ for (const engine of [chromium, webkit]) {
     const after = await read();
     assert.equal(after.summons[0].left,3);
     for (const id of Object.keys(before.owned)) assert.deepEqual(after.owned[id],before.owned[id]);
-    await act('results-packs');
+    await act('results-album');
+    const pulls = () => p.locator('#grid .album-card').evaluateAll(els=>els.map(el=>el.dataset.act.slice(5)));
+    assert.deepEqual(await pulls(),after.reveal.items.filter(i=>!i.tossed).map(i=>i.id));
+    assert.equal(await p.locator('.sell-all,.sell-matches').count(),0);
+    await act('binder-tab/all');
+    assert((await pulls()).some(id=>id.startsWith(firstId+'-')));
+    await act('binder-tab/packs');
     for (const pack of boosterSets.filter(id=>id!=='sv03')) {
       const index = (await read()).summons.findIndex(r=>r.pack===pack);
       await act('open-summon/'+index);
@@ -146,6 +152,21 @@ for (const engine of [chromium, webkit]) {
       }));
       assert(bounds.content<=bounds.width+1 && bounds.bottom<=height+1, 'fit at '+width+' '+JSON.stringify(bounds));
     }
+    await act('hits-album');
+    const select = p.locator('[data-pull-set]');
+    assert.equal(await select.inputValue(),firstId);
+    for (const [width,height,pack] of [[1440,900,firstId],[1366,1024,'sv03'],[1024,1366,firstId],
+        [844,390,'sv03'],[393,852,firstId],[390,844,'sv03'],[320,480,firstId]]) {
+      await p.setViewportSize({width,height});
+      await select.selectOption(pack);
+      const ids = await pulls();
+      assert(ids.length && ids.every(id=>setById[pack].cards.some(c=>c.id===id)));
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1 &&
+        document.querySelector('#grid').clientHeight>0 && document.querySelector('[data-pull-set]').getBoundingClientRect().right<=innerWidth+1));
+      await shot('pulls-'+width);
+    }
+    await act('collection');
+    assert.equal(await p.locator('[data-field=selected]').inputValue(),firstId);
     assert.deepEqual(errors,[]);
     console.log('PASS',engine.name(),boosterSets.length,'sets, pending reveal, shop, summon, stack and mixed openings');
   } finally {

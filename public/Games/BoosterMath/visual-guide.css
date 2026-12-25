@@ -312,6 +312,7 @@
 @container (max-height: 178px) {
   .lesson-result { min-height: 26px; padding: 3px 6px; }
   .orchard { --gap: 3px; }
+  .orchard:has(button.basket:nth-child(16)) { --cols: 7; --rows: 3; }
 }
 @container (max-height: 202px) {
   .basket-band { height: clamp(13px,22cqh,26px); font-size: clamp(12px,17cqh,18px); }
