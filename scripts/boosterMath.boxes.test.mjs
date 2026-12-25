@@ -116,7 +116,9 @@ function legacyOpening() {
   const s=fresh();
   s.journey.points=15000;
   buyReward(s,'base1st');
-  openSummon(s,0,()=>.6);
+  // Pre-change packs always had one holo. Recreate that legacy save explicitly.
+  openSummon(s,0,()=>.2);
+  assert.equal(s.reveal.items.filter(item=>item.holo).length,1);
   delete s.settings.firstShopOpened;
   for (const item of Object.values(s.owned)) item.date='2026-12-22';
   s.owned['base1-4']={count:3,date:'2026-12-20'};

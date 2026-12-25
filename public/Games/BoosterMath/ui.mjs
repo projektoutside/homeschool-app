@@ -7,7 +7,7 @@ import {
   boosterTier,
   boosterTiers,
 } from './catalog.mjs';
-import { shopOnly } from './base-first.mjs';
+import { firstHoloChance, firstId, shopOnly } from './base-first.mjs';
 import { wantLimit } from './league-rules.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { pageSize } from './fast-open.mjs';
@@ -198,6 +198,7 @@ export function packCheckout(item, j, max, hasCards) {
     : hasCards ? 'Sell cards in Binder to earn cash.' : 'Open a pack, then sell cards in Binder to earn cash.';
   return inspectBooster(item.id) + `<section class="pack-checkout">
     <b>10 cards per pack · ${amount(price)} each</b>
+    ${item.id === firstId ? `<small>1 rare per pack · ${firstHoloChance * 100}% chance of a holo</small>` : ''}
     ${max ? `<div class="pack-count" role="group" aria-label="Pack quantity">
       <button type="button" data-qty="-1" aria-label="One fewer pack">−</button>
       <input type="text" inputmode="numeric" autocomplete="off" maxlength="10" aria-label="Number of packs" value="1">

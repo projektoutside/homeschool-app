@@ -19,12 +19,20 @@ export async function testWantUI({page,launch,join,shot,url,engine}) {
       assert.ok(good,selector+' '+width+'x'+height);
     }
   };
-  const prints=['base1st-4','base1st-2','base1st-3','base1st-5'];
+  const prints=['base1st-4','base1st-23','base1st-24','base1st-25'];
   const dex=async f=>{
     await f.click('[data-act=prints]');
     await f.click('[data-act="browse-pack/base1st"]');
   };
-  const detail=(f,id)=>f.click('[data-entry="'+id+'"]');
+  const detail=async(f,id)=>{
+    const tile=f.locator('[data-entry="'+id+'"]');
+    await f.locator('[data-entry]').first().waitFor();
+    if (!await tile.count()) {
+      const step=Number(id.split('-')[1])>24 ? 1 : -1;
+      await f.click('.print-tools [data-step="'+step+'"]');
+    }
+    await tile.click();
+  };
   const close=f=>f.click('.gallery-dialog [data-close]');
   const toggle=async(f,on)=>{
     await f.click('[data-want]');
@@ -76,7 +84,7 @@ export async function testWantUI({page,launch,join,shot,url,engine}) {
   await returning.click('[data-act="browse-pack/wants"]');
   await returning.locator('[data-entry]').nth(3).waitFor();
   await dex(b);
-  await detail(b,'base1st-1');
+  await detail(b,'base1st-43');
   await toggle(b,true);
   await close(b);
   await b.evaluate(async()=>{
@@ -86,7 +94,7 @@ export async function testWantUI({page,launch,join,shot,url,engine}) {
     await transaction(s=>{
       s.journey.points=15000;
       buyReward(s,'base1st');
-      openSummon(s,0,()=>.5,new Set(),undefined,['4','1','2','3','5','6','7','8','9','10'].map(n=>'base1st-'+n));
+      openSummon(s,0,()=>.5,new Set(),undefined,[4,43,44,45,46,47,23,24,25,26].map(n=>'base1st-'+n));
     });
   });
   await b.reload();
@@ -107,7 +115,7 @@ export async function testWantUI({page,launch,join,shot,url,engine}) {
   await b.emulateMedia({reducedMotion:'reduce'});
   await b.click('.display-card[data-act=next-card]');
   await b.click('.display-card[data-act=flip]');
-  await b.locator('.display-card [data-print="base1st-1"]').waitFor({state:'attached'});
+  await b.locator('.display-card [data-print="base1st-43"]').waitFor({state:'attached'});
   assert.equal(await glow.count(),0);
   await b.click('[data-act=all]');
   await b.locator('.result-slot [data-wanted]').nth(2).waitFor();
@@ -116,7 +124,7 @@ export async function testWantUI({page,launch,join,shot,url,engine}) {
   await shot(b,engine+'PinkResults');
   await b.click('[data-act=results-home]');
   await dex(b);
-  await detail(b,'base1st-1');
+  await detail(b,'base1st-43');
   assert.equal(await b.locator('[data-want]').count(),0);
   await close(b);
   assert.deepEqual(await b.evaluate(async()=>(await (await import('./store.mjs')).transaction()).state.settings.wants),[]);

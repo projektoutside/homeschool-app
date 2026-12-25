@@ -36,7 +36,7 @@ export function packPools(set, cards = set.cards) {
     if (!pools.has(key)) pools.set(key, []);
     pools.get(key).push(card);
   }
-  return { pools, odds, fixed };
+  return { setId: set.id, pools, odds, fixed };
 }
 
 // Choose the finish after all upgrades. Prefer a natural hit, then a holo rare.
@@ -52,7 +52,8 @@ export function holoSlot(ids, profile, random, photos) {
       priority = score;
     }
   });
-  if (best >= 0) return best;
+  // A First Edition holo replaces the one rare. A missed roll stays non-foil.
+  if (best >= 0 || profile?.setId === firstId) return best;
 
   // Older packs can have a non-foil rare. Keep it collectible and trade a
   // basic slot for an ordinary Holo Rare, never another premium roll.

@@ -11,12 +11,13 @@ import { fresh, migrate, summon, cardCents, openPack, openSummon, sellCard, vali
 import { drawPrints, drawWithLuck, packPools } from '../public/Games/BoosterMath/pack-odds.mjs';
 import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { dealPack } from '../workers/booster-league/draw.mjs';
+import { openingPlan, openBatch } from '../public/Games/BoosterMath/fast-open.mjs';
 import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 
 function checkPull(s, id, size) {
   assert.equal(s.reveal.pack, id);
   assert.equal(s.reveal.items.length, size);
-  assert.ok(s.reveal.items.some(item => item.holo));
+  if (id !== 'base1st') assert.ok(s.reveal.items.some(item => item.holo));
   for (const item of s.reveal.items) {
     const card = cardById[item.id];
     assert.equal(card.series, id);
@@ -41,7 +42,8 @@ test('1999 1st Edition has one stamped print per number and never mixes regular 
   const ordinary = set.cards.slice(0, 10).map(c => 'base1-' + c.num);
   const mixed = dealPack(set.id, 10, null, () => .5);
   mixed[0] = 'base1-4';
-  for (const deal of [ordinary, mixed, undefined]) {
+  const tooManyRares = set.cards.slice(0,10).map(c => c.id);
+  for (const deal of [ordinary, mixed, tooManyRares, undefined]) {
     const s = fresh();
     const original = {count: 1, date: '2026-12-20'};
     s.owned['base1-4'] = {...original};
@@ -50,6 +52,7 @@ test('1999 1st Edition has one stamped print per number and never mixes regular 
     assert.ok(buyReward(s, set.id));
     openSummon(s, 0, () => .99, new Set(['base1-4']), undefined, deal);
     checkPull(s, set.id, 10);
+    assert.equal(s.reveal.items.filter(i => rarityInfo(i.id).tier === 'rare').length,1);
     assert.deepEqual(s.owned['base1-4'], original);
     assert.ok(valid(s));
     assert.deepEqual(migrate(structuredClone(s)).owned, s.owned);
@@ -91,7 +94,64 @@ test('Master Ball packs retain a $30+ same-set premium after reload, with Auto S
   }
 });
 
-test('every featured pack has a catalog holo without adding premium pulls or replacing rares', () => {
+test('First Edition uses one rare slot with equal chances for all 16 holos', () => {
+  const profile = packPools(setById.base1st);
+  const holos = profile.pools.get('holo').map(c => c.id);
+  assert.equal(holos.length, 16);
+  const full = new Set(setById.base1st.cards.map(c => c.id));
+  for (const online of [false,true]) {
+    const counts = new Map(holos.map(id => [id,0]));
+    for (let i = 0; i < 128; i++) {
+      const s = fresh();
+      s.journey.points = 15000;
+      assert.ok(buyReward(s,'base1st'));
+      s.settings.pullLuck = {early:6, hits:2, left:0};
+      // Sweep the final slot and its print separately, independent of earlier slots.
+      let call = 0;
+      const random = () => {
+        call++;
+        if (call === 12) return (i + .5) / 128;
+        if (call === 13) return (i % 16 + .5) / 16;
+        return .5;
+      };
+      const deal = online ? dealPack('base1st',10,{chance:1,maxCents:800},random) : undefined;
+      openSummon(s,0,random,online ? new Set() : full,undefined,deal);
+      const items = s.reveal.items;
+      assert.equal(items.filter(item => rarityInfo(item.id).tier === 'rare').length,1);
+      assert.equal(new Set(items.map(item => item.id)).size,10);
+      assert.equal(items.filter(item => item.holo).length, Number(i < 48));
+      const last = items.at(-1);
+      assert.equal(!!last.holo, counts.has(last.id));
+      if (last.holo) counts.set(last.id,counts.get(last.id)+1);
+      assert.ok(valid(s));
+    }
+    assert.deepEqual([...counts.values()], Array(16).fill(3));
+  }
+});
+
+test('First Edition Open All and Pikachu keep the same odds with incomplete photos', () => {
+  const s = fresh();
+  s.journey.points = 500;
+  assert.ok(buyReward(s,'lightning'));
+  s.settings.photosOnly = true;
+  const photos = new Set(['base1st-4']);
+  openSummon(s,0,()=>.9,photos);
+  assert.equal(s.reveal.items.filter(i=>i.holo).length,0);
+  assert.equal(new Set(s.reveal.items.map(i=>i.id)).size,10);
+  assert.deepEqual(migrate(structuredClone(s)).reveal,s.reveal);
+  s.reveal = null;
+  s.journey.points = 30000;
+  assert.ok(buyReward(s,'base1st'));
+  assert.ok(buyReward(s,'base1st'));
+  const [row] = openingPlan(s).rows;
+  const [miss,hit] = openBatch(s,[row,row],undefined,[],photos,()=>s.opened === 1 ? .375 : .37499);
+  assert.ok(!miss.items.some(item=>item.holo));
+  assert.deepEqual(hit.items.filter(item=>item.holo).map(item=>item.id), ['base1st-6']);
+  assert.equal(s.summons.length,0);
+  assert.ok(valid(s));
+});
+
+test('featured packs respect their holo policy without adding premium pulls or replacing rares', () => {
   for (const pack of boosterSets) {
     const profile = packPools(setById[pack]);
     const ordinary = new Set(['common', 'uncommon', 'rare', 'holo']);
@@ -119,9 +179,12 @@ test('every featured pack has a catalog holo without adding premium pulls or rep
         const cards = s.reveal.items;
         const ids = cards.map(i => i.id);
         const foil = cards.filter(i => i.holo);
-        assert.equal(foil.length, 1);
-        assert.ok(cardMeta(foil[0].id).variants.includes('holo'), foil[0].id);
-        assert.equal(s.owned[foil[0].id].holo, true);
+        if (pack === 'base1st') assert.deepEqual(ids, base);
+        assert.equal(foil.length, pack === 'base1st' ? Number(roll < .375) : 1);
+        if (foil.length) {
+          assert.ok(cardMeta(foil[0].id).variants.includes('holo'), foil[0].id);
+          assert.equal(s.owned[foil[0].id].holo, true);
+        }
         assert.equal(new Set(ids).size, size);
         assert.deepEqual(hits(ids), hits(base));
         assert.ok(base.filter(id => groups.get(id) === 'rare').every(id => ids.includes(id)));

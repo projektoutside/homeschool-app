@@ -544,6 +544,8 @@ export function confirmSale(s, quote, prices) {
 function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
   const size = product ? rules.collectorSize : rules.packSize;
   const set = setById[pack];
+  // A partial photo library must never turn a single First Edition scan into a guaranteed pull.
+  if (pack === firstId) photos = new Set();
   const scans = set.cards.filter((c) => photos.has(c.id));
   const available = s.settings.photosOnly && scans.length ? scans : set.cards;
   const hadMissing = available.some(c => !unlocked(s, c.id));
@@ -551,7 +553,8 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
   const profile = packPools(set, available);
   // Accept only a full, unique deal from the right set. Offline and custom decks roll locally.
   const verified = Array.isArray(deal) && deal.length === size && !scans.length &&
-    new Set(deal).size === size && deal.every(id => typeof id === 'string' && cardById[id]?.series === pack);
+    new Set(deal).size === size && deal.every(id => typeof id === 'string' && cardById[id]?.series === pack) &&
+    (pack !== firstId || deal.filter(id => rarityInfo(id)?.tier === 'rare').length === 1);
   const ids = drawWithLuck(s.settings, profile, size, random, photos, verified ? deal.slice() : undefined);
   let guaranteed;
   if (premium) {
@@ -580,7 +583,7 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
       s.owned[id].count++;
     }
   }
-  markHolo(s, items[holo]);
+  if (holo >= 0) markHolo(s, items[holo]);
   s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);
   const completed = hadMissing && !s.settings.completedSets.includes(pack) &&
     unlockedCount(s, set) === set.cards.length;
@@ -985,7 +988,8 @@ export function migrate(data) {
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   // Resume a pre-holo pack without changing any committed cards or sales.
   const items = data.reveal?.items;
-  if (items && !items.some(i => i.holo)) markHolo(data, items[holoSlot(items.map(i => i.id))]);
+  if (items && data.reveal.pack !== firstId && !items.some(i => i.holo))
+    markHolo(data, items[holoSlot(items.map(i => i.id))]);
   // Pre-history saves can still prove completed sets and pending sales.
   if (oldDex) {
     for (const setId of data.settings.completedSets) {
