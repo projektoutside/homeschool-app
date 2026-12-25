@@ -18,7 +18,7 @@ const origin='http://127.0.0.1:5196';
 const address=(await local.ready).origin;
 const api=async (path,key,data,extra={})=> {
   const response=await fetch(address+path,{method:data?'POST':'GET',
-    headers:{origin,'content-type':'application/json',authorization:key||'',Accept:'application/json; edition=2',...extra},body:data?JSON.stringify(data):undefined});
+    headers:{origin,'content-type':'application/json',authorization:key||'',Accept:'application/json; edition=3',...extra},body:data?JSON.stringify(data):undefined});
   return {code:response.status,...(response.status===403?{}:await response.json())};
 };
 if(process.argv.includes('--ui')){
@@ -42,7 +42,7 @@ else try {
     {Accept:'application/json; packs=1'});
   assert.equal(stale.error,'update');
   const previous=await api('/me',guest(),{version:0,player:{...blank,slots:['base1st-4']},spares:[['base1st-4',1]]},
-    {Accept:'application/json; packs=1; first=2'});
+    {Accept:'application/json; packs=1; edition=2'});
   assert.equal(previous.error,'update');
   const chooser=guest();
   const picks=['base1st-4','base1-4','ja_S12a-001','base1-102'];

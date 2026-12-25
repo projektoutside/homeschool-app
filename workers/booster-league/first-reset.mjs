@@ -1,5 +1,5 @@
 import { firstId } from '../../public/Games/BoosterMath/base-first.mjs';
-import { firstCard, firstItem, clearFirstSlots, resetFirst, retireRounds } from '../../public/Games/BoosterMath/first-reset.mjs';
+import { resetVersion, firstCard, firstItem, clearFirstSlots, resetFirst, retireRounds } from '../../public/Games/BoosterMath/first-reset.mjs';
 import { firstQuotes } from '../../public/Games/BoosterMath/base-first-prices.mjs';
 import { deliver } from './trades.mjs';
 
@@ -10,7 +10,9 @@ export function hasFirstInventory(save, player) {
   const stacks = list => Array.isArray(list) && list.some(row => row?.pack === firstId);
   return player.slots.some(firstCard) || firstCard(player.trophy) || !!save && (
     Object.keys(save.owned ?? {}).some(firstCard) || Object.keys(save.settings?.dexHistory ?? {}).some(firstCard) ||
-    stacks(save.summons) || stacks(save.journey?.packLog) || save.reveal?.pack === firstId ||
+    (Array.isArray(save.settings?.binderCards) && save.settings.binderCards.some(firstCard)) ||
+    (Array.isArray(save.favorites) && save.favorites.some(firstCard)) || firstCard(save.settings?.trophyCard) ||
+    save.settings?.saleReveal?.reveal?.pack === firstId || stacks(save.summons) || stacks(save.journey?.packLog) || save.reveal?.pack === firstId ||
     (Array.isArray(save.packs) && save.packs.some(p => p?.id === firstId)) ||
     (Array.isArray(save.settings?.completedSets) && save.settings.completedSets.includes(firstId)));
 }
@@ -79,7 +81,8 @@ function retireOffer(sql, offer, catalog, limit) {
 // Called in a single transaction with schema setup. Restarting the worker cannot repeat the wipe.
 export function resetLeague(sql,catalog,limit) {
   sql.exec('CREATE TABLE IF NOT EXISTS league_repairs (name TEXT PRIMARY KEY)');
-  if (sql.exec("SELECT 1 FROM league_repairs WHERE name='first-reset-v2'").toArray().length) return;
+  const marker = `first-reset-v${resetVersion}`;
+  if (sql.exec('SELECT 1 FROM league_repairs WHERE name=?',marker).toArray().length) return;
   const players = sql.exec('SELECT id FROM players').toArray();
   for (const {id} of players)
     cleanPlayer(sql,sql.exec('SELECT id,details,summary,progress FROM players WHERE id=?',id).one());
@@ -88,5 +91,5 @@ export function resetLeague(sql,catalog,limit) {
   const stale = sql.exec("SELECT 1 FROM guest_binders WHERE spares LIKE '%base1st%' OR changes LIKE '%base1st%' LIMIT 1").toArray();
   const open = sql.exec("SELECT 1 FROM trade_mail WHERE filled=0 AND (give LIKE '%base1st%' OR want LIKE '%base1st%') LIMIT 1").toArray();
   if (stale.length || open.length) throw Error('Incomplete 1st Edition transfer reset');
-  sql.exec("INSERT INTO league_repairs VALUES('first-reset-v2')");
+  sql.exec('INSERT INTO league_repairs VALUES(?)',marker);
 }

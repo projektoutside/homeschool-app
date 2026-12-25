@@ -124,7 +124,7 @@ export class League extends DurableObject {
     }
     if(get && path==='/board'){
       const response=json([...this.rankedPlayers()]);
-      response.headers.set('X-Booster-Rules','first-reset-v2');
+      response.headers.set('X-Booster-Rules',`first-reset-v${resetVersion}`);
       return response;
     }
     const id=path.slice(8);
@@ -141,8 +141,9 @@ export class League extends DurableObject {
     const account=key[1]==='XiO';
     // Old app bundles only understand card IDs in offers and delivery receipts.
     const accept=request.headers.get('Accept');
-    const current=accept==='application/json; packs=1; edition=2' || accept==='application/json; edition=2';
-    const packs=accept==='application/json; packs=1' || accept==='application/json; packs=1; edition=2';
+    const current=accept===`application/json; packs=1; edition=${resetVersion}` || accept===`application/json; edition=${resetVersion}`;
+    const packs=accept==='application/json; packs=1' || accept==='application/json; packs=1; edition=2' ||
+      accept===`application/json; packs=1; edition=${resetVersion}`;
     const token=await digest(key[2]);
     const payload=!get && await request.json().catch(()=>null);
     const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);

@@ -1,13 +1,13 @@
 import { firstId } from './base-first.mjs';
 
-export const resetVersion = 2;
+export const resetVersion = 3;
 export const firstCard = id => typeof id === 'string' && id.startsWith(firstId + '-');
 export const firstItem = id => firstCard(id) ||
   (typeof id === 'string' && id.startsWith('pack:') && id.endsWith(':' + firstId));
 export const clearFirstSlots = slots => slots.map(id => firstCard(id) ? null : id);
 
 export function retireRounds(s) {
-  if (['ten','mix','accuracy','best','timed'].includes(s?.session?.style)) s.session = null;
+  if (['learn','ten','mix','accuracy','best','timed'].includes(s?.session?.style)) s.session = null;
   if (s?.journey?.run?.style === 'sevens') s.journey.run = null;
 }
 
