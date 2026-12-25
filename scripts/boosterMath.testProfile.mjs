@@ -1,10 +1,12 @@
 // Keep single-player regression tests independent of the network and global board.
 // The league suite runs real onboarding with its own isolated Worker and database.
+import { season } from '../public/Games/BoosterMath/season.mjs';
+
 export async function usePlayer(page) {
-  await page.addInitScript(() => {
+  await page.addInitScript(season => {
     if (!location.pathname.includes('/Games/BoosterMath/')) return;
     const key='booster-math:fresh-start-3:player-profile';
-    localStorage.setItem('booster-math:season-1:welcome','start');
+    localStorage.setItem('booster-math:season-'+season+':welcome','start');
     const id='1'.repeat(32);
     if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({
       first:0,last:0,tag:0,id,version:1,guest:crypto.randomUUID()+crypto.randomUUID(),
@@ -15,5 +17,5 @@ export async function usePlayer(page) {
         return Promise.resolve(Response.json({id,version:1}));
       return original(url,options);
     };
-  });
+  }, season);
 }

@@ -7,6 +7,29 @@ import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { upgradeLightning, energyRules } from '../public/Games/BoosterMath/energy.mjs';
 import { prepareTrades } from '../workers/booster-league/trades.mjs';
 import { startSeason } from '../workers/booster-league/season.mjs';
+import { season } from '../public/Games/BoosterMath/season.mjs';
+import { playerProfile, saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
+
+test('a returning guest keeps the most recent name and identity without past gameplay or pending trades', () => {
+  const old = {alias:'Player One',id:'1'.repeat(32),guest:'a'.repeat(72),version:8};
+  const key = saveKey('player-profile');
+  assert.equal(key,'booster-math:season-'+season+':player-profile');
+  const profiles = new Map([
+    ['booster-math:fresh-start-3:player-profile',JSON.stringify({...old,alias:'Original'})],
+    ['booster-math:season-'+(season-1)+':player-profile',JSON.stringify({...old,revision:93,pendingTrade:true})],
+  ]);
+  const prior = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  try {
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>profiles.get(k)??null}});
+    assert.deepEqual(playerProfile(),{...old,revision:0});
+    const current = {...old,alias:'New Name',revision:4};
+    profiles.set(key,JSON.stringify(current));
+    assert.deepEqual(playerProfile(),current);
+  } finally {
+    if (prior) Object.defineProperty(globalThis,'localStorage',prior);
+    else delete globalThis.localStorage;
+  }
+});
 
 test('every new game starts at $100 and only the initial 500-point unlock adds a personal pack',()=>{
   for(let i=0;i<2;i++){
@@ -60,6 +83,8 @@ test('season reset preserves both identities, clears all previous play and runs 
     db.exec('CREATE TABLE players(id TEXT PRIMARY KEY,owner TEXT,name TEXT,summary TEXT,details TEXT,progress TEXT,version INTEGER)');
     db.exec('CREATE TABLE guest_pack_repairs(player TEXT PRIMARY KEY,status TEXT);CREATE TABLE nudges(id TEXT)');
     prepareTrades(sql);
+    db.exec('CREATE TABLE league_repairs(name TEXT PRIMARY KEY)');
+    sql.exec('INSERT INTO league_repairs VALUES(?)','season-'+(season-1));
     for(const name of ['Guest','Cloud']){
       const data=JSON.stringify({alias:name,cash:761,points:54000,value:780000,ranked:true,
         trophy:'base1st-4',price:700000,wants:['base1-1'],slots:['base1st-4','base1-3']});

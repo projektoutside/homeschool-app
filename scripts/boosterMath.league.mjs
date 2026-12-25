@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { season } from '../public/Games/BoosterMath/season.mjs';
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=process.env.BOOSTER_ROOT||'http://127.0.0.1:5196/';
 assert.match(root,/^http:\/\/(127\.0\.0\.1|localhost):\d+\/$/);
@@ -93,7 +94,7 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
      const post=async(path,body)=>{
        const reply=await fetch('http://127.0.0.1:8796'+path,{
          method:'POST',body:JSON.stringify(body),
-         headers:{origin:new URL(root).origin,authorization:guest,Accept:'application/json; packs=1; edition=4; season=1','Content-Type':'application/json'},
+         headers:{origin:new URL(root).origin,authorization:guest,Accept:'application/json; packs=1; edition=4; season='+season,'Content-Type':'application/json'},
        });
        assert.equal(reply.status,200);
      };

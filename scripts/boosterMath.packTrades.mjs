@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { fresh, valid } from '../public/Games/BoosterMath/progress.mjs';
+import { season } from '../public/Games/BoosterMath/season.mjs';
 
 const booster='pack:booster:sv03', practice='pack:practice:sv03';
 const master='pack:master:30th', regular='pack:booster:sv02', card='base1-1';
 
 export async function testPackTrades(api,session,blank) {
-  const request=(path,key,body)=>api(path,key,body,{Accept:'application/json; packs=1; edition=4; season=1'});
+  const request=(path,key,body)=>api(path,key,body,{Accept:'application/json; packs=1; edition=4; season='+season});
   const guest=()=> 'Guest '+crypto.randomUUID()+crypto.randomUUID();
   const alice=guest(),bob=guest(),third=guest();
   const sync=(key,alias,version,packs,receipt)=>request('/me',key,{version,packs,receipt,

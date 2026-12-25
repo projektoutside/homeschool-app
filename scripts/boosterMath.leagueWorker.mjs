@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
+import { season } from '../public/Games/BoosterMath/season.mjs';
 const { Miniflare, convertV4MiniflareOptions = options => options } = await import(process.env.MINIFLARE || 'miniflare');
 const local = new Miniflare(convertV4MiniflareOptions({
   modules:true, script:readFileSync(process.env.LEAGUE_JS,'utf8'), compatibilityDate:'2026-06-01',
@@ -18,7 +19,7 @@ const origin='http://127.0.0.1:5196';
 const address=(await local.ready).origin;
 const api=async (path,key,data,extra={})=> {
   const response=await fetch(address+path,{method:data?'POST':'GET',
-    headers:{origin,'content-type':'application/json',authorization:key||'',Accept:'application/json; edition=4; season=1',...extra},body:data?JSON.stringify(data):undefined});
+    headers:{origin,'content-type':'application/json',authorization:key||'',Accept:'application/json; edition=4; season='+season,...extra},body:data?JSON.stringify(data):undefined});
   return {code:response.status,...(response.status===403?{}:await response.json())};
 };
 if(process.argv.includes('--ui')){
@@ -48,6 +49,10 @@ else try {
   assert.equal((await api('/me',spectator,null,lastBuild)).error,'update');
   assert.equal((await api('/me',spectator,{version:0,player:blank},lastBuild)).error,'update');
   const oldSeason={Accept:'application/json; packs=1; edition=4'};
+  const priorSeason={Accept:'application/json; packs=1; edition=4; season='+(season-1)};
+  assert.equal((await api('/me',spectator,{version:1,player},priorSeason)).error,'update');
+  assert.equal((await api('/draw',spectator,{pack:'sv03',size:10},priorSeason)).error,'update');
+  assert.equal((await api('/trades',spectator,{action:'post'},priorSeason)).error,'update');
   assert.equal((await api('/me',spectator,{version:1,player:blank},oldSeason)).error,'update');
   assert.equal((await api('/trades',spectator,{action:'post'},oldSeason)).error,'update');
   const staleCash=await api('/me',spectator,{version:1,player:{...blank,cash:999999}},
@@ -133,7 +138,7 @@ else try {
   const session=user=>api('/session','Bearer '+user,{}, {apikey:'sb_publishable_test'});
   assert.equal((await session('nope')).code,401);
   const login=await session('tester1');
-  const progress={version:1,revision:7,settings:{season:1},private:'never-public'};
+  const progress={version:1,revision:7,settings:{season},private:'never-public'};
   const signed=await api('/me','XiO '+login.token,{progress,player:{...player,tag:2},version:0});
   assert.equal(signed.code,200);
   const practice=await api('/draw','XiO '+login.token,{pack:'sv08',size:5});
