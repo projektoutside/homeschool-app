@@ -694,6 +694,21 @@ main:has(> .reveal-stage) .heading h1 {
 .hit-pages button { min-width: 44px; font-size: 25px; padding: 0; }
 .fast-board.dealing .hit-pages, .dealing .pending .hit-count { visibility: hidden; }
 .fast-board .result-slot:only-child { --cols: 1; --rows: 1; }
+.new-badge {
+  position: absolute;
+  top: -3px;
+  left: -2px;
+  z-index: 2;
+  pointer-events: none;
+  padding: 2px 5px;
+  border-radius: 10px;
+  color: #331634;
+  background: #ffdf62;
+  border: 1px solid #fff3c0;
+  box-shadow: 0 1px 4px #10071daa;
+  font: 800 11px/1.1 var(--display);
+}
+.pending .new-badge, .turning .new-badge { visibility: hidden; }
 .hit-count {
   position: absolute;
   top: 1%;

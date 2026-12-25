@@ -338,7 +338,10 @@ export function undoFirstOpening(s) {
           !!item.holo !== !!s.owned[item.id].holo)) return false;
     s.reveal = null;
   }
-  for (const id of ids) delete s.owned[id];
+  for (const id of ids) {
+    delete s.owned[id];
+    if (t.newCards) delete t.newCards[id];
+  }
   s.journey.packLog.splice(s.journey.packLog.indexOf(row), 1);
   s.opened--;
   t.firstOpeningRemoved = true;
@@ -634,12 +637,14 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
   }
   const holo = holoSlot(ids, profile, random, photos);
   for (const id of ids) {
+    const isNew = !unlocked(s, id);
+    if (isNew) (s.settings.newCards ??= {})[id] = true;
     if (id !== guaranteed && !protectedCard(s, id) && matchesSaleRule(s, id, prices)) {
       if (!s.owned[id]) s.settings.dexHistory[id] = true;
       creditSale(s, 1, cardCents(prices, id));
       items.push({ id, isNew: false, tossed: true });
     } else {
-      items.push({ id, isNew: !unlocked(s, id) });
+      items.push({ id, isNew });
       delete s.settings.dexHistory[id];
       s.owned[id] ??= { count: 0, date: localDay() };
       s.owned[id].count++;
@@ -772,6 +777,8 @@ export function valid(s) {
     (t.trophyCard !== null && !has(s.owned, t.trophyCard)) ||
     !Array.isArray(t.autoSellTiers) ||
     !nat(t.autoSellCents) ||
+    (t.newCards !== undefined && (!record(t.newCards) ||
+      !Object.entries(t.newCards).every(([id, flag]) => has(cardById, id) && flag === true))) ||
     !record(t.dexHistory) ||
     !Object.entries(t.dexHistory).every(([id, seen]) => has(cardById, id) && seen === true) ||
     !Array.isArray(t.completedSets) || t.completedSets.some(id => !has(setById, id)) ||

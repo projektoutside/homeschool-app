@@ -411,7 +411,7 @@ function resultSlots(items) {
     const kind = finishFor(card.id, i.holo);
     const status = i.tossed ? 'Sold +' + (i.count || 1) : i.isNew ? 'New!' : 'Duplicate';
     return `<div class="result-slot" data-series="${escapeText(card.series)}" data-finish="${kind}" data-id="${escapeText(i.id)}">
-      <div class="result-origin">${i.count > 1 ? '<b class="hit-count">×' + i.count + '</b>' : ''}<div class="result-flight"><div class="result-turn">
+      <div class="result-origin">${i.isNew ? '<span class="new-badge">New</span>' : ''}${i.count > 1 ? '<b class="hit-count">×' + i.count + '</b>' : ''}<div class="result-flight"><div class="result-turn">
         ${cardFace(card, isShowcase(kind), false, {holo:i.holo})}
       </div></div></div>
       <div class="result-info"><small class="${i.tossed ? 'sold' : i.isNew ? 'new' : ''}">${status}</small>${marketLine(card)}</div>
@@ -472,7 +472,7 @@ function reveal(s) {
       packLabel(set.id),
     ) +
     `${revealTrack(v)}<div data-series="${set.id}" class="reveal-stage ${v.flipped && item.isNew ? 'discovery' : ''}" data-swipe="flip">
-      ${btn('<span class="card-spin">' + card + '</span>', v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? last ? 'View results' : 'Next card' : 'Flip card') + '"')}
+      ${btn('<span class="card-spin">' + card + (v.flipped && item.isNew ? '<span class="new-badge">New</span>' : '') + '</span>', v.flipped ? 'next-card' : 'flip', 'display-card', 'aria-label="' + (v.flipped ? last ? 'View results' : 'Next card' : 'Flip card') + '"')}
     </div>` +
     (v.flipped
       ? `<div class="pull" role="status"><strong>${escapeText(rarityLabel(c) || 'Unrated')}</strong>

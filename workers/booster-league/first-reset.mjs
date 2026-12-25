@@ -10,6 +10,7 @@ export function hasFirstInventory(save, player) {
   const stacks = list => Array.isArray(list) && list.some(row => row?.pack === firstId);
   return player.slots.some(firstCard) || firstCard(player.trophy) || !!save && (
     Object.keys(save.owned ?? {}).some(firstCard) || Object.keys(save.settings?.dexHistory ?? {}).some(firstCard) ||
+    Object.keys(save.settings?.newCards ?? {}).some(firstCard) ||
     (Array.isArray(save.settings?.binderCards) && save.settings.binderCards.some(firstCard)) ||
     (Array.isArray(save.favorites) && save.favorites.some(firstCard)) || firstCard(save.settings?.trophyCard) ||
     save.settings?.saleReveal?.reveal?.pack === firstId || stacks(save.summons) || stacks(save.journey?.packLog) || save.reveal?.pack === firstId ||
@@ -24,7 +25,7 @@ function cleanMove(move) {
   return move;
 }
 
-function cleanPlayer(sql, row) {
+function cleanPlayer(sql, row, resetCash) {
   const player = JSON.parse(row.details), summary = JSON.parse(row.summary);
   const save = JSON.parse(row.progress);
   const copies = new Map();
@@ -46,8 +47,10 @@ function cleanPlayer(sql, row) {
   }
   for (const [id,n] of copies) player.value = Math.max(0,player.value - price(id) * n);
   player.slots = clearFirstSlots(player.slots);
-  player.cash = summary.cash = resetCashCents;
-  if (save?.journey && save.journey.cashCents !== resetCashCents) throw Error('Incomplete cash reset');
+  if (resetCash) {
+    player.cash = summary.cash = resetCashCents;
+    if (save?.journey && save.journey.cashCents !== resetCashCents) throw Error('Incomplete cash reset');
+  }
   if (firstCard(player.trophy)) Object.assign(player,{trophy:null,price:0});
   Object.assign(summary,{value:player.value,trophy:player.trophy,price:player.price});
   if (hasFirstInventory(save,player)) throw Error('Incomplete 1st Edition reset');
@@ -85,9 +88,10 @@ export function resetLeague(sql,catalog,limit) {
   sql.exec('CREATE TABLE IF NOT EXISTS league_repairs (name TEXT PRIMARY KEY)');
   const marker = `first-reset-v${resetVersion}`;
   if (sql.exec('SELECT 1 FROM league_repairs WHERE name=?',marker).toArray().length) return;
+  const resetCash = !sql.exec("SELECT 1 FROM league_repairs WHERE name='first-reset-v3'").toArray().length;
   const players = sql.exec('SELECT id FROM players').toArray();
   for (const {id} of players)
-    cleanPlayer(sql,sql.exec('SELECT id,details,summary,progress FROM players WHERE id=?',id).one());
+    cleanPlayer(sql,sql.exec('SELECT id,details,summary,progress FROM players WHERE id=?',id).one(),resetCash);
   const offers = sql.exec("SELECT * FROM trade_mail WHERE packs<=1 AND (give LIKE '%base1st%' OR want LIKE '%base1st%')").toArray();
   for (const offer of offers) retireOffer(sql,offer,catalog,limit);
   const stale = sql.exec("SELECT 1 FROM guest_binders WHERE spares LIKE '%base1st%' OR changes LIKE '%base1st%' LIMIT 1").toArray();

@@ -141,6 +141,8 @@ export class League extends DurableObject {
     const account=key[1]==='XiO';
     // Old app bundles only understand card IDs in offers and delivery receipts.
     const accept=request.headers.get('Accept');
+    // A 1.0.59 client would downgrade a clean save and replay the old cash reset.
+    if (accept?.endsWith('; edition=3') && (!get || path==='/me')) return json({error:'update'},409);
     const current=accept===`application/json; packs=1; edition=${resetVersion}` || accept===`application/json; edition=${resetVersion}`;
     const packs=accept==='application/json; packs=1' || accept==='application/json; packs=1; edition=2' ||
       accept===`application/json; packs=1; edition=${resetVersion}`;

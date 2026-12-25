@@ -291,6 +291,10 @@ function draw(releaseLink = false) {
     const gallery=main.querySelector('print-binder');
     gallery.collection={...state.settings.dexHistory,...state.owned};
     gallery.wants=state.settings.wants;
+    gallery.newCards={...state.settings.newCards};
+    gallery.markSeen=id=>change(s=>{
+      if (s.settings.newCards) delete s.settings.newCards[id];
+    }).catch(()=>notify('Could not save your viewed card.'));
     gallery.changeWant=async (id,selected)=>{
       await change(s=>setWanted(s,id,selected));
       return state.settings.wants;

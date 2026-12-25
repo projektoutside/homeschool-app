@@ -106,6 +106,7 @@ export function addTradeCards(s, cards, day, setFor, {holo=[],restore=[]}={}) {
   for (const id of cards) {
     if(isPack(id)){addPack(s,id);continue}
     const original=restore.find(card=>card.id===id);
+    if (!original && !s.owned[id] && !s.settings.dexHistory[id]) (s.settings.newCards ??= {})[id]=true;
     const stack=s.owned[id] ??= {count:0,date:original?.date ?? day};
     if (!Number.isSafeInteger(stack.count) || stack.count<0 || stack.count>=1e9) throw Error('invalid');
     stack.count++;

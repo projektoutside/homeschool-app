@@ -328,12 +328,13 @@ const badge = `<svg class="gallery-badge" viewBox="0 0 64 60" aria-hidden="true"
   <path fill="#fff8bd" d="m55 0 2.4 7L64 9l-6.6 2L55 18l-2-7-7-2 7-2zM10 43l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
 </svg>`;
 
-function tile(c, owned, sorted, wanted) {
-  const label = [c.name, '#' + c.num, c.set.name, owned ? 'Unlocked' : 'Missing',wanted && 'Wanted']
+function tile(c, owned, sorted, wanted, fresh) {
+  const label = [c.name, '#' + c.num, c.set.name, owned ? 'Unlocked' : 'Missing',fresh && owned && 'New',wanted && 'Wanted']
     .filter(Boolean)
     .join(', ');
   return `<button type="button" data-entry="${escapeText(c.id)}" data-collected="${owned}" aria-label="${escapeText(label)}" aria-haspopup="dialog">
     ${cardFace(c)}
+    ${fresh && owned ? '<span class="new-badge" aria-hidden="true">New</span>' : ''}
     ${owned ? '<span class="gallery-check">' + glyph('check') + '</span>' : ''}
     <b>${wanted?'<span class="want-heart" aria-hidden="true">♥ </span>':''}${escapeText(c.name)}</b>
     <small><span>#${escapeText(c.num)}</span> · ${escapeText(c.set.name)}</small>
@@ -605,7 +606,7 @@ class PrintBinder extends HTMLElement {
       this.querySelector('.want-intro').textContent=this.results.some(c=>!isLeaguePrint(c.id))
         ? 'New prints stay on this device until they join the league catalog. Tap a card to see if it’s shared.'
         : 'Players can see your list on the leaderboard. Cards leave this list when you collect them.';
-      this.querySelector('.print-list').innerHTML=this.results.map(c=>tile(c,!!this.collection[c.id],false,true)).join('') ||
+      this.querySelector('.print-list').innerHTML=this.results.map(c=>tile(c,!!this.collection[c.id],false,true,this.newCards?.[c.id])).join('') ||
         '<div class="gallery-empty"><h2>No Want Cards yet</h2><p>Open an unowned card in the Pokédex and tap Want Card.</p>'+btn('Browse all cards','browse-pack/all')+'</div>';
       return;
     }
@@ -664,7 +665,7 @@ class PrintBinder extends HTMLElement {
     grid.classList.toggle('photo-grid', view.filter === 'photos');
     grid.innerHTML = list
       .slice(start, start + pageSize)
-      .map((c) => tile(c, !!this.collection[c.id], sorted, this.wants.includes(c.id)))
+      .map((c) => tile(c, !!this.collection[c.id], sorted, this.wants.includes(c.id), this.newCards?.[c.id]))
       .join('') || `<div class="gallery-empty">
         ${badge}<h2>${view.filter === 'photos' ? 'No matching photos' : 'No cards found'}</h2>
         <p>${view.filter === 'photos' ? 'Open Filters to add photos.' : 'Try another name or look at all cards.'}</p>
@@ -864,6 +865,11 @@ class PrintBinder extends HTMLElement {
       const hp = meta?.hp;
       const owned = this.atHome.has(id);
       const collected = this.collection[id];
+      if (collected && this.newCards?.[id]) {
+        delete this.newCards[id];
+        this.markSeen?.(id);
+        edited = true;
+      }
       const wanted=this.wants.includes(id);
       const full=!wanted && this.wants.length>=wantLimit;
       const canWant=(!collected || collected===true) && this.changeWant;

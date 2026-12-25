@@ -18,7 +18,7 @@ const origin='http://127.0.0.1:5196';
 const address=(await local.ready).origin;
 const api=async (path,key,data,extra={})=> {
   const response=await fetch(address+path,{method:data?'POST':'GET',
-    headers:{origin,'content-type':'application/json',authorization:key||'',Accept:'application/json; edition=3',...extra},body:data?JSON.stringify(data):undefined});
+    headers:{origin,'content-type':'application/json',authorization:key||'',Accept:'application/json; edition=4',...extra},body:data?JSON.stringify(data):undefined});
   return {code:response.status,...(response.status===403?{}:await response.json())};
 };
 if(process.argv.includes('--ui')){
@@ -44,6 +44,9 @@ else try {
   const previous=await api('/me',guest(),{version:0,player:{...blank,slots:['base1st-4']},spares:[['base1st-4',1]]},
     {Accept:'application/json; packs=1; edition=2'});
   assert.equal(previous.error,'update');
+  const lastBuild={Accept:'application/json; packs=1; edition=3'};
+  assert.equal((await api('/me',spectator,null,lastBuild)).error,'update');
+  assert.equal((await api('/me',spectator,{version:0,player:blank},lastBuild)).error,'update');
   const staleCash=await api('/me',spectator,{version:1,player:{...blank,cash:999999}},
     {Accept:'application/json; packs=1; edition=2'});
   assert.equal(staleCash.error,'update');
