@@ -55,6 +55,22 @@ test('clear all prior stamped cards, unopened stock and opening logs once, even 
   assert.deepEqual(sealedBoxes(restored),[]);
 });
 
+test('second reset covers all 102 prints with an empty Saved binder and obsolete master packs',()=>{
+  const s=oldGame();
+  s.settings.firstReset=true;
+  s.settings.binderCards=[];
+  s.settings.trophyCard=null;
+  s.favorites=[];
+  s.summons.push({product:'booster',pack:'base1st',master:true,left:8});
+  const cleaned=migrate(s);
+  assert.deepEqual(cleaned.owned,{[base]:copy});
+  assert.equal(cleaned.settings.firstReset,2);
+  assert.equal(cleaned.opened,1);
+  assert.ok(buyReward(cleaned,'base1st'));
+  openSummon(cleaned,0);
+  assert.deepEqual(migrate(structuredClone(cleaned)),cleaned);
+});
+
 test('old completed set keeps one box without counting as an open pack or a discovery',()=>{
   const old=oldGame();
   old.settings.completedSets.push('base1st');
@@ -74,9 +90,13 @@ test('league reset clears accounts, public slots and queued guest moves and retu
   try {
     db.exec('CREATE TABLE players (id TEXT PRIMARY KEY, summary TEXT, details TEXT, progress TEXT, version INTEGER)');
     prepareTrades(sql);
+    db.exec("CREATE TABLE league_repairs(name TEXT PRIMARY KEY);INSERT INTO league_repairs VALUES('first-reset')");
     const data=oldGame();
+    data.settings.firstReset=true;
+    data.settings.binderCards=[];
+    data.settings.trophyCard=null;
     for(const id of Object.keys(data.owned)) if (id!==base && id!==first) delete data.owned[id];
-    const details=JSON.stringify({alias:'A',slots:data.settings.binderCards,trophy:first,price:712525,value:1425100});
+    const details=JSON.stringify({alias:'A',slots:[first,null,base],trophy:first,price:712525,value:1425100});
     for (const id of ['account','guest']) sql.exec('INSERT INTO players VALUES(?,?,?,?,5)',id,details,details,
       id==='guest'?null:JSON.stringify(data));
     sql.exec('INSERT INTO guest_binders VALUES(?,?,?)','guest',JSON.stringify([[first,2],[base,1],[sealed,2]]),

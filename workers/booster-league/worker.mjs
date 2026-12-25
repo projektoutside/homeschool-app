@@ -6,6 +6,7 @@ import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
 import { hasFirstInventory, resetLeague } from './first-reset.mjs';
+import { resetVersion } from '../../public/Games/BoosterMath/first-reset.mjs';
 import { firstId, firstSet } from '../../public/Games/BoosterMath/base-first.mjs';
 import { isPack, packStock } from '../../public/Games/BoosterMath/pack-trades.mjs';
 import { tradeLimit } from '../../public/Games/BoosterMath/trade-rules.mjs';
@@ -123,7 +124,7 @@ export class League extends DurableObject {
     }
     if(get && path==='/board'){
       const response=json([...this.rankedPlayers()]);
-      response.headers.set('X-Booster-Rules','first-reset-v1');
+      response.headers.set('X-Booster-Rules','first-reset-v2');
       return response;
     }
     const id=path.slice(8);
@@ -140,8 +141,8 @@ export class League extends DurableObject {
     const account=key[1]==='XiO';
     // Old app bundles only understand card IDs in offers and delivery receipts.
     const accept=request.headers.get('Accept');
-    const current=accept==='application/json; packs=1; first=2' || accept==='application/json; first=2';
-    const packs=accept==='application/json; packs=1' || accept==='application/json; packs=1; first=2';
+    const current=accept==='application/json; packs=1; edition=2' || accept==='application/json; edition=2';
+    const packs=accept==='application/json; packs=1' || accept==='application/json; packs=1; edition=2';
     const token=await digest(key[2]);
     const payload=!get && await request.json().catch(()=>null);
     const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);
@@ -232,7 +233,7 @@ export class League extends DurableObject {
     const save=account && payload.progress;
     const restricted=save && Array.isArray(save.summons) ? save.summons.filter(p=>p?.pack===firstId) : [];
     if (hasFirstInventory(save,player)) {
-      if (!current || (save && save.settings?.firstReset!==true)) return json({error:'update'},409);
+      if (!current || (save && save.settings?.firstReset!==resetVersion)) return json({error:'update'},409);
       if (restricted.some(p=>p.product!=='booster' || p.master || p.paid || !Number.isSafeInteger(p.granted) ||
           p.granted<1 || p.granted!==p.left)) return json({error:'invalid'},400);
     }

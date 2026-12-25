@@ -1,5 +1,5 @@
 import { modes, levels, rules, productFor, ballStyles, prizeAt } from './catalog.mjs';
-import { resetFirst, retireRounds } from './first-reset.mjs';
+import { resetFirst, resetVersion, retireRounds } from './first-reset.mjs';
 import { firstId, shopOnly, rewardPack, availablePacks } from './base-first.mjs';
 import { extraCopies, protectedCard } from './trade-rules.mjs';
 import { validWants, wantLimit } from './league-rules.mjs';
@@ -83,7 +83,7 @@ export function fresh() {
       autoToss: false,
       autoSellTiers: [],
       autoSellCents: 0,
-      firstReset: true,
+      firstReset: resetVersion,
       completedSets: [],
       openedSetBoxes: [],
       dexHistory: {},
@@ -1025,6 +1025,10 @@ export function migrate(data) {
   }
   // Preserve saved job progress, replacing only a retired prize with another Mythical pack.
   if (data?.version === 1 && record(data.settings)) {
+    // Old Master Ball stacks could contain this set before its removal from the draw pool.
+    // Drop retired stock before validating against today's eligible Master Ball sets.
+    if (data.settings.firstReset !== resetVersion && Array.isArray(data.summons))
+      data.summons = data.summons.filter(item => item?.pack !== firstId);
     if (shopOnly(data.selected)) data.selected = defaultSet;
     const offers = data.settings.jobs?.offers;
     const jobs = Array.isArray(offers) ? [...offers] : [];

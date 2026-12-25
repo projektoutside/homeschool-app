@@ -1,5 +1,6 @@
 import { firstId } from './base-first.mjs';
 
+export const resetVersion = 2;
 export const firstCard = id => typeof id === 'string' && id.startsWith(firstId + '-');
 export const firstItem = id => firstCard(id) ||
   (typeof id === 'string' && id.startsWith('pack:') && id.endsWith(':' + firstId));
@@ -13,7 +14,7 @@ export function retireRounds(s) {
 // Old gift receipts looked like purchases. Retire previous copies and packs once.
 export function resetFirst(s) {
   const t = s.settings;
-  if (t.firstReset === true) return;
+  if (t.firstReset === resetVersion) return;
   for (const id of Object.keys(s.owned)) if (firstCard(id)) delete s.owned[id];
   for (const id of Object.keys(t.dexHistory ?? {})) if (firstCard(id)) delete t.dexHistory[id];
   if (t.binderCards) t.binderCards = clearFirstSlots(t.binderCards);
@@ -34,5 +35,5 @@ export function resetFirst(s) {
     t.completedSets = t.completedSets.filter(id => id !== firstId);
   }
   delete t.firstShopOpened;
-  t.firstReset = true;
+  t.firstReset = resetVersion;
 }

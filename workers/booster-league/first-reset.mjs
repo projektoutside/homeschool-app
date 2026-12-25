@@ -79,14 +79,14 @@ function retireOffer(sql, offer, catalog, limit) {
 // Called in a single transaction with schema setup. Restarting the worker cannot repeat the wipe.
 export function resetLeague(sql,catalog,limit) {
   sql.exec('CREATE TABLE IF NOT EXISTS league_repairs (name TEXT PRIMARY KEY)');
-  if (sql.exec("SELECT 1 FROM league_repairs WHERE name='first-reset'").toArray().length) return;
+  if (sql.exec("SELECT 1 FROM league_repairs WHERE name='first-reset-v2'").toArray().length) return;
   const players = sql.exec('SELECT id FROM players').toArray();
   for (const {id} of players)
     cleanPlayer(sql,sql.exec('SELECT id,details,summary,progress FROM players WHERE id=?',id).one());
-  const offers = sql.exec("SELECT * FROM trade_mail WHERE give LIKE '%base1st%' OR want LIKE '%base1st%'").toArray();
+  const offers = sql.exec("SELECT * FROM trade_mail WHERE packs<=1 AND (give LIKE '%base1st%' OR want LIKE '%base1st%')").toArray();
   for (const offer of offers) retireOffer(sql,offer,catalog,limit);
   const stale = sql.exec("SELECT 1 FROM guest_binders WHERE spares LIKE '%base1st%' OR changes LIKE '%base1st%' LIMIT 1").toArray();
   const open = sql.exec("SELECT 1 FROM trade_mail WHERE filled=0 AND (give LIKE '%base1st%' OR want LIKE '%base1st%') LIMIT 1").toArray();
   if (stale.length || open.length) throw Error('Incomplete 1st Edition transfer reset');
-  sql.exec("INSERT INTO league_repairs VALUES('first-reset')");
+  sql.exec("INSERT INTO league_repairs VALUES('first-reset-v2')");
 }
