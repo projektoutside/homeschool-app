@@ -51,8 +51,9 @@ export function createNudges(notify,receiveDelivery,request) {
     if(button && !document.querySelector('dialog[open]')) {
       if(trades.gift && trades.gift.id!==inbox.trades.gift?.id) {
         const {packs,name,sender}=trades.gift;
-        const label=packs.length===1?'a '+setById[packs[0].split(':')[2]].name+' Pokémon pack':packs.length+' Pokémon packs';
-        notify('You’ve been gifted '+label+' by '+name+'! See Binder → Packs.',sender);
+        const label=packs.length===1?'a Pokémon pack':packs.length+' Pokémon packs';
+        const set=packs.length===1?setById[packs[0].split(':')[2]].name+' · ':'';
+        notify('You’ve been gifted '+label+' by '+name+'! '+set+'Binder → Packs',sender);
       } else if(trades.first && trades.first.id!==inbox.trades.first?.id)
         notify(trades.first.name+(trades.first.gift?' sent you a gift! ':' sent a trade request. ')+(playerId(trades.first.sender)?'Visit player':'Open the leaderboard.'),trades.first.sender);
       else if(trades.reply && trades.reply.id!==inbox.trades.reply?.id)
