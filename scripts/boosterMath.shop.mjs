@@ -200,13 +200,11 @@ for (const engine of [chromium,webkit]) {
       assert.equal(await label.locator('.pack-cash').innerText(), cashText(offer(id).cashCents));
     }
     await act('preview-booster/swsh7');
-    await act('shop-offer/swsh7');
     assert.match(await p.locator('.pack-budget').innerText(), /\$32\.11 more needed/);
     assert.equal(await p.locator('[data-act=confirm]').innerText(), 'Sell cards in Binder');
     await p.locator('#dialog [value=close]').tap();
     assert.equal((await state()).journey.cashCents,1278);
     await act('preview-booster/sv03');
-    await act('shop-offer/sv03');
     await act('confirm');
     const after = await state();
     assert.equal(after.journey.cashCents,0);
@@ -217,7 +215,6 @@ for (const engine of [chromium,webkit]) {
     assert.match(await p.locator('#dialog-body').innerText(), /later in Binder/);
     await tap('#dialog [value=close]');
     await act('preview-booster/sv03');
-    await act('shop-offer/sv03');
     await act('confirm');
     await p.locator('.card-stream[aria-label="All cards"]').waitFor();
     assert.deepEqual(await state(),after, 'Binder shortcut does not charge or sell');

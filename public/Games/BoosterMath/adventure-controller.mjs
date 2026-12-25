@@ -13,10 +13,10 @@ import {
   unfreeze,
   submit,
 } from './sprint.mjs';
-import { adventureViews, comboPrompt, scoring, odds, packOdds, gymInvite, leaderPreview } from './adventure-view.mjs';
-import { purchase, craft, wear } from './vault.mjs';
+import { adventureViews, comboPrompt, scoring, packOdds, gymInvite, leaderPreview } from './adventure-view.mjs';
+import { purchase, wear } from './vault.mjs';
 import { settle } from './progress.mjs';
-import { byId, goods, tiers, pace, levelsPerMap, gymStage, gymOpen, nextGymStage, wonGymMaster } from './run-rules.mjs';
+import { goods, pace, levelsPerMap, gymStage, gymOpen, nextGymStage } from './run-rules.mjs';
 import { cue } from './audio.mjs';
 import { energyStatus, OutOfEnergy } from './energy.mjs';
 
@@ -34,7 +34,6 @@ export function adventureController({
   asleep,
 }) {
   let clock,
-    revealTimer,
     lastCue,
     feedbackUntil = 0;
   const reduce = () =>
@@ -50,13 +49,8 @@ export function adventureController({
     )
       navigator.vibrate?.(ms);
   };
-  function stopReveal() {
-    clearTimeout(revealTimer);
-    u.phase = 'ready';
-  }
   function update() {
     clearInterval(clock);
-    if (u.page !== 'finish') stopReveal();
     if (u.page !== 'board') {
       u.feedback = false;
       return;
@@ -240,9 +234,6 @@ export function adventureController({
       case 'pack-odds':
         modal(packOdds(s.journey));
         break;
-      case 'ball-odds':
-        modal(odds(s.journey));
-        break;
       case 'hold':
         pause();
         break;
@@ -309,83 +300,22 @@ export function adventureController({
           settle(next, Number(arg), Date.now()),
         );
         if (result === undefined) break;
-        stopReveal();
         if (result) cue(result.perfect ? 'level' : 'badge');
         route('finish');
         break;
       }
-      case 'discover':
-      case 'skip-loot': {
-        const loot = j.last;
-        if (u.page !== 'finish' || !wonGymMaster(loot) || !loot.drop || loot.revealed)
-          break;
-        const tier = byId[loot.drop.id].tier;
-        if (key === 'discover' && !reduce()) {
-          if (u.phase === 'opening') break;
-          u.phase = 'opening';
-          cue('charge', { rate: tiers[tier].pitch, volume: 0.65 });
-          draw();
-          const page = u.page;
-          revealTimer = setTimeout(
-            () => {
-              if (u.page === page && u.phase === 'opening') run('skip-loot');
-            },
-            850 + 110 * tier,
-          );
-        } else {
-          stopReveal();
-          await change((next) => {
-            if (next.journey.last?.seed === loot.seed)
-              next.journey.last.revealed = true;
-          });
-          cue(['card', 'correct', 'badge', 'rare', 'prize', 'level'][tier], {
-            rate: tiers[tier].pitch,
-          });
-          vibrate(15 + 6 * tier);
-          draw();
-        }
-        break;
-      }
-      case 'last-result':
-        if (j.last && !r && !s.session && !s.reveal) route('finish');
-        break;
-      case 'vault':
-        u.set = 0;
-        if (u.page === 'finish' && wonGymMaster(j.last) && j.last.drop) {
-          const item = byId[j.last.drop.id];
-          u.set = item.secret ? 3 : item.set;
-        }
-        route('vault');
-        break;
       case 'market':
       case 'journey':
         route(key);
         break;
-      case 'ball-set':
-        u.set = Number(arg);
-        draw();
-        break;
-      case 'craft':
       case 'buy':
       case 'wear': {
-        const op =
-          key === 'craft'
-            ? craft
-            : key === 'buy'
-              ? purchase
-              : (next, id) => wear(next.journey, id);
+        const op = key === 'buy' ? purchase : (next, id) => wear(next.journey, id);
         const ok = await change((next) => op(next, arg));
         if (!ok) break;
-        const name = (goods[arg] || byId[arg]).name;
+        const item = goods[arg];
         draw();
-        if (key === 'craft') notify(name + ' crafted!');
-        else
-          notify(
-            name +
-              (Object.values(read().journey.equipped).includes(arg)
-                ? ' equipped'
-                : ' put away'),
-          );
+        notify(item.name + (read().journey.equipped[item.slot] === arg ? ' equipped' : ' put away'));
         cue(key === 'wear' ? 'tap' : 'prize', { volume: 0.55 });
         break;
       }

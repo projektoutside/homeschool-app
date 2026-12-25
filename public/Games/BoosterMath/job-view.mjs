@@ -151,6 +151,5 @@ export function jobBoard(s, u) {
   </section>` : ''}
   ${resume ? `<div class="job-resume"><button type="button" data-act="resume">${active && !unfinished ? gradeBadge(active.grade) + ' ' : ''}${resume} <b>Resume ›</b></button>
     ${active && !unfinished ? '<button type="button" data-act="job-leave">Leave</button>' : ''}</div>` : ''}
-  <section class="job-list" aria-label="Open jobs">${jobListings(s, u)}</section>
-  <div class="duo job-extras"><button type="button" data-act="lessons">Math lessons</button><button type="button" data-act="vault">My balls</button></div>`;
+  <section class="job-list" aria-label="Open jobs">${jobListings(s, u)}</section>`;
 }

@@ -9,15 +9,10 @@ import {
   mysteryBalls,
   mysteryBallFor,
   tiers,
-  balls,
-  secrets,
   trophies,
   byId,
   pace,
-  guaranteed,
-  secretEvery,
   goods,
-  trophyGoal,
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
@@ -81,66 +76,12 @@ function randomBelow(limit) {
   } while (value >= bound);
   return value % limit;
 }
-export function tierAt(roll) {
-  if (!Number.isInteger(roll) || roll < 0 || roll >= 10000)
-    throw Error('Invalid draw');
-  for (const [i, tier] of tiers.entries()) {
-    roll -= tier.weight;
-    if (roll < 0) return i;
-  }
-  throw Error('Invalid drop table');
-}
-export function rollBall(random = randomBelow) {
-  const tier = tierAt(random(10000));
-  const set = random(3);
-  return tier === 5 && random(secretEvery) === 0
-    ? secrets[set]
-    : balls[set * 6 + tier];
-}
-export const craftCost = (b) => (b.secret ? 120 : tiers[b.tier].cost);
-function collect(j, ball) {
-  const repeat = j.owned.includes(ball.id);
-  const shards = repeat ? tiers[ball.tier].shards : 0;
-  if (!repeat) j.owned.push(ball.id);
-  j.shards += shards;
-  return { id: ball.id, fresh: !repeat, shards };
-}
 export function checkGoals(s) {
   const j = s.journey;
-  for (const b of trophies) {
-    if (s.stats[b.op].first >= trophyGoal && !j.owned.includes(b.id))
-      collect(j, b);
-  }
-  for (let i = 0; i < 3; i++) {
-    if (
-      !j.sets.includes(i) &&
-      balls.filter((b) => b.set === i).every((b) => j.owned.includes(b.id))
-    ) {
-      j.sets.push(i);
-      creditPoints(j, pace.setPoints);
-    }
-  }
-  for (const [id, ready] of [
-    ['night', j.lifetimePoints >= 900],
-    ['boreal', j.sets.length > 0],
-  ]) {
-    if (ready && !j.items.includes(id)) j.items.push(id);
-  }
-}
-export function craft(s, id) {
-  const j = s.journey,
-    b = Object.hasOwn(byId, id) && byId[id];
-  if (!b || b.op || j.owned.includes(id) || j.shards < craftCost(b))
-    return false;
-  j.shards -= craftCost(b);
-  collect(j, b);
-  checkGoals(s);
-  return true;
+  if (j.lifetimePoints >= 900 && !j.items.includes('night')) j.items.push('night');
 }
 export function wear(j, id) {
-  const slot = j.owned.includes(id)
-    ? 'ball'
-    : j.items.includes(id) && goods[id]?.slot;
+  const slot = j.items.includes(id) && goods[id]?.slot;
   if (!slot) return false;
   if (j.equipped[slot] === id) delete j.equipped[slot];
   else j.equipped[slot] = id;
@@ -162,21 +103,39 @@ export function purchase(s, id) {
   wear(j, id);
   return true;
 }
+export function maxPacks(s, item) {
+  if (item?.kind !== 'pack') return 0;
+  const { points, cashCents } = s.journey;
+  const budget = item.cost ? points : cashCents;
+  if (!Number.isSafeInteger(budget) || budget <= 0) return 0;
+  const stack = s.summons.find(p => p.pack === item.id && p.product === 'booster' && !p.master);
+  return Math.min(Math.floor(budget / (item.cost || item.cashCents)), 1e9 - (stack?.left ?? 0));
+}
+
+export function buyPacks(s, id, quantity) {
+  const item = offer(id);
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > maxPacks(s, item)) return false;
+  if (id === firstId) {
+    if (!grantFirstPacks(s, quantity)) return false;
+    s.journey.points -= item.cost * quantity;
+  } else {
+    storePack(s, id, productFor('booster'), quantity);
+    s.journey.cashCents -= item.cashCents * quantity;
+  }
+  return true;
+}
+
 export function buyReward(s, id, random = randomBelow, now = Date.now()) {
   const j = s.journey;
   const item = offer(id);
   if (!item || !canBuy(j, item, now)) return false;
+  if (item.kind === 'pack') return buyPacks(s, id, 1);
   if (item.kind === 'power') {
     unlockLightning(j, now);
   } else if (item.kind === 'prop') {
     j.charms.items[id] = {};
   } else if (item.kind === 'ball') {
     delete j.ballCooldowns[id];
-  } else if (id === firstId) {
-    if (!grantFirstPacks(s, 1)) return false;
-  } else {
-    if (!item.cost) j.cashCents -= item.cashCents;
-    storePack(s, id, productFor('booster'), 1);
   }
   j.points -= item.cost;
   return true;
@@ -204,35 +163,12 @@ export function restoreBallSlots(j, now = Date.now()) {
     else if (j.ballCooldowns[id] > now) j.ballCooldowns[id] = now;
   }
 }
-function grant(s, score, random) {
+export function recordRound(s, result) {
   const j = s.journey;
   j.rounds++;
-  creditPoints(j, score.points);
-  j.bestCombo = Math.max(j.bestCombo, score.best);
-  if (score.perfect) j.perfects++;
-  let drop = null;
-  if (wonGymMaster(score)) {
-    const design = rollBall(random);
-    drop = collect(j, design);
-  }
-  const tier = guaranteed.find(([step]) => j.rounds % step === 0)?.[1];
-  let gift = null;
-  if (tier !== undefined) {
-    const pool = balls.filter((b) => b.tier === tier);
-    gift = collect(j, pool.find((b) => !j.owned.includes(b.id)) || pool[0]);
-  }
-  return { drop, gift };
-}
-// Lesson answers and completion bonuses were already credited during play.
-export function lessonReward(s, lesson) {
-  const result = grant(s, {
-    points: 0,
-    correct: lesson.done,
-    best: lesson.high || 0,
-    perfect: lesson.first === lesson.goal,
-  });
+  j.bestCombo = Math.max(j.bestCombo, result.high ?? result.best ?? 0);
+  if (result.perfect ?? (result.first === result.goal)) j.perfects++;
   checkGoals(s);
-  return result;
 }
 // Merge only identical products from the same print set. The newest comes first.
 export function addReward(s, pack, product, quantity = 1, master = false) {
@@ -281,9 +217,7 @@ export function finishRun(s, seed, now, random = randomBelow) {
     return null;
   }
   const start = j.points;
-  const items = j.items.length,
-    sets = j.sets.length,
-    owned = j.owned.length;
+  const items = j.items.length;
   if (r.gymLevel && score.count < gymStage(r.gymLevel).count) score.timedOut = true;
   if (r.gymLevel && score.correct >= gymStage(r.gymLevel).goal) {
     // One best passing score per level, always in order, even after a replay.
@@ -317,14 +251,13 @@ export function finishRun(s, seed, now, random = randomBelow) {
   const record = points > prior;
   if (record && prior > 0) j.improved++;
   records[key] = Math.max(prior, points);
-  const loot = grant(s, { ...score, points, gymLevel: r.gymLevel }, random);
+  creditPoints(j, points);
   creditPoints(j, score.correct * (r.style === 'timed' ? pace.timedBonus : pace.practiceBonus));
-  if (loot.drop) {
-    loot.prize = awardGymPrize(s, random);
-  } else if (r.style !== 'sevens' && score.correct >= 5) {
+  const prize = wonGymMaster({ ...score, gymLevel: r.gymLevel }) ? awardGymPrize(s, random) : null;
+  if (!prize && r.style !== 'sevens' && score.correct >= 5) {
     s.packs.push({ id: rewardPack(s.selected), xp: 0 });
   }
-  checkGoals(s);
+  recordRound(s, score);
   j.last = {
     seed,
     ...(r.gymLevel ? { gymLevel: r.gymLevel } : {}),
@@ -345,10 +278,12 @@ export function finishRun(s, seed, now, random = randomBelow) {
     from: 0,
     awards: [],
     items: j.items.slice(items),
-    sets: j.sets.slice(sets),
-    trophies: j.owned.slice(owned).filter((id) => byId[id].op),
-    revealed: !loot.drop,
-    ...loot,
+    sets: [],
+    trophies: [],
+    revealed: true,
+    drop: null,
+    gift: null,
+    ...(prize && { prize }),
     badges: [],
   };
   return j.last;
@@ -361,7 +296,8 @@ const list = (v, check) =>
 // Accept historical records from before achievements were retired.
 const award = id => ['plus','combo','perfect','sevens','ten','set','pb','quick','rebound'].includes(id);
 // Retired purchases remain valid on old saves but cannot be equipped or sold again.
-const retiredSlots = new Map([['pilot','avatar'],['champion','avatar'],['light','decor']]);
+const retiredSlots = new Map([['pilot','avatar'],['champion','avatar'],['light','decor'],
+  ['halo','trim'],['royal','trim'],['boreal','effect']]);
 const cosmetic = (id) =>
   typeof id === 'string' && id !== 'pack' && (retiredSlots.has(id) || Object.hasOwn(goods, id));
 const setIndex = (i) => [0, 1, 2].includes(i);
@@ -400,7 +336,7 @@ function validReceipt(v, j) {
     list(v.badges, (id) => typeof id === 'string') &&
     (v.prize === undefined || (wonGymMaster(v) && validGymPrize(v.prize))) &&
     // Older saves can have a real, already credited draw from any round.
-    (v.drop === null ? !wonGymMaster(v) && v.revealed :
+    (v.drop === null ? (!wonGymMaster(v) || !!v.prize) && v.revealed :
       entry(v.drop) && j.owned.includes(v.drop.id)) &&
     (v.gift === null || (entry(v.gift) && j.owned.includes(v.gift.id)))
   );

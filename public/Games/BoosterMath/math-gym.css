@@ -647,7 +647,6 @@
   }
   .gym-finish .gym-prize { padding: 4px 8px; font-size: 16px; gap: 7px; }
   .gym-finish .gym-prize .prize-art { height: 46px; }
-  .gym-finish:has(.gym-prize) .loot { min-height: 110px; }
   .gym-finish:has(.gym-prize) .run-data > span { padding: 4px 1px; }
   .gym-finish:has(.gym-prize) .round-medals { font-size: 13px; }
 }
@@ -656,7 +655,6 @@
     width: min(100%, 880px);
     column-gap: 16px;
   }
-  .gym-finish:has(.gym-prize) .loot { grid-area: 1/2; }
   .gym-finish .gym-prize { grid-area: 2/2; }
   .gym-finish:has(.gym-prize) .round-medals { grid-area: 4/1; }
 }

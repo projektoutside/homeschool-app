@@ -53,7 +53,28 @@
 }
 #dialog:has(.pack-preview) :is(form, #dialog-body, .pack-preview) { gap: 8px; }
 #dialog .pack-preview .product-art { height: min(42dvh, 380px); }
-#dialog:has(.pack-checkout) .pack-preview .product-art { height: min(33dvh, 310px); }
+#dialog:has(.pack-checkout) { overflow: auto; max-width: 94vw; }
+#dialog:has(.pack-checkout) .pack-preview .product-art { height: clamp(70px, 26dvh, 270px); }
+.pack-count {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 46px minmax(0, 1fr) 46px auto;
+  align-items: stretch;
+  gap: 7px;
+}
+.pack-count :is(button, input) { min-height: 46px; min-width: 0; padding: 4px 6px; }
+.pack-count button { font-size: 23px; line-height: 1; }
+.pack-count [data-qty=max] { color: #ffdf81; font-size: 17px; padding-inline: 12px; }
+.pack-count input {
+  width: 100%; border: 1px solid #9cbce9; border-radius: 10px;
+  text-align: center; color: white; background: #090f24;
+  font: 700 18px var(--display);
+}
+.pack-count input[aria-invalid=true] { border-color: #ff958c; }
+#dialog:has(.pack-checkout) :is(.pack-preview, .pack-checkout, [data-act=confirm]) {
+  min-width: 0; overflow-wrap: anywhere;
+}
+#dialog:has(.pack-checkout) [data-act=confirm] { white-space: normal; }
 .pack-checkout { display: grid; gap: 7px; justify-items: center; text-align: center; }
 .pack-budget { width: 100%; }
 .pack-budget > div {

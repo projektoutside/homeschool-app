@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '155';
+const cacheName = prefix + '156';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -21,7 +21,6 @@ const files = [
   'adventure-controller.mjs',
   'adventure-view.mjs',
   'adventure.css',
-  'sphere.mjs',
   'game.css',
   'desk.css',
   'room-theme.css',
@@ -192,7 +191,7 @@ self.addEventListener('activate', (e) =>
       const keys = await caches.keys();
       // Older releases wait indefinitely on Jobs. For this reset only, replace those
       // cached game documents after installation. The local save survives navigation.
-      const legacy = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 155);
+      const legacy = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 156);
       const openGames = legacy ? await self.clients.matchAll({ type: 'window' }) : [];
       for (const key of keys)
         if (key === oldArt || (key.startsWith(prefix) && key !== cacheName))

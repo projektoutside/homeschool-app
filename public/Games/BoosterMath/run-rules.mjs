@@ -16,7 +16,6 @@ export const pace = {
   comeback: 5,
   practiceBonus: 3,
   timedBonus: 5,
-  setPoints: 150,
 };
 export const difficulties = [
   { name: 'Easy', range: [6, 10], table: [3, 5], base: 10 },
@@ -110,14 +109,7 @@ export const mysteryBalls = ballStyles.map((ball) => ({
 }));
 export const mysteryBallFor = (tier) =>
   mysteryBalls.find((b) => b.id === ballByTier[tier]);
-export const guaranteed = [
-  [100, 5],
-  [50, 4],
-  [25, 3],
-  [10, 2],
-];
-export const secretEvery = 20;
-export const sets = ['Night sky', 'Deep sea', 'Wild garden'];
+// Read-only identifiers for validating old ball collections and reward receipts.
 export const ballNames = [
   ['Moonbeam', 'Orbit', 'Stardust', 'Eclipse', 'Solar flare', 'Supernova'],
   ['Bubble', 'Lagoon', 'Tidal wave', 'Ice pearl', 'Leviathan', 'Atlantis'],
@@ -133,7 +125,7 @@ export const balls = ballNames.flatMap((list, set) =>
     mood: moods[(tier + set) % 6],
   })),
 );
-export const secrets = sets.map((_, i) => ({
+export const secrets = [0, 1, 2].map((i) => ({
   id: 'shine' + i,
   name: ['Ghost moon', 'Ghost tide', 'Ghost bloom'][i],
   set: i,
@@ -155,11 +147,9 @@ export const shop = [
   ['comet', 'Comet trail', 'effect', 1150, 'Sparkles on correct answers'],
   ['cove', 'Ocean lights', 'wall', 1600, 'Glowing waves on your wall'],
   ['frost', 'Ice crystal', 'sleeve', 1300, 'An icy card back'],
-  ['halo', 'Star halo', 'trim', 2400, 'A gold ring for your ball'],
   ['aurora', 'Northern lights', 'display', 3250, 'A shimmering card display'],
   ['coral', 'Coral sunset', 'wall', 6000, 'A warm sunset in your room'],
   ['nova', 'Nova prism', 'sleeve', 10500, 'Prismatic card back'],
-  ['royal', 'Royal crown', 'trim', 22500, 'A jeweled ball accessory'],
   ['observatory', 'Observatory', 'wall', 22500, 'A galaxy over the desk', 50],
   [
     'nebula',
@@ -169,7 +159,6 @@ export const shop = [
     'Starlight on each correct answer',
     100,
   ],
-  ['boreal', 'Polar star', 'effect', 0, 'Complete a ball set'],
   ['night', 'Night flight', 'sleeve', 0, 'Earn 900 points in total'],
 ].map(([id, name, slot, cost, detail, rounds = 0]) => ({
   id,

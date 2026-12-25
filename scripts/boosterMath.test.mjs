@@ -149,12 +149,12 @@ test('legacy gems convert only once and overlapping experience preserves lifetim
 
 test('new beginner rounds start small and old saved equations keep their original operands', () => {
   const s = fresh();
-  start(s, { mode: 'add', depth: 0, pack: 'base1' });
+  start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'base1' });
   for (let i = 0; i < 5; i++) {
     assert.ok(currentQuestion(s.session).answer <= 5);
     solve(s);
   }
-  start(s, { mode: 'add', depth: 0, pack: 'base1' });
+  start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'base1' });
   assert.equal(s.session.warmup, false);
   delete s.settings.autoAdvance;
   delete s.session.warmup;
@@ -258,7 +258,7 @@ test('bulk matches every catalog ID and set folder without crossing languages', 
 });
 test('saved winnings and incomplete legacy reveals survive migration', () => {
   const s = fresh();
-  start(s, { mode: 'add', depth: 0, pack: 'base1' });
+  start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'base1' });
   s.session.pack = 'ember';
   delete s.selected;
   s.packs.push({ id: 'violet', xp: 50 });
@@ -293,7 +293,7 @@ test('a missing card is never forced and set completion still pays exactly once'
     for (const card of set.cards.slice(0,-1)) s.owned[card.id] = {count:1, date:'2026-12-15'};
     let completed = 0;
     for (let n = 0; n < 3; n++) {
-      start(s, { mode: 'mixed', depth: 4, pack }, n * refillMs);
+      start(s, { mode: 'mixed', depth: 4, style: 'adventure', pack }, n * refillMs);
       for (let j = 0; j < 5; j++) solve(s);
       const before = s.journey.points;
       s.settings.photosOnly = n > 0;
@@ -322,6 +322,7 @@ test('a missing card is never forced and set completion still pays exactly once'
 });
 test('retired rounds cannot start or resume, ordered adventure still works', () => {
   for (const style of [
+    'learn',
     'ten',
     'mix',
     'accuracy',
@@ -500,7 +501,7 @@ test('each ball spends once for a single photographed booster from its own tier'
       s.journey.ballCooldowns = {};
       s.journey.points = 3000;
       const balance = ballInventory(s.journey);
-      start(s, {mode:'add',depth:0,pack:s.selected});
+      start(s, {mode:'add',depth:0,style:'practice',pack:s.selected});
       const before = structuredClone(s.session);
       const draw = () => {
         const rolls = [roll, (i+.5)/ids.length];
@@ -568,7 +569,7 @@ test('stored products spend one owned pack per reveal, even across a reload', ()
   const s = fresh();
   delete s.productOpens;
   assert.deepEqual(migrate(s).productOpens, {});
-  start(s, { mode: 'add', depth: 0, pack: 'base1' });
+  start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'base1' });
   const session = structuredClone(s.session);
   s.packs.push({ id: 'base1', xp: 50 });
   assert.deepEqual(

@@ -1,8 +1,9 @@
+import { offer } from '../public/Games/BoosterMath/luck.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { fresh, migrate, openSummon, openSetBox, sealedBoxes, valid } from '../public/Games/BoosterMath/progress.mjs';
-import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
+import { buyPacks, maxPacks, buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { setById } from '../public/Games/BoosterMath/library.mjs';
 import { resetLeague } from '../workers/booster-league/first-reset.mjs';
 import { deliveries, guestChanges, prepareTrades, tradeList } from '../workers/booster-league/trades.mjs';
@@ -55,16 +56,16 @@ test('clear all prior stamped cards, unopened stock and opening logs once, even 
   assert.deepEqual(sealedBoxes(restored),[]);
 });
 
-test('second reset covers all 102 prints with an empty Saved binder and obsolete master packs',()=>{
+test('1.0.59 reset covers all 102 prints with an empty Saved binder and obsolete master packs',()=>{
   const s=oldGame();
-  s.settings.firstReset=true;
+  s.settings.firstReset=2;
   s.settings.binderCards=[];
   s.settings.trophyCard=null;
   s.favorites=[];
   s.summons.push({product:'booster',pack:'base1st',master:true,left:8});
   const cleaned=migrate(s);
   assert.deepEqual(cleaned.owned,{[base]:copy});
-  assert.equal(cleaned.settings.firstReset,2);
+  assert.equal(cleaned.settings.firstReset,3);
   assert.equal(cleaned.opened,1);
   assert.ok(buyReward(cleaned,'base1st'));
   openSummon(cleaned,0);
@@ -90,11 +91,10 @@ test('league reset clears accounts, public slots and queued guest moves and retu
   try {
     db.exec('CREATE TABLE players (id TEXT PRIMARY KEY, summary TEXT, details TEXT, progress TEXT, version INTEGER)');
     prepareTrades(sql);
-    db.exec("CREATE TABLE league_repairs(name TEXT PRIMARY KEY);INSERT INTO league_repairs VALUES('first-reset')");
+    db.exec("CREATE TABLE league_repairs(name TEXT PRIMARY KEY);INSERT INTO league_repairs VALUES('first-reset-v2')");
     const data=oldGame();
-    data.settings.firstReset=true;
-    data.settings.binderCards=[];
-    data.settings.trophyCard=null;
+    data.settings.firstReset=2;
+    data.settings.binderCards=[first,null,base];
     for(const id of Object.keys(data.owned)) if (id!==base && id!==first) delete data.owned[id];
     const details=JSON.stringify({alias:'A',slots:[first,null,base],trophy:first,price:712525,value:1425100});
     for (const id of ['account','guest']) sql.exec('INSERT INTO players VALUES(?,?,?,?,5)',id,details,details,
@@ -115,6 +115,10 @@ test('league reset clears accounts, public slots and queued guest moves and retu
     assert.ok(valid(save));
     assert.equal(save.opened,1);
     assert.equal(save.owned[first],undefined);
+    assert.deepEqual(save.favorites,[base]);
+    assert.deepEqual(save.settings.binderCards,[null,null,base]);
+    assert.equal(save.settings.trophyCard,null);
+    assert.equal(save.settings.firstReset,3);
     assert.deepEqual(save.summons,[{product:'booster',pack:'sv03',left:1}]);
     assert.deepEqual(deliveries(sql,'account',true)[0].cards,[regular]);
     assert.equal(JSON.parse(row.summary).value,50);
@@ -133,4 +137,52 @@ test('league reset clears accounts, public slots and queued guest moves and retu
     assert.deepEqual(JSON.parse(read().progress),JSON.parse(JSON.stringify(save)));
     assert.deepEqual(guestChanges(sql,'guest'),moves);
   } finally {db.close()}
+});
+
+test('every pre-update first edition copy and sealed purchase is removed, even when saved and starred', () => {
+  const s=oldGame();
+  s.settings.firstReset=2;
+  s.settings.binderCards=[base,...setById.base1st.cards.map(c=>c.id)];
+  s.favorites=s.settings.binderCards.slice();
+  s.summons=[{pack:'base1st',product:'booster',left:10,granted:10}];
+  s.session={style:'learn',pack:'base1st'};
+  const clean=migrate(s);
+  assert.deepEqual(clean.owned,{[base]:copy});
+  assert.deepEqual(clean.favorites,[base]);
+  assert.deepEqual(clean.settings.binderCards.filter(Boolean),[base]);
+  assert.equal(clean.settings.binderCards[0],base);
+  assert.equal(clean.session,null);
+  assert.deepEqual(clean.summons,[]);
+  assert.equal(clean.journey.points,15000);
+});
+
+test('bulk pack purchases charge exact currency, enforce the balance and survive reload', () => {
+  for(const id of ['base1st','sv03']) {
+    const s=fresh(), item=offer(id), unit=item.cost || item.cashCents;
+    const wallet=item.cost?'points':'cashCents';
+    const other=item.cost?'cashCents':'points';
+    s.journey[wallet]=unit*513+1;
+    s.journey[other]=907;
+    s.journey.lifetimePoints=s.journey.points;
+    const before=structuredClone(s);
+    assert.equal(maxPacks(s,item),513);
+    for(const n of [-1,0,1.1,'3',null,NaN,Infinity,514,Number.MAX_SAFE_INTEGER]) assert.equal(buyPacks(s,id,n),false);
+    assert.equal(buyPacks(s,'red',2),false);
+    assert.deepEqual(s,before);
+    assert.ok(buyPacks(s,id,3));
+    assert.equal(maxPacks(s,item),510);
+    assert.equal(buyPacks(s,id,511),false);
+    assert.ok(buyPacks(s,id,510));
+    assert.equal(s.journey[wallet],1);
+    assert.equal(s.journey[other],907);
+    const after=migrate(structuredClone(s));
+    assert.equal(after.summons.length,1);
+    assert.equal(after.summons[0].left,513);
+    if (item.cost) assert.equal(after.summons[0].granted,513);
+    assert.equal(buyPacks(after,id,1),false);
+    after.summons[0].left=999999999;
+    after.journey[wallet]=unit*3;
+    assert.equal(maxPacks(after,item),1);
+    assert.equal(buyPacks(after,id,2),false);
+  }
 });

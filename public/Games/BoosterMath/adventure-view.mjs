@@ -1,4 +1,4 @@
-import { modes, rules, productFor, gymPrizes, gymsEnabled, boosterTiers } from './catalog.mjs';
+import { modes, productFor, boosterTiers } from './catalog.mjs';
 import { packLabel, productArt, prizeArt } from './products.mjs';
 import { icon } from './collectibles.mjs';
 import { deskLuck, packChances } from './luck.mjs';
@@ -6,17 +6,9 @@ import {
   pace,
   combos,
   difficulties,
-  tiers,
   mysteryBalls,
-  guaranteed,
   goods,
   shop,
-  sets,
-  balls,
-  secrets,
-  trophies,
-  byId,
-  allBalls,
   operators,
   gymMaps,
   levelsPerMap,
@@ -24,14 +16,10 @@ import {
   gymStage,
   gymOpen,
   nextGymStage,
-  wonGymMaster,
   rank,
   masterySteps,
   trophyGoal,
-  secretEvery,
 } from './run-rules.mjs';
-import { craftCost } from './vault.mjs';
-import { ballInventory, refillTimes } from './ball-cooldowns.mjs';
 import {
   scoreRun,
   operationFor,
@@ -44,7 +32,6 @@ import {
   hasComboClock,
   comboRemaining,
 } from './sprint.mjs';
-import { sphere } from './sphere.mjs';
 import { counterBall } from './counter-balls.mjs';
 import { guideButton } from './visual-guide.mjs';
 
@@ -63,11 +50,7 @@ const info = (label, value) =>
 const cm = (s, op) => s.stats[op].first;
 const progressLine = (title, text, n, max) =>
   `<div class="quest-meter"><b>${title}</b><strong>${Math.min(n, max)}/${max}</strong>${bar(title, n, max)}<small>${text}</small></div>`;
-const lootButton = () => button('My balls', 'vault', 'subtle');
 const gymMaster = '<span class="campus-master" aria-hidden="true"></span>';
-const playerEmblem = j => j.equipped.ball
-  ? sphere(byId[j.equipped.ball], j.equipped.trim)
-  : '<span class="gem-orb">' + gymMaster + '</span>';
 const lock = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3h-3V7a3 3 0 0 0-6 0v3zM4 10h16v12H4zM11 14v4h2v-4z" fill="currentColor" fill-rule="evenodd"/></svg>';
 function gymAction(s) {
   const saved = s.journey.run || s.session || (s.reveal && s.reveal.phase !== 'results');
@@ -180,13 +163,12 @@ export function gymInvite(stage, best, replace) {
     <p>Get <b>${stage.goal} of ${stage.count}</b> right in <b>${stage.seconds} seconds</b>.<br>
       <b>${stage.base} points</b> per correct answer.</p>
     <small class="gym-cost">1 energy bolt to start</small>
-    ${stage.boss ? '<small>Win a collectible design and a surprise box of packs!</small>' : ''}
+    ${stage.boss ? '<small>Win a surprise box of packs!</small>' : ''}
     ${best ? '<small>Best so far · ' + best + ' / ' + stage.count + '</small>' : ''}
     ${replace ? '<p>Starting this level ends your saved round. Your cards and earned points stay safe.</p>' : ''}
   </div>`;
 }
 function choose(s, u) {
-  const j = s.journey;
   return page(
     top('Back to Math Gym', 'gym', 'Free Play') +
       `<div class="run-tabs">${tab('60 seconds', 'style/timed', !u.practice)}${tab('Practice · no timer', 'style/practice', !!u.practice)}</div>
@@ -199,9 +181,7 @@ function choose(s, u) {
           'op op-' + op,
         );
       })
-      .join('')}</div>
-    <div class="run-more">${button('More math', 'lessons')}</div>
-    ${button(`${playerEmblem(j)}<span>My balls<small>${j.owned.length} / ${allBalls.length} designs</small></span><b>›</b>`, 'vault', 'run-prize')}`,
+      .join('')}</div>`,
     'run-picker',
   );
 }
@@ -274,7 +254,7 @@ function board(s, u) {
     <span class="run-dial" role="timer" aria-label="${timed ? 'Seconds left' : 'Questions'}">${timed ? left : score.count + '/' + target(r)}</span></div>
     <div class="run-line"><i></i></div>
     <div class="run-stage"><div class="run-totals"><span><small>Score</small><b id="score-now">${score.points}</b></span>
-    ${stage ? gymMaster : playerEmblem(s.journey)}
+    ${gymMaster}
     ${stage ? `<span><small>${score.correct >= stage.goal ? 'Goal met!' : 'Goal'}</small><b>${Math.min(score.correct, stage.goal)}/${stage.goal}</b></span>` :
       `<span class="run-combo"><small>Combo · ${multiplier(combo)}×</small><b>${combo}</b></span>`}
     </div></div>
@@ -311,37 +291,6 @@ function board(s, u) {
     'run-board op-' + r.mode + (stage ? ' gym-board' + gymMaps[stage.map].theme : '') + (stage?.boss ? ' gym-duel' : ''),
   );
 }
-function shardCount(count) {
-  return count === 1 ? '1 shard' : count + ' shards';
-}
-function giftText(drop) {
-  return drop.fresh ? 'NEW' : '+' + shardCount(drop.shards);
-}
-export const bonusDesign = gift => `Bonus design · ${byId[gift.id].name} ${giftText(gift)}`;
-export function summonView(s, loot, phase = 'ready') {
-  if (!wonGymMaster(loot) || !loot.drop) return '';
-  const b = byId[loot.drop.id],
-    tier = tiers[b.tier],
-    shown = phase === 'shown';
-  const particles = Array.from(
-    { length: 14 },
-    (_, i) => `<i style="--i:${i}"></i>`,
-  ).join('');
-  return `<div class="loot ${shown ? 'shown' : 'loot-' + phase} tier-${b.tier}" style="--light:${phase === 'ready' ? '#90caff' : tier.tint}">
-    <div class="loot-burst" aria-hidden="true">${particles}</div>
-    ${
-      shown
-        ? `<div class="loot-img">${sphere(b)}</div>
-      <div><h2>${b.name}</h2>
-      <span class="loot-label">${tier.name} design · ${giftText(loot.drop)}</span>
-      ${loot.gift ? `<small>${bonusDesign(loot.gift)}</small>` : ''}
-      ${button('View collection ›', 'vault', 'loot-link')}</div>`
-        : `<button type="button" class="loot-tap" data-act="discover" ${phase === 'opening' ? 'disabled' : ''}>
-      <span class="mystery-shell">${sphere()}${phase === 'opening' ? sphere() : ''}<i></i></span><span><b>Mystery design</b><small>${phase === 'opening' ? 'Opening…' : 'Tap to reveal'}</small></span></button>
-      ${button('Skip', 'skip-loot', 'subtle')}`
-    }
-  </div>`;
-}
 function gymPrize(s, prize) {
   if (!prize) return '';
   const product = productFor(prize.product);
@@ -353,7 +302,7 @@ function gymPrize(s, prize) {
     ? button(content + '<strong>Open ›</strong>', 'open-summon/' + stored, 'gym-prize')
     : `<div class="gym-prize">${content}<strong>Opened</strong></div>`;
 }
-function finish(s, u) {
+function finish(s) {
   const j = s.journey,
     v = j.last;
   if (!v)
@@ -373,10 +322,7 @@ function finish(s, u) {
   const result = stage && (passed ? (stage.boss ? 'Gym Champion!' : 'Level cleared!') : 'Try again!');
   const notes = [
     v.correct >= 5 && !v.prize && 'Booster pack',
-    v.gift && !wonGymMaster(v) && bonusDesign(v.gift),
     ...v.items.map((id) => goods[id]?.name),
-    ...v.trophies.map((id) => byId[id].name),
-    ...v.sets.map((i) => sets[i] + ' +' + pace.setPoints),
   ].filter(Boolean);
   return page(
     `<div class="finish-title"><small>${stage ? 'Level ' + stage.level + ' · ' + stage.name : v.style === 'sevens' ? '×7 facts' : modes[v.mode][0] + ' · ' + difficulties[v.depth].name}</small>
@@ -385,7 +331,6 @@ function finish(s, u) {
     <b class="final-score">${v.points}</b><small>Score · Best ${Math.max(v.points, v.prior)}${v.record ? ' ★' : ''}</small></div>
     <div class="run-data">${info('Correct', v.correct + '/' + (stage?.count ?? v.count))}${info('Accuracy', Math.round((100 * v.correct) / (stage?.count ?? v.count)) + '%')}${info('Best combo', v.best)}</div>
     <div class="finish-points"><b>+${v.earned} points</b></div>
-    ${summonView(s, v, v.revealed ? 'shown' : u.phase)}
     ${gymPrize(s, v.prize)}
     ${notes.length ? `<div class="round-medals">${notes.map((n) => `<span>★ ${n}</span>`).join('')}</div>` : ''}
     <div class="finish-actions">${next ? button('Next Level', 'next-level', 'gold')
@@ -396,9 +341,6 @@ function finish(s, u) {
   );
 }
 
-function ballRow(scope, value) {
-  return `<div class="ball-row">${mysteryBalls.map((b) => `<div>${counterBall(b.counter, scope)}<span>${b.name}</span><b${scope === 'vault' ? ` data-ball-stock="${b.id}"` : ''}>${value(b)}</b></div>`).join('')}</div>`;
-}
 export function packOdds(j) {
   const {total} = deskLuck(j?.charms);
   return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls give Mythical packs with a guaranteed $30+ card that skips Auto Sell. Get 1999 1st Edition packs for 15,000 points each or earn 36 for completing a set.</p>
@@ -410,74 +352,13 @@ export function packOdds(j) {
         ${mysteryBalls.map(b => `<td>${tier.odds[b.id] ? packChances(b,total).find(t => t.name === tier.name).chance + '%' : '—'}</td>`).join('')}</tr>`).join('')}</tbody>
     </table>`;
 }
-export function odds(j) {
-  return `<h2>Free refills</h2><p>Each slot holds one ball. Use it to start the timer or buy a refill in the shop.</p>
-   ${ballRow('odds', b => {
-     const minutes = refillTimes[b.id] / 60000;
-     return minutes < 60 ? minutes + ' min' : minutes / 60 + ' hr';
-   })}
-   ${packOdds(j)}${gymsEnabled ? gymOdds() : ''}`;
-}
-function gymOdds() {
-  return `<h2>Gym prizes</h2><p>Open your prize after the win or later in Binder → Packs. All packs inside share one random set.</p>
-   <div class="run-data">${gymPrizes.map(({product, chance}) => info(product.name, chance + '%')).join('')}</div>
-   <h2>Collectible designs</h2><p>Gym leaders give you a design you can equip. Designs don’t refill your desk.</p>
-   <div class="run-data">${tiers.map((t) => info(t.name, t.weight / 100 + '%')).join('')}</div>
-   <p>Each set is equally likely. One in ${secretEvery} Mythic drops is a secret variant. Craft one for 120 shards.</p>
-   <h2>Bonus designs</h2><p>Every ${[...guaranteed]
-     .reverse()
-     .map(([n, i]) => n + ' rounds · ' + tiers[i].name)
-     .join('<br>Every ')}. Only the highest bonus applies each round.</p>
-   <p>Duplicates turn into ${tiers.map((t) => t.shards).join(' / ')} shards in rarity order. Craft any missing design. Earn crowns through mastery.</p>`;
-}
-function vault(s, u) {
-  const j = s.journey;
-  const pending = wonGymMaster(j.last) && !j.last.revealed;
-  const inventory = ballInventory(j);
-  const contents =
-    u.set === 3
-      ? [...trophies, ...secrets]
-      : balls.filter((b) => b.set === u.set);
-  const n = contents.filter((b) => j.owned.includes(b.id)).length;
-  return page(
-    top('Home', 'home', 'My balls', button('Odds', 'ball-odds')) +
-      `${ballRow('vault', (b) => '×' + inventory[b.id])}
-    <div class="wallet"><b>${j.owned.length}/${allBalls.length} designs</b><b>◆ ${shardCount(j.shards)}</b></div>
-    ${j.last && !j.run && !s.session && !s.reveal ? button(pending ? 'Reveal your design' : 'Last round', 'last-result', pending ? 'gold' : 'subtle') : ''}
-    <div class="ball-tabs">${[...sets, 'Special'].map((name, i) => tab(name, 'ball-set/' + i, u.set === i)).join('')}</div>
-    ${progressLine(u.set === 3 ? 'Trophies & secrets' : sets[u.set], u.set === 3 ? 'Master a skill or craft a secret' : n === 6 ? 'Complete!' : 'Finish for +' + pace.setPoints + ' points', n, contents.length)}
-    <div class="vault-grid">${contents
-      .map((b) => {
-        const has = j.owned.includes(b.id),
-          cost = craftCost(b),
-          tier = tiers[b.tier];
-        const label = b.secret && !has ? 'Secret ' + (b.set + 1) : b.name;
-        const action = has
-          ? j.equipped.ball === b.id
-            ? 'Unequip'
-            : 'Equip'
-          : b.op
-            ? cm(s, b.op) + '/' + trophyGoal
-            : 'Craft · ' + cost + ' ◆';
-        return `<article style="--hue:${tier.tint}" class="${has ? 'found' : 'waiting'}">
-        ${sphere(b.secret && !has ? null : b, has ? j.equipped.trim : '')}<small>${b.op ? modes[b.op][0] : tier.name}</small>
-        <h2>${label}</h2><small>${b.op && !has ? 'First tries' : has ? b.mood : sets[b.set]}</small>
-        ${button(action, (has ? 'wear/' : 'craft/') + b.id, has && j.equipped.ball === b.id ? 'gold' : '', `aria-label="${label} · ${action}" ${!has && (b.op || j.shards < cost) ? 'disabled' : ''}`)}</article>`;
-      })
-      .join('')}</div>
-    ${button('Trophies & records', 'journey')}${button('Point shop', 'market')}`,
-  );
-}
 function journey(s) {
-  const j = s.journey,
-    next = Math.min(...guaranteed.map(([step]) => step - (j.rounds % step)));
-  const tier = guaranteed.find(([step]) => (j.rounds + next) % step === 0)[1];
+  const j = s.journey;
   return page(
-    top('Home', 'home', 'My progress', lootButton()) +
-      `<div class="wallet"><b>${j.rounds} rounds</b><b>${next} to a ${tiers[tier].name} gift</b></div>
-    ${button('My balls', 'vault', 'gold')}
-    <h2>Mastery trophies</h2><div class="mastery-grid">${operators
-      .map((op, i) => {
+    top('Home', 'home', 'My progress') +
+      `<div class="wallet"><b>${j.rounds} rounds</b></div>
+    <h2>Mastery</h2><div class="mastery-grid">${operators
+      .map((op) => {
         const count = cm(s, op),
           best = Math.max(
             0,
@@ -485,7 +366,7 @@ function journey(s) {
               .filter(([id]) => id.startsWith(op + '-'))
               .map(([, points]) => points),
           );
-        return `<div>${sphere(trophies[i])}${progressLine(modes[op][0] + ' · ' + rank(count), 'First tries · Best ' + best, count, masterySteps[rank(count)] || trophyGoal)}</div>`;
+        return `<div>${progressLine(modes[op][0] + ' · ' + rank(count), 'First tries · Best ' + best, count, masterySteps[rank(count)] || trophyGoal)}</div>`;
       })
       .join('')}</div>
     ${button('Jobs', 'jobs')}${button('Point shop', 'market')}`,
@@ -494,7 +375,7 @@ function journey(s) {
 function store(s) {
   const j = s.journey;
   return page(
-    top('Shop', 'shop', 'Point shop', lootButton()) +
+    top('Shop', 'shop', 'Point shop') +
       `<div class="wallet"><b>★ ${j.points.toLocaleString('en-US')} points</b>${button('Jobs', 'jobs')}</div>
     <div class="goods-grid"><article>
       <div class="goods-art">${productArt(productFor('booster'), boosterTiers[0].sets[0])}</div>
@@ -514,10 +395,7 @@ function store(s) {
             : cost
               ? cost.toLocaleString('en-US') + ' pts'
               : 'Locked';
-        const art =
-          slot === 'trim'
-            ? sphere(byId[j.equipped.ball] || balls[0], id)
-            : `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
+        const art = `<i class="sample art-${slot} sample-${id} ${id}"></i>`;
         return `<article><div class="goods-art">${art}</div><h2>${item.name}</h2><small>${detail}</small>
       ${button(label, (owned ? 'wear/' : 'buy/') + id, wearing ? 'gold' : '', `aria-label="${item.name} · ${label}" ${!owned && (locked || !cost || j.points < cost) ? 'disabled' : ''}`)}</article>`;
       })
@@ -531,7 +409,6 @@ export const adventureViews = {
   level,
   board,
   finish,
-  vault,
   market: store,
   journey,
 };

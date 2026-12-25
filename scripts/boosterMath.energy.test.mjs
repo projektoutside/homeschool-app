@@ -28,12 +28,12 @@ test('a gift adds one energy without losing refill time or wasting a full-meter 
   assert.deepEqual(energyStatus(restored,now),{bolts:9,wait:refillMs});
 });
 
-test('gyms, Free Play and lessons share ten starts without charging invalid starts or resumes', () => {
+test('gyms, Free Play and practice share ten starts without charging invalid starts or resumes', () => {
   const s = migrate(fresh());
   const j = s.journey;
   const now = 5000;
   assert.equal(startRun(s, 'add', 0, 'timed', now, 7), false);
-  start(s, { mode: 'add', depth: 0, pack: 'missing' }, now);
+  start(s, { mode: 'add', depth: 0, style: 'practice', pack: 'missing' }, now);
   assert.deepEqual(energyStatus(j, now), { bolts: 10, wait: 0 });
   assert.ok(startRun(s, 'add', 0, 'timed', now, 1));
   freeze(j.run, now + 5000);
@@ -41,8 +41,8 @@ test('gyms, Free Play and lessons share ten starts without charging invalid star
   unfreeze(j.run, now + 7000);
   assert.equal(energyStatus(j, now + 7000).bolts, 9);
   j.run = null;
-  const lesson = () => start(s, { mode: 'add', depth: 0, pack: s.selected }, now + 8000);
-  lesson();
+  const practice = () => start(s, { mode: 'add', depth: 0, style: 'practice', pack: s.selected }, now + 8000);
+  practice();
   assert.ok(s.session);
   s.session = null;
   for (let n = 7; n >= 0; n--) {
@@ -52,7 +52,7 @@ test('gyms, Free Play and lessons share ten starts without charging invalid star
   }
   assert.ok(valid(s));
   const before = structuredClone(s);
-  assert.throws(lesson, OutOfEnergy);
+  assert.throws(practice, OutOfEnergy);
   assert.throws(() => startRun(s, 'add', 0, 'timed', now + 899999, 1), OutOfEnergy);
   assert.deepEqual(s, before);
   const restored = migrate(structuredClone(s));

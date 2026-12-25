@@ -10,7 +10,7 @@ import {
 import { shopOnly } from './base-first.mjs';
 import { wantLimit } from './league-rules.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { binderPacks, packLabel, productArt, productKey } from './products.mjs';
+import { binderPacks, packLabel, productArt } from './products.mjs';
 import { gradeBadge, jobBoard, jobArt } from './job-view.mjs';
 import { jobNames, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
@@ -18,7 +18,6 @@ import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
 import { navArt } from './desk-art.mjs';
 import { commonExtras, extraCopies, saleTiers, binderPages, pocketsPerPage, canRemovePage, sealedBoxes, boxPackCount } from './progress.mjs';
-import {bonusDesign} from './adventure-view.mjs';
 import { cardBalances, cashText, marketLine } from './card-market.mjs';
 import { finishFor, isShowcase } from './card-reveal.mjs';
 import { currentQuestion } from './math.mjs';
@@ -138,12 +137,9 @@ export function subjectPreview(id) {
   </div>`;
 }
 
-function modeScreen(s, u) {
+function modeScreen(s) {
   return (
-    heading(
-      u.style === 'practice' ? 'Practice studio' : 'Choose your math',
-      u.style === 'practice' ? 'Unlimited practice' : 'Learning arena',
-    ) +
+    heading('Practice studio', 'Unlimited practice') +
     `<div class="tiles">${Object.entries(modes)
       .map(([id, [label, icon, color]]) =>
         btn(
@@ -153,9 +149,7 @@ function modeScreen(s, u) {
         ),
       )
       .join('')}</div>` +
-    (u.style === 'practice'
-      ? btn('Practice my weakest skill', 'weak', 'wide')
-      : btn(icon('practice') + ' Practice', 'practice', 'wide'))
+    btn('Practice my weakest skill', 'weak', 'wide')
   );
 }
 function difficulty(s, u) {
@@ -188,7 +182,7 @@ function packGallery(s, dex = false) {
       }
       const item = offer(id);
       return btn(art + packPrice(item), 'preview-booster/' + id, 'pack-option',
-        `aria-label="${name} · ${tier.name} · ${item.cost ? pointPrice(item.cost) + ' · Shop or full set' : cashText(item.cashCents) + ' cash'}" aria-pressed="${s.selected === id}"`);
+        `aria-label="${name} · ${tier.name} · ${item.cost ? pointPrice(item.cost) + ' · Shop or full set' : cashText(item.cashCents) + ' cash'}" aria-haspopup="dialog"`);
     });
     return `<section style="--accent:${tier.color}">
       <h2>${tier.name}${odds ? '<small>' + odds + '</small>' : ''}</h2>
@@ -202,28 +196,68 @@ export function packPrice(item) {
   return `<span class="pack-price"><span class="pack-cash">${cashText(item.cashCents)}</span></span>`;
 }
 
-export function packCheckout(item, j, hasCards) {
-  if (item.cost) {
-    const left = j.points - item.cost;
-    return inspectBooster(item.id) + `<div class="pack-checkout">
-      <b>10 cards · Open now or later in Binder → Packs</b>
-      <div class="pack-budget"><div>★ ${pointPrice(item.cost)}
-        <small>${pointPrice(Math.abs(left))} ${left < 0 ? 'more needed' : 'left after'}</small></div></div>
-      <p>You have ${pointPrice(j.points)}. Your cash stays the same.</p>
-    </div>`;
-  }
-  const cash = j.cashCents - item.cashCents;
-  const tip = cash < 0
-    ? hasCards ? 'Sell cards in Binder to earn green cash.' : 'Open a pack, then sell cards in Binder to earn cash.'
-    : 'Pay with green cash from selling cards.';
-  return inspectBooster(item.id) + `<div class="pack-checkout">
-    <b>10 cards · Open now or later in Binder → Packs</b>
-    <div class="pack-budget">
-      <div class="pack-cash">Cash ${cashText(item.cashCents)}
-        <small>${cashText(Math.abs(cash))} ${cash < 0 ? 'more needed' : 'left after'}</small></div>
+export function packCheckout(item, j, max, hasCards) {
+  const balance = item.cost ? j.points : j.cashCents;
+  const price = item.cost || item.cashCents;
+  const amount = item.cost ? pointPrice : cashText;
+  const tip = item.cost ? 'Earn points in Jobs.'
+    : hasCards ? 'Sell cards in Binder to earn cash.' : 'Open a pack, then sell cards in Binder to earn cash.';
+  return inspectBooster(item.id) + `<section class="pack-checkout">
+    <b>10 cards per pack · ${amount(price)} each</b>
+    ${max ? `<div class="pack-count" role="group" aria-label="Pack quantity">
+      <button type="button" data-qty="-1" aria-label="One fewer pack">−</button>
+      <input type="text" inputmode="numeric" autocomplete="off" maxlength="10" aria-label="Number of packs" value="1">
+      <button type="button" data-qty="1" aria-label="One more pack">+</button>
+      <button type="button" data-qty="max">Max</button>
+    </div>` : ''}
+    <div class="pack-budget" aria-live="polite">
+      <div class="${item.cost ? '' : 'pack-cash'}">You have ${amount(balance)}
+        <small>${max ? '' : price > balance ? amount(price - balance) + ' more needed' : 'Pack storage full'}</small>
+      </div>
     </div>
-    <p>${tip}</p>
-  </div>`;
+    ${!max && price > balance ? `<p>${tip}</p>` : ''}
+  </section>`;
+}
+
+export function bindPackQuantity(dialog, item, j, max) {
+  const controls = dialog.querySelector('.pack-count');
+  const input = controls.querySelector('input');
+  const confirm = dialog.querySelector('[data-act=confirm]');
+  const [minus, plus, all] = controls.querySelectorAll('button');
+  const note = dialog.querySelector('.pack-budget small');
+  const quantity = () => /^[0-9]+$/.test(input.value) ? Number(input.value) : 0;
+  function update() {
+    const n = quantity();
+    const valid = n >= 1 && n <= max;
+    minus.disabled = n <= 1;
+    plus.disabled = n >= max;
+    all.disabled = n === max;
+    confirm.disabled = !valid;
+    input.setAttribute('aria-invalid', String(!valid));
+    if (!valid) {
+      note.textContent = 'Enter 1 to ' + max.toLocaleString('en-US') + ' packs.';
+      confirm.textContent = 'Choose quantity';
+      return;
+    }
+    const total = (item.cost || item.cashCents) * n;
+    const left = item.cost ? pointPrice(j.points - total) : cashText(j.cashCents - total);
+    note.textContent = left + ' left after purchase';
+    confirm.textContent = 'Buy ' + n.toLocaleString('en-US') + (n === 1 ? ' pack' : ' packs') +
+      ' · ' + (item.cost ? '★ ' + pointPrice(total) : cashText(total));
+  }
+  controls.onclick = e => {
+    const delta = e.target.dataset.qty;
+    if (!delta) return;
+    input.value = delta === 'max' ? max : Math.max(1, Math.min(max, quantity() + Number(delta)));
+    update();
+  };
+  input.oninput = update;
+  input.onfocus = () => input.select();
+  input.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+  };
+  update();
+  return quantity;
 }
 
 export function inspectBooster(id) {
@@ -251,49 +285,12 @@ export function variantButton(id, label) {
   const chosen = Math.min(bundledChoice.get(id) ?? 0, count - 1) + 1;
   return btn(label + ' ' + chosen + ' / ' + count, 'variant/' + id, 'link');
 }
-function coverButton(id, label) {
-  return btn(
-    (photoIds.has(id) ? 'Change ' : 'Add ') + label,
-    'cover/' + id,
-    'link',
-  );
-}
-function setChoices(s, set, practice = false) {
-  const list = sets.filter(x => x.lang === set.lang && (!practice || !shopOnly(x.id)));
+function setChoices(s, set) {
+  const list = sets.filter(x => x.lang === set.lang);
   return list.map((x) => [
     x.id,
     x.name + ' · ' + x.code + (s.packs.some((p) => p.id === x.id) ? ' ✓' : ''),
   ]);
-}
-function picker(s) {
-  const set = setById[s.selected];
-  return `<div class="set-picker">${select('Language', 'language', Object.entries(languages), set.lang)}${select(
-    'Card set',
-    'selected',
-    setChoices(s, set, true),
-    set.id,
-  )}</div>`;
-}
-function roundSetup(s) {
-  const set = setById[s.selected],
-    list = sets.filter(x => x.lang === set.lang && !shopOnly(x.id)),
-    index = list.indexOf(set);
-  const neighbors = [-1, 1].map(
-    (n) => list[(index + n + list.length) % list.length],
-  );
-  const scans = set.cards.filter((c) => photoIds.has(c.id)).length;
-  const wrapper = productKey(productFor('booster'), set.id);
-  return (
-    heading(
-      'Choose your pack',
-      list.length + ' sets · ' + languages[set.lang],
-    ) +
-    picker(s) +
-    `<div class="carousel scene-art" data-swipe="packs"><div class="side-packs" aria-hidden="true">${neighbors.map((p) => packImage(p)).join('')}</div>${btn('‹', 'prev-pack', 'arrow', 'aria-label="Previous set"')}${packImage(set)}${btn('›', 'next-pack', 'arrow', 'aria-label="Next set"')}</div>
- <div class="panel set-summary">${setStrip(set, s)}<div class="cover-actions">${coverButton(wrapper, 'pack art')}${variantButton(wrapper, 'Pack design')}${coverButton('sleeve:' + set.id, 'sleeve')}${variantButton('sleeve:' + set.id, 'Sleeve design')}${scans ? check('Photos only (' + scans + ')', 'photosOnly', s.settings.photosOnly) : btn('Card photos', 'set-photos', 'link')}</div>${set.gap ? '<small>' + set.cards.length + ' of ' + set.gap + ' listed</small>' : ''}</div>` +
-    btn('Start round', 'start', 'gold wide') +
-    btn('Pack rules', 'odds', 'link')
-  );
 }
 export function correctMessage(answer) {
   return `<div class="panel success" role="status"><b>Correct!</b> <span>The answer is <strong>${answer}</strong></span></div>`;
@@ -352,7 +349,6 @@ function unlocked(s, u) {
       packLabel(set.id),
     ) +
     `<div class="reward-art scene-art" data-series="${set.id}">${u.reward?.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set)}</div><div class="panel">${row('Questions solved', u.reward?.goal || 5)}${row('First try', u.reward?.first ?? 0)}${row('Round points', (u.reward?.goal || 5) * rules.answerPoints + (u.reward?.bonus || 0))}</div>` +
-    (u.reward?.gift ? '<p>' + bonusDesign(u.reward.gift) + '</p>' : '') +
     (u.reward?.style === 'practice'
       ? btn('Keep practicing', 'practice', 'gold wide')
       : btn('Open pack', 'reward-open', 'gold wide')) +
@@ -1164,11 +1160,9 @@ export function screen(s, u) {
     case 'campus':
       return campus(s);
     case 'modes':
-      return modeScreen(s, u);
+      return modeScreen(s);
     case 'difficulty':
       return difficulty(s, u);
-    case 'round-setup':
-      return roundSetup(s);
     case 'products':
       return packGallery(s);
     case 'round':

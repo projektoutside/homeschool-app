@@ -18,7 +18,7 @@ import {
   boosterTier,
 } from './catalog.mjs';
 import { binderPacks, productKey } from './products.mjs';
-import { buyReward } from './vault.mjs';
+import { buyPacks, maxPacks, buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
 import { buyEnergy, refillPrices, energyRules, energyStatus, extraBolts, OutOfEnergy, upgradeCosts, upgradeLightning } from './energy.mjs';
@@ -79,11 +79,10 @@ import {
   pagePicker,
   cardFacts,
   btn,
-  inspectBooster,
   confirmPack,
   boxPreview,
   variantButton,
-  packPrice,
+  bindPackQuantity,
   packCheckout,
   tossPreview,
   salePreview,
@@ -113,14 +112,7 @@ let player, state,
   hostPaused = false,
   checkForUpdate,
   confirmAction;
-const u = {
-  page: 'home',
-  mode: 'add',
-  depth: 0,
-  style: 'learn',
-
-  stage: null,
-};
+const u = { page: 'home' };
 const asleep = () => document.hidden || hostPaused;
 const adventure=adventureController({u,main,read:()=>state,change,draw,route,run,resume,modal,notify,
   asleep});
@@ -146,10 +138,10 @@ function refreshBalls() {
   clearTimeout(ballTimer);
   if (!state || document.hidden || hostPaused) return;
   const desk = main.querySelector('collector-desk');
-  if (!desk && u.page !== 'vault') return;
+  if (!desk) return;
   const j = state.journey;
   const now = Date.now();
-  if (desk) updateBallCounters(desk, j, now);
+  updateBallCounters(desk, j, now);
   for (const counter of main.querySelectorAll('[data-ball-stock]')) {
     const count = ballWait(j, counter.dataset.ballStock, now) ? '×0' : '×1';
     if (counter.textContent !== count) counter.textContent = count;
@@ -392,16 +384,9 @@ function showEnergy() {
   modal(energyInfo(state.journey));
   refreshEnergy();
 }
-function begin(style, mode = 'add') {
-  if(state.journey.run) return resume();
-  if (state.reveal) return resume();
+function beginPractice() {
+  if (state.journey.run || state.reveal) return resume();
   const proceed = () => {
-    Object.assign(u, {
-      style,
-      mode,
-      stage: null,
-      depth: state.settings.difficulty,
-    });
     route('modes');
   };
   if (state.session) {
@@ -418,10 +403,6 @@ function begin(style, mode = 'add') {
     return;
   }
   proceed();
-}
-async function launch() {
-  await change((s) => start(s, { ...u, pack: s.selected }));
-  resume();
 }
 function updateCardValue() {
   const prices = availablePrices();
@@ -630,7 +611,7 @@ async function act(action, button) {
     await change(s => { if (s.reveal?.phase === 'results') s.reveal = null; });
   if(await adventure.act(key,arg,button)) return;
   if (key === 'confirm') {
-    if (!dialog.open) return;
+    if (!dialog.open || button?.disabled) return;
     const fn = confirmAction;
     confirmAction = null;
     dialog.close();
@@ -681,25 +662,52 @@ async function act(action, button) {
     }, enough ? 'Upgrade for ★ ' + cost : 'Earn points in Jobs');
     return;
   }
+  if (key === 'preview-booster') {
+    if (u.page !== 'products' || !boosterTier(arg)) return;
+    const item = offer(arg);
+    const j = state.journey;
+    const max = maxPacks(state, item);
+    const hasCards = Object.keys(state.owned).length > 0;
+    const preview = packCheckout(item, j, max, hasCards);
+    if (!max) {
+      if (canBuy(j, item)) return modal(preview);
+      if (item.cost) return modal(preview, () => act('jobs'), 'Earn points in Jobs');
+      return modal(preview, () => hasCards ? openBinder('all') : act('home'),
+        hasCards ? 'Sell cards in Binder' : 'Get cards');
+    }
+    modal(preview, async () => {
+      const count = quantity();
+      if (!await change(s => buyPacks(s, arg, count))) {
+        draw();
+        return notify('Balance or pack count changed. Please check the total again.');
+      }
+      cue('badge');
+      draw();
+      const receipt = count === 1 ? '<h2>Pack purchased!</h2><p>Open your pack now or later in Binder → Packs.</p>'
+        : `<h2>${count.toLocaleString('en-US')} packs purchased!</h2><p>All saved in Binder → Packs. Open one now or save them for later.</p>`;
+      packChoices(receipt, () => {
+        const index = state.summons.findIndex(p => p.pack === arg && p.product === 'booster' && !p.master);
+        return index >= 0 ? act('open-summon/' + index) : openBinder('packs');
+      }, 'pack:booster:' + arg, 'Send to Binder');
+    }, 'Buy packs', 'Cancel');
+    const quantity = bindPackQuantity(dialog, item, j, max);
+    return;
+  }
   if (key === 'shop-offer') {
     const item = offer(arg);
-    if (!item || (item.kind === 'pack' ? u.page !== 'products' : u.page !== 'home')) return;
+    if (!item || item.kind === 'pack' || u.page !== 'home') return;
     const j = state.journey;
     if (item.kind === 'power' && j.lightning) return;
-    const pack = item.kind === 'pack';
     if (item.kind === 'ball' && !ballWait(j, arg)) {
       modal(rewardPreview(item, j));
       refreshBalls();
       return;
     }
     const enough = canBuy(j, item);
-    const needsCash = pack && !item.cost && j.cashCents < item.cashCents;
-    const hasCards = needsCash && Object.keys(state.owned).length > 0;
-    const preview = pack ? packCheckout(item, j, hasCards) : rewardPreview(item,j);
     const label = enough
-      ? pack ? 'Buy for ' + packPrice(item) : (item.kind === 'power' ? 'Unlock · ★ ' : 'Buy for ★ ') + item.cost.toLocaleString('en-US')
-      : needsCash ? (hasCards ? 'Sell cards in Binder' : 'Get cards') : 'Earn points in Jobs';
-    modal(preview, async () => {
+      ? (item.kind === 'power' ? 'Unlock · ★ ' : 'Buy for ★ ') + item.cost.toLocaleString('en-US')
+      : 'Earn points in Jobs';
+    modal(rewardPreview(item, j), async () => {
       const desk = main.querySelector('collector-desk');
       if (item.kind === 'ball' && !ballWait(state.journey, arg)) {
         refreshBalls();
@@ -707,10 +715,7 @@ async function act(action, button) {
       }
       const fromShop = desk?.shop.open;
       if (fromShop) desk.shop.close();
-      if (!enough) {
-        if (needsCash) return hasCards ? openBinder('all') : act('home');
-        return act('jobs');
-      }
+      if (!enough) return act('jobs');
       if (!await change(s => buyReward(s,arg))) {
         draw();
         if (item.kind === 'ball' && !ballWait(state.journey, arg)) return notify(item.name + ' is ready!');
@@ -733,11 +738,6 @@ async function act(action, button) {
       } else if (item.kind === 'ball') {
         refreshBalls();
         notify('+1 ' + item.name + ' on your desk!');
-      } else {
-        packChoices('<h2>Pack purchased!</h2><p>Open your pack now or later in Binder → Packs.</p>', () => {
-          const index = state.summons.findIndex(p => p.pack === arg && p.product === 'booster');
-          return index >= 0 ? act('open-summon/' + index) : openBinder('packs');
-        }, 'pack:booster:' + arg, 'Send to Binder');
       }
     }, label);
     if (item.kind === 'ball') refreshBalls();
@@ -1203,22 +1203,17 @@ async function act(action, button) {
         route('choose');
       }
       break;
-    case 'lessons':
-      begin('learn');
-      break;
     case 'resume':
       resume();
       break;
     case 'practice':
-      begin('practice');
+      beginPractice();
       break;
     case 'weak': {
       if (state.session || state.reveal) {
-        begin('practice');
+        beginPractice();
         break;
       }
-      u.style = 'practice';
-      u.stage = null;
       cleanHelp();
       u.mode = Object.keys(modes).sort((a, b) => {
         const score = (id) => {
@@ -1235,12 +1230,9 @@ async function act(action, button) {
       route('difficulty');
       break;
     case 'depth':
-      u.depth = n;
-      if (u.style === 'practice') {
-        await launch();
-      } else {
-        route('round-setup');
-      }
+      if (u.page !== 'difficulty') break;
+      await change(s => start(s, {style: 'practice', mode: u.mode, depth: n, pack: s.selected}));
+      resume();
       break;
     case 'browse-pack':
       if (u.page !== 'prints' || (arg !== 'all' && arg !== 'wants' && !boosterTier(arg))) break;
@@ -1256,41 +1248,6 @@ async function act(action, button) {
       main.querySelector(`[data-act="browse-pack/${previous}"]`)?.focus({ preventScroll: true });
       break;
     }
-    case 'preview-booster':
-      if (u.page === 'products' && boosterTier(arg))
-        modal(inspectBooster(arg) + btn('10 cards · ' + packPrice(offer(arg)),
-          'shop-offer/' + arg, 'wide'), shopOnly(arg) ? undefined : async () => {
-          await chooseSet(arg);
-          notify('Set selected for practice packs.');
-        }, 'Use for practice packs');
-      break;
-    case 'prev-pack':
-    case 'next-pack': {
-      const list = sets.filter(
-        (set) => set.lang === setById[state.selected].lang && !shopOnly(set.id),
-      );
-      const index = list.findIndex((set) => set.id === state.selected);
-      await chooseSet(
-        list[
-          (index + (key === 'prev-pack' ? -1 : 1) + list.length) % list.length
-        ].id,
-      );
-      break;
-    }
-    case 'start':
-      cleanHelp();
-      await launch();
-      break;
-    case 'odds':
-      modal(
-        `<h2>Inside each pack</h2>
-         <p>Most cards are Common or Uncommon. Two spots can hold something special. You can find cards you already own.</p>
-         <p>Packs from Jobs, summons and the shop have ten cards. Five-card packs have half the chance for each special pull.</p>
-         <p>Odds vary by set and are estimates. Desk Luck helps you summon better packs.</p>
-         <p>Photos only uses your photos when available. Small photo sets can repeat cards and change the odds.</p>
-         <p>Complete a set for ${rules.completionPoints} points and a sealed 1999 1st Edition Booster Box.</p>`,
-      );
-      break;
     case 'answer': {
       const r = state.session;
       if (!r || r.seed !== Number(button.dataset.seed)) break;
@@ -1567,9 +1524,9 @@ async function run(action, button) {
   $('shell').setAttribute('aria-busy', 'true');
   try {
     const key = action.split('/')[0];
-    if (!['advance','finish-tear','settle','skip-loot','job-refresh'].includes(key)) unlock();
+    if (!['advance','finish-tear','settle','job-refresh'].includes(key)) unlock();
     if (
-      !['answer', 'flip', 'tear', 'job-refresh', 'advance', 'finish-tear','pick','settle','skip-loot'].includes(
+      !['answer', 'flip', 'tear', 'job-refresh', 'advance', 'finish-tear','pick','settle'].includes(
         key,
       )
     )
@@ -1702,7 +1659,6 @@ main.addEventListener('pointerdown', (e) => {
       x: e.clientX,
       y: e.clientY,
       id: e.pointerId,
-      kind: zone.dataset.swipe,
       zone,
     };
 });
@@ -1711,7 +1667,7 @@ main.addEventListener('pointercancel', () => {
 });
 main.addEventListener('pointerup', (e) => {
   if (!gesture || gesture.id !== e.pointerId) return;
-  const { kind, x, y, zone } = gesture;
+  const { x, y, zone } = gesture;
   gesture = null;
   if (
     Math.abs(e.clientX - x) < 35 ||
@@ -1724,15 +1680,7 @@ main.addEventListener('pointerup', (e) => {
     capture: true,
     signal: AbortSignal.timeout(300),
   });
-  run(
-    kind === 'packs'
-      ? e.clientX < x
-        ? 'next-pack'
-        : 'prev-pack'
-      : state.reveal?.flipped
-        ? 'next-card'
-        : 'flip',
-  );
+  run(state.reveal?.flipped ? 'next-card' : 'flip');
 });
 function tiltArtwork(e) {
   const el = e.target.closest('[data-tilt],.pack:not(.tearable),.display-card');

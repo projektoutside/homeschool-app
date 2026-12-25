@@ -21,7 +21,7 @@ import { drawWithLuck, holoSlot, packPools, validPullLuck } from './pack-odds.mj
 import { starterProps, ornaments } from './desk-art.mjs';
 import { deskLuck, packChances } from './luck.mjs';
 import { ballWait } from './ball-cooldowns.mjs';
-import {creditPoints, newJourney, validJourney, lessonReward, finishRun, checkGoals, restoreBallSlots, grantFirstPacks, addReward, validGymPrize} from './vault.mjs';
+import {creditPoints, newJourney, validJourney, recordRound, finishRun, checkGoals, restoreBallSlots, grantFirstPacks, addReward, validGymPrize} from './vault.mjs';
 const defaultHomeMusic = 28;
 export const localDay = (now = new Date()) =>
   [
@@ -142,7 +142,7 @@ function removeListing(board, id) {
 
 export function start(
   s,
-  { mode, depth, pack, style = 'learn', pace = 120, stage = null },
+  { mode, depth, pack, style, pace = 120, stage = null },
   now = Date.now(),
 ) {
   if (
@@ -150,7 +150,7 @@ export function start(
     s.journey.run ||
     s.reveal ||
     !packOk(pack) || shopOnly(pack) ||
-    !['learn', 'practice', 'adventure'].includes(style) ||
+    !['practice', 'adventure'].includes(style) ||
     !Object.hasOwn(modes, mode) ||
     !levels[depth]
   )
@@ -243,8 +243,8 @@ export function advance(s) {
   }
   creditPoints(s.journey, bonus);
   s.session = null;
-  const loot=lessonReward(s,r);
-  return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal, ...loot,
+  recordRound(s, r);
+  return { pack: r.pack, style: r.style, bonus, first: r.first, goal: r.goal,
     ...(r.job && { packs: jobMultiplier(r.job) }) };
 }
 export function openPack(s, pack, random = Math.random, photos = new Set(), prices, deal) {
@@ -797,7 +797,6 @@ export function valid(s) {
       !nat(r.depth, 4) ||
       !packOk(r.pack) ||
       ![
-        'learn',
         'job',
         'practice',
         'adventure',
@@ -1035,7 +1034,7 @@ export function migrate(data) {
     jobs.push(data.settings.jobRetry?.job, data.session?.job, data.session);
     for (const entry of jobs) if (shopOnly(entry?.pack)) entry.pack = rewardPack(entry.pack);
   }
-  // Retired ten-question sessions cannot be resumed or paid out. Keep points already earned.
+  // Retire old lesson and challenge sessions without reversing earned points.
   retireRounds(data);
   const oldDex = record(data?.settings) && data.settings.dexHistory === undefined;
   if (oldDex) data.settings.dexHistory = {};

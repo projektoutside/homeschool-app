@@ -44,7 +44,7 @@ test('shop packs spend exactly 15,000 points and never unlock old free stock', (
   s.journey.cashCents = 999999;
   s.journey.points = 14999;
   const before = structuredClone(s);
-  start(s, {mode:'add',depth:0,pack:'base1st'});
+  start(s, {mode:'add',depth:0,style:'practice',pack:'base1st'});
   openPack(s, 'base1st');
   openSummon(s, 0);
   addReward(s, 'base1st', {id:'booster',count:1});
