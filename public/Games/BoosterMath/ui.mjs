@@ -10,7 +10,6 @@ import {
 import { firstChaseOdds, firstHoloChance, firstId, shopOnly } from './base-first.mjs';
 import { wantLimit } from './league-rules.mjs';
 import { counterBall } from './counter-balls.mjs';
-import { pageSize } from './fast-open.mjs';
 import { binderPacks, packLabel, productArt } from './products.mjs';
 import { gradeBadge, jobBoard, jobArt } from './job-view.mjs';
 import { crossedOut, canCharge, jobNames, jobMultiplier, mistakeLimit } from './jobs.mjs';
@@ -378,9 +377,8 @@ export function confirmOpening(plan, settings) {
 
 function highlightResults(u) {
   const v = u.receipt;
-  const pages = Math.max(1, Math.ceil(v.hits.length / pageSize));
-  const start = u.hitPage * pageSize;
-  const items = v.hits.slice(start, start + pageSize);
+  const pages = v.pages.length;
+  const {pack, items} = v.pages[u.hitPage] ?? {items:[]};
   const kept = (v.cards - v.sold).toLocaleString('en-US');
   const title = v.packs.toLocaleString('en-US') + ' packs opened';
   const stats = kept + ' kept' + (v.sold ? ' · ' + v.sold + ' sold' : '') +
@@ -390,11 +388,11 @@ function highlightResults(u) {
     <span>${u.hitPage + 1}/${pages}</span>
     ${btn('›','hit-page/1','','aria-label="Next highlights"' + (u.hitPage + 1 < pages ? '' : ' disabled'))}</div>` : '';
   return `<section class="pack-board fast-board" data-count="${items.length > 5 ? 10 : 5}">
-    <header><div><small>${v.hits.length ? 'Highlights' : 'Fast reveal'}</small><h1>${title}</h1>
-      <p>${stats}</p></div>${arrows}</header>
+    <header><div><small>${pack ? 'Highlights' : 'Fast reveal'}</small><h1>${pack ? packLabel(pack) : title}</h1>
+      <p>${pack ? v.packs.toLocaleString('en-US') + ' packs total · ' : ''}${stats}</p></div>${arrows}</header>
     <div class="result-stage">
-      <div class="results">${items.length ? resultSlots(items) : '<div class="no-hits"><h2>No highlights this time</h2><p>Check All Cards for your collection.</p></div>'}</div>
-      ${items.length ? '<template class="result-back">' + cardBack(cardById[items[0].id].series) + '</template>' : ''}
+      <div class="results"${pack ? ' data-series="' + escapeText(pack) + '"' : ''}>${items.length ? resultSlots(items) : '<div class="no-hits"><h2>No highlights this time</h2><p>Check All Cards for your collection.</p></div>'}</div>
+      ${pack ? '<template class="result-back">' + cardBack(pack) + '</template>' : ''}
     </div>
     <footer>${btn('All Cards','hits-album','gold')}${btn(v.completed ? 'View box' : 'More Packs','hits-packs','more-packs')}${btn('Home','hits-home')}</footer>
   </section>`;

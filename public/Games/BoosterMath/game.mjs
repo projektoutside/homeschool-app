@@ -18,8 +18,8 @@ import {
   productFor,
   boosterTier,
 } from './catalog.mjs';
-import { openingPlan, openingBatches, openBatch, recordPulls, newReceipt, pageSize } from './fast-open.mjs';
-import { binderPacks, productKey, productArt } from './products.mjs';
+import { openingPlan, openingBatches, openBatch, recordPulls, newReceipt, highlightPages } from './fast-open.mjs';
+import { binderPacks, productKey, productArt, packLabel } from './products.mjs';
 import { buyPacks, maxPacks, buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
@@ -375,9 +375,7 @@ function showPikachuPrize() {
     <div>${firstName}</div>
     <small>Saved in Binder → Packs</small>
   </section>`, () => {
-    const index = state.summons.findIndex(p => p.pack === firstId && availablePacks(p));
-    if (index < 0 || revision !== state.revision) return openBinder('packs');
-    return act('open-summon/' + index);
+    return revision === state.revision ? openBooster(firstId) : openBinder('packs');
   }, 'Open Pack', 'Go Home');
 }
 function welcomeSeason() {
@@ -412,6 +410,16 @@ function welcomeSeason() {
 function sharePack(id, mode) {
   if (!packStock(state, 1).has(id)) return notify('This pack is no longer available.');
   openLeague($('league'), player, null, {pack:id, mode});
+}
+function unfinishedReveal() {
+  if (!state.reveal || state.reveal.phase === 'results') return '';
+  return `<p class="previous-pack">Your ${packLabel(state.reveal.pack)} pulls are saved. Opening another pack skips the rest of that reveal.</p>`;
+}
+
+function openBooster(pack, master = false) {
+  const index = state.summons.findIndex(item => item.pack === pack && item.product === 'booster' &&
+    !!item.master === master && availablePacks(item));
+  return index >= 0 ? act('open-summon/' + index) : openBinder('packs');
 }
 function packChoices(html, open, id, dismiss = 'Cancel') {
   modal(html, open, 'Open Pack', dismiss);
@@ -513,7 +521,10 @@ async function openWithPrices(pack, size, edit, master = false) {
     (autoSell || master) ? loadMarket().catch(() => null) : undefined,
     local ? undefined : player?.draw(pack, size).catch(() => undefined),
   ]);
-  if (revision !== state.revision) return notify('Your packs changed. Pick a pack again.');
+  if (revision !== state.revision) {
+    notify('Your packs changed. Pick a pack again.');
+    throw Error('conflict');
+  }
   if (master && !prices) return false;
   if (autoSell && !prices) notify('Prices unavailable. Your new cards will be kept.');
   return change(s => edit(s, prices, deal));
@@ -554,7 +565,11 @@ async function openFast(plan, revision) {
       const deals = await collectDeals(batch);
       if (!dialog.open) break;
       if (revision !== state.revision) throw Error('Packs changed');
-      const reveals = await change(s => openBatch(s, batch, quotes, deals, photoIds));
+      const reveals = await change(s => {
+        // Only replace the previous reveal when the first confirmed batch commits.
+        if (!receipt.packs) s.reveal = null;
+        return openBatch(s, batch, quotes, deals, photoIds);
+      });
       revision = state.revision;
       recordPulls(receipt, reveals, quotes);
       bar.value = receipt.packs;
@@ -568,13 +583,13 @@ async function openFast(plan, revision) {
   if (error) notify('Opening stopped. Check your remaining packs.');
   else if (receipt.packs && receipt.packs < plan.count) notify('Stopped. The rest are still sealed.');
   if (!receipt.packs) return;
-  receipt.hits = [...receipt.highlights.values()].sort((a,b) => b.cents - a.cents);
+  receipt.pages = highlightPages(receipt);
   u.receipt = receipt;
   u.hitPage = 0;
   route('highlights');
-  while (receipt.hits.length && u.page === 'highlights') {
+  while (receipt.pages.length && u.page === 'highlights') {
     const finished = await presentPack(main, 0, state.settings, () => hostPaused);
-    if (!finished || (u.hitPage + 1) * pageSize >= receipt.hits.length) break;
+    if (!finished || u.hitPage + 1 >= receipt.pages.length) break;
     u.hitPage++;
     draw();
   }
@@ -811,10 +826,7 @@ async function act(action, button) {
       draw();
       const receipt = count === 1 ? '<h2>Pack purchased!</h2><p>Open your pack now or later in Binder → Packs.</p>'
         : `<h2>${count.toLocaleString('en-US')} packs purchased!</h2><p>All saved in Binder → Packs. Open one, open the stack or save them for later.</p>`;
-      packChoices(receipt, () => {
-        const index = state.summons.findIndex(p => p.pack === arg && p.product === 'booster' && !p.master);
-        return index >= 0 ? act('open-summon/' + index) : openBinder('packs');
-      }, 'pack:booster:' + arg, 'Send to Binder');
+      packChoices(receipt, () => openBooster(arg), 'pack:booster:' + arg, 'Send to Binder');
     }, 'Buy packs', 'Cancel');
     const quantity = bindPackQuantity(dialog, item, j, max);
     return;
@@ -1163,20 +1175,15 @@ async function act(action, button) {
           return notify('Your packs changed. Check the new total.');
         }
       } else if (u.page !== 'my-binder' || u.binderTab !== 'packs') break;
-      if (state.reveal && state.reveal.phase !== 'results') {
-        if (dialog.open) dialog.close();
-        resume();
-        return notify('Finish your open pack first.');
-      }
       const plan = openingPlan(state, stack);
       if (plan.count < 2) return notify('Check your available packs.');
       const revision = state.revision;
-      modal(confirmOpening(plan, state.settings), () => openFast(plan, revision), 'Open All', 'Cancel');
+      modal(confirmOpening(plan, state.settings) + unfinishedReveal(), () => openFast(plan, revision), 'Open All', 'Cancel');
       break;
     }
     case 'hit-page':
       if (u.page === 'highlights' && Math.abs(n) === 1 && u.hitPage + n >= 0 &&
-          (u.hitPage + n) * pageSize < u.receipt.hits.length) {
+          u.hitPage + n < u.receipt.pages.length) {
         u.hitPage += n;
         draw();
         main.focus({preventScroll:true});
@@ -1195,39 +1202,45 @@ async function act(action, button) {
     }
     case 'open-earned':
     case 'open-summon': {
-      if (state.reveal && state.reveal.phase !== 'results') {
-        resume();
-        notify('Finish your open pack first.');
-        break;
-      }
+      const earned = key === 'open-earned';
+      const selected = earned ? null : state.summons[n];
+      const pack = earned ? arg : selected?.pack;
+      if (!pack || (earned ? shopOnly(pack) : !availablePacks(selected))) return;
+      const cards = earned ? rules.packSize : rules.collectorSize;
       const revision = state.revision;
       const open = async () => {
         if (revision !== state.revision) return notify('Your packs changed. Pick a pack again.');
-        const earned = key === 'open-earned';
-        const pack = earned ? arg : state.summons[n]?.pack;
-        if (!pack || (earned ? shopOnly(pack) : !availablePacks(state.summons[n]))) return;
-        const opened = await openWithPrices(pack, earned ? rules.packSize : rules.collectorSize, (s, prices, deal) => {
-          if (s.reveal?.phase === 'results') s.reveal = null;
-          if (earned) openPack(s, arg, Math.random, photoIds, prices, deal);
-          else return openSummon(s, n, Math.random, photoIds, prices, deal);
-        }, !earned && state.summons[n]?.master);
+        const opened = await openWithPrices(pack, cards, (s, prices, deal) => {
+          const previous = s.reveal;
+          s.reveal = null;
+          if (earned) openPack(s, pack, Math.random, photoIds, prices, deal);
+          else {
+            const item = s.summons[n];
+            if (item?.pack !== pack || item.product !== selected.product || !!item.master !== !!selected.master)
+              throw Error('Packs changed');
+            if (openSummon(s, n, Math.random, photoIds, prices, deal) === false) {
+              s.reveal = previous;
+              return false;
+            }
+          }
+          if (s.reveal?.pack !== pack || s.reveal.items.length !== cards) throw Error('Packs changed');
+        }, !!selected?.master);
         if (opened === false) return notify('Can’t verify a $30+ card yet. Your pack is safe in Binder → Packs.');
         resume();
       };
-      if (u.page !== 'my-binder') return open();
+      const previous = unfinishedReveal();
+      if (u.page !== 'my-binder') {
+        if (previous) return modal(confirmPack(pack, cards, false, selected?.master) + previous, open, 'Open Pack', 'Cancel');
+        return open();
+      }
       const stack = binderPacks(state).find(p => p.action === action);
-      if (stack) packChoices(confirmPack(stack.pack, stack.cards, false, stack.master), open,
+      if (stack) packChoices(confirmPack(stack.pack, stack.cards, false, stack.master) + previous, open,
         'pack:' + (stack.master ? 'master:' : key === 'open-earned' ? 'practice:' : 'booster:') + stack.pack);
       break;
     }
     case 'summon': {
       if (u.page !== 'home') break;
       if (ballWait(state.journey, arg)) return act('shop-offer/' + arg);
-      if (state.reveal && state.reveal.phase !== 'results') {
-        resume();
-        notify('Finish your open pack first. Your ball is still ready.');
-        break;
-      }
       const item = await change(s => summon(s, arg));
       updateDeskInventory(state);
       refreshBalls();
@@ -1237,7 +1250,7 @@ async function act(action, button) {
       try {
         const choice = await playSummon(arg, item, state.settings, () => hostPaused);
         // The summon transaction already saved the pack. Keeping it never awards a second copy.
-        if (choice === 'open') await act('open-summon/0');
+        if (choice === 'open') await openBooster(item.pack, !!item.master);
         else if (choice === 'gift' || choice === 'trade')
           sharePack('pack:' + (item.master ? 'master:' : 'booster:') + item.pack, choice);
         else notify('Saved in Binder → Packs');
@@ -1490,9 +1503,7 @@ async function act(action, button) {
     case 'reward-open':
       if (u.page !== 'unlocked' || !u.reward) break;
       if (u.reward.style === 'job') {
-        const index = state.summons.findIndex(p => p.pack === u.reward.pack && p.product === 'booster');
-        if (index < 0) return openBinder('packs');
-        return act('open-summon/' + index);
+        return openBooster(u.reward.pack);
       }
       await takePack(u.reward.pack);
       break;

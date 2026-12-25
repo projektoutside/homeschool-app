@@ -14,6 +14,25 @@ import { dealPack } from '../workers/booster-league/draw.mjs';
 import { openingPlan, openBatch } from '../public/Games/BoosterMath/fast-open.mjs';
 import { saveKey } from '../public/Games/BoosterMath/save-slot.mjs';
 
+test('all shop sets reject unrelated deals in single and mixed openings with all 102 scans loaded', () => {
+  const photos = new Set(setById.base1st.cards.map(c => c.id));
+  const wrongDeal = pack => dealPack(pack === 'base1st' ? 'sv03' : 'base1st',10,null,()=>.12);
+  const s = fresh();
+  s.settings.photosOnly = true;
+  s.summons = boosterSets.map(pack => ({pack, product:'booster', left:2, ...(pack === 'base1st' && {granted:2})}));
+  for (const [index, pack] of boosterSets.entries()) {
+    openSummon(s,index,()=>.34,photos,undefined,wrongDeal(pack));
+    checkPull(s,pack,10);
+    s.reveal = null;
+  }
+  const {rows} = openingPlan(s);
+  const pulls = openBatch(s,rows,new Map(),rows.map(r=>wrongDeal(r.pack)),photos,()=>.65);
+  for (const [index,pack] of boosterSets.entries()) checkPull({reveal:pulls[index]},pack,10);
+  assert.equal(s.summons.length,0);
+  assert.equal(s.opened,boosterSets.length*2);
+  assert(valid(s));
+});
+
 function checkPull(s, id, size) {
   assert.equal(s.reveal.pack, id);
   assert.equal(s.reveal.items.length, size);

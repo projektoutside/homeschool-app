@@ -183,8 +183,8 @@ export function showcase(s) {
   const ids = [
     ...new Set(
       [...s.favorites].reverse().concat(
-        [...photoIds],
-        Object.keys(s.owned).reverse(),
+        Object.keys(s.owned).reverse().filter(id => cardById[id]?.series === set.id),
+        set.cards.filter(c => photoIds.has(c.id)).map(c => c.id),
         set.cards.slice(0, 3).map((c) => c.id),
       ),
     ),

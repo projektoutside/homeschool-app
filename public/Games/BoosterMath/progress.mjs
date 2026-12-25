@@ -569,6 +569,9 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
     }
   }
   const holo = holoSlot(ids, profile, random, photos);
+  // Check the final pull after every bonus and finish, before crediting cards or sales.
+  if (ids.length !== size || ids.some(id => cardById[id]?.series !== pack))
+    throw Error('Card does not belong to this pack');
   for (const id of ids) {
     const isNew = !unlocked(s, id);
     if (isNew) (s.settings.newCards ??= {})[id] = true;

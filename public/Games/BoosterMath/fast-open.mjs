@@ -2,6 +2,7 @@ import { binderPacks } from './products.mjs';
 import { openPack, openSummon, cardCents } from './progress.mjs';
 import { availablePacks } from './base-first.mjs';
 import { rarityInfo } from './tcgdex.mjs';
+import { cardById } from './library.mjs';
 
 export const batchSize = 40;
 export const pageSize = 10;
@@ -55,6 +56,23 @@ export function openBatch(s, batch, prices, deals, photos, random = Math.random)
 
 export function newReceipt() {
   return {packs:0, cards:0, sold:0, completed:0, highlights:new Map(), picks:new Set()};
+}
+
+// Keep the opening order between sets and rank hits only within their own set.
+export function highlightPages(receipt) {
+  const sets = new Map();
+  for (const hit of receipt.highlights.values()) {
+    const pack = cardById[hit.id].series;
+    if (!sets.has(pack)) sets.set(pack, []);
+    sets.get(pack).push(hit);
+  }
+  const pages = [];
+  for (const [pack, hits] of sets) {
+    hits.sort((a, b) => b.cents - a.cents);
+    for (let i = 0; i < hits.length; i += pageSize)
+      pages.push({pack, items:hits.slice(i, i + pageSize)});
+  }
+  return pages;
 }
 
 // A receipt never changes the save. Show repeated hits together, with their copy counts.

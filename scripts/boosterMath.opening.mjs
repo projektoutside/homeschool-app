@@ -267,7 +267,9 @@ for (const engine of [chromium, webkit]) {
         const main = document.querySelector('main');
         document.querySelector('#shell').dataset.page = 'reveal';
         const hits = [{id:'sv03-228',count:2,isNew}];
-        main.innerHTML = screen({}, {page:'highlights',hitPage:0,receipt:{packs:40,cards:400,sold:0,hits}});
+        main.innerHTML = screen({}, {page:'highlights',hitPage:0,receipt:{
+          packs:40,cards:400,sold:0,pages:[{pack:'sv03',items:hits}],
+        }});
         const playing = presentPack(main,0,{motion:'full',quality:'light'},()=>false);
         let visible = false;
         while (main.querySelector('.dealing')) {

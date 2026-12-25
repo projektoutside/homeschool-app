@@ -4,7 +4,7 @@ import {fresh, openSummon, answer, advance, acceptJob, valid, openSetBox, sealed
 import {buyPacks} from '../public/Games/BoosterMath/vault.mjs';
 import {currentQuestion} from '../public/Games/BoosterMath/math.mjs';
 import {powerSequence, chargePower, crossedOut, newBoard} from '../public/Games/BoosterMath/jobs.mjs';
-import {openingPlan, openingBatches, openBatch, recordPulls, newReceipt} from '../public/Games/BoosterMath/fast-open.mjs';
+import {openingPlan, openingBatches, openBatch, recordPulls, newReceipt, highlightPages} from '../public/Games/BoosterMath/fast-open.mjs';
 import {setById} from '../public/Games/BoosterMath/library.mjs';
 
 const now = Math.floor(Date.now() / 360000) * 360000;
@@ -149,4 +149,24 @@ test('highlights group repeats, omit routine pulls and keep valuable ones', () =
   assert.equal(receipt.cards,3);
   assert.equal(receipt.highlights.size,1);
   assert.equal(receipt.highlights.get(b).count,2);
+});
+
+test('Open All shows one set per page even when every First Edition card is worth more', () => {
+  const receipt = newReceipt();
+  assert.deepEqual(highlightPages(receipt), []);
+  const pulls = ['sv03', 'base1st', 'base1', 'sv03'].map(pack => ({
+    pack, items:setById[pack].cards.slice(0, 11).map(c => ({id:c.id})),
+  }));
+  const prices = new Map(pulls.flatMap(({pack,items}) => items.map(({id}, i) =>
+    [id, {low:(pack === 'base1st' ? 1000 : 10) + i}])));
+  recordPulls(receipt, pulls, prices);
+  const pages = highlightPages(receipt);
+  assert.deepEqual(pages.map(p => [p.pack, p.items.length]), [
+    ['sv03',10], ['sv03',1], ['base1st',10], ['base1st',1], ['base1',10], ['base1',1],
+  ]);
+  for (const {pack,items} of pages) {
+    assert(items.every(i => i.id.startsWith(pack + '-') && i.count === (pack === 'sv03' ? 2 : 1)));
+    assert(items.every((item,i) => !i || item.cents <= items[i-1].cents));
+  }
+  assert.equal(new Set(pages.flatMap(p=>p.items.map(i=>i.id))).size,33);
 });
