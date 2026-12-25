@@ -1,4 +1,4 @@
-import { firstHoloChance, firstId } from './base-first.mjs';
+import { firstChaseOdds, firstHoloChance, firstId } from './base-first.mjs';
 
 // Approximate packs per hit, not odds per card. Sources and exceptions in docs/booster-math.
 // A missing category leaves its probability with the regular slot.
@@ -37,7 +37,20 @@ function upgrade(slot, roll, scale, pools) {
   }
 }
 
-export function drawPrints({ pools, odds, fixed }, size, random, photos) {
+// Allocate the rest of the rare-holo roll evenly across the other 13 prints.
+const otherHoloChance = (firstHoloChance - Object.values(firstChaseOdds).reduce((a,b) => a + b, 0))
+  / (16 - Object.keys(firstChaseOdds).length);
+function firstHolo(cards, roll) {
+  const weight = card => firstChaseOdds[card.id] ?? otherHoloChance;
+  let left = roll * cards.reduce((sum, card) => sum + weight(card), 0);
+  for (const card of cards) {
+    left -= weight(card);
+    if (left < 0) return card;
+  }
+  return cards.at(-1);
+}
+
+export function drawPrints({ setId, pools, odds, fixed }, size, random, photos) {
   const used = new Set();
   const ordinary = ['common', 'uncommon', 'rare'].filter(key => pools.has(key));
   const fallback = ordinary.length ? ordinary : [...pools.keys()];
@@ -50,7 +63,9 @@ export function drawPrints({ pools, odds, fixed }, size, random, photos) {
       if (!eligible.length) continue;
       const scans = photos.size ? eligible.filter(card => photos.has(card.id)) : [];
       const choices = scans.length ? scans : eligible;
-      const card = choices[Math.floor(random() * choices.length)];
+      const card = k === 'holo' && setId === firstId
+        ? firstHolo(choices, random())
+        : choices[Math.floor(random() * choices.length)];
       used.add(card.id);
       return card.id;
     }

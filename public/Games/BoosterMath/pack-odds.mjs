@@ -52,12 +52,17 @@ export function holoSlot(ids, profile, random, photos) {
       priority = score;
     }
   });
-  // A First Edition holo replaces the one rare. A missed roll stays non-foil.
-  if (best >= 0 || profile?.setId === firstId) return best;
+  if (best >= 0) return best;
+
+  // Give an ordinary print the foil effect without changing any cards or adding a second rare.
+  if (profile?.setId === firstId) {
+    const basic = ids.flatMap((id, i) => ['common','uncommon'].includes(rarityInfo(id)?.tier) ? [i] : []);
+    return basic[Math.floor(random() * basic.length)] ?? ids.length - 1;
+  }
 
   // Older packs can have a non-foil rare. Keep it collectible and trade a
   // basic slot for an ordinary Holo Rare, never another premium roll.
-  const pool = profile?.pools.get('holo');
+  const pool = profile?.pools?.get('holo');
   if (pool?.length) {
     const slot = ids.findLastIndex(id => ['common', 'uncommon'].includes(rarityInfo(id)?.tier));
     if (slot >= 0) {

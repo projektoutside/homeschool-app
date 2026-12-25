@@ -1,6 +1,12 @@
 // This printing needs its own inventory keys. Never relabel an older base1 copy.
 export const firstId = 'base1st';
+// Per pack, including packs whose guaranteed foil is a common or uncommon.
 export const firstHoloChance = 3 / 8;
+export const firstChaseOdds = Object.freeze({
+  'base1st-2': .06,  // Blastoise
+  'base1st-15': .06, // Venusaur
+  'base1st-4': .03,  // Charizard
+});
 // Restricted to the shop, first energy unlock and set completion.
 export const shopOnly = id => id === firstId;
 export const rewardPack = id => shopOnly(id) ? '30th' : id;

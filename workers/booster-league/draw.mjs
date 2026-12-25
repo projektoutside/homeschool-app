@@ -24,7 +24,7 @@ function profileFor(pack) {
   const prices = eligible.flatMap(key => pools.get(key) ?? []).map(c => c.cents)
     .filter(c => c > 0).sort((a,b) => a - b);
   const ceiling = prices[Math.floor((prices.length - 1) * .70)] ?? 0;
-  const profile = {pools, fixed, byId, odds:slotsFor(pack), eligible, ceiling};
+  const profile = {setId:pack, pools, fixed, byId, odds:slotsFor(pack), eligible, ceiling};
   profiles.set(pack, profile);
   return profile;
 }

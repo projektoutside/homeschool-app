@@ -583,7 +583,7 @@ function drawPack(s, pack, xp, random, photos, product, prices, deal, premium) {
       s.owned[id].count++;
     }
   }
-  if (holo >= 0) markHolo(s, items[holo]);
+  markHolo(s, items[holo]);
   s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);
   const completed = hadMissing && !s.settings.completedSets.includes(pack) &&
     unlockedCount(s, set) === set.cards.length;
@@ -988,8 +988,10 @@ export function migrate(data) {
   if (!valid(data)) throw Error('This file is not a valid Booster Math save.');
   // Resume a pre-holo pack without changing any committed cards or sales.
   const items = data.reveal?.items;
-  if (items && data.reveal.pack !== firstId && !items.some(i => i.holo))
-    markHolo(data, items[holoSlot(items.map(i => i.id))]);
+  if (items && !items.some(i => i.holo)) {
+    const slot = holoSlot(items.map(i => i.id), {setId:data.reveal.pack}, () => 0);
+    markHolo(data, items[slot]);
+  }
   // Pre-history saves can still prove completed sets and pending sales.
   if (oldDex) {
     for (const setId of data.settings.completedSets) {
