@@ -131,6 +131,7 @@ export function buyReward(s, id, random = randomBelow, now = Date.now()) {
   if (!item || !canBuy(j, item, now)) return false;
   if (item.kind === 'pack') return buyPacks(s, id, 1);
   if (item.kind === 'power') {
+    if (!grantFirstPacks(s, 1)) return false;
     unlockLightning(j, now);
   } else if (item.kind === 'prop') {
     j.charms.items[id] = {};
@@ -174,7 +175,7 @@ export function recordRound(s, result) {
 export function addReward(s, pack, product, quantity = 1, master = false) {
   if (!shopOnly(pack)) return storePack(s, pack, product, quantity, master);
 }
-// Only a purchase or a redeemed set receipt can increase the openable quantity.
+// Only shop purchases, redeemed set boxes and the initial energy unlock grant these packs.
 export function grantFirstPacks(s, count) {
   const stack = s.summons.find(p => p.pack === firstId && p.product === 'booster' && !p.master);
   if (stack && stack.left > 1e9 - count) return false;

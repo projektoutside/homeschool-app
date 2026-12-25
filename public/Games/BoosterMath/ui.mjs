@@ -1202,7 +1202,7 @@ function settings(s) {
       return `<div class="tcgdex-panel"><small class="tcgdex-status" data-tcgdex-status>TCGdex catalog · ${status.detailsCount.toLocaleString('en-US')} cards synced · ${status.imageCount.toLocaleString('en-US')} official images${status.syncedAt ? ' · ' + escapeText(status.syncedAt.slice(0, 10)) : ''}</small>${btn('Check TCGdex updates', 'tcgdex-sync', 'link')}</div>`;
     })() +
     btn('Learning dashboard', 'dashboard', 'wide') +
-    btn('Reset progress', 'reset', 'link') +
+    btn('Start a new game', 'reset', 'wide') +
     (window.parent !== window ? btn('Exit to Games', 'exit', 'wide') : '')
   );
 }

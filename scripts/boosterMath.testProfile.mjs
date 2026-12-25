@@ -4,6 +4,7 @@ export async function usePlayer(page) {
   await page.addInitScript(() => {
     if (!location.pathname.includes('/Games/BoosterMath/')) return;
     const key='booster-math:fresh-start-3:player-profile';
+    localStorage.setItem('booster-math:season-1:welcome','start');
     const id='1'.repeat(32);
     if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({
       first:0,last:0,tag:0,id,version:1,guest:crypto.randomUUID()+crypto.randomUUID(),

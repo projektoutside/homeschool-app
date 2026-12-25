@@ -5,7 +5,7 @@ const booster='pack:booster:sv03', practice='pack:practice:sv03';
 const master='pack:master:30th', regular='pack:booster:sv02', card='base1-1';
 
 export async function testPackTrades(api,session,blank) {
-  const request=(path,key,body)=>api(path,key,body,{Accept:'application/json; packs=1; edition=4'});
+  const request=(path,key,body)=>api(path,key,body,{Accept:'application/json; packs=1; edition=4; season=1'});
   const guest=()=> 'Guest '+crypto.randomUUID()+crypto.randomUUID();
   const alice=guest(),bob=guest(),third=guest();
   const sync=(key,alias,version,packs,receipt)=>request('/me',key,{version,packs,receipt,
@@ -14,6 +14,28 @@ export async function testPackTrades(api,session,blank) {
   const list=async key=>(await request('/trades',key)).offers;
   const read=key=>request('/me',key);
   const profile=(key,id)=>request('/trades?player='+id,key);
+  {
+    const roll=guest(), partner=guest(), reset='8'.repeat(32);
+    const start=await sync(roll,'New Season',0,[[booster,1],[practice,1]]);
+    const two=await sync(partner,'Other Season',0,[[regular,1]]);
+    const outgoing={give:[booster],want:[regular],recipient:two.id};
+    const incoming={give:[regular],want:[practice],recipient:start.id};
+    const posted=await trade(roll,'post',start.version,outgoing);
+    assert.equal(posted.code,200);
+    assert.equal((await trade(partner,'post',two.version,incoming)).code,200);
+    const restart=version=>request('/me',roll,{version,player:{...blank,alias:'New Season',cash:10000},restartId:reset,spares:[],packs:[]});
+    assert.equal((await restart(start.version)).error,'conflict');
+    const now=await restart(posted.version);
+    assert.equal(now.code,200);
+    assert.equal(now.id,start.id);
+    assert.equal((await read(roll)).player.cash,10000);
+    assert.deepEqual((await read(roll)).changes,[]);
+    assert.deepEqual((await request('/trades?folder=history',roll)).history,[]);
+    assert.deepEqual((await read(partner)).changes.at(-1).receive,[regular]);
+    assert.equal((await restart(now.version)).code,200);
+    assert.equal((await read(partner)).changes.length,2);
+    console.log('PASS player reset, outgoing cancellation, private history, partner returns and retries');
+  }
   const old=await api('/me',third,{version:0,player:{...blank,alias:'Old client',points:8},spares:[]});
   const stock=[[booster,4],[practice,1],[master,1]];
   for(const bad of [[[master,5]],[[booster,-1]],[[master,1],[master,1]],[[card,1]],

@@ -79,13 +79,13 @@ for (const engine of [chromium, webkit]) {
       const s = await read();
       assert.equal(s.reveal.items.filter(i=>i.tossed).length,noQuote ? 0 : 5);
       assert.equal(s.journey.points,15 + (noQuote ? 0 : 5), 'first pack badge plus sales');
-      assert.equal(s.journey.cashCents,noQuote ? 0 : 50);
+      assert.equal(s.journey.cashCents,noQuote ? 10000 : 10050);
       assert.equal(Object.keys(s.owned).length,5);
       await tap('results-home');
     }
-    assert.deepEqual(await p.locator('.desk-dock strong').allTextContents(), ['$0.50', '$0.50']);
+    assert.deepEqual(await p.locator('.desk-dock strong').allTextContents(), ['$100.50', '$0.50']);
     await tap('my-binder');
-    assert.equal(await p.locator('.cash strong').innerText(), '$0.50');
+    assert.equal(await p.locator('.cash strong').innerText(), '$100.50');
     assert.equal(await p.locator('#card-value').innerText(), '$0.50');
     await tap('auto-sell');
     await tap('stop-selling');

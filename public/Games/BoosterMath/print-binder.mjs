@@ -127,6 +127,13 @@ async function loadBundled() {
     // Neutral sleeves and placeholder packaging work without a bundled library.
   }
 }
+export async function resetGallery() {
+  await Promise.all(['owned','photos'].map(name => access(name,'readwrite',store=>store.clear())));
+  bundledChoice.clear();
+  folderPhotos.clear();
+  await refreshPhotos();
+}
+
 export async function refreshPhotos() {
   const ids = await keys('photos');
   savedPhotos = new Set(ids);

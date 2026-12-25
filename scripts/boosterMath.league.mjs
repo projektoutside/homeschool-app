@@ -37,6 +37,7 @@ async function join(p){
   await dialog.locator('[name=alias]').fill(name);
   await dialog.locator('[type=submit]').click();
   await p.waitForSelector('collector-desk');
+  if(await p.locator('.season-welcome button').isVisible())await p.click('.season-welcome button');
   return name;
 }
 const sizes=[[384,824],[320,480],[320,568],[393,852],[390,844],[844,390],[1024,1366],[1366,1024],[1440,900]];

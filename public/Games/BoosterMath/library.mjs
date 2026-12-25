@@ -58,7 +58,7 @@ export function isLeaguePrint(id) {
   const index = cards.indexOf(cardById[id]);
   return index >= 0 && index < bundledCardCount;
 }
-export const defaultSet = 'base1';
+export { defaultSet } from './season.mjs';
 export const photoIds = new Set();
 // Bundled asset-library designs per photo slot (ordered by variant) and the
 // selected design index for slots with more than one supplied design.

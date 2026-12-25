@@ -177,3 +177,56 @@
  #league .guest-inspect footer {align-self:center;grid-template-columns:1fr}
  #league .guest-inspect .guest-price {font-size:23px}
 }
+
+#league.season-gate {
+  max-height: min(94dvh, 100% - 24px);
+  background: radial-gradient(ellipse at 50% 0%, #484999, transparent 62%), linear-gradient(145deg,#212e61,#120e2c);
+}
+#league .season-welcome {
+  gap: clamp(10px,2.1vh,18px);
+  padding: clamp(16px,5vw,26px);
+  background: none;
+}
+.season-welcome bdi { overflow-wrap: anywhere; font-weight: 800; }
+#league .season-welcome h1 span { display: block; color: var(--gold); font-size: 1.22em; }
+#league .season-welcome p { font-size: 1.05rem; }
+.season-welcome p b { color: var(--mint); }
+.season-medal {
+  height: clamp(54px,11vh,90px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  transform: rotate(9deg);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%,#4455a3,#1a1650 58%,#ffd35c 60%,#f80 65%,#fff0a6 67%);
+  box-shadow: 0 5px 0 #ae4c13, 0 0 32px #ffcc424d;
+}
+.season-medal i {
+  width: 63%; height: 86%;
+  clip-path: polygon(52% 0,94% 0,62% 39%,99% 39%,16% 100%,39% 56%,3% 56%);
+  background: linear-gradient(136deg,#fff9ab 26%,#ffd330 50%,#ff8300 75%);
+}
+.season-prize {
+  box-sizing: border-box;
+  display: grid;
+  width: 100%;
+  gap: 9px;
+  background: #090b28a8;
+  border: 1px solid #787cc4;
+  padding: 14px;
+  border-radius: 18px;
+  font: 750 1rem/1.22 var(--body);
+}
+.season-prize strong { color: var(--gold); font: 700 1.15rem/1.2 var(--display); text-wrap: balance; }
+.season-bonus { display: grid; grid-template-columns: 56px 1fr; gap: 6px 10px; align-items: center; }
+.season-pack { grid-row: span 2; transform: rotate(-7deg); filter: drop-shadow(0 4px 5px #0009); }
+.season-pack .product-art { width: 100%; height: 86px; max-height: none; }
+.season-prize div { display: flex; align-items: center; gap: 10px; text-align: left; }
+.season-prize b { background: #293765; color: var(--sky); padding: 5px 9px; border-radius: 10px; }
+.season-prize small { font-weight: 600; }
+@media(max-height:520px) {
+  .season-medal { display: none; }
+  #league .season-welcome h1 span { display: inline; font-size: inherit; }
+  #league .season-welcome { padding: 12px 16px 18px; gap: 8px; }
+  .season-prize { gap: 5px; padding: 10px; }
+}

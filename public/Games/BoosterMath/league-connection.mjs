@@ -1,3 +1,4 @@
+import { season } from './season.mjs';
 import { resetVersion } from './first-reset.mjs';
 // Only XiO's same-origin launcher can issue a short-lived game ticket.
 // The Hub access token stays out of this frame, the URL, and exported saves.
@@ -28,7 +29,7 @@ export const accountScope=ticket?.scope;
 export async function request(path, {method='GET', body, guest, keepalive=false, timeout=9000}={}) {
   const headers={};
   if(path==='/me'||path==='/draw'||path==='/nudges'||path==='/trades'||path.startsWith('/trades?')){
-    headers.Accept=`application/json; packs=1; edition=${resetVersion}`;
+    headers.Accept=`application/json; packs=1; edition=${resetVersion}; season=${season}`;
     if(signedIn){
       if(!ticket || ticket.expires<Date.now()+30000){
         // Optional pack draws must not pause gameplay waiting for a new sign-in ticket.

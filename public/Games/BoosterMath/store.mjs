@@ -62,7 +62,9 @@ export async function transaction(edit, revision) {
           conflict = true;
         updateDay(state);
         if (edit && !conflict) {
+          const before = state.settings.restartId;
           result = edit(state);
+          if (state.settings.restartId && before !== state.settings.restartId) table.delete('recovery');
           state.revision++;
         }
         if (!valid(state)) throw Error('Progress could not be saved.');

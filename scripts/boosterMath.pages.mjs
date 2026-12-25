@@ -278,12 +278,12 @@ for (const engine of [chromium, webkit, firefox]) {
     await hit(sel('confirm'));
     assert.deepEqual((await read()).settings.binderCards,[null,'base1-27']);
     assert.equal((await read()).journey.points,2);
-    assert.equal((await read()).journey.cashCents,0);
+    assert.equal((await read()).journey.cashCents,10000);
     await hit(sel('sell-card/base1-27'));
     assert.match(await sel('confirm').innerText(), /\$1,234\.56/);
     await hit(sel('confirm'));
-    assert.equal((await read()).journey.cashCents,123456);
-    assert.deepEqual(await p.locator('.binder-totals strong').allTextContents(), ['3','$1,234.56','$1,242.36']);
+    assert.equal((await read()).journey.cashCents,133456);
+    assert.deepEqual(await p.locator('.binder-totals strong').allTextContents(), ['3','$1,334.56','$1,242.36']);
     await p.evaluate(async () => {
       await (await import('./store.mjs')).transaction(s => {
         s.owned['base1-28'] = {count:1, date:'2026-12-15'};
@@ -292,7 +292,7 @@ for (const engine of [chromium, webkit, firefox]) {
     });
     await p.reload();
     await hit(sel('my-binder'));
-    assert.equal(await p.locator('.cash strong').innerText(), '$1,234.56');
+    assert.equal(await p.locator('.cash strong').innerText(), '$1,334.56');
     await checkViewports('binder');
     await p.emulateMedia({ reducedMotion:'reduce' });
     await hit(sel('move-card/base1-28'));

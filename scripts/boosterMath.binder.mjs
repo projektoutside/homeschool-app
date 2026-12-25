@@ -118,7 +118,7 @@ for (const engine of [chromium, webkit]) {
     assert.deepEqual(starter.favorites, []);
     assert.deepEqual(starter.journey.gymWins, []);
     assert.equal(starter.journey.points, 0);
-    assert.equal(starter.journey.cashCents, 0);
+    assert.equal(starter.journey.cashCents, 10000);
     assert.equal(energyStatus(starter.journey).bolts, 10);
     assert.deepEqual(ballInventory(starter.journey), {red:1, blue:1, yellow:0, purple:0});
     assert.deepEqual(Object.keys(starter.journey.charms.items), ['figure']);

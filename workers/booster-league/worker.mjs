@@ -5,7 +5,9 @@ import { alreadyNudged, inbox, updateNudges } from './nudges.mjs';
 import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/BoosterMath/league-rules.mjs';
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
-import { hasFirstInventory, resetLeague } from './first-reset.mjs';
+import { hasFirstInventory } from './first-reset.mjs';
+import { startSeason, resetMailbox } from './season.mjs';
+import { season } from '../../public/Games/BoosterMath/season.mjs';
 import { resetVersion, resetCashCents } from '../../public/Games/BoosterMath/first-reset.mjs';
 import { firstId, firstSet } from '../../public/Games/BoosterMath/base-first.mjs';
 import { isPack, packStock } from '../../public/Games/BoosterMath/pack-trades.mjs';
@@ -84,13 +86,13 @@ export class League extends DurableObject {
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, summary TEXT NOT NULL, details TEXT NOT NULL, progress TEXT, version INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL)');
-    this.ctx.storage.transactionSync(()=>{
-      prepareTrades(this.sql);
-      resetLeague(this.sql,ids,limit);
-    });
     this.sql.exec('CREATE TABLE IF NOT EXISTS guest_pack_repairs (player TEXT PRIMARY KEY, status TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS nudges (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, sent INTEGER NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0, UNIQUE(sender,recipient))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS nudges_inbox ON nudges(recipient,dismissed,sent)');
+    this.ctx.storage.transactionSync(()=>{
+      prepareTrades(this.sql);
+      startSeason(this.sql);
+    });
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
   }
   *rankedPlayers() {
@@ -124,6 +126,7 @@ export class League extends DurableObject {
     }
     if(get && path==='/board'){
       const response=json([...this.rankedPlayers()]);
+      response.headers.set('X-Booster-Season',String(season));
       response.headers.set('X-Booster-Rules',`first-reset-v${resetVersion}`);
       return response;
     }
@@ -139,13 +142,11 @@ export class League extends DurableObject {
     const key=/^(Guest|XiO) ([0-9a-f-]{72})$/.exec(request.headers.get('Authorization')||'');
     if(!key)return denied();
     const account=key[1]==='XiO';
-    // Old app bundles only understand card IDs in offers and delivery receipts.
+    // Earlier clients must never sync last season's progress, trades or deliveries.
     const accept=request.headers.get('Accept');
-    // A 1.0.59 client would downgrade a clean save and replay the old cash reset.
-    if (accept?.endsWith('; edition=3') && (!get || path==='/me')) return json({error:'update'},409);
-    const current=accept===`application/json; packs=1; edition=${resetVersion}` || accept===`application/json; edition=${resetVersion}`;
-    const packs=accept==='application/json; packs=1' || accept==='application/json; packs=1; edition=2' ||
-      accept===`application/json; packs=1; edition=${resetVersion}`;
+    const rules='edition='+resetVersion+'; season='+season;
+    const packs=accept==='application/json; packs=1; '+rules;
+    if(!packs && accept!=='application/json; '+rules) return json({error:'update'},409);
     const token=await digest(key[2]);
     const payload=!get && await request.json().catch(()=>null);
     const owner=account?this.sql.exec('SELECT owner FROM sessions WHERE ticket=? AND expires>?',token,Date.now()).toArray()[0]?.owner:await digest('guest:'+token);
@@ -231,7 +232,7 @@ export class League extends DurableObject {
       return json({error:'update'},409);
     const replies=get && account && row?deliveries(this.sql,row.id,packs):undefined;
     if(get)return json(row?{id:row.id,version:row.version,player:JSON.parse(row.details),
-      changes,packTrading:packs?!!JSON.parse(row.summary).packTrading:undefined,
+      changes,restartId:JSON.parse(row.summary).restartId,packTrading:packs?!!JSON.parse(row.summary).packTrading:undefined,
       repair:!account && this.sql.exec("SELECT 1 FROM guest_pack_repairs WHERE player=? AND status='pending'",row.id).toArray().length
         ? 'first-opening' : undefined,
       delivery:replies?.at(-1),deliveries:packs?replies:undefined,
@@ -239,9 +240,10 @@ export class League extends DurableObject {
     const player=publicPlayer(payload?.player,id=>ids.has(id));
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))
       return json({error:'invalid'},400);
-    // Old clients must not overwrite reset balances, including on accounts without cards.
-    if (!current) return json({error:'update'},409);
     const save=account && payload.progress;
+    if (save && save.settings?.season!==season) return json({error:'update'},409);
+    const restartId=account?save.settings?.restartId:payload.restartId;
+    if (restartId!==undefined && !playerId(restartId)) return json({error:'invalid'},400);
     const restricted=save && Array.isArray(save.summons) ? save.summons.filter(p=>p?.pack===firstId) : [];
     if (hasFirstInventory(save,player)) {
       if (save && save.settings?.firstReset!==resetVersion) return json({error:'update'},409);
@@ -259,13 +261,25 @@ export class League extends DurableObject {
     const details=JSON.stringify(player);
     const summary=summaryOf(player);
     if(packs)summary.packTrading=true;
+    const oldSummary=row && JSON.parse(row.summary);
+    const previous=oldSummary?.restartId;
+    if(oldSummary?.clearedThrough)summary.clearedThrough=oldSummary.clearedThrough;
+    if (previous && !restartId) return json({error:'conflict'},409);
+    const restarting=!!row && restartId && previous!==restartId;
+    if(restartId)summary.restartId=restartId;
     const wasRanked=!!row && hasPlayed(JSON.parse(row.summary));
     summary.ranked=wasRanked || hasPlayed(summary) || player.slots.some(Boolean) || player.wants.length>0;
     const progress=account?JSON.stringify(payload.progress):null;
     const version=payload.version+1;
     const binder=this.ctx.storage.transactionSync(()=>{
+      // A player may abandon their own held offers. Never take items from a partner.
+      if(restarting && !account) this.sql.exec('DELETE FROM guest_binders WHERE id=?',publicId);
       const result=account?null:syncGuestBinder(this.sql,publicId,player,payload,packs?sets:null);
-      if(result?.error) return result;
+      if(result?.error) {
+        if(restarting) throw Error('Invalid restart stock');
+        return result;
+      }
+      if(restarting) summary.clearedThrough=resetMailbox(this.sql,publicId,ids,limit);
       if (!account && row && ['applied','review'].includes(payload.repairStatus))
         this.sql.exec("UPDATE guest_pack_repairs SET status=? WHERE player=? AND status='pending'",payload.repairStatus,row.id);
       this.sql.exec('INSERT INTO players VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, summary=excluded.summary, details=excluded.details, progress=excluded.progress, version=excluded.version',
@@ -273,6 +287,7 @@ export class League extends DurableObject {
       return result;
     });
     if(binder?.error) return json({error:binder.error},binder.status);
+    if(restarting) this.notify('trades');
     // Opening or earning a pack can change trade availability without moving a saved card.
     if(summary.ranked && (!wasRanked || row.details!==details || binder?.changed ||
         !!JSON.parse(row.summary).packTrading!==packs ||

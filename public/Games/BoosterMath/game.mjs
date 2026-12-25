@@ -1,4 +1,4 @@
-import { shopOnly, availablePacks } from './base-first.mjs';
+import { firstId, shopOnly, availablePacks } from './base-first.mjs';
 import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
 import { packStock, validPack } from './pack-trades.mjs';
@@ -10,6 +10,7 @@ import { trophyPicker, trophyView } from './trophy-case.mjs';
 import { showChain } from './job-chain.mjs';
 import { mountGuide, toggleGuide } from './visual-guide.mjs';
 import { saveKey } from './save-slot.mjs';
+import { season, startingCash } from './season.mjs';
 import {
   modes,
   gymsEnabled,
@@ -18,7 +19,7 @@ import {
   boosterTier,
 } from './catalog.mjs';
 import { openingPlan, openingBatches, openBatch, recordPulls, newReceipt, pageSize } from './fast-open.mjs';
-import { binderPacks, productKey } from './products.mjs';
+import { binderPacks, productKey, productArt } from './products.mjs';
 import { buyPacks, maxPacks, buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
 import { rewardPreview, energyInfo } from './desk-shop.mjs';
@@ -27,6 +28,7 @@ import { albumSize } from './card-views.mjs';
 import { availablePrices, cashText, loadMarket, marketUpdates } from './card-market.mjs';
 import {
   refreshPhotos,
+  resetGallery,
   uploadPhoto,
   removePhoto,
   cycleBundledVariant,
@@ -97,7 +99,7 @@ import {
 import { bindPageGestures, turnPage, animatePlacement } from './book.mjs';
 import { cue, configure, unlock } from './audio.mjs';
 import { ballWait, refillClock } from './ball-cooldowns.mjs';
-import { setUpRoom, updateDeskInventory, updateBallCounters } from './desk.mjs';
+import { setUpRoom, resetRoom, updateDeskInventory, updateBallCounters } from './desk.mjs';
 import { playSummon } from './summon.mjs';
 import { bindOpening } from './pack-opening.mjs';
 import { presentCard, presentPack, readyCard } from './card-reveal.mjs';
@@ -362,6 +364,35 @@ function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
   $('dialog-body').innerHTML =
     html + (confirm ? btn(label, 'confirm', 'gold wide') : '');
   dialog.showModal();
+}
+function welcomeSeason() {
+  const key = saveKey('welcome');
+  const game = state.settings.restartId || 'start';
+  if (localStorage.getItem(key) === game) return;
+  const gate = $('league');
+  gate.className = 'league-gate season-gate';
+  gate.innerHTML = `<form class="league-form season-welcome" method="dialog">
+    <div class="season-medal" aria-hidden="true"><i></i></div>
+    <h1 id="league-title">Welcome to this <span>new season!</span></h1>
+    <p><bdi></bdi>, you start with <b>$${startingCash / 100}</b> to spend in the shop.</p>
+    <div class="season-prize">
+      <strong>Unlock Pikachu for ${offer('lightning').cost.toLocaleString('en-US')} points</strong>
+      <section class="season-bonus">
+        <span class="season-pack" aria-hidden="true">${productArt(productFor('booster'), firstId)}</span>
+        <div><b>+2</b> max energy</div>
+        <div><b>+1</b> 1999 1st Edition Base Set pack</div>
+      </section>
+      <small>Your sealed pack goes straight to Packs.</small>
+    </div>
+    <button class="league-go" autofocus>Let’s play!</button>
+  </form>`;
+  gate.querySelector('bdi').textContent = player.name;
+  gate.oncancel = null;
+  gate.onclose = () => {
+    gate.onclose = null;
+    localStorage.setItem(key, game);
+  };
+  gate.showModal();
 }
 function sharePack(id, mode) {
   if (!packStock(state, 1).has(id)) return notify('This pack is no longer available.');
@@ -807,7 +838,7 @@ async function act(action, button) {
       if (item.kind === 'power') {
         refreshEnergy();
         const room = main.querySelector('collector-desk');
-        notify('Pikachu unlocked! +' + extraBolts + ' max energy');
+        notify('Pikachu unlocked! +' + extraBolts + ' max energy · 1 First Edition pack added to Packs');
         room.querySelector('[data-piece="figure"] desk-companion').activate({
           purchase: true,
           onComplete: fromShop ? () => room.openShop('props') : undefined,
@@ -1627,15 +1658,25 @@ async function act(action, button) {
       break;
     case 'reset':
       modal(
-        '<h2>Reset this player?</h2><p>This clears cards, packs and learning progress ' +
-        (signedIn ? 'for your XiO account on every device.' : 'on this device.') + '</p>',
+        '<h2>Start a new game?</h2><p>You keep your player name. This permanently clears your cards, packs, points, upgrades, saved photos, room and trade inbox ' +
+        (signedIn ? 'on all your XiO devices.' : 'for this guest.') +
+        ' Your cash resets to $' + startingCash / 100 + '. This cannot be undone.</p>',
         async () => {
-          await change((s) =>
-            Object.assign(s, fresh(), { revision: s.revision }),
-          );
+          await change(s => {
+            const next = fresh();
+            next.settings.restartId = crypto.randomUUID().replaceAll('-', '');
+            for (const key of Object.keys(s)) if (!(key in next)) delete s[key];
+            Object.assign(s, next, { revision: s.revision });
+          });
+          for (const key of ['layout','design-choice','gallery-size','album-size','welcome'])
+            localStorage.removeItem(saveKey(key));
+          const cleared = await Promise.allSettled([resetRoom(), resetGallery()]);
+          if (cleared.some(item => item.status==='rejected')) notify('Game restarted. Some local photos could not be cleared.');
           resetAlbum();
           route('home');
+          welcomeSeason();
         },
+        'Start new game', 'Cancel',
       );
       break;
     case 'exit':
@@ -1718,7 +1759,10 @@ document.addEventListener('change', async (e) => {
       const file = el.files[0];
       if (!file) return;
       if (file.size > 8e6) throw Error('Save file is too large.');
-      const imported = migrate(JSON.parse(await file.text()));
+      const data = JSON.parse(await file.text());
+      if (data?.settings?.season !== season || data.settings.restartId !== state.settings.restartId)
+        return notify('Choose a save from this season and this game.');
+      const imported = migrate(data);
       // A paused round from an older save must not strand a player in a hidden gym.
       if (!gymsEnabled && imported.journey.run?.gymLevel) imported.journey.run = null;
       modal(
@@ -2009,6 +2053,7 @@ try {
   );
   await sync();
   if (state.reveal || state.session || state.journey.run) resume();
+  welcomeSeason();
 } catch(error) {
   if(error.message==='pendingTrade') accountError($('league'),false,true);
   else if(signedIn && !player) accountError($('league'));

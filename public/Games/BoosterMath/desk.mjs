@@ -35,7 +35,7 @@ function readLayout() {
 }
 
 // The wallpaper is local to this browser and is never included in player exports.
-async function wallStore(file) {
+async function wallStore(file, clear = false) {
   // Keep the bytes for WebKit versions that can't persist a Blob.
   const photo = file && { type: file.type, bytes: await file.arrayBuffer() };
   return new Promise((resolve, reject) => {
@@ -44,9 +44,9 @@ async function wallStore(file) {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      const tx = db.transaction('images', file ? 'readwrite' : 'readonly');
+      const tx = db.transaction('images', file || clear ? 'readwrite' : 'readonly');
       const store = tx.objectStore('images');
-      const call = photo ? store.put(photo, 'wall') : store.get('wall');
+      const call = clear ? store.clear() : photo ? store.put(photo, 'wall') : store.get('wall');
       tx.oncomplete = () => resolve(call.result);
       tx.onabort = () => reject(tx.error);
       db.close();
@@ -62,6 +62,15 @@ function paint(layout, photo = savedUrl) {
   const wall = walls.find((w) => w.id === layout.wall);
   background.dataset.wall = wall?.id || (photo ? 'photo' : 'studio');
   background.style.setProperty('--paint', wall?.paint || (photo ? `url("${photo}")` : walls[0].paint));
+}
+
+export async function resetRoom() {
+  saved = defaults();
+  draft = undefined;
+  if (savedUrl) URL.revokeObjectURL(savedUrl);
+  savedUrl = '';
+  paint(saved);
+  await wallStore(null,true);
 }
 
 export function setUpRoom() {

@@ -163,7 +163,8 @@ export function tradeList(sql, viewer, offset, packs, folder, gifts=false) {
       const rows=sql.exec(`SELECT t.*,p.summary FROM trade_mail t LEFT JOIN players p
         ON p.id=CASE WHEN t.maker=? THEN t.recipient ELSE t.maker END
         WHERE (t.maker=? OR t.recipient=?) AND t.filled<>0 AND t.packs<=1
-        ORDER BY t.finished DESC,t.rowid DESC LIMIT ? OFFSET ?`,viewer,viewer,viewer,tradePageSize+1,offset).toArray();
+        AND t.rowid>COALESCE((SELECT json_extract(summary,'$.clearedThrough') FROM players WHERE id=?),0)
+        ORDER BY t.finished DESC,t.rowid DESC LIMIT ? OFFSET ?`,viewer,viewer,viewer,viewer,tradePageSize+1,offset).toArray();
       return {counts,offers:[],sent:[],history:rows.slice(0,tradePageSize).map(o=>({...unpack(o),
         own:o.maker===viewer,other:o.maker===viewer?o.recipient:o.maker,name:o.summary?nickname(JSON.parse(o.summary)):'Player',
         status:o.filled===4?1:o.filled,instant:o.filled===4,finished:o.finished,

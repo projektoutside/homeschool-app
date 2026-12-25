@@ -98,7 +98,7 @@ function propShelf(j, items) {
         <span><b>${item.name}</b><span>+${item.luck}% Luck</span><small>${note} ›</small></span>
       </button>
       <div class="bolt-upgrades">
-        ${!j.lightning ? `<b>⚡ Attack &amp; +${extraBolts} energy</b>
+        ${!j.lightning ? `<b>⚡ Attack &amp; +${extraBolts} energy</b><small>+1 First Edition pack</small>
           <button type="button" data-act="shop-offer/lightning">Unlock · ${points(offer('lightning').cost)}</button>`
         : `<div><b>⚡ +${extraBolts} max energy</b><b>${lightningMinutes(level)} min / bolt</b>
           <span class="bolt-steps" aria-hidden="true">${steps}</span>
@@ -138,7 +138,7 @@ export function rewardPreview(item, j) {
   } else if (kind === 'power') {
     const max = maxEnergy + extraBolts;
     text = `<b class="unlock-cost">★ ${cost.toLocaleString('en-US')} points</b>
-      Tap Pikachu for a lightning attack!<br>Get <b>+${extraBolts} max energy forever</b> and start at ${max}/${max}.`;
+      Tap Pikachu for a lightning attack!<br>Get <b>+${extraBolts} max energy forever</b> and start at ${max}/${max}.<br><b>Bonus · 1 sealed 1999 1st Edition Base Set pack</b>`;
   } else text = `<span data-ball-wait="${id}"></span>`;
   const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
   return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${kind === 'upgrade' ? 'Upgrade Pikachu' : name}</h2><p>${text}</p>

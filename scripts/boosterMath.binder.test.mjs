@@ -335,7 +335,7 @@ test('bulk matches use the same strict price, tier and legacy extra-copy rules a
   assert.deepEqual(quote.rows,[{id:a,count:2,cents:12}]);
   assert.equal(confirmSale(s,quote,prices),true);
   assert.equal(confirmSale(s,quote,prices),false);
-  assert.equal(s.journey.cashCents,24);
+  assert.equal(s.journey.cashCents,10000 + 24);
   assert.equal(s.journey.points,2);
   assert.equal(s.owned[a],undefined);
   assert.equal(s.owned[b].count,2);
@@ -373,7 +373,7 @@ test('Sell all can include stars but never binder cards, rejects stale quotes an
   assert.deepEqual(s.favorites,[a]);
   assert.deepEqual(s.settings.binderCards,[a,null]);
   assert.deepEqual(s.owned,{[a]:copies(2)});
-  assert.equal(s.journey.cashCents,70);
+  assert.equal(s.journey.cashCents,10000 + 70);
   assert.equal(s.journey.points,202);
   assert.ok(valid(s));
 });
@@ -437,7 +437,7 @@ test('price rules use the highest finish in USD, strict limits, optional tiers a
     s.packs.push({id:'base1',xp:0});
     openPack(s,'base1',()=>0,new Set([id]),high === null ? undefined : new Map([[id,{low:0.01,high}]]));
     assert.equal(s.journey.points,expected);
-    assert.equal(s.journey.cashCents,expected);
+    assert.equal(s.journey.cashCents,10000 + expected);
     assert.equal(s.reveal.items.filter(item=>item.tossed).length,expected);
     assert.equal(migrate(structuredClone(s)).journey.points,expected);
   }
@@ -460,7 +460,7 @@ test('Auto Sell only sells selected new pulls, including the first, exactly once
       s.summons.push({ pack, product: 'booster', left: 1 });
       openSummon(s, 0, () => 0, new Set([id]), new Map([[id, { low: 0.29, high: 1 }]]));
       const sales = ['first','existing'].includes(rule) ? 10 : 0;
-      assert.equal(s.journey.cashCents,29 * sales);
+      assert.equal(s.journey.cashCents,10000 + 29 * sales);
       assert.equal(s.journey.points, sales, id + ' ' + rule);
       assert.equal(s.owned[id]?.count ?? 0, before + 10 - sales);
       assert.equal(s.reveal.items.filter(i => i.tossed).length, sales);
@@ -516,7 +516,7 @@ test('last-copy sales keep a discovery, without granting another copy, value or 
   assert.equal(unlocked(loaded,'base1-44'),false);
   assert.equal(collectionValue(loaded.owned,new Map([[id,{low:5}]])).cents,0);
   assert.equal(sellCard(loaded,id),false);
-  assert.equal(loaded.journey.cashCents,45);
+  assert.equal(loaded.journey.cashCents,10000 + 45);
   assert.equal(unlocked(fresh(),id),false);
   loaded.settings.photosOnly=true;
   loaded.packs.push({id:'base1',xp:0});

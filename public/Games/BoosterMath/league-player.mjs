@@ -7,13 +7,11 @@ import { cardCents, collectionValue, migrate, undoFirstOpening } from './progres
 import { addTradeCards, binderSpares, canTrade, lastCopies, removeTradeCards, tradeCards, tradeLimit, tradeValues } from './trade-rules.mjs';
 import { isGift, packStock, validPack } from './pack-trades.mjs';
 import { rewardGift } from './energy.mjs';
-import { saveKey } from './save-slot.mjs';
+import { saveKey, playerProfile } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
 
 const key=saveKey('player-profile');
-const profile=()=>{
-  try {return JSON.parse(localStorage.getItem(key)||'null')} catch {return null}
-};
+const profile=playerProfile;
 const validGuest=p=>validName(p) && /^[a-f0-9-]{72}$/.test(p?.guest);
 // A live catalog update can arrive on this device before the league knows the print.
 const publicWants=state=>state.settings.wants.filter(isLeaguePrint);
@@ -21,9 +19,9 @@ function saveFields(state) {
   if(signedIn) return {progress:{...state,name:'Player',settings:{...state.settings,wants:publicWants(state)}}};
   const receipt=state.settings.lastGuestTrade;
   const packs=[...packStock(state,tradeLimit)].filter(([id])=>validPack(id,isLeagueSet));
-  return {spares:[...binderSpares(state)],packs,receipt:playerId(receipt)?receipt:undefined};
+  return {restartId:state.settings.restartId,spares:[...binderSpares(state)],packs,receipt:playerId(receipt)?receipt:undefined};
 }
-const snapshotKey=(player,fields)=>JSON.stringify(signedIn?player:[player,fields.spares,fields.packs]);
+const snapshotKey=(player,fields)=>JSON.stringify(signedIn?player:[player,fields.spares,fields.packs,fields.restartId]);
 function tradeSet(id) {
   const set=setById[cardById[id].series];
   return {id:set.id,cards:set.cards.map(card=>card.id)};
@@ -122,6 +120,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
   if(signedIn && !accountScope)throw Error('Account not available');
   let me=profile(), latest='', lastVersion=-1, running=false, timer, dirty=false, blocked=false;
   const save=()=>localStorage.setItem(key,JSON.stringify(me));
+  if (!signedIn && validGuest(me) && !localStorage.getItem(key)) save();
   const privateRequest=(path,options)=>request(path,{...options,guest:me.guest});
 
   // Save moves and their receipt together. A lost reply or a second tab can safely read them again.
@@ -131,6 +130,8 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
     return queueSave(async()=>{
       if(me.version>version) return true;
       const data=await transaction(s=>{
+        // A new game discards deliveries that belonged to the previous one.
+        if (s.settings.restartId && remote.id && s.settings.restartId !== remote.restartId) return;
         const applied=changes.findIndex(move=>move.id===s.settings.lastGuestTrade);
         for(const move of changes.slice(applied+1)) {
           const {id,send,receive,day}=move;
