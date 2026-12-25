@@ -76,6 +76,7 @@ class DeskCompanion extends HTMLElement {
     this.observer.disconnect();
     this.media.removeEventListener('change',this.sync);
     document.removeEventListener('visibilitychange',this.sync);
+    this.onComplete=null;
     this.stop();
   }
   drawStill(pose) {
@@ -107,6 +108,7 @@ class DeskCompanion extends HTMLElement {
   }
   sync=()=>{
     if (!this.hasAttribute('ready')) return;
+    if (!this.stage) this.finishPurchase();
     if (this.paused || this.reduced || (!this.onDesk && !this.previewOnly)) {
       const freeze = this.paused && !this.reduced && this.onDesk && !!this.offset;
       this.stop(freeze);
@@ -128,9 +130,14 @@ class DeskCompanion extends HTMLElement {
       this.button.style.removeProperty('translate');
     }
   }
-  endScene(completed=false) {
-    const onComplete=this.onComplete;
+  // A purchase survives an interrupted animation. Wait until the desk is visible.
+  finishPurchase() {
+    if (!this.onComplete || this.paused) return;
+    const showReward=this.onComplete;
     this.onComplete=null;
+    showReward();
+  }
+  endScene() {
     this.previewOnly=false;
     this.stage?.remove();
     this.stage=null;
@@ -140,19 +147,20 @@ class DeskCompanion extends HTMLElement {
     this.shake?.cancel();
     this.shake=null;
     this.removeAttribute('casting');
-    if (completed) onComplete?.();
+    this.finishPurchase();
   }
   async activate({purchase=false, onComplete}={}) {
     if (!this.hasAttribute('ready')) await this.loaded;
-    if (this.paused || this.desk.querySelector('.companion-scene') || (!this.onDesk && !purchase)) return;
+    if (!this.isConnected || this.onComplete) return;
+    if (purchase) this.onComplete=onComplete;
+    if (this.paused) return;
+    if (this.desk.querySelector('.companion-scene') || (!this.onDesk && !purchase)) return this.finishPurchase();
     if (this.reduced) {
       this.feedback?.cancel();
       this.feedback=this.canvas.animate({filter:['none','brightness(1.22) drop-shadow(0 0 7px gold)','none']},820);
-      onComplete?.();
-      return;
+      return this.finishPurchase();
     }
     unlock();
-    this.onComplete=onComplete;
     this.previewOnly=!this.onDesk;
     const stage=document.createElement('canvas');
     stage.className='companion-scene';
@@ -193,7 +201,7 @@ class DeskCompanion extends HTMLElement {
     if (this.stage) {
       const t=Math.max(0,(now-this.cast)/1000);
       if (t>=this.actor.duration || Math.abs(this.w-this.desk.clientWidth)>1 || Math.abs(this.h-this.desk.clientHeight)>1) {
-        this.endScene(t>=this.actor.duration);
+        this.endScene();
         this.last=0;
         if (this.paused || !this.onDesk) {
           this.drawStill(still);

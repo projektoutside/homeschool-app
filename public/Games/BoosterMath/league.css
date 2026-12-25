@@ -187,6 +187,38 @@
   padding: clamp(16px,5vw,26px);
   background: none;
 }
+#dialog:has(.pikachu-prize) {
+  width: min(90vw, 348px);
+  max-height: 92dvh;
+  overflow: auto;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 50% 32%, #454282, transparent 58%), linear-gradient(155deg,#252f60,#110e2c);
+}
+.pikachu-prize {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  font: 700 1rem/1.25 var(--body);
+}
+.pikachu-prize h2 { margin: 0; color: var(--gold); font: 800 1.5rem/1.15 var(--display); }
+.pikachu-prize strong { color: #70f7b3; }
+.pikachu-prize .product-art {
+  width: auto;
+  height: clamp(86px, 23dvh, 164px);
+  margin: 10px auto;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 4px 4px #080320cc) drop-shadow(0 0 16px #ffcc4259);
+}
+.pikachu-prize b { font: 700 1.15rem/1.2 var(--display); }
+.pikachu-prize small { color: #ccd6ff; }
+@media (max-height: 470px) {
+  #dialog:has(.pikachu-prize) { width: min(94vw, 440px); padding: 10px; }
+  #dialog:has(.pikachu-prize) :is(form, #dialog-body) { gap: 6px; }
+  .pikachu-prize { grid-template-columns: 28% 1fr; align-items: center; }
+  .pikachu-prize > span { grid-row: 1 / span 5; grid-column: 1; }
+  .pikachu-prize .product-art { height: 90px; }
+}
 .season-welcome bdi { overflow-wrap: anywhere; font-weight: 800; }
 #league .season-welcome h1 span { display: block; color: var(--gold); font-size: 1.22em; }
 #league .season-welcome p { font-size: 1.05rem; }

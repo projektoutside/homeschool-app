@@ -53,6 +53,15 @@ for (const engine of [chromium,webkit]) {
     assert.equal(await p.locator('dialog[open]').count(),0,'the shop stays out of the way during lightning');
     assert.equal(await p.locator('.desk-energy [data-bolt-count]').innerText(),'12/12');
     await scene.waitFor({state:'detached'});
+    const prize = p.locator('#dialog[open] .pikachu-prize');
+    await prize.locator('.product-art').waitFor();
+    assert.match(await prize.innerText(), /1 sealed pack!/);
+    assert.match(await prize.innerText(), /1999 1st Edition Base Set/);
+    assert.equal(await p.locator('#dialog [value=close]').innerText(), 'Go Home');
+    await tap('#dialog [value=close]');
+    assert.equal(await p.locator('dialog[open]').count(), 0);
+    assert.equal((await state()).summons.reduce((n, pack) => n + pack.left, 0), 1);
+    await desk('luck');
     await p.locator('[data-window=shop][open] .bolt-upgrades').waitFor();
     let wallet=35500;
     assert.equal((await state()).journey.points, wallet);
@@ -71,6 +80,8 @@ for (const engine of [chromium,webkit]) {
       await act('confirm');
       wallet -= price;
       assert.equal(await scene.count(),0,'buying a faster refill does not replay the unlock');
+      assert.equal(await prize.count(), 0);
+      assert.equal((await state()).summons.reduce((n, pack) => n + pack.left, 0), 1);
       assert.equal((await state()).journey.points, wallet);
       assert.equal(await p.locator('.bolt-upgrades div b:last-of-type').innerText(), (14 - level) + ' min / bolt');
     }

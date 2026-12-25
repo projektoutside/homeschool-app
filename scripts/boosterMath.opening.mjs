@@ -285,8 +285,27 @@ for (const engine of [chromium, webkit]) {
       },isNew);
       assert.ok(centered,'Open All centers the card and leaves badges in place');
     }
+    const bonus = await browser.newPage({hasTouch:true, reducedMotion:'reduce', serviceWorkers:'block'});
+    await usePlayer(bonus);
+    bonus.on('pageerror', e => errors.push(e.message));
+    await bonus.goto(url.href);
+    await bonus.locator('[data-act=unlock-pikachu]').waitFor();
+    await bonus.evaluate(async () => (await import('./store.mjs')).transaction(s => {
+      s.journey.points = s.journey.lifetimePoints = 500;
+      s.summons = [{product:'booster',pack:'sv03',left:2}];
+    }));
+    await bonus.reload();
+    await bonus.locator('[data-act=unlock-pikachu]').tap();
+    await bonus.locator('#dialog [data-act=confirm]').tap();
+    await bonus.locator('#dialog[open] .pikachu-prize').waitFor();
+    await bonus.getByRole('button',{name:'Open Pack',exact:true}).tap();
+    await bonus.locator('#shell[data-page=reveal] .tearable').waitFor();
+    const opened = await bonus.evaluate(async () => (await (await import('./store.mjs')).transaction()).state);
+    assert.equal(opened.reveal.pack, 'base1st');
+    assert.equal(opened.journey.points, 0);
+    assert.deepEqual(opened.summons.map(p => [p.pack,p.left]), [['sv03',2]]);
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'foil drag, seven finishes, ordered flips, holo spotlights, Binder, all three exits, rotation, resume and reduced motion passed');
+    console.log(engine.name(),'Pikachu bonus, foil drag, seven finishes, ordered flips, holo spotlights, Binder, all three exits, rotation, resume and reduced motion passed');
   } finally {
     await browser.close();
   }

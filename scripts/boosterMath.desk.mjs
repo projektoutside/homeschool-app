@@ -62,7 +62,7 @@ for (const engine of [chromium, webkit]) {
       return images.map(image => image.getAttribute('src')).sort();
     }), ['art/edit-desk.svg', 'art/jobs.png', 'art/settings.svg']);
     const balances = p.locator('.desk-dock strong');
-    assert.deepEqual(await balances.allTextContents(), ['$0.00', '$0.00']);
+    assert.deepEqual(await balances.allTextContents(), ['$100.00', '$0.00']);
     assert.deepEqual(await p.locator('.room-piece.prop').evaluateAll(els => els.map(el => el.dataset.piece)), ['figure']);
     // Reduced motion must still paint the loaded portrait. Check the silhouette,
     // both red cheeks and a clear background in the original 320px stage.
@@ -96,8 +96,7 @@ for (const engine of [chromium, webkit]) {
     await p.locator('[data-act=dashboard]').tap();
     await p.locator('#shell[data-page=dashboard]').waitFor();
     assert.match(await p.locator('#main').innerText(), /Distinct cards/);
-    await p.locator('[data-act=achievements]').tap();
-    await p.locator('#shell[data-page=achievements]').waitFor();
+    assert.equal(await p.locator('[data-act=achievements], [data-act=challenges]').count(), 0);
     assert.doesNotMatch(await p.locator('#main').innerText(), /Explorer/i);
     await p.locator('#nav [data-act=home]').tap();
     await home();
@@ -222,14 +221,19 @@ for (const engine of [chromium, webkit]) {
     await p.locator('#dialog [data-act=confirm]').tap();
     await scene.waitFor();
     assert.equal(await scene.count(),1,'buying energy fires lightning without a second tap');
+    await piece('figure').tap();
+    assert.equal(await p.locator('#dialog[open]').count(), 0, 'another tap cannot skip the animation');
     assert.equal(await p.locator('.desk-energy [data-bolt-count]').innerText(),'12/12');
     await p.emulateMedia({reducedMotion:'reduce'});
     await scene.waitFor({state:'detached'});
+    await p.locator('#dialog[open] .pikachu-prize .product-art').waitFor();
+    assert.equal(await p.locator('#dialog [data-act=confirm]').innerText(), 'Open Pack');
+    await p.locator('#dialog [value=close]').tap();
     await p.locator('.companion-upgrade').waitFor();
     await p.locator('.companion-upgrade').tap();
     await p.locator('#dialog [data-act=confirm]').tap();
     await p.locator('.companion-upgrade[aria-label*="300"]').waitFor();
-    assert.equal(await p.locator('.desk-points b').innerText(),'800');
+    assert.equal(await p.locator('.desk-points b').innerText(),'1,300');
     await piece('figure').tap();
     assert.equal(await scene.count(), 0, 'respect reduced motion');
     await p.emulateMedia({reducedMotion:'no-preference'});

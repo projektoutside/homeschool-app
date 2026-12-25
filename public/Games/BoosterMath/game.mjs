@@ -1,4 +1,4 @@
-import { firstId, shopOnly, availablePacks } from './base-first.mjs';
+import { firstId, firstName, shopOnly, availablePacks } from './base-first.mjs';
 import { connectPlayer, accountError } from './league-player.mjs';
 import { openLeague } from './league.mjs';
 import { packStock, validPack } from './pack-trades.mjs';
@@ -364,6 +364,21 @@ function modal(html, confirm, label = 'Confirm', dismiss = 'Close') {
   $('dialog-body').innerHTML =
     html + (confirm ? btn(label, 'confirm', 'gold wide') : '');
   dialog.showModal();
+}
+function showPikachuPrize() {
+  const revision = state.revision;
+  modal(`<section class="pikachu-prize">
+    <h2>Pikachu unlocked!</h2>
+    <strong>+${extraBolts} max energy</strong>
+    <span aria-hidden="true">${productArt(productFor('booster'), firstId)}</span>
+    <b>You received 1 sealed pack!</b>
+    <div>${firstName}</div>
+    <small>Saved in Binder → Packs</small>
+  </section>`, () => {
+    const index = state.summons.findIndex(p => p.pack === firstId && availablePacks(p));
+    if (index < 0 || revision !== state.revision) return openBinder('packs');
+    return act('open-summon/' + index);
+  }, 'Open Pack', 'Go Home');
 }
 function welcomeSeason() {
   const key = saveKey('welcome');
@@ -838,10 +853,9 @@ async function act(action, button) {
       if (item.kind === 'power') {
         refreshEnergy();
         const room = main.querySelector('collector-desk');
-        notify('Pikachu unlocked! +' + extraBolts + ' max energy · 1 First Edition pack added to Packs');
         room.querySelector('[data-piece="figure"] desk-companion').activate({
           purchase: true,
-          onComplete: fromShop ? () => room.openShop('props') : undefined,
+          onComplete: showPikachuPrize,
         });
       } else if (item.kind === 'prop') {
         refreshBalls();
