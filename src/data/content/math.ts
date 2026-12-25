@@ -33,6 +33,19 @@ const mathEntries: ContentItem[] = [
     // },
     mathWorksheetCreatorClassicEntry,
     {
+        id: 'booster-math',
+        title: 'Booster Math',
+        description: 'Solve math challenges, open packs and fill English and Japanese card binders with your own photos.',
+        type: 'game',
+        playerMode: 'single',
+        category: 'math',
+        subjects: ['Addition', 'Subtraction', 'Multiplication', 'Division', 'Fractions', 'Patterns'],
+        gradeLevels: ['All'],
+        customHtmlPath: '/Games/BoosterMath/index.html',
+        thumbnail: '/Games/BoosterMath/art/badge.svg',
+        dateAdded: '2026-12-09'
+    },
+    {
         id: 'MathPuzzle',
         title: 'Math Puzzle',
         description: 'A fun and challenging math puzzle game for all ages.',

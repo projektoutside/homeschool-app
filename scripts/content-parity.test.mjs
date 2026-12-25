@@ -10,7 +10,7 @@ import { readLegacyContentEntries } from './content/source-reader.mjs';
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const compareText = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
-test('generated catalog preserves all 84 legacy entries and route aliases deterministically', async (context) => {
+test('generated catalog preserves all 84 prior entries, Booster Math and route aliases deterministically', async (context) => {
   const tempDir = await mkdtemp(path.join(tmpdir(), 'homeschool-content-catalog-'));
   context.after(() => rm(tempDir, { recursive: true, force: true }));
   const firstOutput = path.join(tempDir, 'contentCatalog.ts');
@@ -43,7 +43,8 @@ test('generated catalog preserves all 84 legacy entries and route aliases determ
       .map(([legacyPath, ids]) => [legacyPath, ids.sort()[0]]),
   );
 
-  assert.equal(legacy.length, 84);
+  assert.equal(legacy.filter(({ id }) => id !== 'booster-math').length, 84);
+  assert.equal(generated.GENERATED_LEGACY_PATHS['/Games/BoosterMath/index.html'], 'booster-math');
   assert.deepEqual(generated.GENERATED_EXPERIENCES, []);
   assert.equal(generated.GENERATED_CONTENT_ITEMS.length, legacy.length);
   assert.deepEqual(

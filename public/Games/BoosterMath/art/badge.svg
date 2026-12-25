@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+    <defs>
+      <clipPath id="counter-bank-sphere"><circle cx="64" cy="64" r="58"/></clipPath>
+      <radialGradient id="counter-bank-shell" gradientUnits="userSpaceOnUse" cx="40" cy="28" r="83">
+        <stop stop-color="#ff967a"/><stop offset=".22" stop-color="#ff3745"/>
+        <stop offset=".54" stop-color="#ee032a"/><stop offset=".92" stop-color="#8c0027"/>
+        <stop offset="1" stop-color="#450b32"/>
+      </radialGradient>
+      <linearGradient id="counter-bank-accent" x2=".35" y2="1">
+        <stop stop-color="#ffacd7"/><stop offset=".45" stop-color="#ff223a"/>
+        <stop offset="1" stop-color="#bb0237"/>
+      </linearGradient>
+      <linearGradient id="counter-bank-gold" x2=".6" y2="1">
+        <stop stop-color="#ffad04"/><stop offset=".28" stop-color="#fffdbc"/>
+        <stop offset=".6" stop-color="#ffea16"/><stop offset=".82" stop-color="#ffba05"/>
+        <stop offset="1" stop-color="#ff8524"/>
+      </linearGradient>
+      <radialGradient id="counter-bank-pearl" gradientUnits="userSpaceOnUse" cx="39" cy="77" r="74">
+        <stop stop-color="white"/><stop offset=".37" stop-color="#fff7f7"/>
+        <stop offset=".62" stop-color="#ecd7f4"/><stop offset=".87" stop-color="#9985bf"/>
+        <stop offset="1" stop-color="#664285"/>
+      </radialGradient>
+      <radialGradient id="counter-bank-depth" cx=".41" cy=".37" r=".63">
+        <stop offset=".44" stop-color="#26093f" stop-opacity="0"/>
+        <stop offset=".84" stop-color="#240940" stop-opacity=".26"/>
+        <stop offset="1" stop-color="#f77dff" stop-opacity=".55"/>
+      </radialGradient>
+      <radialGradient id="counter-bank-shine">
+        <stop stop-color="white"/><stop offset=".36" stop-color="white" stop-opacity=".54"/>
+        <stop offset="1" stop-color="white" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="counter-bank-cast">
+        <stop offset=".57" stop-color="#260930" stop-opacity=".45"/>
+        <stop offset="1" stop-color="#260930" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="counter-bank-rim" x2=".24" y2="1">
+        <stop stop-color="#ffefff"/><stop offset=".3" stop-color="#ffffff" stop-opacity="0"/>
+        <stop offset=".61" stop-color="#c7baff" stop-opacity=".25"/>
+        <stop offset="1" stop-color="#f7dffe" stop-opacity=".94"/>
+      </linearGradient>
+      <linearGradient id="counter-bank-key" x2=".35" y2="1">
+        <stop stop-color="#fff"/><stop offset=".6" stop-color="#fff4fc"/>
+        <stop offset="1" stop-color="#bca5d2"/>
+      </linearGradient>
+    </defs>
+    <circle cx="64" cy="64" r="63" fill="url(#counter-bank-gold)"/>
+    <circle cx="64" cy="64" r="61" fill="#100a1b"/>
+    <g clip-path="url(#counter-bank-sphere)">
+      <circle cx="64" cy="64" r="58" fill="url(#counter-bank-shell)"/>
+      <path d="M7 59 Q12 23 43 12 Q21 29 24 61Z" fill="#fff" opacity=".12"/>
+      <path d="M115 34 Q115 50 85 66 L124 64Z" fill="#180b3f" opacity=".15"/>
+      <path d="M4 62 Q64 81 124 62 V125 H4Z" fill="url(#counter-bank-pearl)"/>
+      <path d="M4 67 Q64 85 124 67" stroke="#311541" opacity=".29" stroke-width="7" fill="none"/>
+      <path d="M4 55 Q64 74 124 55 V68 Q64 87 4 68Z" fill="#100b1b"/>
+      <path d="M4 57 Q64 76 124 57" stroke="#fff" opacity=".22" stroke-width="2" fill="none"/>
+      <circle cx="64" cy="64" r="58" fill="url(#counter-bank-depth)"/>
+      <circle cx="64" cy="64" r="55.5" fill="none" stroke="url(#counter-bank-rim)" stroke-width="3.5"/>
+      <path d="M114 43 Q127 79 94 108 Q119 78 114 43Z" fill="#b9ccff" opacity=".65"/>
+      <path fill="white" d="M50 11 Q86 1 107 34 Q86 10 50 11Z"/>
+      <circle cx="36" cy="28" r="21" fill="url(#counter-bank-shine)"/>
+      <ellipse cx="36" cy="27" rx="8.5" ry="5.5" transform="rotate(-38 36 27)" fill="white"/>
+      <circle cx="23" cy="38" r="2.6" fill="#fff"/>
+      <path d="M14 80 Q23 104 49 113 Q23 109 14 80Z" fill="white"/>
+    </g>
+    <circle cx="66" cy="77" r="26" fill="url(#counter-bank-cast)"/>
+    <circle cx="64" cy="71" r="20.5" fill="#100b1b"/>
+    <circle cx="64" cy="71" r="14.5" fill="url(#counter-bank-key)"/>
+    <circle cx="64" cy="71" r="10" fill="url(#counter-bank-key)" stroke="#b094bc" stroke-width="1.5"/>
+    <ellipse cx="61" cy="67" rx="5" ry="3" fill="white"/>
+  </svg>

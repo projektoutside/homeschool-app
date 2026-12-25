@@ -144,6 +144,13 @@ const CLASSROOM_APP_PATH = '3dClass/index.html';
 const CLASSROOM_DOOR_INTRO_PATH = '3dClass/door-intro.html';
 const CLASSROOM_DOOR_AUDIO_PATH = '3dClass/audio/dooropening.mp3';
 
+// Use the live Hub for sign-in, trading and saves instead of a second game origin.
+function LiveBoosterMath() {
+    const url = 'https://las-homeschool-hub.pages.dev/play/booster-math';
+    React.useEffect(() => { window.location.replace(url); }, []);
+    return <a href={url}>Play Booster Math on the live Hub</a>;
+}
+
 const App: React.FC = () => {
     const { user, loading } = useAuth();
     useCinematicInteractionFeedback();
@@ -176,6 +183,10 @@ const App: React.FC = () => {
                     classroomDoorAudioUrl={classroomDoorAudioUrl}
                 />
                 <Routes>
+                    {window.location.hostname !== 'las-homeschool-hub.pages.dev' && <>
+                        <Route path="/play/booster-math" element={<LiveBoosterMath />} />
+                        <Route path="/open/booster-math" element={<LiveBoosterMath />} />
+                    </>}
                     {/* Install page - accessible without layout */}
                     <Route path="/install" element={<RouteBoundary><InstallPage /></RouteBoundary>} />
                     <Route

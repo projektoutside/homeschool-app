@@ -85,7 +85,7 @@ test('generated catalog registers the exact Animal Champion record and legacy al
     '};',
   );
 
-  assert.equal(contentItems.length, 84);
+  assert.equal(contentItems.length, 85);
   const animalRecords = contentItems.filter(({ id }) => id === 'animal-champion');
   assert.equal(animalRecords.length, 1);
   assert.deepEqual(animalRecords[0], {
