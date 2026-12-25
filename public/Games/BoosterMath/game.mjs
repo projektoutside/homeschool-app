@@ -180,7 +180,8 @@ function refreshEnergy() {
   const { bolts, wait } = energyStatus(state.journey);
   const seconds = Math.ceil(wait / 1000);
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-  const count = bolts + '/' + energyRules(state.journey).capacity;
+  const capacity = energyRules(state.journey).capacity;
+  const count = Math.min(bolts,capacity) + '/' + capacity + (bolts>capacity?' +'+(bolts-capacity):'');
   if (meter) {
     meter.setAttribute('aria-label', 'Energy ' + count + (wait ? ' · Next bolt in ' + time : ' · Full'));
     meter.querySelector('[data-bolt-count]').textContent = count;

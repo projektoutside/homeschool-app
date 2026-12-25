@@ -1,12 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buyEnergy, energyRules, energyStatus, OutOfEnergy, refillMs, spendBolt, upgradeLightning,
+  buyEnergy, energyRules, energyStatus, OutOfEnergy, refillMs, rewardGift, spendBolt, upgradeLightning,
 } from '../public/Games/BoosterMath/energy.mjs';
 import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { deskLuck } from '../public/Games/BoosterMath/luck.mjs';
 import { fresh, migrate, savedJourney, start, valid } from '../public/Games/BoosterMath/progress.mjs';
 import { freeze, startRun, unfreeze } from '../public/Games/BoosterMath/sprint.mjs';
+
+test('a gift adds one energy without losing refill time or wasting a full-meter bonus', () => {
+  const s=migrate(fresh()), j=s.journey;
+  const now=12000;
+  j.energy={bolts:8,since:1000};
+  const before=energyStatus(j,now);
+  rewardGift(j,now);
+  assert.deepEqual(energyStatus(j,now),{bolts:9,wait:before.wait});
+  rewardGift(j,now);
+  rewardGift(j,now);
+  rewardGift(j,now);
+  assert.ok(valid(s));
+  const restored=migrate(JSON.parse(JSON.stringify(s))).journey;
+  assert.deepEqual(energyStatus(restored,now),{bolts:12,wait:0});
+  spendBolt(restored,now);
+  spendBolt(restored,now);
+  assert.deepEqual(energyStatus(restored,now),{bolts:10,wait:0});
+  spendBolt(restored,now);
+  assert.deepEqual(energyStatus(restored,now),{bolts:9,wait:refillMs});
+});
 
 test('gyms, Free Play and lessons share ten starts without charging invalid starts or resumes', () => {
   const s = migrate(fresh());

@@ -91,7 +91,7 @@ export function tradeValues(give, want, priceOf) {
   return { send, receive, difference };
 }
 
-// Only old public offers and uncollected gifts can be cancelled.
+// Only pending requests can be cancelled. Direct gifts are settled on submission.
 export function tradeCards(action, { give, want }) {
   switch (action) {
     case 'post': return { send: give, receive: [] };

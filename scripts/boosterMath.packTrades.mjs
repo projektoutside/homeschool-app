@@ -26,38 +26,32 @@ export async function testPackTrades(api,session,blank) {
   assert.equal((await api('/trades?player='+a.id,bob)).packs,undefined);
   assert.doesNotMatch(JSON.stringify(await api('/player/'+a.id)),/pack:/);
   const gift={give:[booster,booster,master,practice],want:[],recipient:b.id};
-  assert.equal((await trade(alice,'post',1,{...gift,recipient:old.id})).error,'binder');
+  assert.equal((await trade(alice,'post',1,gift)).error,'invalid');
+  assert.deepEqual((await profile(alice,old.id)).packs,[]);
   for(const give of [[booster,card],[...gift.give,booster],[],['pack:master:sv03'],['pack:booster:x']])
-    assert.equal((await trade(alice,'post',1,{...gift,give})).code,400);
-  assert.equal((await trade(alice,'post',1,{...gift,give:[master,master]})).error,'protected');
-  assert.equal((await trade(alice,'post',1,{...gift,prices:[0,100]})).code,400);
-  assert.equal((await trade(alice,'post',1,gift)).code,200);
+    assert.equal((await trade(alice,'gift',1,{...gift,give})).code,400);
+  assert.equal((await trade(alice,'gift',1,{...gift,give:[master,master]})).error,'protected');
+  assert.equal((await trade(alice,'gift',1,{...gift,prices:[0,100]})).code,400);
+  assert.equal((await trade(alice,'gift',1,gift)).code,200);
   assert.deepEqual((await profile(bob,a.id)).packs,[[booster,2]]);
-  assert.equal((await request('/trades?inbox=1',bob)).trades.first.gift,true);
+  assert.equal((await request('/trades?inbox=1',bob)).trades.gift.count,1);
   assert.deepEqual((await api('/trades',bob)).offers,[]);
   assert.equal((await api('/me',alice)).error,'update');
-  const [offer]=await list(bob);
+  const [offer]=(await request('/trades?folder=inbox&gifts=1',bob)).offers;
   assert.equal((await trade(third,'accept',1,offer)).error,'closed');
   assert.equal((await trade(bob,'accept',1,{...offer,give:[master]})).error,'closed');
-  const races=await Promise.all([1,2].map(()=>trade(bob,'accept',1,offer)));
-  assert.deepEqual(races.map(r=>r.code).sort(),[200,409]);
+  assert.equal((await trade(bob,'accept',2,offer)).error,'closed');
   const received=(await read(bob)).changes;
   assert.equal(received.length,1);
   assert.deepEqual(received[0].receive,gift.give);
   assert.deepEqual(received[0].send,[]);
   const held=await read(alice);
-  assert.deepEqual(held.changes.map(m=>[m.send,m.receive]),[[gift.give,[]],[[],[]]]);
+  assert.deepEqual(held.changes.map(m=>[m.send,m.receive]),[[gift.give,[]]]);
   const left=[[booster,2]];
   assert.equal((await sync(alice,'Gift A',held.version,left)).error,'conflict');
   const ack=await sync(alice,'Gift A',held.version,left,held.changes.at(-1).id);
-  const single={...gift,give:[booster]};
-  const pending=await trade(alice,'post',ack.version,single);
-  const [unclaimed]=await list(bob);
-  const saved=await sync(alice,'Gift A',pending.version,[[booster,1]],pending.changes[0].id);
-  const back=await trade(alice,'cancel',saved.version,unclaimed);
-  assert.deepEqual(back.changes[0].receive,[booster]);
-  assert.equal((await trade(bob,'accept',2,unclaimed)).error,'closed');
-  console.log('PASS gift limits, private stock, legacy clients, hold, simultaneous collection, recovery and withdrawal');
+  assert.equal((await trade(alice,'cancel',ack.version,offer)).error,'closed');
+  console.log('PASS gift limits, private stock, legacy clients, recovery and irreversible delivery');
 
   const xio='XiO '+(await session('tester2')).token;
   const account=await read(xio);
@@ -129,8 +123,8 @@ export async function testPackTrades(api,session,blank) {
   assert.equal((await trade(one,'accept',1,retract)).error,'closed');
   assert.equal((await trade(maker,'cancel',version,retract)).error,'closed');
   version=(await sync(maker,'Mail sender',canceled.version,[[booster,2]],canceled.changes[0].id)).version;
-  const extra=await send(rightPlayer.id,1,[]);
-  const last=await send(leftPlayer.id,0,[]);
+  const extra=await send(rightPlayer.id,1);
+  const last=await send(leftPlayer.id,0);
   assert.equal((await trade(one,'accept',1,pendingOne)).code,200);
   assert.equal((await trade(two,'decline',1,pendingTwo)).code,200);
   assert.equal((await trade(two,'decline',1,extra)).code,200);
@@ -149,17 +143,73 @@ export async function testPackTrades(api,session,blank) {
   assert.equal((await folder(maker,'sent')).counts.sent,0);
   assert.equal((await read(maker)).changes.length,1);
   console.log('PASS independent holds, gift and trade folders, unranked recipient, private history, offline replies and cancel/accept race');
-  const giveOne=await trade(xio,'post',delivered.version,{give:[master],want:[],recipient:leftPlayer.id});
-  const giveTwo=await trade(xio,'post',giveOne.version,{give:[practice],want:[],recipient:rightPlayer.id});
+  const altOne=guest(),altTwo=guest();
+  const altA=await sync(altOne,'Other A',0,[[booster,1]]);
+  const altB=await sync(altTwo,'Other B',0,[[booster,1]]);
+  const giveOne=await trade(xio,'post',delivered.version,{give:[master],want:[booster],recipient:altA.id});
+  const giveTwo=await trade(xio,'post',giveOne.version,{give:[practice],want:[booster],recipient:altB.id});
   const [recent,earlier]=(await folder(xio,'sent')).sent;
-  assert.equal((await trade(two,'decline',1,recent)).code,200);
-  assert.equal((await trade(one,'decline',1,earlier)).code,200);
+  assert.equal((await trade(altTwo,'decline',1,recent)).code,200);
+  assert.equal((await trade(altOne,'decline',1,earlier)).code,200);
   const returned=await read(xio);
   assert.deepEqual(returned.deliveries.slice(-2).map(r=>[r.id,r.version,r.cards]),
     [[recent.id,giveTwo.version+1,[practice]],[earlier.id,giveTwo.version+2,[master]]]);
   assert.deepEqual(returned.progress.summons,delivered.progress.summons);
   assert.deepEqual(returned.progress.packs,delivered.progress.packs);
   console.log('PASS ordered XiO deliveries when two people reply while the sender is offline');
+
+  // A player registered before packs, without even a guest binder, is still eligible.
+  const early=guest(), giver=guest();
+  const earlyProfile=await api('/me',early,{version:0,player:{...blank,alias:'First Player',points:16}});
+  const giverProfile=await sync(giver,'New Giver',0,[[booster,3]]);
+  const directory=(await request('/trades?players=1',giver)).people;
+  assert(directory.some(p=>p.id===earlyProfile.id));
+  assert(!directory.some(p=>p.id===giverProfile.id));
+  assert.deepEqual((await profile(giver,earlyProfile.id)).packs,[]);
+  const present={recipient:earlyProfile.id,give:[booster,booster],want:[]};
+  assert.equal((await trade(giver,'gift',1,{...present,recipient:giverProfile.id})).code,400);
+  assert.equal((await trade(giver,'gift',1,{...present,want:[master]})).code,400);
+  assert.equal((await trade(giver,'gift',1,{...present,give:[booster,booster,booster,booster]})).code,409);
+  assert.equal((await read(giver)).changes.length,0);
+  const twice=await Promise.all([1,2].map(()=>trade(giver,'gift',1,present)));
+  assert.deepEqual(twice.map(r=>r.code).sort(),[200,409]);
+  const sent=await read(giver);
+  assert.equal(sent.changes.length,1);
+  assert.equal(sent.changes[0].giftReward,true);
+  assert.equal((await folder(giver,'sent')).counts.sent,0);
+  const inboxPath='/trades?folder=inbox&gifts=1';
+  const [notice]=(await request(inboxPath,early)).offers;
+  assert.equal(notice.instant,true);
+  assert.equal(notice.name,'New Giver');
+  assert.equal((await request('/trades?inbox=1',early)).trades.gift.id,notice.id);
+  assert.equal((await trade(giver,'cancel',sent.version,notice)).error,'closed');
+  for(const action of ['accept','decline'])assert.equal((await trade(early,action,2,notice)).error,'closed');
+  assert.equal((await trade(giver,'seen',2,notice)).error,'closed');
+  assert.equal((await trade(early,'seen',2,notice)).code,200);
+  assert.equal((await request(inboxPath,early)).offers.length,0);
+  const arrival=await read(early);
+  assert.deepEqual(arrival.changes.map(m=>m.receive),[present.give]);
+  assert.equal(arrival.changes[0].giftReward,undefined);
+  const receipt=await sync(early,'First Player',arrival.version,[[booster,2]],notice.id);
+  assert.equal(receipt.code,200);
+  assert.equal((await read(early)).changes.length,0);
+  // Once an old player syncs their inventory, an ordinary pack trade can be canceled.
+  const swapToOld=await trade(xio,'post',returned.version,{give:[practice],want:[booster],recipient:earlyProfile.id});
+  assert.equal(swapToOld.code,200);
+  const pendingSwap=(await list(early))[0];
+  const canceledSwap=await trade(xio,'cancel',swapToOld.version,pendingSwap);
+  assert.equal(canceledSwap.code,200);
+  assert.equal((await trade(xio,'gift',canceledSwap.version,{recipient:earlyProfile.id,give:[practice],want:[]})).code,200);
+  const accountAfter=await read(xio);
+  assert.equal(accountAfter.progress.journey.giftEnergy,1);
+  assert.ok(valid(accountAfter.progress));
+  const backToXio=await sync(giver,'New Giver',sent.version,[[booster,1]],sent.changes[0].id);
+  assert.equal((await trade(giver,'gift',backToXio.version,{recipient:account.id,give:[booster],want:[]})).code,200);
+  const xioGift=await read(xio);
+  assert.deepEqual(xioGift.delivery.cards,[booster]);
+  assert.equal(xioGift.progress.summons.find(s=>s.pack==='sv03').left,1);
+  assert.equal(xioGift.progress.journey.giftEnergy,1);
+  console.log('PASS instant guest and XiO delivery, older accounts, offline receipts, exactly one reward and no reversal');
 }
 
 export async function testMailUI({page,join,shot,url,engine}) {
@@ -207,8 +257,9 @@ export async function testMailUI({page,join,shot,url,engine}) {
     }
     await a.locator('.trade-review').waitFor();
     assert.equal(await a.locator('.trade-review .trade-wrapper').count(),pack?2:1);
+    if(!pack)await a.getByText(/This gift can’t be undone/).waitFor();
     await press(a,'confirm');
-    await a.getByText((pack?'Waiting for ':'Gift for ')+to,{exact:true}).waitFor();
+    await a.getByText((pack?'Waiting for ':'To ')+to,{exact:true}).waitFor();
   }
   await tap(a,'summon/red');
   await a.locator('.summon-award [value=gift]').waitFor();
@@ -224,16 +275,20 @@ export async function testMailUI({page,join,shot,url,engine}) {
   const previous=await count(a,'sv05');
   await tap(a,'my-binder');await tap(a,'binder-tab/packs');
   await offer(friend);
+  await stock(b,'sv03',1);
+  assert.equal(await a.locator('[data-t=review]').count(),0);
+  await a.getByText('Gift · Delivered').waitFor();
   await a.locator('[data-l=back]').tap();
   if(await a.locator('#league[open]').count())await a.locator('[data-l=back]').tap();
   await offer(other,'sv05');
-  await a.locator('.trade-row.own').nth(1).waitFor();
+  await a.locator('.trade-row.own').waitFor();
   await shot(a,engine+'Sent');
   await inbox(b);
   await b.getByText('Gift from '+sender,{exact:true}).waitFor();
   await shot(b,engine+'Inbox');
-  await press(b,'accept');
-  await b.getByText(/Gift collected!/).waitFor();
+  assert.equal(await b.locator('[data-t=accept],[data-t=decline]').count(),0);
+  await press(b,'read');
+  await b.locator('[data-t=read]').waitFor({state:'detached'});
   await inbox(c);
   await c.getByText('From '+sender,{exact:true}).waitFor();
   await press(c,'accept');
@@ -265,7 +320,7 @@ export async function testMailUI({page,join,shot,url,engine}) {
   await folder(a,'history');
   await a.getByText('Trade · Declined').waitFor();
   await a.getByRole('button',{name:'History',exact:true}).waitFor();
-  console.log(engine,'PASS pack shortcuts, two simultaneous recipients, instant collect/accept/decline, history and cancel',first);
+  console.log(engine,'PASS instant gift, receipt, separate trade, accept, decline, history and cancel',first);
 }
 
 export async function testPackUI({page,launch,join,shot,url,engine}) {
@@ -284,6 +339,7 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
       await transaction(s=>{
         s.journey.points=s.journey.lifetimePoints=23;
         if(sender) {
+          s.journey.energy={bolts:4,since:Date.now()};
           s.summons=[{product:'booster',pack:'sv03',left:5},{product:'booster',pack:'30th',left:1,master:true}];
           s.packs=[{id:'sv03',xp:0}];
         } else {
@@ -344,21 +400,22 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
   await a.getByText('Nothing owed in return.').waitFor();
   await layout('GiftReview');
   await press(a,'confirm');
-  await a.getByText('Gift for '+two,{exact:true}).waitFor();
+  await a.getByText('To '+two,{exact:true}).waitFor();
+  const balance=()=>a.evaluate(async()=>(await (await import('./store.mjs')).transaction()).state.journey.energy.bolts);
+  assert.equal(await balance(),5);
   assert.deepEqual(await stock(a),{[booster]:3,cards:0,points:23});
   await other.locator('[data-piece=league][data-nudges]').waitFor();
   await other.locator('[data-act=league]').tap();
   await other.getByText('Gift from '+one,{exact:true}).waitFor();
   await other.locator('[data-l=trades]').tap();
-  await other.getByRole('button',{name:'View gift'}).waitFor();
+  await other.getByText(/Already in Binder/).waitFor();
   await shot(b,engine+'GiftInbox');
-  await press(other,'review');
-  await other.locator('[data-t=confirm]').filter({hasText:'Collect gift'}).tap();
-  await other.getByText(/Gift collected!/).waitFor();
+  await press(other,'read');
+  await other.locator('[data-t=read]').waitFor({state:'detached'});
   assert.deepEqual(await stock(other),{[booster]:2,[first]:1,[practice]:1,[master]:1,cards:1,points:23});
-  await a.getByText(two+' collected your gift',{exact:true}).waitFor();
   await a.reload();
   await a.waitForSelector('collector-desk');
+  assert.equal(await balance(),5);
   await other.locator('[data-l=back]').tap();
   await other.locator('[data-l=back]').tap();
   await visit(other,one);
@@ -421,5 +478,5 @@ export async function testPackUI({page,launch,join,shot,url,engine}) {
   await other.getByRole('button',{name:'Open Pack',exact:true}).tap();
   await other.locator('#shell[data-page=reveal]').waitFor();
   assert.equal(await other.evaluate(async()=>(await (await import('./store.mjs')).transaction()).state.reveal?.items.length),5);
-  console.log(engine,'PASS',signed?'guest and XiO':'two guests','gift, collection, mixed and pack-only swaps, offline delivery, Binder and opening a received pack');
+  console.log(engine,'PASS',signed?'guest and XiO':'two guests','instant gift, one energy after reload, mixed and pack-only swaps, offline delivery, Binder and opening a received pack');
 }

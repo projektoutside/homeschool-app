@@ -134,8 +134,9 @@ export function openLeague(dialog,me,visitPlayer,packAction) {
     if(!box || !me.nudges)return;
     const {items,trades}=me.nudges;
     const preview=el('.trade-entry small');
-    const {count,first:latest,reply}=trades;
+    const {count,first:latest,reply,gift}=trades;
     const text=[
+      gift && ((gift.count===1?'Gift from ':gift.count+' gifts · Latest from ')+playerLink(gift.sender,gift.name)),
       count && ((count===1?(latest.gift?'Gift from ':'Request from '):count+' requests · Latest from ')+playerLink(latest.sender,latest.name)),
       reply && (reply.name?playerLink(reply.recipient,reply.name)+(reply.gift?
         (reply.declined?' returned your gift':' collected your gift'):(reply.declined?' declined':' accepted')):'Cards added')

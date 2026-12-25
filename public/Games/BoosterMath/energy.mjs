@@ -16,6 +16,8 @@ export function energyRules(journey) {
 }
 
 export function validEnergy(journey) {
+  if (journey.giftEnergy !== undefined &&
+      (!Number.isSafeInteger(journey.giftEnergy) || journey.giftEnergy < 0)) return false;
   const {energy, lightning} = journey;
   const items = journey.charms?.items;
   if (items?.lightning && !lightning) return false;
@@ -39,10 +41,21 @@ export function validEnergy(journey) {
 export function energyStatus(journey, now = Date.now()) {
   const {capacity, interval} = energyRules(journey);
   const {energy} = journey;
-  if (!energy) return { bolts: capacity, wait: 0 };
+  if (!energy) return { bolts: capacity + (journey.giftEnergy ?? 0), wait: 0 };
   const elapsed = Math.max(0, now - energy.since);
   const bolts = Math.min(capacity, energy.bolts + Math.floor(elapsed / interval));
-  return { bolts, wait: bolts === capacity ? 0 : interval - elapsed % interval };
+  return { bolts: bolts + (journey.giftEnergy ?? 0), wait: bolts === capacity ? 0 : interval - elapsed % interval };
+}
+
+// One bolt per completed gift, including when the refill meter is full.
+export function rewardGift(journey, now = Date.now()) {
+  const {bolts, wait} = energyStatus(journey, now);
+  const {capacity, interval} = energyRules(journey);
+  if (bolts >= capacity) {
+    delete journey.energy;
+    journey.giftEnergy = (journey.giftEnergy ?? 0) + 1;
+  } else if (bolts + 1 === capacity) delete journey.energy;
+  else journey.energy = {bolts:bolts + 1, since:now + wait - interval};
 }
 
 // Settle elapsed time at the old speed and keep fractional progress on the next bolt.
@@ -104,6 +117,10 @@ export function buyEnergy(journey, kind, now = Date.now(), quotedBolts) {
 export class OutOfEnergy extends Error {}
 
 export function spendBolt(journey, now) {
+  if (journey.giftEnergy) {
+    if (!--journey.giftEnergy) delete journey.giftEnergy;
+    return;
+  }
   const { bolts, wait } = energyStatus(journey, now);
   // Throw inside the save transaction so a failed replacement preserves the old round.
   if (!bolts) throw new OutOfEnergy('No energy left');

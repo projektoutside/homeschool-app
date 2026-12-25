@@ -174,7 +174,7 @@ export class League extends DurableObject {
       }
       if(get && packs && params.get('players')==='1') {
         const people=[];
-        for(const player of this.sql.exec("SELECT id,summary FROM players WHERE id<>? AND json_extract(summary,'$.packTrading')=1 ORDER BY name",row.id))
+        for(const player of this.sql.exec('SELECT id,summary FROM players WHERE id<>? ORDER BY name COLLATE NOCASE',row.id))
           people.push({id:player.id,name:nickname(JSON.parse(player.summary))});
         return json({people});
       }
@@ -183,7 +183,7 @@ export class League extends DurableObject {
         if(!playerId(id)) return json({error:'invalid'},400);
         const target=this.sql.exec('SELECT id,summary,details,progress,progress IS NOT NULL AS account FROM players WHERE id=?',id).toArray()[0];
         const profile=target && JSON.parse(target.summary);
-        if(!profile || (!hasPlayed(profile) && !(packs && profile.packTrading))) return json({},404);
+        if(!profile || (!hasPlayed(profile) && !packs)) return json({},404);
         const name=nickname(profile);
         const nudge=id!==row.id && eligible(row) && eligible(target)
           ? alreadyNudged(this.sql,row.id,id) ? 'sent' : 'ready' : null;
@@ -192,7 +192,7 @@ export class League extends DurableObject {
       if(get && params.get('requested')==='1')
         return json(requestedCards(this.sql,row.id));
       if(get && params.get('wants')==='1') return json(otherWants(this.sql,row.id));
-      const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')),packs,params.get('folder'))
+      const result=get ? tradeList(this.sql,row.id,Number(params.get('offset')),packs,params.get('folder'),params.get('gifts')==='1')
         : this.ctx.storage.transactionSync(()=>exchange(this.sql,row,payload,ids,limit,packs?sets:null));
       if(result.error) return json({error:result.error},result.status);
       // Refresh both standings without broadcasting a pair of private trading partners.

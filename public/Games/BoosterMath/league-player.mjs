@@ -5,7 +5,8 @@ import { cardById, isLeaguePrint, isLeagueSet, setById } from './library.mjs';
 import { loadMarket, availablePrices, marketReady, marketUpdates } from './card-market.mjs';
 import { cardCents, collectionValue, migrate, undoFirstOpening } from './progress.mjs';
 import { addTradeCards, binderSpares, canTrade, lastCopies, removeTradeCards, tradeCards, tradeLimit, tradeValues } from './trade-rules.mjs';
-import { packStock, validPack } from './pack-trades.mjs';
+import { isGift, packStock, validPack } from './pack-trades.mjs';
+import { rewardGift } from './energy.mjs';
 import { saveKey } from './save-slot.mjs';
 import { deviceGame, transaction } from './store.mjs';
 
@@ -136,6 +137,7 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
           if(!canTrade(s,send)) throw Error('conflict');
           removeTradeCards(s,send);
           addTradeCards(s,receive,day,tradeSet,move);
+          if(move.giftReward)rewardGift(s.journey);
           s.settings.lastGuestTrade=id;
         }
       });
@@ -394,7 +396,8 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       const {id,give,want,recipient}=offer;
       const pricesAtPost=action==='post'?[totals.send.cents,totals.receive.cents]:undefined;
       const last=signedIn?undefined:lastCopies(state,send);
-      const body=JSON.stringify({version:me.version,action,id,give,want,value,recipient,prices:pricesAtPost,last});
+      const instant=action==='post' && isGift(offer);
+      const body=JSON.stringify({version:me.version,action:instant?'gift':action,id,give,want,value,recipient,prices:pricesAtPost,last});
       if(!signedIn) {me.pendingTrade=true;save()}
       submitted=true;
       const result=await privateRequest('/trades',{method:'POST',body});
@@ -407,6 +410,11 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
         s.owned=saved.owned;
         s.packs=saved.packs;
         s.summons=saved.summons;
+        if(instant) {
+          if(saved.journey.energy)s.journey.energy=saved.journey.energy;
+          else delete s.journey.energy;
+          if(saved.journey.giftEnergy)s.journey.giftEnergy=saved.journey.giftEnergy;
+        }
         s.settings.dexHistory=saved.settings.dexHistory;
         s.settings.binderCards=saved.settings.binderCards;
         s.settings.wants=s.settings.wants.filter(id=>!s.owned[id]);
