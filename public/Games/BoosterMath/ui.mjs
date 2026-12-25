@@ -10,9 +10,10 @@ import {
 import { shopOnly } from './base-first.mjs';
 import { wantLimit } from './league-rules.mjs';
 import { counterBall } from './counter-balls.mjs';
+import { pageSize } from './fast-open.mjs';
 import { binderPacks, packLabel, productArt } from './products.mjs';
 import { gradeBadge, jobBoard, jobArt } from './job-view.mjs';
-import { jobNames, jobMultiplier, mistakeLimit } from './jobs.mjs';
+import { crossedOut, canCharge, jobNames, jobMultiplier, mistakeLimit } from './jobs.mjs';
 import { deskLuck, offer, packChances, packPriceDate } from './luck.mjs';
 import { albumSize, glyph } from './card-views.mjs';
 import { deskHome } from './desk.mjs';
@@ -305,6 +306,15 @@ function round(s, u) {
   const help = s.settings.hints || retry ? btn('Hint', 'hint', 'link', 'aria-haspopup="dialog"') : '';
   const tools = ok ? '' : help + guideButton(q.kind, guideNumbers(q), q.id);
   const last = r.job && !ok && r.goal - r.done === 1;
+  const excluded = crossedOut(r, q);
+  const target = (power, body, label = '') => canCharge(r, power)
+    ? btn(body, 'charge-job/' + power, 'job-target', 'data-seed="' + r.seed + '" ' + label)
+    : body;
+  const lockLabel = 'aria-label="Locked display · ' + (r.goal - r.done) + ' more to solve"';
+  const pack = r.job ? '<span class="job-wrapper" ' +
+    (canCharge(r, 'shield') ? '' : 'role="img" ' + lockLabel) + '>' +
+    target('shield', jobArt(r.job, true), lockLabel) + '</span>' : '';
+  const powers = [r.shield === 'ready' && 'Shield', r.split && '50/50'].filter(Boolean).join(' · ');
   const equation = q.expression.includes('?') || q.kind === 'missing' ? q.expression : q.expression + ' = ?';
   const prompt = ok && !(q.kind === 'fraction' && r.depth === 0)
     ? equation.replace(/[?□]/, q.answer) : equation;
@@ -314,13 +324,14 @@ function round(s, u) {
       Array.from({length:q.model[1]}, (_, i) => '<i class="' + (i < q.model[0] ? 'lit' : '') + '"></i>').join('') + '</div>'
     : '';
   return `<div class="round-head"><small>${r.job?.hot ? '🔥 2× · ' : ''}${modes[r.mode][0]} · ${r.job ? gradeBadge(r.job.grade) : levels[r.depth]}</small><b>${r.job ? jobNames[r.job.role] : r.style === 'practice' ? 'Practice' : 'Pack charge'} · ${r.done}/${r.goal}</b>${progress(r.done, r.goal, 'Round progress')}</div>
-    <div class="round-art scene-art" data-series="${set.id}">${shaded || (r.job ? `<span class="job-wrapper" role="img" aria-label="Locked display · ${r.goal - r.done} more to solve">${jobArt(r.job, true)}</span>` : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set))}
+    <div class="round-art scene-art" data-series="${set.id}">${shaded || (r.job ? pack : r.style === 'practice' ? cardFace(set.cards[0], true) : packImage(set))}
+      ${powers && !ok ? '<span class="job-powers">' + powers + '</span>' : ''}
       ${last ? '<span class="last-question" role="status">Last question!</span>' : ''}</div>
-    <section class="equation"><small role="status">${ok ? '+' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : 'Solve the problem'}</small><h1>${prompt}</h1></section>
+    <section class="equation"><small role="status">${ok ? '+' + rules.answerPoints * jobMultiplier(r.job) + ' points' : r.job ? `${left} mistake${left === 1 ? '' : 's'} left` : retry ? 'Try another way' : 'Solve the problem'}</small><h1>${target('split', prompt)}</h1></section>
     ${
       ok
         ? correctMessage(q.answer)
-        : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>`
+        : `<div class="answers">${q.options.map((v, i) => btn(v, 'answer/' + i, 'answer', 'data-seed="' + q.seed + '"' + (excluded.includes(v) ? ' disabled data-out' : r.tried?.includes(v) ? ' disabled' : ''))).join('')}</div>`
     }
     <div class="duo round-tools">${tools}</div>`;
 }
@@ -359,6 +370,55 @@ function unlocked(s, u) {
     )
   );
 }
+export function confirmOpening(plan, settings) {
+  const {count, rows, cards} = plan;
+  const sell = settings.autoSellCents || settings.autoSellTiers.length || settings.autoToss;
+  return `<section class="fast-confirm"><small>Fast reveal</small>
+    <h2>Open all ${count.toLocaleString('en-US')} packs?</h2>
+    <div class="fast-list">${rows.map(p => `<div><span>${packLabel(p.pack)}${p.master ? ' · Master' : ''}</span><b>×${p.count}</b></div>`).join('')}</div>
+    <p>${cards.toLocaleString('en-US')} cards · Only rare holos, ultra rares and cards worth $10 or more get a reveal.</p>
+    <strong>${sell ? 'Your Auto Sell rules will apply.' : 'Every card goes to All Cards.'}</strong>
+  </section>`;
+}
+
+function highlightResults(u) {
+  const v = u.receipt;
+  const pages = Math.max(1, Math.ceil(v.hits.length / pageSize));
+  const start = u.hitPage * pageSize;
+  const items = v.hits.slice(start, start + pageSize);
+  const kept = (v.cards - v.sold).toLocaleString('en-US');
+  const title = v.packs.toLocaleString('en-US') + ' packs opened';
+  const stats = kept + ' kept' + (v.sold ? ' · ' + v.sold + ' sold' : '') +
+    (v.completed ? ' · ' + v.completed + (v.completed === 1 ? ' set complete!' : ' sets complete!') : '');
+  const arrows = pages > 1 ? `<div class="hit-pages">
+    ${btn('‹','hit-page/-1','','aria-label="Previous highlights"' + (u.hitPage ? '' : ' disabled'))}
+    <span>${u.hitPage + 1}/${pages}</span>
+    ${btn('›','hit-page/1','','aria-label="Next highlights"' + (u.hitPage + 1 < pages ? '' : ' disabled'))}</div>` : '';
+  return `<section class="pack-board fast-board" data-count="${items.length > 5 ? 10 : 5}">
+    <header><div><small>${v.hits.length ? 'Highlights' : 'Fast reveal'}</small><h1>${title}</h1>
+      <p>${stats}</p></div>${arrows}</header>
+    <div class="result-stage">
+      <div class="results">${items.length ? resultSlots(items) : '<div class="no-hits"><h2>No highlights this time</h2><p>Check All Cards for your collection.</p></div>'}</div>
+      ${items.length ? '<template class="result-back">' + cardBack(cardById[items[0].id].series) + '</template>' : ''}
+    </div>
+    <footer>${btn('All Cards','hits-album','gold')}${btn(v.completed ? 'View box' : 'More Packs','hits-packs','more-packs')}${btn('Home','hits-home')}</footer>
+  </section>`;
+}
+
+function resultSlots(items) {
+  return items.map(i => {
+    const card = cardById[i.id];
+    const kind = finishFor(card.id, i.holo);
+    const status = i.tossed ? 'Sold +' + (i.count || 1) : i.isNew ? 'New!' : 'Duplicate';
+    return `<div class="result-slot" data-series="${escapeText(card.series)}" data-finish="${kind}" data-id="${escapeText(i.id)}">
+      <div class="result-origin">${i.count > 1 ? '<b class="hit-count">×' + i.count + '</b>' : ''}<div class="result-flight"><div class="result-turn">
+        ${cardFace(card, isShowcase(kind), false, {holo:i.holo})}
+      </div></div></div>
+      <div class="result-info"><small class="${i.tossed ? 'sold' : i.isNew ? 'new' : ''}">${status}</small>${marketLine(card)}</div>
+    </div>`;
+  }).join('');
+}
+
 function packResults(v, set) {
   const sold = v.items.filter(i => i.tossed).length;
   const count = v.items.length;
@@ -368,17 +428,7 @@ function packResults(v, set) {
     <header><div><small>Pack results</small><h1>${packLabel(set.id)}</h1></div>
       <strong>${summary.join(' · ')}</strong></header>
     <div class="result-stage">
-      <div class="results" data-series="${set.id}">${v.items.map(i => {
-        const card = cardById[i.id];
-        const kind = finishFor(card.id, i.holo);
-        const status = i.tossed ? 'Sold +1' : i.isNew ? 'New!' : 'Duplicate';
-        return `<div class="result-slot" data-finish="${kind}" data-id="${escapeText(i.id)}">
-          <div class="result-origin"><div class="result-flight"><div class="result-turn">
-            ${cardFace(card, isShowcase(kind), false, {holo:i.holo})}
-          </div></div></div>
-          <div class="result-info"><small class="${i.tossed ? 'sold' : i.isNew ? 'new' : ''}">${status}</small>${marketLine(card)}</div>
-        </div>`;
-      }).join('')}</div>
+      <div class="results" data-series="${set.id}">${resultSlots(v.items)}</div>
       <template class="result-back">${cardBack(set.id)}</template>
     </div>
     <footer>
@@ -643,7 +693,10 @@ function sealedPacks(s) {
     return btn(`${productArt(productFor('booster'), pack)}${stack}<b>${packLabel(pack)}</b><small>${master ? 'Master Ball · $30+' : cards + ' cards'}</small>`,
       escapeText(action), 'pack-option', `style="--accent:${accent}" aria-label="${label}" aria-haspopup="dialog"`);
   }).join('');
-  return boxes.length ? prize + packs : packs + prize;
+  const count = stacks.reduce((total, p) => total + p.count, 0);
+  const fast = count > 1 ? btn('<b>Open All · ' + count.toLocaleString('en-US') +
+    ' packs</b><small>Fast reveal · Highlights only</small>', 'fast-open', 'open-all', 'aria-haspopup="dialog"') : '';
+  return fast + (boxes.length ? prize + packs : packs + prize);
 }
 
 export function confirmPack(pack, cards, pair = false, master = false) {
@@ -1169,6 +1222,8 @@ export function screen(s, u) {
       return round(s, u);
     case 'unlocked':
       return unlocked(s, u);
+    case 'highlights':
+      return highlightResults(u);
     case 'reveal':
       return reveal(s);
     case 'prints':

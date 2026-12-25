@@ -252,6 +252,7 @@ function drawShowcase(light, origin, kind, time, duration) {
 export async function presentPack(main, start, settings, paused) {
   const board = main.querySelector('.pack-board');
   if (!board || reducedMotion(settings)) return;
+  const fast = board.classList.contains('fast-board');
   const slots = [...board.querySelectorAll('.result-slot')].slice(start);
   if (!slots.length) return;
   const back = board.querySelector('.result-back').content;
@@ -274,7 +275,7 @@ export async function presentPack(main, start, settings, paused) {
   const queue = slots.map(slot => {
     const {finish:kind, id} = slot.dataset;
     const turn = slot.querySelector('.result-turn');
-    const special = isShowcase(kind) && !highlighted.has(id);
+    const special = fast || (isShowcase(kind) && !highlighted.has(id));
     if (special) highlighted.add(id);
     slot.classList.add('pending');
     turn.append(back.cloneNode(true));
@@ -306,7 +307,7 @@ export async function presentPack(main, start, settings, paused) {
       const delta = Math.min(60, now - (last ?? now));
       last = now;
       if (document.hidden || paused()) continue;
-      clock += delta;
+      clock += delta * (fast ? 2.25 : 1);
       if (clock < 0) continue;
       const item = queue[current];
       const {slot, turn, kind, special, id, duration} = item;
@@ -318,7 +319,7 @@ export async function presentPack(main, start, settings, paused) {
           slot.classList.add('spotlit');
           light.hidden = false;
           light.style.setProperty('--spark', finishes[kind].color);
-          const label = kind === 'holo' ? '✦ Holo' : rarityInfo(id)?.label;
+          const label = kind === 'holo' ? '✦ Holo' : rarityInfo(id)?.label || 'Highlight';
           light.querySelector('strong').textContent = label + ' · ' + cardById[id].name;
           cue('card', {rate:.75, volume:.5});
         }
@@ -352,4 +353,5 @@ export async function presentPack(main, start, settings, paused) {
     meter.remove();
     light.remove();
   }
+  return current === queue.length && board.isConnected;
 }

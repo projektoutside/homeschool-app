@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '156';
+const cacheName = prefix + '157';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -110,6 +110,7 @@ const files = [
   'base-first-prices.mjs',
   'tcgdex-license.txt',
   'products.mjs',
+  'fast-open.mjs',
   'packaging.mjs',
   'collectibles.mjs',
   'asset-library.json',

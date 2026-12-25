@@ -12,7 +12,7 @@ import {
   defaultSet,
   unlocked, unlockedCount,
 } from './library.mjs';
-import { newBoard, availableJob, validBoard, validJob, jobMultiplier, mistakeLimit } from './jobs.mjs';
+import { newBoard, availableJob, validBoard, validJob, jobMultiplier, mistakeLimit, crossedOut } from './jobs.mjs';
 import { currentQuestion, newSeed } from './math.mjs';
 import { spendBolt, restoreLightning, maxEnergy, extraBolts } from './energy.mjs';
 import { gymMaps, levelsPerMap } from './run-rules.mjs';
@@ -178,7 +178,7 @@ export function answer(s, seed, choice) {
   const r = s.session;
   if (!r || r.seed !== seed || r.feedback === 'correct') return false;
   const q = currentQuestion(r);
-  if (!q.options.includes(choice) || r.tried?.includes(choice)) return false;
+  if (!q.options.includes(choice) || r.tried?.includes(choice) || crossedOut(r, q).includes(choice)) return false;
   updateDay(s);
   s.attempts++;
   const skillIds = new Set([
@@ -193,6 +193,10 @@ export function answer(s, seed, choice) {
     r.chain = 0;
     (r.tried ??= []).push(choice);
     r.feedback = 'retry';
+    if (r.job && !r.job.hot && r.shield === 'ready') {
+      r.shield = 'spent';
+      return false;
+    }
     if (r.job && ++r.jobMistakes > mistakeLimit(r.job)) {
       if (!r.job.hot) s.settings.jobRetry = { job:r.job, started:r.started };
       s.session = null;
@@ -803,6 +807,8 @@ export function valid(s) {
       ].includes(r.style) ||
       !(r.stage === null || nat(r.stage, 17)) ||
       !nat(r.seed, 4294967295) ||
+      (r.shield !== undefined && (!r.job || r.job.hot || !['ready', 'spent'].includes(r.shield))) ||
+      (r.split !== undefined && (!r.job || r.job.hot || r.split !== true)) ||
       !nat(r.started, 9e15) ||
       !nat(r.pace, 3600) ||
       (r.style === 'job'

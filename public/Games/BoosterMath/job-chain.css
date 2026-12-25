@@ -217,3 +217,50 @@
   .job-tap { padding: 5px 10px; font-size: 16px; }
   .job-pair { right: 10%; font-size: 18px; }
 }
+
+/* The locked pack and question retain their normal silhouettes. */
+#shell .job-target {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  box-shadow: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  filter: none;
+  transform: none;
+}
+#shell .job-wrapper .job-target { height: 100%; }
+#shell .job-target.resonating {
+  filter: drop-shadow(-2px 0 #63faff) drop-shadow(2px 0 #ff64da);
+}
+#shell .job-target:focus-visible { outline: 3px solid #91fffc; outline-offset: 2px; }
+.job-powers {
+  position: absolute;
+  z-index: 3;
+  bottom: 6%;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  font: 700 14px/1.25 var(--display);
+  white-space: nowrap;
+  color: #d5ffff;
+  border: 1px solid #8efff7;
+  border-radius: 6px;
+  padding: 3px 11px;
+  background: linear-gradient(120deg, #073b51, #292054 65%, #5f195c);
+  box-shadow: -2px 1px #00bcbf, 2px -1px #fa56ce, 0 3px 9px #01042f;
+}
+#shell .answer[data-out] {
+  opacity: .6;
+  background: #171d37;
+  border-color: #8d9eb8;
+  text-decoration: line-through 3px #ff9bdc;
+}

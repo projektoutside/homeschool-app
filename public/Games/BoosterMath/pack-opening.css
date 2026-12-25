@@ -659,3 +659,55 @@ main:has(> .reveal-stage) .heading h1 {
   .seam-guide::after { top: calc(50% + 5cqh + var(--pack) * .109); }
   .pull { min-height: 47px; }
 }
+
+.pack-stream .open-all, #dialog .fast-stack {
+  border: 1px solid #80ffde;
+  background: linear-gradient(155deg, #126972, #16365d 64%, #37235b);
+  box-shadow: inset 0 1px #e4ffff40, inset 0 -3px #07183166;
+  font: 600 clamp(17px, 4.5vw, 21px)/1.12 var(--display);
+  color: #f0fffb;
+}
+.pack-stream .open-all {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+}
+.open-all small { color: #affae4; font: 700 14px/1.15 var(--body); }
+#dialog:has(.fast-stack, .fast-confirm) { overflow: auto; max-height: 92dvh; }
+#dialog:has(.fast-stack) .pack-preview .product-art { height: clamp(70px,25dvh,240px); }
+#dialog:has(.fast-stack) button { min-height: 44px; padding-block: 7px; }
+.fast-confirm { display: grid; gap: 12px; }
+.fast-confirm > small, .fast-confirm strong { color: #a4fce6; }
+.fast-list { display: grid; gap: 5px; overflow-y: auto; max-height: 30dvh; }
+.fast-list > div { display: flex; gap: 8px; justify-content: space-between; padding: 8px; background: #070f26; border-radius: 8px; }
+.fast-list b { color: #ffe08c; }
+.fast-board header p { color: #b0fff1; font-size: clamp(13px,2dvh,17px); }
+.fast-board .hit-pages {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+.hit-pages button { min-width: 44px; font-size: 25px; padding: 0; }
+.fast-board.dealing .hit-pages, .dealing .pending .hit-count { visibility: hidden; }
+.fast-board .result-slot:only-child { --cols: 1; --rows: 1; }
+.hit-count {
+  position: absolute;
+  top: 1%;
+  right: -4%;
+  z-index: 1;
+  color: #29172c;
+  padding: 3px 6px;
+  font: 700 14px/1 var(--display);
+  background: #ffe799;
+  border-radius: 10px;
+  box-shadow: 0 2px 4px #10071d99;
+}
+.no-hits { text-align: center; display: grid; gap: 10px; }
+@media(max-height:470px) {
+  .fast-board header > div:first-child { flex-wrap: wrap; gap: 3px 8px; }
+  .fast-board header small { display: none; }
+}

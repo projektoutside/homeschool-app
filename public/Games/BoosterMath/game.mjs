@@ -17,6 +17,7 @@ import {
   productFor,
   boosterTier,
 } from './catalog.mjs';
+import { openingPlan, openingBatches, openBatch, recordPulls, newReceipt, pageSize } from './fast-open.mjs';
 import { binderPacks, productKey } from './products.mjs';
 import { buyPacks, maxPacks, buyReward } from './vault.mjs';
 import { offer, canBuy } from './luck.mjs';
@@ -65,7 +66,7 @@ import {
   fresh,
   migrate,
 } from './progress.mjs';
-import { hotJobDelay, availableJob, needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
+import { powerSequence, chargePower, canCharge, hotJobDelay, availableJob, needsJobRefresh, refreshBoard, grades } from './jobs.mjs';
 import { jobDetails, jobHelp, jobListings, retryDetails, tickClocks } from './job-view.mjs';
 import { transaction } from './store.mjs';
 import {
@@ -80,6 +81,7 @@ import {
   cardFacts,
   btn,
   confirmPack,
+  confirmOpening,
   boxPreview,
   variantButton,
   bindPackQuantity,
@@ -113,6 +115,7 @@ let player, state,
   checkForUpdate,
   confirmAction;
 const u = { page: 'home' };
+const tapPower = powerSequence();
 const asleep = () => document.hidden || hostPaused;
 const adventure=adventureController({u,main,read:()=>state,change,draw,route,run,resume,modal,notify,
   asleep});
@@ -253,10 +256,11 @@ function draw(releaseLink = false) {
     (u.page === 'reveal' && !state.reveal)
   )
     u.page = 'home';
-  const focus = ['campus','leaders','gym','board','finish'].includes(u.page) ||
+  const focus = ['campus','leaders','gym','board','finish','highlights'].includes(u.page) ||
     (u.page === 'reveal' && state.reveal.phase === 'results');
   const root = $('shell');
-  root.dataset.page = u.page;
+  root.dataset.page = u.page === 'highlights' ? 'reveal' : u.page;
+  if (u.page !== 'highlights') delete u.receipt;
   for(const slot of ['sleeve','wall','effect','display']) root.dataset[slot]=state.journey.equipped[slot]||'';
   root.dataset.motion = state.settings.motion;
   root.dataset.quality = state.settings.quality;
@@ -264,7 +268,7 @@ function draw(releaseLink = false) {
   root.dataset.contrast = state.settings.contrast;
   $('nav').innerHTML = focus || u.page === 'home' ? '' : navigation(u.page, u.binderTab, state);
   main.innerHTML = Object.hasOwn(adventure.views,u.page)?adventure.views[u.page](state,u):screen(state, u);
-  showWants?.(u.page==='reveal'?main:null);
+  showWants?.(u.page==='reveal' || u.page==='highlights' ? main : null);
   player?.nudges?.attach(main.querySelector('[data-piece=league]'));
   if (guidePlan) {
     const toggle = main.querySelector('[data-guide]');
@@ -361,6 +365,16 @@ function sharePack(id, mode) {
 }
 function packChoices(html, open, id, dismiss = 'Cancel') {
   modal(html, open, 'Open Pack', dismiss);
+  const [, kind, pack] = id.split(':');
+  const stack = binderPacks(state).find(row => row.pack === pack && !!row.master === (kind === 'master') &&
+    row.action.startsWith('open-earned/') === (kind === 'practice'));
+  if (stack?.count > 1) {
+    const fast = btn('Open All · ' + stack.count.toLocaleString('en-US') + ' packs', 'fast-open', 'fast-stack');
+    $('dialog-body').insertAdjacentHTML('beforeend', fast);
+    const button = dialog.querySelector('.fast-stack');
+    button.dataset.action = stack.action;
+    button.dataset.revision = state.revision;
+  }
   if (!validPack(id, set => !!setById[set]) || !packStock(state, 1).has(id)) {
     const note = shopOnly(id.split(':')[2]) ? '1st Edition packs cannot be gifted or traded.'
       : 'This pack stays with you because it carries practice progress.';
@@ -454,6 +468,77 @@ async function openWithPrices(pack, size, edit, master = false) {
   if (autoSell && !prices) notify('Prices unavailable. Your new cards will be kept.');
   return change(s => edit(s, prices, deal));
 }
+// Keep the deal policy used for a single pack. Never send personal photo choices.
+async function collectDeals(batch) {
+  const deals = [];
+  const remote = new Map();
+  for (const row of new Set(batch))
+    remote.set(row, !setById[row.pack].cards.some(card => photoIds.has(card.id)));
+  let next = 0;
+  async function drawNext() {
+    while (next < batch.length) {
+      const i = next++;
+      const row = batch[i];
+      if (!remote.get(row)) continue;
+      try {
+        deals[i] = await player.draw(row.pack, row.cards);
+      } catch {
+        // A missing connection should not delay every pack in an offline opening.
+        remote.set(row, false);
+      }
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(5, batch.length)}, drawNext));
+  return deals;
+}
+
+async function openFast(plan, revision) {
+  if (state.revision !== revision) return notify('Your packs changed. Check the new total.');
+  const receipt = newReceipt();
+  const count = plan.count.toLocaleString('en-US');
+  modal('<h2>Opening packs…</h2><p role="status">Checking your packs…</p>' +
+    '<progress aria-label="Packs opened" value="0" max="' + plan.count + '"></progress>', null, '', 'Stop');
+  const status = dialog.querySelector('[role=status]');
+  const bar = dialog.querySelector('progress');
+  let error;
+  try {
+    const prices = await loadMarket().catch(() => null);
+    const auto = state.settings.autoSellCents || state.settings.autoSellTiers.length || state.settings.autoToss;
+    if (!prices && (auto || plan.rows.some(row => row.master)))
+      return notify('Prices unavailable. Your packs are still sealed. Try again when online.');
+    const quotes = prices || availablePrices();
+    for (const batch of openingBatches(plan.rows)) {
+      if (!dialog.open) break;
+      status.textContent = receipt.packs.toLocaleString('en-US') + ' of ' + count + ' opened';
+      const deals = await collectDeals(batch);
+      if (!dialog.open) break;
+      if (revision !== state.revision) throw Error('Packs changed');
+      const reveals = await change(s => openBatch(s, batch, quotes, deals, photoIds));
+      revision = state.revision;
+      recordPulls(receipt, reveals, quotes);
+      bar.value = receipt.packs;
+    }
+  } catch (e) {
+    error = e;
+  } finally {
+    if (dialog.open) dialog.close();
+  }
+  if (error?.message === 'conflict') return;
+  if (error) notify('Opening stopped. Check your remaining packs.');
+  else if (receipt.packs && receipt.packs < plan.count) notify('Stopped. The rest are still sealed.');
+  if (!receipt.packs) return;
+  receipt.hits = [...receipt.highlights.values()].sort((a,b) => b.cents - a.cents);
+  u.receipt = receipt;
+  u.hitPage = 0;
+  route('highlights');
+  while (receipt.hits.length && u.page === 'highlights') {
+    const finished = await presentPack(main, 0, state.settings, () => hostPaused);
+    if (!finished || (u.hitPage + 1) * pageSize >= receipt.hits.length) break;
+    u.hitPage++;
+    draw();
+  }
+}
+
 async function takePack(id) {
   await openWithPrices(id, rules.packSize, (s, prices, deal) => openPack(s, id, Math.random, photoIds, prices, deal));
   resume();
@@ -684,7 +769,7 @@ async function act(action, button) {
       cue('badge');
       draw();
       const receipt = count === 1 ? '<h2>Pack purchased!</h2><p>Open your pack now or later in Binder → Packs.</p>'
-        : `<h2>${count.toLocaleString('en-US')} packs purchased!</h2><p>All saved in Binder → Packs. Open one now or save them for later.</p>`;
+        : `<h2>${count.toLocaleString('en-US')} packs purchased!</h2><p>All saved in Binder → Packs. Open one, open the stack or save them for later.</p>`;
       packChoices(receipt, () => {
         const index = state.summons.findIndex(p => p.pack === arg && p.product === 'booster' && !p.master);
         return index >= 0 ? act('open-summon/' + index) : openBinder('packs');
@@ -1029,6 +1114,45 @@ async function act(action, button) {
       for(const b of preview.querySelectorAll('.box-angles button')) b.setAttribute('aria-pressed',String(b===button));
       break;
     }
+    case 'fast-open': {
+      const stack = button.dataset.action;
+      if (stack) {
+        if (!dialog.open || !dialog.contains(button)) break;
+        if (Number(button.dataset.revision) !== state.revision) {
+          dialog.close();
+          return notify('Your packs changed. Check the new total.');
+        }
+      } else if (u.page !== 'my-binder' || u.binderTab !== 'packs') break;
+      if (state.reveal && state.reveal.phase !== 'results') {
+        if (dialog.open) dialog.close();
+        resume();
+        return notify('Finish your open pack first.');
+      }
+      const plan = openingPlan(state, stack);
+      if (plan.count < 2) return notify('Check your available packs.');
+      const revision = state.revision;
+      modal(confirmOpening(plan, state.settings), () => openFast(plan, revision), 'Open All', 'Cancel');
+      break;
+    }
+    case 'hit-page':
+      if (u.page === 'highlights' && Math.abs(n) === 1 && u.hitPage + n >= 0 &&
+          (u.hitPage + n) * pageSize < u.receipt.hits.length) {
+        u.hitPage += n;
+        draw();
+        main.focus({preventScroll:true});
+      }
+      break;
+    case 'hits-home':
+    case 'hits-packs':
+    case 'hits-album': {
+      if (u.page !== 'highlights') break;
+      if (key === 'hits-home') return route('home');
+      if (key === 'hits-album') return openBinder('all', 0, [...u.receipt.picks]);
+      const earnedBox = u.receipt.completed && sealedBoxes(state).length;
+      openBinder('packs');
+      if (earnedBox) await act('set-box');
+      break;
+    }
     case 'open-earned':
     case 'open-summon': {
       if (state.reveal && state.reveal.phase !== 'results') {
@@ -1248,6 +1372,19 @@ async function act(action, button) {
       main.querySelector(`[data-act="browse-pack/${previous}"]`)?.focus({ preventScroll: true });
       break;
     }
+    case 'charge-job': {
+      const seed = Number(button.dataset.seed);
+      if (u.page !== 'round' || !main.contains(button) || seed !== state.session?.seed ||
+          !canCharge(state.session, arg)) break;
+      const taps = tapPower(button, performance.now());
+      button.classList.toggle('resonating', taps >= 3);
+      if (taps < 5 || !await change(s => chargePower(s.session, arg, seed))) break;
+      draw();
+      cue('correct');
+      notify(arg === 'shield' ? 'Shield! Your next mistake is free.' : '50/50! Two choices for the rest of this job.');
+      (main.querySelector('.answer:enabled') || main).focus({ preventScroll: true });
+      break;
+    }
     case 'answer': {
       const r = state.session;
       if (!r || r.seed !== Number(button.dataset.seed)) break;
@@ -1270,6 +1407,8 @@ async function act(action, button) {
         } else offerRetry(r.job, true);
         break;
       }
+      if (r.shield === 'ready' && state.session?.shield === 'spent')
+        notify('Shield used! Try again. Your mistake limit is unchanged.');
       if (correct) cleanHelp();
       if (!correct || !r.job) cue(correct ? 'correct' : 'retry');
       draw(correct);

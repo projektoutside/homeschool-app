@@ -148,3 +148,34 @@ export function matchingJobs(offers, filters, now = Date.now()) {
   return offers.filter(job => job.expires > now && job.grade >= from && job.grade <= to &&
     (!mode || job.mode === mode) && (difficulty === '' || job.difficulty === Number(difficulty)));
 }
+
+// A partial sequence lasts only while the same question and target are on screen.
+export function powerSequence() {
+  let target, last, count;
+  return (button, now) => {
+    count = target === button && now - last < 900 ? count + 1 : 1;
+    target = count === 5 ? null : button;
+    last = now;
+    return count;
+  };
+}
+
+export function canCharge(round, power) {
+  return !!round?.job && !round.job.hot && round.feedback !== 'correct' &&
+    (power === 'shield' ? !round.shield : power === 'split' && !round.split);
+}
+
+export function chargePower(round, power, seed) {
+  if (!canCharge(round, power) || seed !== round.seed) return false;
+  if (power === 'shield') round.shield = 'ready';
+  else round.split = true;
+  return true;
+}
+
+// Pick the same decoy on retries. Guessing it still counts as a miss.
+export function crossedOut(round, question) {
+  if (!round.split || !round.job || round.job.hot) return [];
+  const wrong = question.options.filter(v => v !== question.answer);
+  wrong.splice(round.seed % wrong.length, 1);
+  return wrong;
+}
