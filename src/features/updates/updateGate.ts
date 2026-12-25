@@ -11,6 +11,11 @@ interface PlayUpdates {
 
 const play = registerPlugin<PlayUpdates>('AppUpdates')
 const reloadKey = 'hubUpdate'
+let checkBeforeGame: (() => Promise<void>) | undefined
+
+export function checkBoosterLaunch() {
+  return checkBeforeGame?.() ?? Promise.resolve()
+}
 
 async function checkWebVersion(signal: AbortSignal, retry: boolean) {
   const url = new URL(import.meta.env.BASE_URL + 'app-version.json', document.baseURI)
@@ -52,6 +57,18 @@ export function initializeUpdateGate(): Promise<void> {
   let active: AbortController | undefined
   let unlock: () => void
   const ready = new Promise<void>(resolve => { unlock = resolve })
+  let pendingLaunch: Promise<void> | undefined
+  let allowLaunch: (() => void) | undefined
+
+  // A new player can open Booster Math hours after the Hub's original startup check.
+  checkBeforeGame = () => {
+    if (!android && !navigator.onLine) return Promise.resolve()
+    if (!pendingLaunch) {
+      pendingLaunch = new Promise<void>(resolve => { allowLaunch = resolve })
+      if (!dialog.open) void check()
+    }
+    return pendingLaunch
+  }
 
   function show(heading: string, detail: string, button?: string) {
     title.textContent = heading
@@ -90,6 +107,9 @@ export function initializeUpdateGate(): Promise<void> {
         lastPrompt = undefined
         dialog.close()
         unlock()
+        allowLaunch?.()
+        allowLaunch = undefined
+        pendingLaunch = undefined
       } else if (status === 'reloading') {
         show('Updating…', 'The latest version is loading.', 'Reload now')
       } else if (status === 'stale') {

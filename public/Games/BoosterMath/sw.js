@@ -1,6 +1,6 @@
 // Scope this offline library to the mini-game, including under a Pages base path.
 const prefix = 'booster-math:' + self.registration.scope + ':';
-const cacheName = prefix + '167';
+const cacheName = prefix + '168';
 const oldArt = 'booster-card-art:' + self.registration.scope;
 const cardArt = 'booster-fresh-art:' + self.registration.scope;
 const root = new URL('./', self.location);
@@ -191,10 +191,11 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      // Older releases wait indefinitely on Jobs. For this reset only, replace those
-      // cached game documents after installation. The local save survives navigation.
-      const legacy = keys.some(key => key.startsWith(prefix) && Number(key.slice(prefix.length)) < 156);
-      const openGames = legacy ? await self.clients.matchAll({ type: 'window' }) : [];
+      // Old seasons can be stuck at sign-in because the league no longer accepts their saves.
+      // Only replace obsolete sessions. Current players can finish their pack or trade first.
+      const previous = keys.filter(key => key.startsWith(prefix) && key !== cacheName);
+      const expired = previous.length > 0 && previous.every(key => Number(key.slice(prefix.length)) < 167);
+      const openGames = expired ? await self.clients.matchAll({ type: 'window', includeUncontrolled: true }) : [];
       for (const key of keys)
         if (key === oldArt || (key.startsWith(prefix) && key !== cacheName))
           await caches.delete(key);

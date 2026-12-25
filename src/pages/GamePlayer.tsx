@@ -8,6 +8,7 @@ import { useStamina } from '../context/StaminaContext';
 import { useSoundSettings } from '../context/SoundSettingsContext';
 import { useZoomLock } from '../hooks/useZoomLock';
 import { useManagerConfig } from '../hooks/useManagerConfig';
+import { checkBoosterLaunch } from '../features/updates/updateGate';
 import { issueBoosterTicket } from '../utils/boosterLogin';
 import { supabase } from '../lib/supabase';
 import { getGameHostPolicy } from '../utils/gameHostPolicy';
@@ -121,6 +122,18 @@ const GamePlayer: React.FC = () => {
     );
     const currentGameId = item?.id ?? null;
     const boosterAccount = currentGameId === 'booster-math' && !isGuest && user?.id;
+    const boosterLaunch = currentGameId === 'booster-math'
+        ? JSON.stringify([location.key, boosterAccount || 'guest']) : null;
+    const [checkedLaunch, setCheckedLaunch] = useState<string | null>(null);
+    const checkingBooster = boosterLaunch !== null && checkedLaunch !== boosterLaunch;
+    useEffect(() => {
+        if (!boosterLaunch) return;
+        let cancelled = false;
+        void checkBoosterLaunch().then(() => {
+            if (!cancelled) setCheckedLaunch(boosterLaunch);
+        });
+        return () => { cancelled = true; };
+    }, [boosterLaunch]);
     const gameHostPolicy = getGameHostPolicy(currentGameId ?? id);
     useZoomLock({ enabled: gameHostPolicy.lockZoom, iframeRefs: zoomLockIframes });
     const isGameItem = item?.type === 'game';
@@ -168,8 +181,8 @@ const GamePlayer: React.FC = () => {
     const effectiveStaminaGateState = requiresStaminaCharge
         ? (staminaGateState.requestKey === staminaLaunchRequestKey ? staminaGateState.status : 'checking')
         : 'allowed';
-    const isGameLaunchAllowed = !isGameItem || effectiveStaminaGateState === 'allowed';
-    const showLoadingOverlay = (isGameItem && effectiveStaminaGateState === 'checking') || (isGameLaunchAllowed && isFrameLoading);
+    const isGameLaunchAllowed = !checkingBooster && (!isGameItem || effectiveStaminaGateState === 'allowed');
+    const showLoadingOverlay = checkingBooster || (isGameItem && effectiveStaminaGateState === 'checking') || (isGameLaunchAllowed && isFrameLoading);
 
     const postMessageToGame = useCallback((payload: object) => {
         const targetWindow = iframeRef.current?.contentWindow;
@@ -305,7 +318,7 @@ const GamePlayer: React.FC = () => {
     }, [syncGamePointsContext]);
 
     useEffect(() => {
-        if (!requiresStaminaCharge || !item || !staminaLaunchEventId || !staminaLaunchRequestKey) {
+        if (checkingBooster || !requiresStaminaCharge || !item || !staminaLaunchEventId || !staminaLaunchRequestKey) {
             return;
         }
 
@@ -338,7 +351,7 @@ const GamePlayer: React.FC = () => {
         return () => {
             cancelled = true;
         };
-    }, [consumeStamina, item, requiresStaminaCharge, staminaLaunchEventId, staminaLaunchRequestKey]);
+    }, [checkingBooster, consumeStamina, item, requiresStaminaCharge, staminaLaunchEventId, staminaLaunchRequestKey]);
 
     useEffect(() => {
         if (staminaGateState.status !== 'blocked') {

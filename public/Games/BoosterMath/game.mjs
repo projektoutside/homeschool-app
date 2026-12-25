@@ -2019,6 +2019,7 @@ function useOfflineLibrary() {
     return true;
   }
 }
+let startupFailed = false;
 function startWebUpdates() {
   const workers = navigator.serviceWorker;
   const script = new URL('./sw.js', location.href).href;
@@ -2031,6 +2032,11 @@ function startWebUpdates() {
     await pendingSave;
     if (!pending || asleep()) return;
     const desk = main.querySelector('collector-desk');
+    if (startupFailed) {
+      pending = false;
+      location.reload();
+      return;
+    }
     if (!state || busy || player?.syncing || u.page !== 'home' || state.reveal ||
         document.querySelector('dialog[open]') || desk?.editing || desk?.saving) {
       retry = setTimeout(applyWhenSafe, 1000);
@@ -2096,6 +2102,7 @@ try {
   if (state.reveal || state.session || state.journey.run) resume();
   welcomeSeason();
 } catch(error) {
+  startupFailed = true;
   if(error.message==='pendingTrade') accountError($('league'),false,true);
   else if(signedIn && !player) accountError($('league'));
   else {

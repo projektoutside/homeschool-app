@@ -142,7 +142,39 @@ async function run(engine, width, height, embedded = false) {
     await browser.close();
   }
 }
+async function expiredLogin(engine, width, height, embedded) {
+  const browser = await engine.launch(engine === chromium ? { chromiumSandbox: true } : {});
+  try {
+    release = 166;
+    checks = 0;
+    const page = await browser.newPage({
+      viewport: { width, height }, isMobile: width < 1100, hasTouch: width < 1100,
+      serviceWorkers: 'allow', reducedMotion: 'reduce',
+    });
+    page.setDefaultTimeout(25000);
+    await page.routeWebSocket('ws://127.0.0.1:8796/live', () => {});
+    await page.goto(origin + (embedded ? '/host' : game));
+    const frame = embedded ? page.frames().find(f => f.parentFrame()) : page.mainFrame();
+    await frame.locator('.league-nickname input').waitFor();
+    await cached(frame, release);
+    await frame.evaluate(() => localStorage.setItem('upgrade-probe', 'keep'));
+    release = version;
+    const next = page.waitForEvent('framenavigated', { predicate: f => f === frame });
+    await frame.evaluate(() => dispatchEvent(new Event('focus')));
+    await next;
+    await frame.locator('.league-nickname input').waitFor();
+    await cached(frame, version);
+    assert.equal(await frame.evaluate(() => localStorage.getItem('upgrade-probe')), 'keep');
+    assert.equal(await frame.evaluate(async () => (await import('./season.mjs')).season), 3);
+    if (embedded) assert.equal(page.url(), origin + '/host');
+    console.log('PASS',engine.name(),width,height,'expired login updated without user action');
+  } finally {
+    await browser.close();
+  }
+}
 try {
+  await expiredLogin(chromium, 393, 852, false);
+  await expiredLogin(webkit, 1024, 1366, true);
   await run(chromium, 393, 852);
   await run(chromium, 1440, 900, true);
   await run(webkit, 390, 844);

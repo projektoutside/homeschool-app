@@ -1172,7 +1172,7 @@ function dashboard(s) {
 function settings(s) {
   const t = s.settings;
   return (
-    heading('Settings', 'Play preferences') +
+    heading('Settings', `Season ${s.settings.season} · v1.0.67`) +
     `<div class="panel stack">${Object.entries({
       homeMusic: 'Home music · Tilt It to the Light',
       music: 'Game music volume',
