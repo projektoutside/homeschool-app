@@ -20,7 +20,7 @@ const packCash = {
 };
 export function offer(id) {
   if (id === firstId) return {id, kind:'pack', cost:15000};
-  if (id === 'lightning') return {id, kind:'power', name:'Unlock Pikachu', cost:1000};
+  if (id === 'lightning') return {id, kind:'power', name:'Unlock Pikachu', cost:500};
   const prop = propFor(id);
   if (prop?.cost) return {id, kind:'prop', name:prop.name, cost:prop.cost, move:prop.move};
   const ball = ballStyles.find(b => b.id === id);

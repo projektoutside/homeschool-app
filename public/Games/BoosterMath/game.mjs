@@ -382,7 +382,7 @@ function welcomeSeason() {
         <div><b>+2</b> max energy</div>
         <div><b>+1</b> 1999 1st Edition Base Set pack</div>
       </section>
-      <small>Your sealed pack goes straight to Packs.</small>
+      <small>Find it in Packs. You can’t gift or trade it.</small>
     </div>
     <button class="league-go" autofocus>Let’s play!</button>
   </form>`;

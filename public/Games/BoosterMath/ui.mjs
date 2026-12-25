@@ -176,7 +176,7 @@ function packGallery(s, dex = false) {
       }
       const item = offer(id);
       return btn(art + packPrice(item), 'preview-booster/' + id, 'pack-option',
-        `aria-label="${name} · ${tier.name} · ${item.cost ? pointPrice(item.cost) + ' · Shop or full set' : cashText(item.cashCents) + ' cash'}" aria-haspopup="dialog"`);
+        `aria-label="${name} · ${tier.name} · ${item.cost ? pointPrice(item.cost) + ' · Shop, Pikachu or full set' : cashText(item.cashCents) + ' cash'}" aria-haspopup="dialog"`);
     });
     return `<section style="--accent:${tier.color}">
       <h2>${tier.name}${odds ? '<small>' + odds + '</small>' : ''}</h2>
@@ -260,7 +260,7 @@ export function inspectBooster(id) {
     <h2>${packLabel(id)}</h2>
     ${productArt(productFor('booster'), id, true)}
     ${variantButton('pack:'+id,'Pack design')}
-    <small>${tier.name} · ${shopOnly(id) ? 'Shop or full set' : 'US market · ' + packPriceDate}</small>
+    <small>${tier.name} · ${shopOnly(id) ? 'Shop, Pikachu or full set' : 'US market · ' + packPriceDate}</small>
   </div>`;
 }
 function cardBack(setId, style = 'card-back') {

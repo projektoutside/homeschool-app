@@ -138,7 +138,7 @@ export function rewardPreview(item, j) {
   } else if (kind === 'power') {
     const max = maxEnergy + extraBolts;
     text = `<b class="unlock-cost">★ ${cost.toLocaleString('en-US')} points</b>
-      Tap Pikachu for a lightning attack!<br>Get <b>+${extraBolts} max energy forever</b> and start at ${max}/${max}.<br><b>Bonus · 1 sealed 1999 1st Edition Base Set pack</b>`;
+      Tap Pikachu for a lightning attack!<br><b>+${extraBolts} max energy</b> · Start at ${max}/${max}.<br><b>1 sealed 1999 1st Edition Base Set pack</b><br>You can’t gift or trade this pack.`;
   } else text = `<span data-ball-wait="${id}"></span>`;
   const chances = kind === 'ball' ? packChances(ballStyles.find(b => b.id === id), deskLuck(j.charms).total) : [];
   return `<div class="reward-preview"><div class="shop-art">${art}</div><h2>${kind === 'upgrade' ? 'Upgrade Pikachu' : name}</h2><p>${text}</p>

@@ -97,10 +97,10 @@ test('Pikachu energy charges once, even when purchased while hidden', () => {
   const s = fresh();
   const j = s.journey;
   const now = 20 * minute;
-  j.points = 999;
+  j.points = 499;
   assert.equal(buyReward(s, 'lightning'), false);
   assert.equal(upgradeLightning(j, 0, now), false);
-  assert.equal(j.points, 999);
+  assert.equal(j.points, 499);
   j.points = j.lifetimePoints = 3000;
   spendBolt(j, now);
   const luck = deskLuck(j.charms);
@@ -108,7 +108,7 @@ test('Pikachu energy charges once, even when purchased while hidden', () => {
   assert.equal(deskLuck(j.charms).total, 0);
   assert.ok(buyReward(s, 'lightning'));
   assert.equal(buyReward(s, 'lightning'), false);
-  assert.equal(j.points, 2000);
+  assert.equal(j.points, 2500);
   assert.equal(energyRules(j).capacity, 12);
   assert.equal(energyStatus(j, now).bolts, 12);
   assert.ok(valid(s));
@@ -174,7 +174,7 @@ test('three upgrades charge exactly the advertised prices and reject stale confi
     assert.equal(energyStatus(j, now + interval).bolts, 12);
     assert.ok(valid(s));
   }
-  assert.equal(j.points, 0);
+  assert.equal(j.points, 500);
   assert.equal(j.lifetimePoints, 2000);
   place(j, true);
   const stored = migrate({...s, journey:savedJourney(j)}).journey;

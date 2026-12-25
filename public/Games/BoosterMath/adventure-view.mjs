@@ -343,7 +343,7 @@ function finish(s) {
 
 export function packOdds(j) {
   const {total} = deskLuck(j?.charms);
-  return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls give Mythical packs with a guaranteed $30+ card that skips Auto Sell. Get 1999 1st Edition packs for 15,000 points each or earn 36 for completing a set.</p>
+  return `<h2>Ball odds · Luck ${total}%</h2><p>Each ball gives one pack. Luck is the chance to move up one group, up to your ball’s best group. Master Balls give Mythical packs with a guaranteed $30+ card that skips Auto Sell. Get one 1999 1st Edition pack when you unlock Pikachu, buy one for 15,000 points or earn 36 for completing a set.</p>
     <table class="pack-odds">
       <thead><tr><th scope="col">Pack</th>${mysteryBalls.map(b =>
         `<th scope="col" aria-label="${b.name}">${counterBall(b.counter, 'pack-table')}${b.name.split(' ')[0]}</th>`

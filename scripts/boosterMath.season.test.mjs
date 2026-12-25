@@ -2,22 +2,24 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { fresh, migrate, valid, openSummon } from '../public/Games/BoosterMath/progress.mjs';
+import { packStock, validPack, removePack } from '../public/Games/BoosterMath/pack-trades.mjs';
 import { buyReward } from '../public/Games/BoosterMath/vault.mjs';
 import { upgradeLightning, energyRules } from '../public/Games/BoosterMath/energy.mjs';
 import { prepareTrades } from '../workers/booster-league/trades.mjs';
 import { startSeason } from '../workers/booster-league/season.mjs';
 
-test('every new game starts at $100 and only the initial 1,000 point unlock adds a pack',()=>{
+test('every new game starts at $100 and only the initial 500-point unlock adds a personal pack',()=>{
   for(let i=0;i<2;i++){
     const s=fresh(), j=s.journey;
     assert.equal(j.cashCents,10000);
     assert.equal(j.points,0);
     assert.deepEqual(s.summons,[]);
     assert.equal(energyRules(j).capacity,10);
-    j.points=j.lifetimePoints=999;
+    j.points=j.lifetimePoints=499;
     assert.equal(buyReward(s,'lightning'),false);
+    assert.equal(j.points,499);
     assert.deepEqual(s.summons,[]);
-    j.points=j.lifetimePoints=1000;
+    j.points=j.lifetimePoints=500;
     assert.equal(buyReward(s,'lightning'),true);
     assert.equal(j.points,0);
     assert.equal(j.cashCents,10000);
@@ -28,6 +30,10 @@ test('every new game starts at $100 and only the initial 1,000 point unlock adds
     assert.ok(upgradeLightning(j,0));
     const loaded=migrate(structuredClone(s));
     assert.deepEqual(loaded.summons,[{pack:'base1st',product:'booster',left:1,granted:1}]);
+    const id='pack:booster:base1st';
+    assert.equal(validPack(id,()=>true),false);
+    assert.equal(packStock(loaded,4).has(id),false);
+    assert.throws(()=>removePack(loaded,id),/protected/);
     openSummon(loaded,0);
     assert.ok(loaded.reveal.items.every(c=>c.id.startsWith('base1st-')));
     assert.deepEqual(loaded.summons,[]);
@@ -37,7 +43,7 @@ test('every new game starts at $100 and only the initial 1,000 point unlock adds
 
 test('a full stack cannot charge the player for a missing unlock pack',()=>{
   const s=fresh();
-  s.journey.points=s.journey.lifetimePoints=1000;
+  s.journey.points=s.journey.lifetimePoints=500;
   s.summons=[{pack:'base1st',product:'booster',left:1e9,granted:1e9}];
   const before=structuredClone(s);
   assert.equal(buyReward(s,'lightning'),false);

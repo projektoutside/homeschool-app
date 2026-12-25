@@ -28,7 +28,7 @@ for (const engine of [chromium,webkit]) {
     await p.locator('[data-prop-choice=figure] desk-companion[ready]:not([live]) canvas').waitFor();
     await act('shop-offer/lightning');
     await p.locator('#dialog desk-companion[ready]:not([live]) canvas').waitFor();
-    assert.match(await p.locator('#dialog').innerText(),/1,000 more needed/);
+    assert.match(await p.locator('#dialog').innerText(),/500 more needed/);
     await act('confirm');
     await p.locator('.job-list .job-offer').first().waitFor();
     assert.deepEqual(Object.keys((await state()).journey.charms.items),['figure']);
@@ -54,7 +54,7 @@ for (const engine of [chromium,webkit]) {
     assert.equal(await p.locator('.desk-energy [data-bolt-count]').innerText(),'12/12');
     await scene.waitFor({state:'detached'});
     await p.locator('[data-window=shop][open] .bolt-upgrades').waitFor();
-    let wallet=35000;
+    let wallet=35500;
     assert.equal((await state()).journey.points, wallet);
     assert.equal(await p.locator('.room-piece.prop').count(),1);
     assert.equal(await p.locator('[data-act="shop-offer/lightning"]').count(),0);
@@ -192,7 +192,7 @@ for (const engine of [chromium,webkit]) {
     for (const id of boosterSets) {
       const label = p.locator('[data-act="preview-booster/' + id + '"]');
       if (id === 'base1st') {
-        assert.match(await label.getAttribute('aria-label'),/15,000 points · Shop or full set/);
+        assert.match(await label.getAttribute('aria-label'),/15,000 points · Shop, Pikachu or full set/);
         assert.equal(await label.locator('.pack-cash').count(),0);
         continue;
       }
