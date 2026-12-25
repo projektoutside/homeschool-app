@@ -6,7 +6,7 @@ import { publicPlayer, playerId, summaryOf, nickname } from '../../public/Games/
 import en from '../../public/Games/BoosterMath/tcg-en.json';
 import ja from '../../public/Games/BoosterMath/tcg-ja.json';
 import { hasFirstInventory, resetLeague } from './first-reset.mjs';
-import { resetVersion } from '../../public/Games/BoosterMath/first-reset.mjs';
+import { resetVersion, resetCashCents } from '../../public/Games/BoosterMath/first-reset.mjs';
 import { firstId, firstSet } from '../../public/Games/BoosterMath/base-first.mjs';
 import { isPack, packStock } from '../../public/Games/BoosterMath/pack-trades.mjs';
 import { tradeLimit } from '../../public/Games/BoosterMath/trade-rules.mjs';
@@ -74,7 +74,7 @@ export default {
 
 // Older saves only have totals. After the first activity, keep the rank even at a zero balance.
 function hasPlayed(summary) {
-  return summary.ranked===true || summary.points>0 || summary.cash>0 || summary.value>0 || !!summary.trophy;
+  return summary.ranked===true || summary.points>0 || (summary.cash>0 && summary.cash!==resetCashCents) || summary.value>0 || !!summary.trophy;
 }
 const eligible = row => row?.account && hasPlayed(JSON.parse(row.summary));
 
@@ -230,11 +230,12 @@ export class League extends DurableObject {
     const player=publicPlayer(payload?.player,id=>ids.has(id));
     if(!player || (account && (payload.progress?.version!==1 || !Number.isSafeInteger(payload.progress.revision))))
       return json({error:'invalid'},400);
-    // Older builds must never republish a pre-reset collection or a legacy pack receipt.
+    // Old clients must not overwrite reset balances, including on accounts without cards.
+    if (!current) return json({error:'update'},409);
     const save=account && payload.progress;
     const restricted=save && Array.isArray(save.summons) ? save.summons.filter(p=>p?.pack===firstId) : [];
     if (hasFirstInventory(save,player)) {
-      if (!current || (save && save.settings?.firstReset!==resetVersion)) return json({error:'update'},409);
+      if (save && save.settings?.firstReset!==resetVersion) return json({error:'update'},409);
       if (restricted.some(p=>p.product!=='booster' || p.master || p.paid || !Number.isSafeInteger(p.granted) ||
           p.granted<1 || p.granted!==p.left)) return json({error:'invalid'},400);
     }

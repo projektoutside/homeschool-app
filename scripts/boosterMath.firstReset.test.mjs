@@ -94,6 +94,7 @@ test('league reset clears accounts, public slots and queued guest moves and retu
     db.exec("CREATE TABLE league_repairs(name TEXT PRIMARY KEY);INSERT INTO league_repairs VALUES('first-reset-v2')");
     const data=oldGame();
     data.settings.firstReset=2;
+    data.journey.cashCents=200000;
     data.settings.binderCards=[first,null,base];
     for(const id of Object.keys(data.owned)) if (id!==base && id!==first) delete data.owned[id];
     const details=JSON.stringify({alias:'A',slots:[first,null,base],trophy:first,price:712525,value:1425100});
@@ -119,6 +120,10 @@ test('league reset clears accounts, public slots and queued guest moves and retu
     assert.deepEqual(save.settings.binderCards,[null,null,base]);
     assert.equal(save.settings.trophyCard,null);
     assert.equal(save.settings.firstReset,3);
+    assert.equal(save.journey.cashCents,10000);
+    assert.equal(JSON.parse(row.summary).cash,10000);
+    assert.equal(JSON.parse(row.details).cash,10000);
+    assert.equal(JSON.parse(sql.exec("SELECT summary FROM players WHERE id='guest'").one().summary).cash,10000);
     assert.deepEqual(save.summons,[{product:'booster',pack:'sv03',left:1}]);
     assert.deepEqual(deliveries(sql,'account',true)[0].cards,[regular]);
     assert.equal(JSON.parse(row.summary).value,50);
@@ -130,6 +135,8 @@ test('league reset clears accounts, public slots and queued guest moves and retu
     assert.deepEqual(moves[1].receive,[regular]);
     assert.deepEqual(tradeList(sql,'guest',0,true,'inbox').offers.map(o=>o.id),['other']);
     assert.deepEqual(tradeList(sql,'account',0,true,'history').history,[]);
+    assert.ok(buyReward(save,'sv03'));
+    assert.equal(save.journey.cashCents,8722);
     assert.ok(buyReward(save,'base1st'));
     openSummon(save,0);
     sql.exec("UPDATE players SET progress=? WHERE id='account'",JSON.stringify(save));
@@ -154,6 +161,9 @@ test('every pre-update first edition copy and sealed purchase is removed, even w
   assert.equal(clean.session,null);
   assert.deepEqual(clean.summons,[]);
   assert.equal(clean.journey.points,15000);
+  assert.equal(clean.journey.cashCents,10000);
+  assert.ok(buyPacks(clean,'sv03',7));
+  assert.equal(migrate(structuredClone(clean)).journey.cashCents,1054);
 });
 
 test('bulk pack purchases charge exact currency, enforce the balance and survive reload', () => {

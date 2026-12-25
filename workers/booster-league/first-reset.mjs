@@ -1,5 +1,5 @@
 import { firstId } from '../../public/Games/BoosterMath/base-first.mjs';
-import { resetVersion, firstCard, firstItem, clearFirstSlots, resetFirst, retireRounds } from '../../public/Games/BoosterMath/first-reset.mjs';
+import { resetVersion, resetCashCents, firstCard, firstItem, clearFirstSlots, resetFirst, retireRounds } from '../../public/Games/BoosterMath/first-reset.mjs';
 import { firstQuotes } from '../../public/Games/BoosterMath/base-first-prices.mjs';
 import { deliver } from './trades.mjs';
 
@@ -46,6 +46,8 @@ function cleanPlayer(sql, row) {
   }
   for (const [id,n] of copies) player.value = Math.max(0,player.value - price(id) * n);
   player.slots = clearFirstSlots(player.slots);
+  player.cash = summary.cash = resetCashCents;
+  if (save?.journey && save.journey.cashCents !== resetCashCents) throw Error('Incomplete cash reset');
   if (firstCard(player.trophy)) Object.assign(player,{trophy:null,price:0});
   Object.assign(summary,{value:player.value,trophy:player.trophy,price:player.price});
   if (hasFirstInventory(save,player)) throw Error('Incomplete 1st Edition reset');

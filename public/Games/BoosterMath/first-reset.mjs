@@ -1,6 +1,7 @@
 import { firstId } from './base-first.mjs';
 
 export const resetVersion = 3;
+export const resetCashCents = 10000;
 export const firstCard = id => typeof id === 'string' && id.startsWith(firstId + '-');
 export const firstItem = id => firstCard(id) ||
   (typeof id === 'string' && id.startsWith('pack:') && id.endsWith(':' + firstId));
@@ -15,6 +16,8 @@ export function retireRounds(s) {
 export function resetFirst(s) {
   const t = s.settings;
   if (t.firstReset === resetVersion) return;
+  // The 1.0.59 reset is a one-time balance change, never a floor on player spending.
+  if (s.journey) s.journey.cashCents = resetCashCents;
   for (const id of Object.keys(s.owned)) if (firstCard(id)) delete s.owned[id];
   for (const id of Object.keys(t.dexHistory ?? {})) if (firstCard(id)) delete t.dexHistory[id];
   if (t.binderCards) t.binderCards = clearFirstSlots(t.binderCards);

@@ -44,6 +44,9 @@ else try {
   const previous=await api('/me',guest(),{version:0,player:{...blank,slots:['base1st-4']},spares:[['base1st-4',1]]},
     {Accept:'application/json; packs=1; edition=2'});
   assert.equal(previous.error,'update');
+  const staleCash=await api('/me',spectator,{version:1,player:{...blank,cash:999999}},
+    {Accept:'application/json; packs=1; edition=2'});
+  assert.equal(staleCash.error,'update');
   const chooser=guest();
   const picks=['base1st-4','base1-4','ja_S12a-001','base1-102'];
   const choose=(wants,extra={})=>api('/me',chooser,{version:0,player:{...blank,alias:'Dream List',wants,...extra}});

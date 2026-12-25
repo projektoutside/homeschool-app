@@ -1,5 +1,5 @@
 import { modes, levels, rules, productFor, ballStyles, prizeAt } from './catalog.mjs';
-import { resetFirst, resetVersion, retireRounds } from './first-reset.mjs';
+import { resetFirst, resetVersion, resetCashCents, retireRounds } from './first-reset.mjs';
 import { firstId, shopOnly, rewardPack, availablePacks } from './base-first.mjs';
 import { extraCopies, protectedCard } from './trade-rules.mjs';
 import { validWants, wantLimit } from './league-rules.mjs';
@@ -914,6 +914,7 @@ export function migrate(data) {
   if (data?.version === 0 && typeof data.name === 'string' && nat(data.xp)) {
     const s = fresh();
     s.journey = newJourney(data.xp, { legacy: true });
+    s.journey.cashCents = resetCashCents;
     s.journey.charms = {seed:0, items:starterProps()};
     s.name = data.name.trim().slice(0, 24) || 'Player';
     s.xp = data.xp;
