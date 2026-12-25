@@ -1,6 +1,6 @@
 // This printing needs its own inventory keys. Never relabel an older base1 copy.
 export const firstId = 'base1st';
-// Restricted outside the shop and the set-completion reward.
+// Restricted to the shop, first energy unlock and set completion.
 export const shopOnly = id => id === firstId;
 export const rewardPack = id => shopOnly(id) ? '30th' : id;
 export function availablePacks(item) {

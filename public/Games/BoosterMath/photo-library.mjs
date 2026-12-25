@@ -100,7 +100,7 @@ export function canonicalVariant(value) {
   return '';
 }
 function splitVariant(stem) {
-  const paren = stem.match(/^(.*?)[\s_-]*[\(\[]([^\)\]]+)[\)\]]\s*$/);
+  const paren = stem.match(/^(.*?)[\s_-]*[([]([^)\]]+)[)\]]\s*$/);
   if (paren) {
     const variant = canonicalVariant(paren[2]);
     if (variant && paren[1].trim()) return { base: paren[1].trim(), variant };

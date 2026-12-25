@@ -80,6 +80,51 @@ for(const engine of process.argv.includes('--webkit-only')?[webkit]:[chromium,we
    return p;
  };
  try{
+   if(process.argv.includes('--season')) {
+     const token=engine===chromium?'tester1':'tester2';
+     const p=await page();
+     const f=await launch(p,token);
+     const saved=()=>p.waitForResponse(r=>r.url().endsWith('/me') && r.status()===200 && r.request().method()==='POST');
+     const registration=saved();
+     const name=await join(f);
+     const {id}=await (await registration).json();
+     const guest='Guest '+crypto.randomUUID()+crypto.randomUUID();
+     const pack='pack:booster:sv03';
+     const post=async(path,body)=>{
+       const reply=await fetch('http://127.0.0.1:8796'+path,{
+         method:'POST',body:JSON.stringify(body),
+         headers:{origin:new URL(root).origin,authorization:guest,Accept:'application/json; packs=1; edition=4; season=1','Content-Type':'application/json'},
+       });
+       assert.equal(reply.status,200);
+     };
+     await post('/me',{version:0,packs:[[pack,1]],spares:[],player:{
+       alias:'Lake '+engine.name(),price:0,cash:10000,value:0,points:8,slots:[],trophy:null,wall:'studio',items:{},
+     }});
+     let sent=false;
+     await p.route('**/me',async route=>{
+       const request=route.request();
+       if(!sent && request.method()==='POST' && request.postDataJSON().progress.settings.restartId){
+         sent=true;
+         await post('/trades',{action:'gift',version:1,value:0,recipient:id,give:[pack],want:[]});
+       }
+       await route.continue();
+     });
+     const reset=saved();
+     await f.click('[data-act=settings]');
+     await f.click('[data-act=reset]');
+     await f.click('#dialog [data-act=confirm]');
+     await f.click('.season-welcome button');
+     const {progress}= (await reset).request().postDataJSON();
+     assert.ok(sent && progress.settings.restartId);
+     assert.deepEqual(progress.summons,[]);
+     const next=await launch(await page(),token);
+     await next.click('.season-welcome button');
+     assert.equal(await next.locator('.season-welcome bdi').textContent(),name);
+     assert.deepEqual(await stats(next),[0,10000,null,[]]);
+     assert.deepEqual(errors,[]);
+     console.log('PASS',engine.name(),'restart during delivery and fresh login on another device');
+     continue;
+   }
    if(process.argv.includes('--mail')) {
      const {testMailUI}=await import('./boosterMath.packTrades.mjs');
      await testMailUI({page,join,shot,url,engine:engine.name()});

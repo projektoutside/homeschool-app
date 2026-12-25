@@ -166,6 +166,16 @@ export async function connectPlayer(dialog,getState,notify,onTrade,queueSave) {
       if(!base || base.revision<me.revision || batch.at(-1)?.version!==remote.version ||
           !batch.every((move,i)=>move.version===me.version+i+1))return false;
       const clean=base.revision===me.revision;
+      if (base.settings.restartId !== remote.restartId) {
+        // A gift reached the old game before the restart was saved. Retry the
+        // restart at the new version without importing any of those items.
+        if (clean || !base.settings.restartId) return false;
+        me.version=remote.version;
+        latest='';
+        save();
+        schedule(0);
+        return true;
+      }
       const data=await transaction(s=>{
         const applied=batch.findIndex(move=>s.settings.lastTradeDelivery===move.id);
         for(const move of batch.slice(applied+1)) {

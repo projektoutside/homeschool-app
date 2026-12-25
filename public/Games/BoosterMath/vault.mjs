@@ -16,7 +16,7 @@ import {
 } from './run-rules.mjs';
 import { newSeed } from './math.mjs';
 import { validRun, validChallenge, operationFor, scoreRun, runKey, expired } from './sprint.mjs';
-import { rules, boosterSets, rewardSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
+import { boosterSets, rewardSets, gymPrizes, prizeAt, productFor } from './catalog.mjs';
 import { firstId, shopOnly, rewardPack } from './base-first.mjs';
 import { validCharms, offer, canBuy } from './luck.mjs';
 import { starterProps } from './desk-art.mjs';

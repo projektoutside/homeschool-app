@@ -1,5 +1,5 @@
 import { saveKey } from './save-slot.mjs';
-import { furniture, ornaments, pieceArt, shortcuts, sprite, roomBackground, starterProps, walls } from './desk-art.mjs';
+import { furniture, ornaments, pieceArt, shortcuts, roomBackground, starterProps, walls } from './desk-art.mjs';
 import { trophyCase, caseBounds, makeRoom, lightCase } from './trophy-case.mjs';
 import { showcase } from './collectibles.mjs';
 import { escapeText } from './library.mjs';

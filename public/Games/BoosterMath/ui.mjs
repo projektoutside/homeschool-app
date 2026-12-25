@@ -98,13 +98,6 @@ export function navigation(page, binderTab, state) {
     )
     .join('');
 }
-function tile(label, action, icon, tail = '', style = '') {
-  return btn(
-    `<b aria-hidden="true">${icon}</b><span>${label}${tail ? '<small>' + tail + '</small>' : ''}</span>`,
-    action,
-    'tile ' + style,
-  );
-}
 const subjects = new Map([
   ['math', 'Math'],
   ['ela', 'ELA'],
